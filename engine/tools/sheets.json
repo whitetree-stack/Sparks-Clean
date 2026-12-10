@@ -1,0 +1,495 @@
+{
+  "//": "Cells left to right, top to bottom. Made from the art prompts doc; keep the two in step.",
+  "tristan_pajamas_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_pajamas_neutral",
+      "sprites/tristan_pajamas_confused",
+      "sprites/tristan_pajamas_happy",
+      "sprites/tristan_pajamas_laughing"
+    ]
+  },
+  "tristan_pajamas_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_pajamas_scared",
+      "sprites/tristan_pajamas_sleepy",
+      "sprites/tristan_pajamas_surprised"
+    ]
+  },
+  "tristan_armor_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_armor_neutral",
+      "sprites/tristan_armor_cheering",
+      "sprites/tristan_armor_confused",
+      "sprites/tristan_armor_determined"
+    ]
+  },
+  "tristan_armor_2": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_armor_excited",
+      "sprites/tristan_armor_frustrated",
+      "sprites/tristan_armor_happy",
+      "sprites/tristan_armor_laughing"
+    ]
+  },
+  "tristan_armor_3": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_armor_nervous",
+      "sprites/tristan_armor_scared",
+      "sprites/tristan_armor_skeptical",
+      "sprites/tristan_armor_smiling"
+    ]
+  },
+  "tristan_armor_4": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/tristan_armor_surprised",
+      "sprites/tristan_armor_unsure",
+      "sprites/tristan_armor_worried"
+    ]
+  },
+  "henry_pajamas_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_pajamas_neutral",
+      "sprites/henry_pajamas_confused",
+      "sprites/henry_pajamas_happy"
+    ]
+  },
+  "henry_pajamas_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_pajamas_laughing",
+      "sprites/henry_pajamas_reaching",
+      "sprites/henry_pajamas_scared"
+    ]
+  },
+  "henry_pajamas_3": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_pajamas_sleepy",
+      "sprites/henry_pajamas_surprised",
+      "sprites/henry_pajamas_worried"
+    ]
+  },
+  "henry_armor_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_armor_neutral",
+      "sprites/henry_armor_cheering",
+      "sprites/henry_armor_confused",
+      "sprites/henry_armor_determined"
+    ]
+  },
+  "henry_armor_2": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_armor_excited",
+      "sprites/henry_armor_frustrated",
+      "sprites/henry_armor_happy",
+      "sprites/henry_armor_laughing"
+    ]
+  },
+  "henry_armor_3": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_armor_scared",
+      "sprites/henry_armor_skeptical",
+      "sprites/henry_armor_smiling"
+    ]
+  },
+  "henry_armor_4": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/henry_armor_surprised",
+      "sprites/henry_armor_unsure",
+      "sprites/henry_armor_worried"
+    ]
+  },
+  "pipwick_everyday_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/pipwick_everyday_neutral",
+      "sprites/pipwick_everyday_excited",
+      "sprites/pipwick_everyday_frustrated"
+    ]
+  },
+  "pipwick_everyday_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/pipwick_everyday_happy",
+      "sprites/pipwick_everyday_nervous",
+      "sprites/pipwick_everyday_offended"
+    ]
+  },
+  "pipwick_everyday_3": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/pipwick_everyday_proud",
+      "sprites/pipwick_everyday_sad",
+      "sprites/pipwick_everyday_worried"
+    ]
+  },
+  "ryan_everyday_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/ryan_everyday_neutral",
+      "sprites/ryan_everyday_cheering",
+      "sprites/ryan_everyday_frustrated",
+      "sprites/ryan_everyday_happy"
+    ]
+  },
+  "ryan_everyday_2": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/ryan_everyday_laughing",
+      "sprites/ryan_everyday_proud",
+      "sprites/ryan_everyday_sad",
+      "sprites/ryan_everyday_shrug"
+    ]
+  },
+  "ryan_everyday_3": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/ryan_everyday_skeptical",
+      "sprites/ryan_everyday_surprised",
+      "sprites/ryan_everyday_waving",
+      "sprites/ryan_everyday_worried"
+    ]
+  },
+  "kayla_everyday_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/kayla_everyday_neutral",
+      "sprites/kayla_everyday_annoyed",
+      "sprites/kayla_everyday_cheering"
+    ]
+  },
+  "kayla_everyday_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/kayla_everyday_presenting",
+      "sprites/kayla_everyday_shrug",
+      "sprites/kayla_everyday_waving"
+    ]
+  },
+  "tristan_armor_action_1": {
+    "rows": 1,
+    "cols": 2,
+    "align": "bottom",
+    "files": [
+      "minigames/climb/tristan_climb",
+      "minigames/vine_blaster/tristan_aim"
+    ]
+  },
+  "tristan_armor_action_2": {
+    "rows": 1,
+    "cols": 2,
+    "align": "bottom",
+    "files": [
+      "minigames/skybridge/tristan_run",
+      "minigames/skybridge/tristan_jump"
+    ]
+  },
+  "henry_armor_action_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "minigames/climb/henry_climb",
+      "minigames/vine_blaster/henry_aim",
+      "minigames/skybridge/henry_run"
+    ]
+  },
+  "henry_armor_action_2": {
+    "rows": 1,
+    "cols": 2,
+    "align": "bottom",
+    "files": [
+      "minigames/skybridge/henry_jump",
+      "minigames/skybridge/henry_glow"
+    ]
+  },
+  "book_catch_book": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/book_catch/book_closed",
+      "minigames/book_catch/book_open"
+    ]
+  },
+  "book_catch_runes": {
+    "rows": 2,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/book_catch/rune_1",
+      "minigames/book_catch/rune_2",
+      "minigames/book_catch/rune_3",
+      "minigames/book_catch/rune_4",
+      "minigames/book_catch/rune_5",
+      "minigames/book_catch/rune_6",
+      "minigames/book_catch/rune_7",
+      "minigames/book_catch/rune_8"
+    ]
+  },
+  "shelf_sort_books": {
+    "rows": 2,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/shelf_sort/book_red_small",
+      "minigames/shelf_sort/book_blue_small",
+      "minigames/shelf_sort/book_green_small",
+      "minigames/shelf_sort/book_red_tall",
+      "minigames/shelf_sort/book_blue_tall",
+      "minigames/shelf_sort/book_green_tall"
+    ]
+  },
+  "library_props": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/rune_tracing/scroll",
+      "minigames/shelf_sort/cart"
+    ]
+  },
+  "lantern_knowledge": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/shared/lantern_knowledge_dark",
+      "minigames/shared/lantern_knowledge_lit"
+    ]
+  },
+  "beacon_vines": {
+    "rows": 1,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/vine_blaster/beacon_caged",
+      "minigames/vine_blaster/beacon_half",
+      "minigames/vine_blaster/beacon_free"
+    ]
+  },
+  "vines": {
+    "rows": 1,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/vine_blaster/vine_straight",
+      "minigames/vine_blaster/vine_curled",
+      "minigames/vine_blaster/vine_tip",
+      "minigames/vine_blaster/vine_thick"
+    ]
+  },
+  "spider": {
+    "rows": 1,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/shared/spider_front",
+      "minigames/shared/spider_side",
+      "minigames/spider_roundup/nest"
+    ]
+  },
+  "crystals": {
+    "rows": 1,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/crystal_song/crystal_red",
+      "minigames/crystal_song/crystal_blue",
+      "minigames/crystal_song/crystal_green",
+      "minigames/crystal_song/crystal_gold"
+    ]
+  },
+  "flowers": {
+    "rows": 2,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/light_bounce/flower_a_frozen",
+      "minigames/light_bounce/flower_a_open",
+      "minigames/light_bounce/flower_b_frozen",
+      "minigames/light_bounce/flower_b_open"
+    ]
+  },
+  "light_bounce_props": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/light_bounce/prism",
+      "minigames/light_bounce/ice_block"
+    ]
+  },
+  "thaw_critters": {
+    "rows": 1,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/thaw/frog",
+      "minigames/thaw/snail",
+      "minigames/thaw/butterfly"
+    ]
+  },
+  "lantern_conservatory": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/shared/lantern_conservatory_frozen",
+      "minigames/shared/lantern_conservatory_lit"
+    ]
+  },
+  "gears": {
+    "rows": 1,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/gear_fit/gear_small",
+      "minigames/gear_fit/gear_medium",
+      "minigames/gear_fit/gear_large",
+      "minigames/gear_fit/drive_wheel"
+    ]
+  },
+  "clock_parts": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/gear_fit/clock_hands",
+      "minigames/pendulum/pendulum"
+    ]
+  },
+  "gear_hunt_items": {
+    "rows": 1,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/gear_hunt/spring",
+      "minigames/gear_hunt/key",
+      "minigames/gear_hunt/small_gear",
+      "minigames/shared/shard"
+    ]
+  },
+  "lantern_time": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/shared/lantern_time_stopped",
+      "minigames/shared/lantern_time_lit"
+    ]
+  },
+  "planks": {
+    "rows": 1,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/skybridge/plank",
+      "minigames/skybridge/plank_broken",
+      "minigames/skybridge/plank_ghost"
+    ]
+  },
+  "bridge_parts": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/skybridge/span",
+      "minigames/skybridge/pillar"
+    ]
+  },
+  "islands": {
+    "rows": 1,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/skybridge/island_small",
+      "minigames/skybridge/island_large",
+      "minigames/skybridge/push_block"
+    ]
+  },
+  "checkpoint": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/skybridge/checkpoint_unlit",
+      "minigames/skybridge/checkpoint_lit"
+    ]
+  },
+  "cloud_moods": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/skybridge/cloud_shadow",
+      "minigames/skybridge/cloud_white"
+    ]
+  },
+  "beacon_finale": {
+    "rows": 2,
+    "cols": 3,
+    "align": "center",
+    "files": [
+      "minigames/finale/beacon_0",
+      "minigames/finale/beacon_1",
+      "minigames/finale/beacon_2",
+      "minigames/finale/beacon_3",
+      "minigames/finale/beacon_4",
+      "minigames/finale/beacon_5"
+    ]
+  }
+}

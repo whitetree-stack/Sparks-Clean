@@ -1,5 +1,6 @@
 // Brings new pictures, videos and sound from drops/ (beside engine/) into the game: npm run drops
 //
+//   drops/sheets/<sheet>.png                       ->  cut into drops/... first, as tools/sheets.json lists
 //   drops/rooms/<room>.png, <room>_<time>.png      ->  assets/images/rooms/<name>.webp
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
@@ -19,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { CANVAS } from "../src/engine/sprites.mjs";
+import { sliceSheets } from "./sheets.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DRY = process.argv.includes("--dry");
@@ -64,6 +66,12 @@ function run(label, dest, args) {
     if (existsSync(part)) unlinkSync(part);
     failed.push(`${label}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);
   }
+}
+
+// --- sheets: cut first, so their pictures are brought in below -------------------------------------------------
+{
+  const cut = sliceSheets(DROPS, { dry: DRY });
+  done.push(...cut.done); same.push(...cut.same); notes.push(...cut.notes); failed.push(...cut.failed);
 }
 
 // --- rooms and full pictures ----------------------------------------------------------------------------------
