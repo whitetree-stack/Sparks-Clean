@@ -1,0 +1,53 @@
+/** The game's name and tuning knobs. Change a value, save, and the page reloads. */
+export const config = {
+  /** Shown on the title screen. */
+  title: "Sparks of the Beacon",
+
+  /** A clip that loops, without sound, on the title screen: "<folder>/<name>" under assets/clips, or "" for none. */
+  titleClip: "",
+  /** A picture there instead, by its name under assets/images ("pictures/title"), or "" for none. */
+  titleImage: "pictures/title",
+  /** Music for the title screen, by its name under assets/audio/music, or "" for none. */
+  titleMusic: "",
+
+  /** The ink variable that holds the player's own name; it sits on a tab above the choices. "" for no tab (the heroes are Tristan and Henry). */
+  playerVariable: "",
+
+  /** The outfit a character wears until the story says otherwise ("# wear: pip raincoat"). */
+  defaultOutfit: "everyday",
+  /** The face a character has when a line gives none. */
+  defaultFace: "neutral",
+  /** The time of day until the story sets one ("# time: evening"). A room's picture is rooms/<room>_<time>, else rooms/<room>. */
+  defaultTime: "day",
+
+  /** A change of place or time of day: the picture fades to black and the next one fades up, this long in all. */
+  sceneFadeMs: 1200,
+  /** Another picture of the same place: the new one dissolves in over the old. */
+  shotDissolveMs: 500,
+
+  /**
+   * A character's sprite changing to another one (a new face): "cut" at once, "dip" (the old fades out, then the new
+   * fades in, spriteDipMs each way), or "dissolve" (the new fades in over the old).
+   */
+  spriteChange: "cut" as "cut" | "dip" | "dissolve",
+  spriteDipMs: 110,
+  /** How tall a character stands, in picture heights. 0.8 shows the whole figure; about 1.9 frames from the waist up. */
+  spriteSize: 0.8,
+  /** Where the feet stand, as a fraction of the picture's height from the top. Past 1 the legs run off the bottom. */
+  spriteFloor: 0.97,
+  /** How far sprites take on the room picture's colour and brightness: 0 as drawn, 1 fully. */
+  spriteTint: 0.25,
+
+  /** Video elements kept alive. About 5 on a PC; try 2 or 3 on a phone. */
+  poolSize: 3,
+  /** A clip coming up over the picture. */
+  dissolveMs: 250,
+  /** Audio crossfade at a hard cut. */
+  audioFadeMs: 30,
+  /** Volume of the clips' own audio, 0 to 1. */
+  clipVolume: 1,
+  /** Seconds for the music to change, and to fade to silence. */
+  musicFade: { change: 2, toSilence: 0.8 },
+};
+
+export type Config = typeof config;

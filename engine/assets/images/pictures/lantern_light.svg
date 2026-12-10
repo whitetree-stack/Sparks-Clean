@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+<defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
+<rect width="1920" height="1080" fill="url(#glow)"/><text x="40" y="1050" font-family="sans-serif" font-size="30" fill="#00000055">placeholder: pictures/lantern_light</text></svg>

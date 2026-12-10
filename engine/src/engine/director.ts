@@ -1,0 +1,913 @@
+// Runs the ink story. Reads lines and tags from ink, turns them into rooms, characters, pictures, clips, music and
+// text, waits while the player reads or chooses, then feeds the choice back to ink.
+//
+// Ink never waits on the clock, so everything up to the next choice is read in one go and then played line by line.
+//
+// The story can be redirected at any moment (load, back, restart). The loop that is playing is cancelled first and
+// only then is ink moved, so two loops never touch the story at once.
+//
+// What the script can ask for (README.md has the same list with examples):
+//   # room: kitchen            go to a place: assets/images/rooms/kitchen_<time>, else rooms/kitchen
+//   # time: evening            the time of day, for the rooms' pictures
+//   # with: pip, mo            who is here now (replaces whoever was); "# with: nobody"
+//   # enter: mo   # exit: mo   someone arrives or leaves
+//   # wear: pip raincoat       a change of outfit: sprites/pip_raincoat_<face>
+//   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
+//   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down
+//   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
+//   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
+//   # ambience: rain           the same for background sound
+//   # wait: 1.5                a pause before the line
+//   # silent                   the line is a note for whoever reads the script; the player never sees it
+//   # push: 10                 a slow push in on the picture, over this many seconds
+//   # unlock: map The old map  something for the Extras page: an id, then its title
+//   # name: player What's your name?   ask the player for a name; it is kept in that ink variable
+
+import type { Story } from "inkjs";
+import type { Config } from "../config";
+import type { ClipLibrary } from "./clips";
+import type { ClipPool, Playing } from "./clipPool";
+import type { MediaLibrary, SoundKind } from "./media";
+import { cleanName } from "./names";
+import type { Checkpoint, Member, Scene } from "./saves";
+import type { Sound } from "./sound";
+import { placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+
+/** A change of music or ambience. An empty name means silence. */
+interface Cue {
+  name: string;
+  fadeSeconds: number;
+}
+
+/** One thing a line does to what is on screen, in the order the tags were written. */
+type Staging =
+  | { do: "room" | "time" | "picture"; value: string }
+  | { do: "with" | "enter" | "exit"; who: string[] }
+  | { do: "wear"; who: string; outfit: string }
+  | { do: "face"; who: string; face: string };
+
+/** One line of the script: what to show and what to say. */
+interface Line {
+  text: string;
+  /** The knot the line is in. */
+  knot?: string;
+  staging: Staging[];
+  /** "<folder>/<name>" under assets/clips. */
+  clip?: string;
+  /** Seconds to hold before the line. */
+  wait?: number;
+  push?: number;
+  music?: Cue;
+  ambience?: Cue;
+  unlock?: { id: string; title: string };
+  /** After this line, ask the player for a name. */
+  ask?: Ask;
+  silent?: boolean;
+}
+
+/** `# name: <variable> <question>`: the story stops and asks the player for a name. */
+export interface Ask {
+  /** The ink variable that holds the name. */
+  variable: string;
+  /** The question on the card. */
+  prompt: string;
+}
+
+/** What the name card is given: the question, and the name to start from. */
+export interface NameRequest extends Ask {
+  value: string;
+}
+
+/** One entry of the history: something said, or something the player chose. */
+export interface Said {
+  kind: "line" | "choice";
+  text: string;
+}
+
+/** Everything ink produces up to the next choice, or up to the next name it asks for. */
+interface Run {
+  lines: Line[];
+  choices: string[];
+  /** Set when the run stopped to ask for a name. */
+  ask?: Ask;
+}
+
+export interface Placeholder {
+  title: string;
+  detail: string;
+  text: string;
+}
+
+/** A character as the story file describes them (story/cast.json). */
+export interface CastEntry {
+  name: string;
+  colour?: string;
+  /** How tall they stand next to the others: 1 is the usual height. */
+  height?: number;
+}
+
+/** What the director needs from the screen. */
+export interface DirectorUI {
+  subtitle(text: string, id?: string): void;
+  /** Whether the player can move on from the line now. */
+  waitingForAdvance(active: boolean): void;
+  choices(labels: string[], onPick: (index: number) => void): void;
+  /** Show the name card, or take it away with null. */
+  ask(request: NameRequest | null, onAnswer: (name: string) => void): void;
+  /** A card shown where a picture or clip is missing, or null to remove it. */
+  placeholder(card: Placeholder | null): void;
+  /**
+   * Show a picture, or none. fadeMs: how long the change dissolves. dipMs: a change of scene instead; the old
+   * picture fades to black and the new one fades up, dipMs in all.
+   */
+  image(path: string | null, fadeMs?: number, dipMs?: number): void;
+  /** The characters over the picture, left to right; [] for none. top and height are fractions of the picture's height. */
+  sprites(list: { who: string; path: string; x: number; top: number; height: number }[]): void;
+  /** Load these sprite pictures ahead of need. */
+  warmSprites(paths: string[]): void;
+  /** Push slowly in on the picture now showing, over this many seconds. */
+  push(seconds: number): void;
+  toast(text: string): void;
+  ended(onRestart: () => void): void;
+  /** Take everything the story put on screen back off. */
+  clear(): void;
+  swapped(info: { state: string; clip: string; swapMs: number }): void;
+}
+
+/** Thrown through the playing loop to stop it. Never reaches the caller. */
+const CANCELLED = Symbol("cancelled");
+
+/** How many choices "back" can undo. */
+const HISTORY = 20;
+
+/** The folder a bare "# clip: name" is looked up in, under assets/clips. */
+const CLIP_FOLDER = "story";
+
+const emptyScene = (time: string): Scene => ({ room: "", time, picture: "", cast: [], wardrobe: {} });
+const copyScene = (scene: Scene): Scene => ({ ...scene, cast: scene.cast.map((member) => ({ ...member })), wardrobe: { ...scene.wardrobe } });
+
+export class Director {
+  state: "playing" | "reading" | "idle" | "asking" | "ended" | "stopped" = "stopped";
+  paused = false;
+
+  /** Every line shown and choice made since the game was started or loaded, oldest first. */
+  readonly said: Said[] = [];
+
+  /** Clips played to the end at least once, in any playthrough: only these can be skipped. */
+  seen = new Set<string>();
+  /** Called when a clip is added to `seen`. */
+  onSeen: () => void = () => {};
+  /** Called each time the story reaches a choice: the moment to autosave. */
+  onCheckpoint: (checkpoint: Checkpoint) => void = () => {};
+  /** Called when the script unlocks something. May be called again for the same id. */
+  onUnlock: (id: string, title: string) => void = () => {};
+  /** Called if the story stops because of an error. */
+  onError: (error: unknown) => void = (error) => console.error(error);
+  /** The ink variables that hold a name the player chooses. */
+  nameVariables: string[] = [];
+  /** Called when the player has named someone. */
+  onNamed: (variable: string, name: string) => void = () => {};
+
+  private warned = new Set<string>();
+
+  /** Choice points passed, oldest first. The last one is where a save returns to. */
+  private history: Checkpoint[] = [];
+  /** For each entry in `history`, how long `said` was when it was taken. */
+  private marks: number[] = [];
+  /** The last line spoken; names the checkpoint in the save list. */
+  private label = "";
+  /** True when ink has just been put back on a choice that is already in `history`. */
+  private atSavedChoice = false;
+
+  private running = false;
+  private cancel: () => void = () => {};
+  private cancelled!: Promise<never>;
+  /** What to do to the story once the cancelled loop has stopped. */
+  private redirects: (() => void)[] = [];
+
+  private skipNow: (() => void) | null = null;
+  private advanceNow: (() => void) | null = null;
+
+  /** What the story has put on screen (saved with every checkpoint). */
+  private scene: Scene;
+  /** The picture on screen, by name, or "" for none. */
+  private image = "";
+  /** The place and time of day that picture was drawn for. */
+  private drawn = { room: "", time: "" };
+  /** Set by stop(): the loop ends instead of playing on. */
+  private halted = false;
+
+  private playedMs = 0;
+  private clockStarted: number | null = null;
+
+  constructor(
+    private story: Story,
+    private cast: Record<string, CastEntry>,
+    private clips: ClipLibrary,
+    private media: MediaLibrary,
+    private pool: ClipPool,
+    private sound: Sound,
+    private ui: DirectorUI,
+    private cfg: Config,
+  ) {
+    story.onError = (message) => console.warn(`[ink] ${message}`);
+    this.scene = emptyScene(cfg.defaultTime);
+    this.armCancel();
+  }
+
+  // --- controls ----------------------------------------------------------
+
+  /** Begin a new game from the top of the script. */
+  start(): void {
+    void this.redirect(() => this.reset());
+  }
+
+  /** End the playthrough and clear the screen, for the return to the title screen. */
+  stop(): Promise<void> {
+    return this.redirect(() => {
+      this.halted = true;
+    });
+  }
+
+  /**
+   * Continue from a saved checkpoint. Resolves to false if the script has changed too much for the save to fit; the
+   * story then restarts from the scene the save was in, keeping its variables.
+   */
+  load(checkpoint: Checkpoint, playMs: number): Promise<boolean> {
+    return this.redirect(() => {
+      this.playedMs = playMs;
+      this.history = [];
+      this.marks = [];
+      this.said.length = 0;
+      if (checkpoint.label) this.said.push({ kind: "line", text: checkpoint.label });
+      return this.restore(checkpoint, this.said.length);
+    });
+  }
+
+  /** Where a save made now would return to: the last choice, or the start. */
+  checkpoint(): Checkpoint | null {
+    return this.history[this.history.length - 1] ?? null;
+  }
+
+  canGoBack(): boolean {
+    return this.history.length > (this.state === "idle" ? 1 : 0);
+  }
+
+  /** While choosing: return to the choice before this one. Otherwise: to the choice just made. */
+  back(): void {
+    if (!this.canGoBack()) return;
+    void this.redirect(() => {
+      if (this.state === "idle" && this.history.length > 1) {
+        this.history.pop();
+        this.marks.pop();
+      }
+      const target = this.history.pop();
+      const mark = this.marks.pop() ?? 0;
+      if (!target) return;
+      this.said.length = Math.min(this.said.length, mark);
+      this.restore(target, mark);
+    });
+  }
+
+  /** Move on from the line on screen. */
+  advance(): void {
+    if (!this.paused) this.advanceNow?.();
+  }
+
+  /** Cut short a pause, or a clip that has been seen before. */
+  skip(): void {
+    if (!this.paused) this.skipNow?.();
+  }
+
+  /** Freeze or unfreeze the story, picture and sound, for the pause menu. */
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.stopClock();
+      this.pool.pause();
+    } else {
+      if (this.running) this.startClock();
+      this.pool.resume();
+    }
+  }
+
+  /** The names the characters go by, for telling a speaker from their line. */
+  names(): string[] {
+    return [...Object.values(this.cast).map((entry) => entry.name), ...this.nameVariables.map((variable) => this.nameOf(variable))].filter(Boolean);
+  }
+
+  nameOf(variable: string): string {
+    if (!variable) return "";
+    const value: unknown = this.story.variablesState[variable];
+    return typeof value === "string" ? value : "";
+  }
+
+  /** Time played in this playthrough, in milliseconds. */
+  get playMs(): number {
+    const running = this.clockStarted === null ? 0 : performance.now() - this.clockStarted;
+    return Math.round(this.playedMs + running);
+  }
+
+  // --- the loop ----------------------------------------------------------
+
+  /** Stop whatever is playing, change the story with `apply`, and play on from there. */
+  private redirect<T>(apply: () => T): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.redirects.push(() => {
+        try {
+          resolve(apply());
+        } catch (error) {
+          reject(error);
+        }
+      });
+      if (this.running) this.cancel();
+      else void this.drive();
+    });
+  }
+
+  /** Plays until the story ends, restarting from the new position after each redirect. */
+  private async drive(): Promise<void> {
+    this.running = true;
+    for (;;) {
+      this.stopClock(); // a redirect may set the play time
+      this.armCancel();
+      this.ui.clear();
+      this.ui.sprites([]);
+      this.advanceNow = null;
+      this.image = "";
+      for (const apply of this.redirects.splice(0)) apply();
+      if (this.halted) {
+        this.halted = false;
+        this.state = "stopped";
+        break;
+      }
+      if (!this.paused) this.startClock();
+      try {
+        await this.play();
+        break; // the story ended
+      } catch (error) {
+        if (error === CANCELLED) continue;
+        this.onError(error);
+        break;
+      }
+    }
+    this.stopClock();
+    this.running = false;
+    // A redirect that arrived in the instant the story ended still counts.
+    if (this.redirects.length > 0) void this.drive();
+  }
+
+  private armCancel(): void {
+    this.cancelled = new Promise<never>((_, reject) => (this.cancel = () => reject(CANCELLED)));
+    this.cancelled.catch(() => {});
+  }
+
+  /** Wait for something, but give up at once if the story is redirected. */
+  private guard<T>(promise: Promise<T>): Promise<T> {
+    return Promise.race([promise, this.cancelled]);
+  }
+
+  /** Plays the story from where ink currently stands until it ends. */
+  private async play(): Promise<void> {
+    // After a load or a step back, what was on screen at that choice comes up again.
+    this.render(true);
+    for (;;) {
+      // Kept for the case where a name is asked for right before a choice.
+      const start = this.story.state.toJson();
+      const run = this.readRun();
+      this.state = "playing";
+      await this.playLines(run.lines);
+
+      if (run.ask) {
+        const name = await this.askName(run.ask);
+        if (run.choices.length === 0) {
+          this.setName(run.ask.variable, name);
+          continue;
+        }
+        // The choices were worded before the name was known: read them again.
+        this.story.state.LoadJson(start);
+        this.setName(run.ask.variable, name);
+        run.choices = this.readRun(true).choices;
+      }
+
+      if (run.choices.length === 0) {
+        this.state = "ended";
+        this.ui.subtitle("");
+        this.ui.ended(() => this.start());
+        return;
+      }
+
+      const picked = await this.idle(run.choices);
+      this.said.push({ kind: "choice", text: run.choices[picked] });
+      this.story.ChooseChoiceIndex(picked);
+    }
+  }
+
+  // --- checkpoints -------------------------------------------------------
+
+  private reset(): void {
+    this.story.ResetState();
+    this.scene = emptyScene(this.cfg.defaultTime);
+    this.label = "";
+    this.playedMs = 0;
+    this.history = [];
+    this.marks = [];
+    this.said.length = 0;
+    this.atSavedChoice = false;
+    this.sound.play("music", "");
+    this.sound.play("ambience", "");
+    this.commit("");
+  }
+
+  /** Remember the story as it stands now. */
+  private commit(knot: string): Checkpoint {
+    const checkpoint: Checkpoint = {
+      ink: this.story.state.toJson(),
+      knot,
+      label: this.label,
+      music: this.sound.current("music"),
+      ambience: this.sound.current("ambience"),
+      scene: copyScene(this.scene),
+    };
+    this.history.push(checkpoint);
+    this.marks.push(this.said.length);
+    if (this.history.length > HISTORY) {
+      this.history.shift();
+      this.marks.shift();
+    }
+    return checkpoint;
+  }
+
+  /**
+   * Put the story back at a checkpoint and add it to `history`. False if it no longer fits the script.
+   * @param mark how long `said` was when the checkpoint was taken
+   */
+  private restore(checkpoint: Checkpoint, mark: number): boolean {
+    this.label = checkpoint.label;
+    this.sound.play("music", checkpoint.music ?? "", 1);
+    this.sound.play("ambience", checkpoint.ambience ?? "", 1);
+    this.scene = copyScene({ ...emptyScene(this.cfg.defaultTime), ...checkpoint.scene });
+    try {
+      this.story.state.LoadJson(checkpoint.ink);
+      this.probe();
+      this.history.push(checkpoint);
+      this.marks.push(mark);
+      this.atSavedChoice = !this.story.canContinue;
+      return true;
+    } catch (error) {
+      console.warn("[saves] This save no longer fits the script; restarting its scene.", error);
+    }
+
+    // The script changed under the save. Keep what the player earned (the variables) and start again from the top of
+    // the scene they were in.
+    const variables = savedVariables(checkpoint.ink);
+    const startOver = () => {
+      this.story.ResetState();
+      for (const [name, value] of Object.entries(variables)) {
+        try {
+          this.story.variablesState[name] = value;
+        } catch {
+          // The variable has been removed from the script.
+        }
+      }
+    };
+    startOver();
+    try {
+      if (checkpoint.knot) this.story.ChoosePathString(checkpoint.knot);
+    } catch {
+      // The scene has been removed or renamed, and the failed jump leaves ink nowhere: from the very start, then.
+      startOver();
+      this.scene = emptyScene(this.cfg.defaultTime);
+    }
+    this.atSavedChoice = false;
+    this.commit(checkpoint.knot);
+    return false;
+  }
+
+  /** Read ahead down every path on offer. Throws if ink cannot follow one of them. */
+  private probe(): void {
+    const problems: string[] = [];
+    const report = this.story.onError;
+    this.story.onError = (message) => problems.push(message);
+    try {
+      this.peek(() => void this.readRun());
+      for (let i = 0; i < this.story.currentChoices.length; i++) {
+        this.peek(() => {
+          this.story.ChooseChoiceIndex(i);
+          this.readRun();
+        });
+      }
+    } finally {
+      this.story.onError = report;
+    }
+    const errors = problems.filter((message) => !/^warning/i.test(message));
+    if (errors.length > 0) throw new Error(errors[0]);
+  }
+
+  /** Run `look` against the story, then put ink back exactly as it was. */
+  private peek<T>(look: () => T): T {
+    const saved = this.story.state.toJson();
+    try {
+      return look();
+    } finally {
+      this.story.state.LoadJson(saved);
+    }
+  }
+
+  // --- reading ink -------------------------------------------------------
+
+  /**
+   * Advance ink to the next choice (or the end) and collect what it said.
+   *
+   * Reading stops early at a line that asks for a name, because ink words every later line the moment it is read,
+   * and those lines may use the name.
+   * @param pastAsks read straight through such lines instead
+   */
+  private readRun(pastAsks = false): Run {
+    const lines: Line[] = [];
+    let ask: Ask | undefined;
+    while (this.story.canContinue && !ask) {
+      const path = this.story.state.currentPathString ?? "";
+      const text = (this.story.Continue() ?? "").trim();
+      const line = this.readTags(text, this.story.currentTags ?? []);
+      line.knot = knotOf(path);
+      if (line.text || line.staging.length || Object.keys(line).length > 3) lines.push(line);
+      if (!pastAsks) ask = line.ask;
+    }
+    const choices = this.story.canContinue ? [] : this.story.currentChoices.map((choice) => choice.text);
+    return { lines, choices, ask };
+  }
+
+  private readTags(text: string, tags: string[]): Line {
+    const line: Line = { text, staging: [] };
+    const people = (value: string) => value.split(/[,\s]+/).map((w) => w.toLowerCase()).filter((w) => w && w !== "and" && w !== "nobody");
+    for (const tag of tags) {
+      const colon = tag.indexOf(":");
+      const key = (colon === -1 ? tag : tag.slice(0, colon)).trim().toLowerCase();
+      const value = colon === -1 ? "" : tag.slice(colon + 1).trim();
+      switch (key) {
+        case "room":
+        case "time":
+        case "picture":
+          line.staging.push({ do: key, value: value.toLowerCase() });
+          break;
+        case "with":
+        case "enter":
+        case "exit":
+          line.staging.push({ do: key, who: people(value) });
+          break;
+        case "wear": {
+          const [who, outfit] = value.toLowerCase().split(/\s+/);
+          if (who && outfit) line.staging.push({ do: "wear", who, outfit });
+          break;
+        }
+        case "face": {
+          // "happy": the speaker's. "mo sad": someone else's.
+          const words = value.toLowerCase().split(/\s+/).filter(Boolean);
+          if (words.length === 1) line.staging.push({ do: "face", who: "", face: words[0] });
+          else if (words.length >= 2) line.staging.push({ do: "face", who: words[0], face: words[1] });
+          break;
+        }
+        case "clip":
+          line.clip = value.includes("/") ? value : `${CLIP_FOLDER}/${value}`;
+          break;
+        case "push":
+          line.push = Number(value) || 12;
+          break;
+        case "wait":
+          line.wait = Number(value) || 0;
+          break;
+        case "silent":
+          line.silent = true;
+          break;
+        case "music":
+        case "ambience":
+          line[key] = readCue(value);
+          break;
+        case "unlock": {
+          const [, id, title] = value.match(/^(\S+)\s*(.*)$/) ?? [];
+          if (id) line.unlock = { id, title: title || id };
+          break;
+        }
+        case "name": {
+          const [, variable, prompt] = value.match(/^(\S+)\s*(.*)$/) ?? [];
+          if (variable) line.ask = { variable, prompt: prompt || "What's your name?" };
+          break;
+        }
+        default:
+          this.warnOnce(key, `The tag "# ${tag}" is not one the engine knows and was ignored.`);
+      }
+    }
+    return line;
+  }
+
+  private warnOnce(key: string, message: string): void {
+    if (this.warned.has(key)) return;
+    this.warned.add(key);
+    console.warn(`[story] ${message}`);
+  }
+
+  // --- playing -----------------------------------------------------------
+
+  private async playLines(lines: Line[]): Promise<void> {
+    for (const line of lines) {
+      if (line.wait) await this.hold(line.wait * 1000);
+      this.cue("music", line.music);
+      this.cue("ambience", line.ambience);
+      if (line.unlock) this.onUnlock(line.unlock.id, line.unlock.title);
+
+      const shown = line.silent ? "" : line.text;
+      const dipMs = this.stage(line);
+      if (shown) {
+        this.label = line.text;
+        this.said.push({ kind: "line", text: line.text });
+      }
+
+      if (line.clip && this.clips.has(line.clip)) {
+        await this.playClip(line.clip, shown);
+        continue;
+      }
+      if (line.clip) this.ui.placeholder({ title: "Missing clip", detail: `assets/clips/${line.clip}`, text: "" });
+
+      if (line.push) this.ui.push(line.push);
+      if (dipMs) {
+        // The words wait for the new picture to come up out of black.
+        this.ui.subtitle("");
+        await this.hold(dipMs / 2);
+      }
+      this.ui.subtitle(shown, lineId(line));
+      if (shown) await this.waitForAdvance();
+      else if (line.staging.length || line.clip) await this.hold(700); // a beat to see the change
+      if (line.clip) this.ui.placeholder(null);
+    }
+  }
+
+  /** Apply a line's staging to the scene and draw it. Returns the length of the dip to black, or 0. */
+  private stage(line: Line): number {
+    if (line.staging.length === 0) return 0;
+    const speaker = this.speakerOf(line.text);
+    for (const step of line.staging) {
+      switch (step.do) {
+        case "room":
+          // Somewhere else: nobody is there until the script says who. A full picture comes down.
+          if (step.value !== this.scene.room) this.scene.cast = [];
+          this.scene.room = step.value;
+          this.scene.picture = "";
+          break;
+        case "time":
+          this.scene.time = step.value;
+          break;
+        case "picture":
+          this.scene.picture = step.value === "none" ? "" : step.value;
+          break;
+        case "with":
+          this.scene.cast = step.who.filter((who) => this.known(who)).map((who) => this.member(who));
+          break;
+        case "enter":
+          for (const who of step.who) if (this.known(who) && !this.scene.cast.some((m) => m.who === who)) this.scene.cast.push(this.member(who));
+          break;
+        case "exit":
+          this.scene.cast = this.scene.cast.filter((m) => !step.who.includes(m.who));
+          break;
+        case "wear":
+          if (this.known(step.who)) this.scene.wardrobe[step.who] = step.outfit;
+          for (const m of this.scene.cast) if (m.who === step.who) m.outfit = step.outfit;
+          break;
+        case "face": {
+          const who = step.who || speaker;
+          if (!who) this.warnOnce(`face ${line.text}`, `"# face: ${step.face}" is on a line nobody speaks; write "# face: <who> ${step.face}".`);
+          for (const m of this.scene.cast) if (m.who === who) m.face = step.face;
+          break;
+        }
+      }
+    }
+    return this.render(false);
+  }
+
+  private member(who: string): Member {
+    const was = this.scene.cast.find((m) => m.who === who);
+    return was ? { ...was } : { who, outfit: this.scene.wardrobe[who] ?? this.cfg.defaultOutfit, face: this.cfg.defaultFace };
+  }
+
+  private known(who: string): boolean {
+    if (who in this.cast) return true;
+    this.warnOnce(`who ${who}`, `"${who}" is not in story/cast.json and was not shown.`);
+    return false;
+  }
+
+  /** The cast id of the character speaking a line ("Pip: Hello" -> "pip"), or "". */
+  private speakerOf(text: string): string {
+    const colon = text.indexOf(": ");
+    if (colon < 1) return "";
+    const name = text.slice(0, colon);
+    return Object.keys(this.cast).find((who) => this.cast[who].name === name) ?? "";
+  }
+
+  private made = (name: string): boolean => this.media.image(name) !== null;
+
+  /**
+   * Draw the scene: its picture, then its characters. Returns the length of the dip to black when the place, the
+   * time of day or the full picture changed, else 0.
+   * @param first the first picture after a start, a load or a step back: it simply comes up
+   */
+  private render(first: boolean): number {
+    const { room, time, picture, cast } = this.scene;
+    const name = picture ? `pictures/${picture}` : room ? [`rooms/${room}_${time}`, `rooms/${room}`].find(this.made) ?? `rooms/${room}` : "";
+    const path = name ? this.media.image(name) : null;
+    let dipMs = 0;
+    if (name !== this.image) {
+      // Another place or another time of day is a new scene and dips to black; a full picture going up or coming
+      // down over the same place only dissolves.
+      const moved = room !== this.drawn.room || time !== this.drawn.time;
+      dipMs = first || !this.image || !path || !moved ? 0 : this.cfg.sceneFadeMs;
+      this.image = name;
+      this.drawn = { room, time };
+      this.ui.image(path, dipMs ? undefined : this.cfg.shotDissolveMs, dipMs || undefined);
+      this.ui.placeholder(name && !path ? { title: "Missing picture", detail: `assets/images/${name}`, text: "" } : null);
+    }
+    // A full picture has nobody in front of it.
+    const shown = picture ? [] : cast;
+    const spots = spotsFor(shown.length);
+    const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
+    const list = shown.flatMap((member, i) => {
+      const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      const file = sprite ? this.media.image(sprite) : null;
+      if (!file) {
+        this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
+        return [];
+      }
+      const size = this.cfg.spriteSize * (this.cast[member.who]?.height ?? 1);
+      return [{ who: member.who, path: file, x: spots[i], ...placeFor(size, this.cfg.spriteFloor) }];
+    });
+    // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
+    this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));
+    this.ui.sprites(list);
+    return dipMs;
+  }
+
+  /** A video, once: it covers the picture, the line is shown over it, and the picture is there again when it ends. */
+  private async playClip(clip: string, shown: string): Promise<void> {
+    const playing = await this.guard(this.pool.show(clip, "dissolve", this.cfg.dissolveMs));
+    this.ui.image(null);
+    this.ui.sprites([]);
+    this.ui.placeholder(null);
+    if (this.paused) this.pool.pause();
+    this.ui.swapped({ state: this.state, clip, swapMs: playing.swapMs });
+    this.ui.subtitle(shown, clip);
+    const skipped = await this.untilDoneOrSkipped(playing, this.seen.has(clip));
+    if (!skipped && !this.seen.has(clip)) {
+      this.seen.add(clip);
+      this.onSeen();
+    }
+    // Back to the scene as it stands.
+    this.image = "";
+    this.render(true);
+    await this.guard(this.pool.blank());
+  }
+
+  /** Wait at the choices. Returns the index of the one picked. */
+  private async idle(choices: string[]): Promise<number> {
+    this.state = "idle";
+    const knot = knotOf(this.story.currentChoices[0]?.sourcePath);
+    if (this.atSavedChoice) this.atSavedChoice = false;
+    else this.onCheckpoint(this.commit(knot));
+
+    // The line being answered stays up beside the choices.
+    this.ui.subtitle(this.label);
+    return this.guard(new Promise<number>((resolve) => {
+      let chosen = false;
+      this.ui.choices(choices, (index) => {
+        if (chosen || this.paused) return;
+        chosen = true;
+        this.ui.choices([], () => {});
+        resolve(index);
+      });
+    }));
+  }
+
+  private async askName(ask: Ask): Promise<string> {
+    this.state = "asking";
+    this.ui.subtitle("");
+    return this.guard(new Promise<string>((resolve) => {
+      let done = false;
+      this.ui.ask({ ...ask, value: this.nameOf(ask.variable) }, (typed) => {
+        const clean = cleanName(typed);
+        if (done || !clean || this.paused) return;
+        done = true;
+        this.ui.ask(null, () => {});
+        resolve(clean);
+      });
+    }));
+  }
+
+  private setName(variable: string, name: string): void {
+    try {
+      this.story.variablesState[variable] = name;
+    } catch {
+      this.warnOnce(`name ${variable}`, `"# name: ${variable}" has nowhere to keep the name: add "VAR ${variable} = \\"\\"" to the script.`);
+    }
+    this.onNamed(variable, name);
+  }
+
+  private async waitForAdvance(): Promise<void> {
+    this.state = "reading";
+    this.ui.waitingForAdvance(true);
+    try {
+      await this.guard(new Promise<void>((resolve) => {
+        this.advanceNow = resolve;
+      }));
+    } finally {
+      this.advanceNow = null;
+      this.ui.waitingForAdvance(false);
+      this.state = "playing";
+    }
+  }
+
+  private cue(kind: SoundKind, cue: Cue | undefined): void {
+    if (cue) this.sound.play(kind, cue.name, cue.fadeSeconds);
+  }
+
+  /** Resolves to true if the player skipped, false if the clip ran to its end. */
+  private async untilDoneOrSkipped(playing: Playing, canSkip: boolean): Promise<boolean> {
+    let skipped = false;
+    const skip = new Promise<void>((resolve) => {
+      this.skipNow = canSkip
+        ? () => {
+            skipped = true;
+            resolve();
+          }
+        : null;
+    });
+    try {
+      await this.guard(Promise.race([playing.done, skip]));
+    } finally {
+      this.skipNow = null;
+    }
+    return skipped;
+  }
+
+  /** Wait a while. The time stands still while paused, and a skip ends it early. */
+  private async hold(ms: number): Promise<void> {
+    const tick = 50;
+    let skipped = false;
+    this.skipNow = () => (skipped = true);
+    try {
+      for (let left = ms; left > 0 && !skipped; ) {
+        await this.guard(sleep(tick));
+        if (!this.paused) left -= tick;
+      }
+    } finally {
+      this.skipNow = null;
+    }
+  }
+
+  private startClock(): void {
+    if (this.clockStarted === null) this.clockStarted = performance.now();
+  }
+
+  private stopClock(): void {
+    if (this.clockStarted === null) return;
+    this.playedMs += performance.now() - this.clockStarted;
+    this.clockStarted = null;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** "morning" / "morning 3" / "stop" / "stop 4": a track name, then optionally the fade in seconds. */
+function readCue(value: string): Cue {
+  const [, name, seconds] = value.match(/^(.*?)(?:\s+(\d+(?:\.\d+)?))?$/) ?? [];
+  return {
+    name: !name || name.toLowerCase() === "stop" ? "" : name,
+    fadeSeconds: seconds === undefined ? 1.5 : Number(seconds),
+  };
+}
+
+/** "garden_talk.0.8" -> "garden_talk": the knot a line or choice belongs to. */
+function knotOf(path: string | null | undefined): string {
+  return path?.split(".")[0] ?? "";
+}
+
+/** A line's id for "read before": its knot and its words. */
+function lineId(line: Line): string {
+  return `${line.knot ?? ""}|${line.text}`;
+}
+
+/** The story's variables as a save holds them, for carrying into a script that has changed. */
+function savedVariables(ink: string): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  try {
+    const state = JSON.parse(ink) as { variablesState?: Record<string, unknown> };
+    for (const [name, value] of Object.entries(state.variablesState ?? {})) {
+      if (typeof value === "number" || typeof value === "boolean") out[name] = value;
+      // Ink writes a string as "^text".
+      else if (typeof value === "string" && value.startsWith("^")) out[name] = value.slice(1);
+    }
+  } catch {
+    // Not a save this version can read: nothing is carried over.
+  }
+  return out;
+}

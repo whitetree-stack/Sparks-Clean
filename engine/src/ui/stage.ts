@@ -1,0 +1,283 @@
+// The director's side of the screen: it calls these, and they put the result
+// into `view` for the components to draw. Also keeps the numbers for the
+// debug display.
+
+import type { ClipPool } from "../engine/clipPool";
+import type { DirectorUI, NameRequest, Placeholder } from "../engine/director";
+import { splitSpeaker } from "../engine/names";
+import { assetUrl } from "../shell/assets";
+import { motion, view } from "./view.svelte";
+import { SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
+import { config } from "../config";
+
+/** How one sprite of a character gives way to another (config.ts: spriteChange). */
+function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
+  const dip = config.spriteDipMs;
+  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 200, in: 200, delay: 0 };
+  if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
+  return { out: 1, outDelay: 0, in: 1, delay: 0 };
+}
+
+export class StageUI implements DirectorUI {
+  /** The names the characters go by right now. */
+  speakers: () => string[] = () => [];
+  /** The characters: id, name and colour (story/cast.json). */
+  cast: () => { who: string; name: string; colour: string }[] = () => [];
+  /** Called with each line id shown; answers whether it had been read before. */
+  readLine: (id: string) => boolean = () => false;
+  /** The player's own name as it stands now; "" until the story has asked for it. */
+  player: () => string = () => "";
+  /** The name last given for each name the script asks for, to start the card from. */
+  remembered: Record<string, string> = {};
+
+  private onPick: (index: number) => void = () => {};
+  private onAnswer: (name: string) => void = () => {};
+  private onRestart: () => void = () => {};
+  private toastTimer = 0;
+
+  private state = "";
+  private clip = "";
+  private swaps = 0;
+  private lastSwapMs = 0;
+  private worstSwapMs = 0;
+
+  constructor(
+    private pool: ClipPool,
+    /** Extra lines for the debug display, each as [name, value]. */
+    private extra: () => [string, string][],
+  ) {
+    setInterval(() => {
+      if (view.settings.debug) view.debug = this.debugText();
+    }, 250);
+  }
+
+  waitingForAdvance(active: boolean): void {
+    view.advanceable = active;
+  }
+
+  subtitle(text: string, id = ""): void {
+    view.names = this.speakers();
+    view.cast = this.cast();
+    if (text === "") {
+      view.line = null;
+      return;
+    }
+    const line = splitSpeaker(text, view.names);
+    // The line being answered is shown again beside the choices: keep it as it is, already typed.
+    if (view.line && view.line.speaker === line.speaker && view.line.text === line.text) return;
+    const who = view.cast.find((member) => member.name === line.speaker)?.who ?? "";
+    view.line = { ...line, who, id, read: id ? this.readLine(id) : false };
+  }
+
+  choices(labels: string[], onPick: (index: number) => void): void {
+    this.onPick = onPick;
+    if (labels.length) view.player = this.player();
+    view.choices = labels;
+  }
+
+  /** The player chose: by click, tap or number key. */
+  pick(index: number): void {
+    if (index >= 0 && index < view.choices.length) this.onPick(index);
+  }
+
+  ask(request: NameRequest | null, onAnswer: (name: string) => void): void {
+    this.onAnswer = onAnswer;
+    view.ask = request && { prompt: request.prompt, value: this.remembered[request.variable] ?? request.value };
+  }
+
+  /** The player typed a name and confirmed it. */
+  answer(name: string): void {
+    if (view.ask) this.onAnswer(name);
+  }
+
+  placeholder(card: Placeholder | null): void {
+    view.placeholder = card;
+    if (!card) return;
+    this.state = "placeholder";
+    this.clip = card.detail;
+  }
+
+  image(path: string | null, fadeMs?: number, dipMs?: number): void {
+    const ms = fadeMs ?? 260;
+    // A dip: the old picture fades out, the screen stays black a moment (a fifth of the dip), the new one fades up.
+    // A crossfade: the new one comes up over the old, which goes only once it is covered (no dimming half way).
+    const hold = dipMs ? Math.round(dipMs / 5) : 0;
+    const half = dipMs ? (dipMs - hold) / 2 : 0;
+    view.imageFade = dipMs ? { out: half, outDelay: 0, in: half, delay: half + hold } : { out: 1, outDelay: ms, in: ms, delay: 0 };
+    clearTimeout(this.dipTimer);
+    view.imageDip = Boolean(dipMs && path);
+    if (view.imageDip) this.dipTimer = setTimeout(() => (view.imageDip = false), dipMs);
+    view.imagePush = 0;
+    const url = path === null ? null : assetUrl(path);
+    if (url !== view.image) this.scene++;
+    view.image = url;
+    this.sceneChanged = true;
+    if (view.image) this.lightFrom(view.image);
+  }
+
+  /** Counts the pictures shown: sprites put on a new picture are new sprites, and come and go with it. */
+  private scene = 0;
+  /** Counts sprite changes: a character's new sprite is drawn over the old one while it fades in. */
+  private generation = 0;
+  private tintSeq = 0;
+
+  /** The tint filter for a picture's light, made the first time it is asked for. */
+  private tintFor(url: string): string {
+    let entry = view.tints.find((t) => t.url === url);
+    if (!entry) {
+      entry = { id: `sprite-tint-${++this.tintSeq}`, url, rgb: this.tints.get(url) ?? [1, 1, 1] };
+      view.tints = [...view.tints.slice(-2), entry];
+    }
+    return entry.id;
+  }
+
+  /** Set by image(): sprites that arrive with a new picture come and go with it. */
+  private sceneChanged = false;
+  private tints = new Map<string, number[]>();
+
+  /** Sprite pictures loaded ahead, held so the browser keeps them decoded (director.ts: render). */
+  private warmed = new Map<string, HTMLImageElement>();
+  warmSprites(paths: string[]): void {
+    for (const path of paths) {
+      if (this.warmed.has(path)) continue;
+      const image = new Image();
+      image.decoding = "async";
+      image.src = assetUrl(path);
+      this.warmed.set(path, image);
+    }
+    // A few scenes' worth; older ones are let go.
+    for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
+  }
+
+  sprites(list: { who: string; path: string; x: number; top: number; height: number }[]): void {
+    // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
+    // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
+    // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
+    const leaving = this.sceneChanged ? [] : [...new Set(view.sprites.map((s) => s.who))].filter((who) => !list.some((s) => s.who === who));
+    view.spriteLeaving = leaving;
+    view.spriteGlide = !this.sceneChanged;
+    view.spriteFade = this.sceneChanged
+      ? { ...view.imageFade }
+      : leaving.length ? { out: SPRITE_EXIT.ms, outDelay: 0, in: 200, delay: 0 } : spriteChangeFade();
+    this.sceneChanged = false;
+    const tint = this.tintFor(view.image ?? "");
+    const generation = ++this.generation % 999_000;
+    // Back to front; each character carries the shadows of the ones in front (sprites.mjs: layered).
+    // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is 0.6 as wide as tall).
+    const { shift, drop } = SPRITE_SHADOW;
+    view.sprites = layered(list).map((s) => ({
+      // A new picture makes new sprites, so they fade with it even when the character has not changed.
+      key: `${s.who}|${s.path}|${this.scene}`,
+      who: s.who,
+      side: s.x < 0.5 ? -1 : 1,
+      tint,
+      src: assetUrl(s.path),
+      left: `calc(${s.x * 100}cqw - ${s.height * 30}cqh)`,
+      top: `${s.top * 100}cqh`,
+      width: `${s.height * 60}cqh`,
+      height: `${s.height * 100}cqh`,
+      // Who stands in front first, then a character's newest sprite over the old one; shadows over both.
+      z: s.depth * 1_000_000 + generation,
+      shadows: s.casters.map((f) => ({
+        key: `${f.who}|${f.path}`,
+        src: assetUrl(f.path),
+        left: `calc(${(f.x - s.x) * 100}cqw + ${(s.height - f.height) * 30 + Math.sign(s.x - f.x || 1) * shift}cqh)`,
+        top: `${(f.top - s.top) * 100 + drop}cqh`,
+        width: `${f.height * 60}cqh`,
+        height: `${f.height * 100}cqh`,
+      })),
+    }));
+  }
+
+  /** The room picture's average colour sets the sprites' tint (worked out once per picture). */
+  private lightFrom(url: string): void {
+    if (this.tints.has(url)) return;
+    const picture = new Image();
+    picture.onload = () => {
+      let tint = [1, 1, 1];
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 16;
+        const pen = canvas.getContext("2d");
+        if (pen) {
+          pen.drawImage(picture, 0, 0, 16, 16);
+          const data = pen.getImageData(0, 0, 16, 16).data;
+          const sum = [0, 0, 0];
+          for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
+          tint = tintFor(sum.map((v) => v / 256) as [number, number, number], config.spriteTint);
+        }
+      } catch {
+        /* a picture the canvas may not read: leave the sprites as drawn */
+      }
+      this.tints.set(url, tint);
+      view.tints = view.tints.map((t) => (t.url === url ? { ...t, rgb: tint } : t));
+    };
+    picture.src = url;
+  }
+
+  private dipTimer: ReturnType<typeof setTimeout> | undefined;
+
+  push(seconds: number): void {
+    // Less motion asked for: the picture holds still.
+    view.imagePush = motion(1) ? seconds : 0;
+  }
+
+  ended(onRestart: () => void): void {
+    this.onRestart = onRestart;
+    view.ended = true;
+  }
+
+  playAgain(): void {
+    view.ended = false;
+    this.onRestart();
+  }
+
+  clear(): void {
+    view.line = null;
+    view.choices = [];
+    view.ask = null;
+    view.placeholder = null;
+    view.image = null;
+    view.ended = false;
+    view.advanceable = false;
+    this.onPick = () => {};
+    this.onAnswer = () => {};
+  }
+
+  /** A short notice that goes away by itself. */
+  toast(text: string): void {
+    clearTimeout(this.toastTimer);
+    view.toast = text;
+    this.toastTimer = window.setTimeout(() => (view.toast = ""), 3500);
+  }
+
+  swapped(info: { state: string; clip: string; swapMs: number }): void {
+    this.state = info.state;
+    this.clip = info.clip;
+    this.swaps++;
+    this.lastSwapMs = info.swapMs;
+    this.worstSwapMs = Math.max(this.worstSwapMs, info.swapMs);
+  }
+
+  private debugText(): string {
+    return [
+      `state    ${this.state}`,
+      `clip     ${this.clip}`,
+      `swaps    ${this.swaps}`,
+      `swap ms  last ${this.lastSwapMs.toFixed(0)}  worst ${this.worstSwapMs.toFixed(0)}`,
+      `dropped  ${this.pool.droppedFrames()} frames in this clip`,
+      `audio    ${this.pool.audioState()}`,
+      ...this.extra().map(([name, value]) => `${name.padEnd(9)}${value}`),
+      `pool     ${this.pool.describe().map(shortName).join("  ")}`,
+      ``,
+      `D hide this  F fullscreen  1-9 choose  Esc menu`,
+      `Space/Enter next line, Space skip a video seen before`,
+      `F5 quick save  F9 quick load`,
+    ].join("\n");
+  }
+}
+
+/** "*story/fireworks" -> "*fireworks": the folder is on the clip line already. */
+function shortName(slot: string): string {
+  return slot[0] + slot.slice(slot.lastIndexOf("/") + 1).replace(/^[*~ ]/, "");
+}

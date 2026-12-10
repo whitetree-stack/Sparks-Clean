@@ -1,0 +1,365 @@
+<!--
+  Everything drawn on the stage. Which parts show is decided by `view`;
+  what a click does is decided by `actions`. This file only lays them out.
+-->
+<script lang="ts">
+  import { setContext } from "svelte";
+  import { fade, fly } from "svelte/transition";
+  import { SPRITE_EXIT, SPRITE_SHADOW } from "../engine/sprites.mjs";
+  import Card from "./parts/Card.svelte";
+  import Choices from "./parts/Choices.svelte";
+  import Ended from "./parts/Ended.svelte";
+  import Menu from "./parts/Menu.svelte";
+  import Naming from "./parts/Naming.svelte";
+  import Subtitle from "./parts/Subtitle.svelte";
+  import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+
+  let { actions }: { actions: Actions } = $props();
+  // The same set of actions for the life of the page, so reading it once is right.
+  // svelte-ignore state_referenced_locally
+  setContext("actions", actions);
+
+  // Someone heading off eases out of frame while fading; whoever stays glides to their new place in the same time
+  // (sprites.mjs: SPRITE_EXIT).
+  const glide = () => (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1)` : "none");
+  // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
+  const leave = (who: string, side: number) => ({
+    duration: view.spriteFade.out,
+    delay: view.spriteFade.outDelay,
+    slide: motion(1) && view.spriteLeaving.includes(who) ? side : 0,
+    distance: SPRITE_EXIT.distance,
+  });
+</script>
+
+<!-- Pictures crossfade: the new one comes up over the old, which goes once covered. A change of place or of the time
+     of day dips to black instead (director.ts: render; config.ts: sceneFadeMs, shotDissolveMs). The sprites do
+     exactly what their picture does (stage.ts). |global: these sit inside the {#key}, whose own change is what brings
+     them in and out. -->
+{#if view.imageDip}<div class="dip"></div>{/if}
+{#key view.image}
+  {#if view.image}
+    <img class="still" class:push={view.imagePush > 0} style:--push="{view.imagePush}s" src={view.image} alt=""
+      in:fadeIn|global={{ duration: view.imageFade.in, delay: view.imageFade.delay }}
+      out:fadeOut|global={{ duration: view.imageFade.out, delay: view.imageFade.outDelay }} />
+  {/if}
+{/key}
+
+<!-- The characters as sprites over the room's picture, tinted to its light (src/engine/sprites.mjs). -->
+<div class="sprites" aria-hidden="true">
+  {#each view.sprites as sprite (sprite.key)}
+    <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()}
+      in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+      out:spriteOut|global={{ ...leave(sprite.who, sprite.side) }} />
+    <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
+    {#each sprite.shadows as shadow (shadow.key)}
+      <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
+        style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
+        style:transition={glide()}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.side) }}>
+        <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
+          style:filter="brightness(0) blur({SPRITE_SHADOW.blur}cqh)" style:opacity={SPRITE_SHADOW.opacity} />
+      </div>
+    {/each}
+  {/each}
+</div>
+<svg class="filters" aria-hidden="true">
+  {#each view.tints as tint (tint.id)}
+    <filter id={tint.id} color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="{tint.rgb[0]} 0 0 0 0  0 {tint.rgb[1]} 0 0 0  0 0 {tint.rgb[2]} 0 0  0 0 0 1 0" />
+    </filter>
+  {/each}
+</svg>
+
+{#if view.screen === "game"}
+  <!-- Click: next line (or bring the interface back). Right-click: hide the interface.
+       Wheel up: read back; wheel down: next line. -->
+  <button class="picture" aria-label={view.hidden ? "Show the interface" : "Next line"}
+    tabindex="-1"
+    onclick={() => (view.hidden ? (view.hidden = false) : view.advanceable ? actions.advance() : actions.skip())}
+    oncontextmenu={(event) => { event.preventDefault(); if (!view.paused) view.hidden = !view.hidden; }}
+    onwheel={(event) => {
+      if (view.paused || view.hidden) return;
+      if (event.deltaY < 0) { actions.openMenu(); actions.openPanel("history"); }
+      else if (event.deltaY > 0 && view.advanceable && view.choices.length === 0) actions.advance();
+    }}></button>
+
+  {#if !view.paused && !view.hidden}
+      {#if view.placeholder}<Card card={view.placeholder} />{/if}
+      <div class="talk">
+        <Choices />
+        {#if view.ask}
+          <Naming ask={view.ask} />
+        {:else if view.line}
+          <Subtitle line={view.line} />
+          {#if view.advanceable && view.choices.length === 0 && !view.revealing}<span class="next-indicator" aria-hidden="true" in:fade={{ duration: motion(150) }}>▼</span>{/if}
+        {/if}
+      </div>
+      {#if view.ended}<Ended />{/if}
+      <div id="quick" aria-label="Reading controls">
+        <button class="pill" class:on={view.auto} aria-pressed={view.auto} title="Auto (A)" onclick={() => { view.auto = !view.auto; view.skipping = false; }}>Auto</button>
+        <button class="pill" class:on={view.skipping} aria-pressed={view.skipping} title="Skip read text (S, or hold Ctrl)" onclick={() => { view.skipping = !view.skipping; view.auto = false; }}>Skip</button>
+        <button class="pill" title="Hide the interface (H, or right-click)" onclick={() => (view.hidden = true)}>Hide</button>
+        <button class="pill" title="Read back (L, or wheel up)" onclick={() => { actions.openMenu(); actions.openPanel("history"); }}>Log</button>
+      </div>
+      <button id="menu-button" class="pill" onclick={actions.openMenu}>Menu</button>
+  {/if}
+{/if}
+
+{#if view.screen !== "game" || view.paused}<Menu />{/if}
+
+{#if view.toast}
+  <p id="toast" role="status" in:fly={{ y: -16, duration: motion(160) }} out:fade={{ duration: motion(160) }}>
+    {view.toast}
+  </p>
+{/if}
+
+{#if view.settings.debug && view.screen === "game" && !view.paused}<pre id="hud">{view.debug}</pre>{/if}
+
+{#if view.error}
+  <div id="error" class="card" role="alert">
+    <strong>The game stopped</strong>
+    <pre>{view.error}</pre>
+  </div>
+{/if}
+
+<style>
+  .dip {
+    position: absolute;
+    inset: 0;
+    background: #000;
+  }
+
+  /* The same box as the picture, so a sprite's top and height are fractions of the picture's height. */
+  .sprites {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    container-type: size;
+    /* The sprites' own layering (who stands in front) stays inside this layer, under the dialogue and menus. */
+    isolation: isolate;
+  }
+
+  .sprite {
+    position: absolute;
+  }
+
+  .cast {
+    position: absolute;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  .cast img {
+    position: absolute;
+  }
+
+  .filters {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  .still {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--fit);
+    background: #000;
+  }
+
+  /* "# push:": a slow push in, easing out to a stop, then holding. */
+  .still.push {
+    transform-origin: 50% 55%;
+    animation: push var(--push) cubic-bezier(0.33, 1, 0.68, 1) forwards;
+  }
+
+  @keyframes push {
+    from { transform: scale(1); }
+    to { transform: scale(1.12); }
+  }
+
+  .picture {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: none;
+    cursor: default !important;
+  }
+
+  .picture:focus-visible {
+    outline: none;
+  }
+
+  .talk {
+    position: absolute;
+    right: 250px;
+    bottom: 56px;
+    left: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 26px;
+    pointer-events: none; /* clicks between the boxes still reach the picture */
+  }
+
+  .next-indicator {
+    position: absolute;
+    right: 14px;
+    bottom: -21px;
+    color: var(--cream);
+    font-size: 0.75em;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 0.8);
+    pointer-events: none;
+    animation: nudge 1.1s ease-in-out infinite;
+  }
+
+  @keyframes nudge {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(5px); }
+  }
+
+  #quick {
+    position: absolute;
+    top: 36px;
+    right: 170px;
+    display: flex;
+    gap: 10px;
+  }
+
+  #quick .pill {
+    padding: 0.25em 0.8em 0.3em;
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    font-size: 0.7em;
+    opacity: 0.75;
+    transition: opacity 160ms, transform 160ms, background 160ms;
+  }
+
+  #quick .pill:hover { opacity: 1; transform: translateY(-2px); }
+  #quick .pill.on { opacity: 1; background: var(--mint); animation: glow 1.4s ease-in-out infinite; }
+
+  @keyframes glow {
+    0%, 100% { box-shadow: var(--shadow); }
+    50% { box-shadow: 0 0 0 4px rgb(191 227 208 / 0.55), var(--shadow); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .next-indicator, #quick .pill.on { animation: none; }
+  }
+
+  #menu-button {
+    position: absolute;
+    top: 36px;
+    right: 40px;
+    padding: 0.3em 1em 0.35em;
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    font-size: 0.9em;
+  }
+
+  #toast {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    z-index: 30;
+    max-width: 70%;
+    margin: 0;
+    padding: 0.35em 1.2em 0.4em;
+    translate: -50% 0;
+    border-radius: 999px;
+    background: var(--mint);
+    box-shadow: var(--shadow);
+    color: var(--cocoa);
+    font-family: var(--display);
+    font-weight: 500;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* The one place a typewriter face belongs: a column of numbers to read off. */
+  #hud {
+    position: absolute;
+    top: 24px;
+    left: 24px;
+    margin: 0;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: rgb(0 0 0 / 0.72);
+    color: #cfd6e4;
+    font:
+      20px/1.45 ui-monospace,
+      Consolas,
+      monospace;
+    pointer-events: none;
+  }
+
+  #error {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 40;
+    width: 70%;
+    padding: 1em 1.2em;
+    transform: translate(-50%, -50%);
+  }
+
+  #error strong {
+    color: var(--coral);
+    font-family: var(--display);
+  }
+
+  #error pre {
+    margin: 0.5em 0 0;
+    font:
+      0.7em/1.4 ui-monospace,
+      Consolas,
+      monospace;
+    white-space: pre-wrap;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Upright: the picture is the band across the top, the conversation fills in below. */
+  :global(#stage.portrait) .still,
+  :global(#stage.portrait) .sprites {
+    inset: 200px 0 auto 0;
+    height: 608px;
+  }
+
+  :global(#stage.portrait) .talk {
+    top: 850px;
+    right: 50px;
+    bottom: auto;
+    left: 50px;
+    flex-direction: column-reverse;
+    gap: 34px;
+  }
+
+  :global(#stage.portrait) #menu-button {
+    top: 60px;
+  }
+
+  :global(#stage.portrait) #quick {
+    top: 60px;
+    right: 200px;
+  }
+
+  :global(#stage.portrait) #toast {
+    top: auto;
+    bottom: 110px;
+    max-width: 80%;
+  }
+
+  :global(#stage.portrait) #hud {
+    top: auto;
+    bottom: 20px;
+    left: 20px;
+    font-size: 24px;
+  }
+</style>

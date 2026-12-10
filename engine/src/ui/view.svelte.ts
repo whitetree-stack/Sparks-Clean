@@ -1,0 +1,165 @@
+// What is on screen right now. The game writes here; the components draw
+// whatever it says. Nothing in this file decides anything.
+
+import type { Placeholder, Said } from "../engine/director";
+import { DEFAULT_SETTINGS, type SaveFile, type Settings } from "../engine/saves";
+
+/** The pages that open beside the menu. */
+export type Panel = "save" | "load" | "history" | "settings" | "extras";
+
+export interface Actions {
+  newGame(): void;
+  continueGame(): void;
+  pick(index: number): void;
+  /** Give the name the story is asking for. */
+  answer(name: string): void;
+  skip(): void;
+  /** Move on from the line on screen. */
+  advance(): void;
+  openMenu(): void;
+  closeMenu(): void;
+  /** Open a page, or close the open one with null. */
+  openPanel(panel: Panel | null): void;
+  save(slot: string): void;
+  load(slot: string): void;
+  back(): void;
+  playAgain(): void;
+  toTitle(): void;
+  changeSettings(changed: Partial<Settings>): void;
+  quit(): void;
+}
+
+export const view = $state({
+  screen: "loading" as "loading" | "title" | "game",
+  /** Progress text while the game gets ready. */
+  loading: "Loading",
+  /** Anything that stopped the game. */
+  error: "",
+
+  title: "",
+  /** URL of a clip that loops, muted, in the title screen's panel. */
+  titleClip: null as string | null,
+  /** URL of a picture for that panel when there is no clip. */
+  titleImage: null as string | null,
+  /** True when there is a window of our own to close. */
+  canQuit: false,
+  /** The autosave, if there is one to continue from. */
+  autosave: null as SaveFile | null,
+
+  // The story
+  /** The line on screen: who says it (`who` is the character's id in story/cast.json, "" for narration or the player),
+   *  its id, and whether it had been read before it came up. */
+  line: null as { speaker: string; text: string; who?: string; id?: string; read?: boolean } | null,
+  /** The characters: id, name and colour (story/cast.json). */
+  cast: [] as { who: string; name: string; colour: string }[],
+  /** True while the line on screen is still typing itself out. */
+  revealing: false,
+  /** Bumped to make the line on screen finish typing at once. */
+  revealNow: 0,
+  /** Auto mode: lines advance on their own after a pause to read them. */
+  auto: false,
+  /** Skip mode: lines already read go by quickly, up to the next unread line or choice. */
+  skipping: false,
+  /** The interface is hidden so the picture can be seen whole; any click or key brings it back. */
+  hidden: false,
+  choices: [] as string[],
+  /** The player's own name, for the tab above the choices; "" for no tab. */
+  player: "",
+  /** The name the story is asking for: the question, and the name to start from. */
+  ask: null as { prompt: string; value: string } | null,
+  /** The names the characters go by right now, so a speaker can be told from their line. */
+  names: [] as string[],
+  placeholder: null as Placeholder | null,
+  /** URL of the picture on screen. */
+  image: null as string | null,
+  /**
+   * How the next picture change goes, in ms. A crossfade brings the new one up over the old, which stays whole
+   * underneath until it is covered (outDelay). A change of scene dips to black (config.sceneFadeMs): the old one
+   * fades out over the first half, the new one up over the second (delay).
+   */
+  imageFade: { out: 1, outDelay: 260, in: 260, delay: 0 },
+  /** Black under the pictures (over any frozen video) while a change of scene dips to black. */
+  imageDip: false,
+  /** The characters' sprites over the picture: position and size as fractions of the picture. */
+  sprites: [] as {
+    key: string; src: string; left: string; top: string; width: string; height: string; z: number;
+    /** Who it is, and the side they leave by: -1 left, 1 right (the nearer edge). */
+    who: string; side: number;
+    /** The filter that tints the sprite to the light of its picture (tints). */
+    tint: string;
+    /** The shadows of the characters in front, drawn only on this one. */
+    shadows: { key: string; src: string; left: string; top: string; width: string; height: string }[];
+  }[],
+  /** How sprites come and go: exactly as the picture does when it changes with them, otherwise a quick crossfade. */
+  spriteFade: { out: 1, outDelay: 200, in: 200, delay: 0 },
+  /** Who is leaving the picture in this change: they ease out of frame as they fade (sprites.mjs: SPRITE_EXIT). */
+  spriteLeaving: [] as string[],
+  /** The picture stays, so whoever stays glides to their new place rather than jumping. */
+  spriteGlide: false,
+  /**
+   * The light of the last few pictures on the sprites: red, green and blue multipliers (see tintFor in sprites.mjs).
+   * One filter per picture, so sprites fading out with the old room keep its light while the new ones take the new.
+   */
+  tints: [] as { id: string; url: string; rgb: number[] }[],
+  /** Seconds of a slow push in on the picture ("# push:"), 0 for none. */
+  imagePush: 0,
+  ended: false,
+  advanceable: false,
+  toast: "",
+
+  // Menus
+  paused: false,
+  panel: null as Panel | null,
+  canGoBack: false,
+  canSave: false,
+  slots: [] as { slot: string; save: SaveFile | null; newer: boolean; foreign: "" | "game" }[],
+  said: [] as Said[],
+  unlocks: [] as { id: string; title: string; found: boolean }[],
+  settings: { ...DEFAULT_SETTINGS } as Settings,
+  /** Text of the debug display. */
+  debug: "",
+});
+
+/** Length in milliseconds for an interface animation; none if the player asked for less motion. */
+export function motion(ms: number): number {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+}
+
+const share = (x: number) => Math.min(1, Math.max(0, x));
+
+/**
+ * Picture and sprite fades. The wait before a fade is part of its own animation (held, then faded), so the whole
+ * thing runs on the compositor: Svelte's own delay is a timer on the page's thread, and the story's work at a change
+ * of scene held it back by a third of a second, leaving the screen black and the sprites late.
+ */
+export function fadeIn(_node: Element, { delay = 0, duration = 260 }: { delay?: number; duration?: number } = {}) {
+  const total = delay + duration;
+  return { duration: Math.max(1, total), css: (t: number) => `opacity: ${share((t * total - delay) / Math.max(1, duration))}` };
+}
+
+/** Ease in and out, for someone walking off. */
+const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+/**
+ * A sprite going: as fadeOut, and if the character is leaving (slide -1 or 1), it eases out toward that side of
+ * the frame by `distance` picture widths while it fades (cqw: the sprite layer is a size container).
+ */
+export function spriteOut(
+  _node: Element,
+  { delay = 0, duration = 260, slide = 0, distance = 0.35 }: { delay?: number; duration?: number; slide?: number; distance?: number } = {},
+) {
+  const total = delay + duration;
+  return {
+    duration: Math.max(1, total),
+    css: (_t: number, u: number) => {
+      const done = share((u * total - delay) / Math.max(1, duration));
+      return `opacity: ${1 - done}` + (slide ? `; transform: translateX(${slide * distance * 100 * easeInOut(done)}cqw)` : "");
+    },
+  };
+}
+
+/** Out: whole for the delay, then fades away (u runs 0 to 1 as the outro plays). */
+export function fadeOut(_node: Element, { delay = 0, duration = 260 }: { delay?: number; duration?: number } = {}) {
+  const total = delay + duration;
+  return { duration: Math.max(1, total), css: (_t: number, u: number) => `opacity: ${1 - share((u * total - delay) / Math.max(1, duration))}` };
+}

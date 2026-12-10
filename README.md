@@ -1,0 +1,77 @@
+# Sparks of the Beacon
+
+Tristan and Henry are carried into the Lantern Realm to relight its five guardian lanterns. Built on a starter for a family-friendly, choice-driven story game: characters stand in painted rooms, talk, and the player chooses what happens. The story is written in [ink](https://www.inklestudios.com/ink/); the game runs in a browser while you work and is packaged as a Windows program for release.
+
+The story so far is Act 1 and the opening of Act 2, ported from the Ren'Py version. Placeholder drawings stand in for the art until the real pictures are dropped in, so it runs as soon as it is set up.
+
+## Set up
+
+You need [Node.js](https://nodejs.org) 22 or newer, and [ffmpeg](https://ffmpeg.org) on the PATH for bringing in pictures, video and sound.
+
+```
+cd engine
+npm install
+npm run dev
+```
+
+Then open http://localhost:1420. The page reloads when you change the story.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `story/main.ink` | The story. It can `INCLUDE` other `.ink` files in the same folder. |
+| `story/cast.json` | The characters: an id, a name, a colour for their name tab, and how tall they stand. |
+| `drops/` | Where you put new pictures, videos and sound. Not published. |
+| `engine/assets/` | What the game plays. Filled by `npm run drops`. |
+| `engine/src/config.ts` | The game's title and its settings (sprite size, fades, title picture). |
+| `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes. |
+
+## Writing the story
+
+A line a character says starts with their name: `Pip: Hello!`. A line with no name is narration. Choices are ink choices. What appears on screen is set with tags, written after `#` on a line or on a line of their own just above it.
+
+| Tag | What it does |
+|---|---|
+| `# room: kitchen` | Go to a place. The picture is `rooms/kitchen_<time>`, or `rooms/kitchen` if there is none for the time of day. Nobody is there until you say who. |
+| `# time: evening` | The time of day, for the rooms' pictures. Starts as `day`. |
+| `# with: pip, mo` | Who is here now, left to right. `# with: nobody` clears the room. |
+| `# enter: mo` / `# exit: mo` | Someone arrives or leaves. |
+| `# wear: pip raincoat` | A change of outfit. Starts as `everyday`. |
+| `# face: happy` | The speaker's face from this line on. `# face: mo sad` sets someone else's. Starts as `neutral`. |
+| `# picture: kite` | A full picture over the room (`pictures/kite`). `# picture: none` takes it down. |
+| `# clip: fireworks` | Plays a video once (`clips/story/fireworks`), then returns to the room. |
+| `# music: morning 3` | Music, fading over 3 seconds. `# music: stop` ends it. |
+| `# ambience: rain` | The same, for background sound. |
+| `# wait: 1.5` | A pause before the line. |
+| `# push: 10` | A slow push in on the picture, over 10 seconds. |
+| `# unlock: kite The red kite` | Adds something to the Extras page: an id, then its title. |
+| `# name: player What's your name?` | Asks the player for a name and keeps it in that ink variable (`VAR player = ""`). |
+| `# silent` | The line is a note in the script; the player never sees it. |
+
+Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
+
+## Pictures
+
+- **Sprites** are named `<who>_<outfit>_<face>`, for example `pip_everyday_happy.png`, with a see-through background and the whole figure in the picture. Every character needs at least `<who>_everyday_neutral`. A face or outfit that is not made falls back to the neutral face, then the everyday outfit.
+- **Rooms** are named for the place, with the time of day after it if there is more than one: `garden.png`, `garden_evening.png`. Wide pictures, 16:9.
+- **Full pictures** go in `drops/pictures/` under any name.
+
+Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites are scaled so every character's head and feet sit on the same lines.
+
+## Commands (run from `engine/`)
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Play in the browser while you work. |
+| `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
+| `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
+| `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
+| `npm run placeholders` | Redraws the placeholder pictures for the example story. |
+| `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
+| `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
+| `npm run privacy` | Looks through what would be published for anything that identifies you. |
+
+## In the game
+
+Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.

@@ -1,0 +1,61 @@
+// Draws the placeholder pictures the story uses until real art is dropped in, as small SVG files, so the game runs before any real art
+// exists: npm run placeholders. A real picture dropped in under the same name (a .webp from "npm run drops") is used
+// instead of its placeholder; delete the placeholders when the real ones are all in.
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const IMAGES = resolve(import.meta.dirname, "..", "assets", "images");
+const write = (name, svg) => {
+  const path = join(IMAGES, `${name}.svg`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, svg.replace(/\n\s+/g, "\n").trim() + "\n");
+  console.log(`  ${name}.svg`);
+};
+
+// --- rooms and full pictures: 1920 x 1080 ---------------------------------------------------------------------
+const scene = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">${body}</svg>`;
+const label = (text) => `<text x="40" y="1050" font-family="sans-serif" font-size="30" fill="#00000055">placeholder: ${text}</text>`;
+
+const title = (text, y = 560, size = 96, fill = "#ffffff") =>
+  `<text x="960" y="${y}" text-anchor="middle" font-family="sans-serif" font-size="${size}" fill="${fill}">${text}</text>`;
+// A room: a sky gradient, far hills and its name, so you can tell where you are.
+const room = (name, top, bottom, hills) => scene(`
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <path d="M0 820 Q480 700 960 800 T1920 760 V1080 H0Z" fill="${hills}"/>
+  ${title(name.replace(/_/g, " "), 300, 72, "#ffffffaa")}${label(`rooms/${name}`)}`);
+
+write("rooms/bedroom_night", room("bedroom_night", "#1d2147", "#3a3f74", "#2a2a40"));
+write("rooms/realm_vista", room("realm_vista", "#6a4fb3", "#e39ad0", "#4b3a86"));
+write("rooms/realm_closeup", room("realm_closeup", "#7b5cc4", "#f0b3d8", "#5a4596"));
+write("rooms/realm_cliff", room("realm_cliff", "#3f3a8f", "#f2b880", "#3a3470"));
+write("rooms/library_outside", room("library_outside", "#8fc6ef", "#f6e7b8", "#8a7bb8"));
+
+write("pictures/lantern_light", scene(`
+  <defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
+  <rect width="1920" height="1080" fill="url(#glow)"/>${label("pictures/lantern_light")}`));
+
+write("pictures/title", scene(`
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a52"/><stop offset="1" stop-color="#d98ab8"/></linearGradient></defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/><circle cx="1500" cy="240" r="140" fill="#fff3c4"/>
+  <path d="M900 900 L960 380 L1020 900Z" fill="#2a2150"/><circle cx="960" cy="360" r="46" fill="#ffd36b"/>
+  <path d="M0 880 Q480 780 960 860 T1920 820 V1080 H0Z" fill="#2a2150"/>${label("pictures/title")}`));
+
+// --- sprites: 1800 x 3000, the top of the figure at 90 and the feet at 2910 -----------------------------------
+// A plain figure in the character's colour, with their name and outfit written on it. Only the neutral face is
+// drawn; every other face falls back to it until the real sprites are in.
+const sprite = (who, outfit, colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 3000" width="1800" height="3000">
+  <circle cx="900" cy="560" r="470" fill="${colour}"/>
+  <rect x="380" y="1060" width="1040" height="1850" rx="300" fill="${colour}"/>
+  <g fill="#3b2a2a"><circle cx="720" cy="520" r="42"/><circle cx="1080" cy="520" r="42"/></g>
+  <path d="M780 700q120 70 240 0" fill="none" stroke="#3b2a2a" stroke-width="28" stroke-linecap="round"/>
+  <text x="900" y="1700" text-anchor="middle" font-family="sans-serif" font-size="190" fill="#ffffff">${who}</text>
+  <text x="900" y="1950" text-anchor="middle" font-family="sans-serif" font-size="130" fill="#ffffffbb">${outfit}</text></svg>`;
+
+const cast = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "..", "story", "cast.json"), "utf8"));
+// The outfits each character wears in the story so far, besides "everyday" (which every character needs).
+const OUTFITS = { tristan: ["pajamas", "armor"], henry: ["pajamas", "armor"] };
+for (const [who, entry] of Object.entries(cast)) {
+  for (const outfit of ["everyday", ...(OUTFITS[who] ?? [])]) write(`sprites/${who}_${outfit}_neutral`, sprite(entry.name, outfit, entry.colour ?? "#888888"));
+}

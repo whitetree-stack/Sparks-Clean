@@ -1,0 +1,37 @@
+{
+  "name": "storybook-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "svelte-check && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "drops": "node tools/drops.mjs",
+    "placeholders": "node tools/make-placeholders.mjs",
+    "check": "node tools/check.mjs",
+    "typecheck": "svelte-check",
+    "test": "node tools/story-test.mjs && node tools/sprite-test.mjs && node tools/check.mjs && svelte-check",
+    "licenses": "node tools/licenses.mjs",
+    "release": "node tools/release.mjs",
+    "serve": "node tools/serve-build.mjs",
+    "privacy": "node tools/privacy-check.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-fs": "^2.7.1",
+    "inkjs": "^2.4.0",
+    "svelte": "^5.57.3"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fredoka": "^5.3.0",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tauri-apps/cli": "^2",
+    "@types/node": "^26.6.6",
+    "svelte-check": "^4.7.8",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}

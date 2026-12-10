@@ -1,0 +1,19 @@
+node_modules/
+engine/dist/
+engine/release/
+engine/src-tauri/target/
+engine/src-tauri/gen/
+
+# What you drop in to be brought into the game (npm run drops). Keep your originals here; they are not published.
+drops/
+
+# The game's real pictures, video and sound stay on disk, not in git: they are large and change often.
+# The small placeholder drawings (.svg, from npm run placeholders) are kept so a fresh copy runs.
+engine/assets/images/**/*.webp
+engine/assets/images/**/*.png
+engine/assets/images/**/*.jpg
+engine/assets/clips/
+engine/assets/audio/
+
+private-words.txt
+.DS_Store

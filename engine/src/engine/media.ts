@@ -1,0 +1,50 @@
+// Knows which music, ambience and image files exist. Each is named in the
+// script by its path inside its own folder, without the extension:
+//   # music: morning            assets/audio/music/morning.ogg
+//   # ambience: rain            assets/audio/ambience/rain.ogg
+//   pictures (rooms, sprites, full pictures) by their name under assets/images
+
+export type SoundKind = "music" | "ambience";
+
+const FOLDER = { music: "audio/music", ambience: "audio/ambience", images: "images" } as const;
+
+/** Formats every browser plays. Preferred on devices that are silent on Ogg and Opus. */
+const UNIVERSAL = /\.(m4a|mp3|wav)$/i;
+
+export class MediaLibrary {
+  /** kind -> name -> path under assets/ */
+  private files = new Map<string, Map<string, string>>();
+
+  /**
+   * @param manifest   file paths inside each folder, from the build
+   * @param preferOpen when a sound exists in two formats, pick the Ogg/Opus one
+   */
+  constructor(
+    manifest: { music: string[]; ambience: string[]; images: string[] },
+    preferOpen: boolean,
+  ) {
+    for (const kind of ["music", "ambience", "images"] as const) {
+      const byName = new Map<string, string>();
+      for (const file of manifest[kind]) {
+        const name = file.replace(/\.[^.]+$/, "");
+        const open = !UNIVERSAL.test(file);
+        if (!byName.has(name) || open === preferOpen) byName.set(name, `${FOLDER[kind]}/${file}`);
+      }
+      this.files.set(kind, byName);
+    }
+  }
+
+  /** Path under assets/ for a music or ambience track, or null if there is no such file. */
+  sound(kind: SoundKind, name: string): string | null {
+    return this.files.get(kind)?.get(name) ?? null;
+  }
+
+  image(name: string): string | null {
+    return this.files.get("images")?.get(name) ?? null;
+  }
+
+  /** The paths of every picture whose name starts with `prefix` ("sprites/pip_everyday_"). */
+  imagesStarting(prefix: string): string[] {
+    return [...(this.files.get("images") ?? [])].filter(([name]) => name.startsWith(prefix)).map(([, path]) => path);
+  }
+}

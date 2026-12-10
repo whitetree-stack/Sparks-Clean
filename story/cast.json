@@ -1,0 +1,10 @@
+{
+  "tristan": { "name": "Tristan", "colour": "#4caf6a", "height": 1 },
+  "henry": { "name": "Henry", "colour": "#6f7fd8", "height": 0.88 },
+  "pipwick": { "name": "Pipwick", "colour": "#d9a62e", "height": 0.62 },
+  "ryan": { "name": "Uncle Ryan", "colour": "#d9686a", "height": 1.2 },
+  "kayla": { "name": "Aunt Kayla", "colour": "#4f9bd9", "height": 1.15 },
+  "mom": { "name": "Mom", "colour": "#e58fb0", "height": 1.15 },
+  "gmom": { "name": "G-Mom", "colour": "#b56fd0", "height": 1.12 },
+  "dad": { "name": "Dad", "colour": "#3f8f8f", "height": 1.2 }
+}
