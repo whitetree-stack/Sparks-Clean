@@ -7,6 +7,7 @@ Newest first.
 - Story: `region2_valley.ink` is ported line for line from the Ren'Py version: meeting Uncle Ryan, the vines, the three ideas (once-only choices), the Sparkfire Cutter, the climb, the vine fight and the goodbye. The on-screen control hints from the Ren'Py minigames are dropped. `region3_conservatory.ink` is a stub that ends the game for now.
 - Minigames: the climb and the vine blaster are not rebuilt (new gamepad-first minigames will replace them). Placeholder cards stand in for both. `vines_cleared` is the variable the vine minigame will set; until then it is always true. The retry path is in place for when the minigame can be lost, which also fixes the Ren'Py soft-lock, where the vine result was never read.
 - Placeholders for `rooms/valley_canopy` and `rooms/conservatory`.
+- Henry stands only slightly shorter than Tristan (`cast.json` height 0.95, was 0.88).
 - Tested: `npm test` passes (story test: 57 positions, 3 endings; sprite test; check; type check). Played from the start to the Conservatory stub in a browser here, through all three ideas.
 
 ### Region 1: the Luminous Library (2026-12-10)
