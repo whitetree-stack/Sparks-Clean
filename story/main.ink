@@ -14,5 +14,6 @@ INCLUDE act1.ink
 INCLUDE act2.ink
 INCLUDE region1_library.ink
 INCLUDE region2_valley.ink
+INCLUDE region3_conservatory.ink
 
 -> prologue
