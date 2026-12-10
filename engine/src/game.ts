@@ -20,6 +20,7 @@ import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
 import { Sound } from "./engine/sound";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
+import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
@@ -318,11 +319,56 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
   function moveFocus(step: 1 | -1): void {
     const front =
       document.getElementById("menu") ?? document.getElementById("ended") ?? document.getElementById("choices");
-    const buttons = [...(front?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const buttons = [...(front?.querySelectorAll<HTMLElement>("button:not(:disabled), input[type=range]") ?? [])];
     if (buttons.length === 0) return;
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
     const next = at === -1 ? (step === 1 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
     buttons[next].focus();
+  }
+
+  /** What a gamepad button does: mostly the same as its keyboard key. */
+  function onPad(action: PadAction): void {
+    const press = (key: string) => onKey(new KeyboardEvent("keydown", { key }));
+    const focused = document.activeElement;
+    const slider = focused instanceof HTMLInputElement && focused.type === "range" ? focused : null;
+    const playing = view.screen === "game" && !view.paused;
+
+    if (view.hidden && playing) return void (view.hidden = false);
+    switch (action) {
+      case "up":
+      case "down":
+        return moveFocus(action === "down" ? 1 : -1);
+      case "left":
+      case "right": {
+        const step = action === "right" ? 1 : -1;
+        if (!slider) return moveFocus(step);
+        slider.stepUp(step);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        return;
+      }
+      case "confirm":
+        if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended")) return focused.click();
+        if (playing && view.choices.length === 0 && !view.ended) return press("Enter");
+        return moveFocus(1); // nothing focused on a menu or at a choice: start at the first button
+      case "back":
+        if (view.panel || view.paused) press("Escape");
+        return;
+      case "menu":
+        return press("Escape");
+      case "auto":
+        return press("a");
+      case "hide":
+        return press("h");
+      case "history":
+        return press("l");
+      case "skip":
+        return press("s");
+      case "skipHoldStart":
+      case "skipHoldEnd":
+        if (playing) view.skipping = action === "skipHoldStart";
+        if (playing) view.auto = false;
+        return;
+    }
   }
 
   async function quickLoad(): Promise<void> {
@@ -333,6 +379,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
   }
 
   function onKey(event: KeyboardEvent): void {
+    if (!fromKeyboard(event)) return; // the gamepad already sent this press
     const typing = event.target instanceof HTMLInputElement;
     const onButton = event.target instanceof HTMLButtonElement;
     const playing = view.screen === "game" && !view.paused;
@@ -484,6 +531,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
     view.unlocks = unlockList();
     sound.play("music", config.titleMusic);
     window.addEventListener("keydown", onKey);
+    watchGamepads(onPad);
     window.addEventListener("keyup", (event) => {
       if (event.key === "Control") view.skipping = false;
     });

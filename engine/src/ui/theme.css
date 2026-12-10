@@ -179,3 +179,13 @@ body {
     transition: none;
   }
 }
+
+/* Playing with a gamepad: show where the focus is even when the browser would not (it only does after key presses). */
+:where(html.pad #ui) :focus {
+  outline: 5px solid var(--coral);
+  outline-offset: 3px;
+}
+
+html.pad .pill:focus {
+  background: var(--mint);
+}

@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Gamepad controls (2026-12-10)
+
+For the Retroid Pocket Flip 2, the game can be played with a gamepad alone (`src/shell/gamepad.ts`, standard mapping). The buttons do what their keyboard keys do; README.md lists them. A held direction repeats. Up and down now also reach the volume sliders, and left and right change them. When the pad is in use, the focused button is always outlined. Android also sends the d-pad as arrow keys, so a press that comes both ways at once counts only once.
+
+- Tested: `npm test` passes. In a browser with a simulated gamepad: the d-pad focuses New game and A starts the game; A moves through lines; the d-pad and A pick a choice; Start opens the menu and B closes it; X turns auto-play on. Not tested on the device itself.
+
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 
 The starter becomes Sparks of the Beacon, ported from the Ren'Py version (Sparks-Final).
