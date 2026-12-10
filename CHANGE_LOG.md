@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Region 1: the Luminous Library (2026-12-10)
+
+- Story: `region1_library.ink` is ported line for line from the Ren'Py version: the arrival, meeting Aunt Kayla, the Lantern of Knowledge, the lead-in to the rune puzzle, and the goodbye. Two typos in the puzzle's intro are fixed ("It some of the symbols", "able read"). `region2_valley.ink` is a stub that ends the game for now.
+- Minigame: the rune decode is not rebuilt yet. A `// MINIGAME:` note marks its place, and a placeholder card (`pictures/minigame_rune_decode`) stands in for it, so the story plays through.
+- Placeholders for `rooms/library_inside` and `rooms/valley`.
+- Tested: `npm test` passes (story test: 45 positions, 4 endings; sprite test; check; type check). Played from the start to the Valley stub in a browser here.
+
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 
 The starter becomes Sparks of the Beacon, ported from the Ren'Py version (Sparks-Final).
