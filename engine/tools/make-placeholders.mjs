@@ -34,7 +34,10 @@ write("rooms/library_outside", room("library_outside", "#8fc6ef", "#f6e7b8", "#8
 write("rooms/library_inside", room("library_inside", "#5a3d2b", "#c99a5b", "#3f2a1d"));
 write("rooms/valley", room("valley", "#2b3340", "#6f8296", "#3d4a3a"));
 write("rooms/valley_canopy", room("valley_canopy", "#1f2633", "#55667a", "#59636e"));
-write("rooms/conservatory", room("conservatory", "#bfe8f5", "#eefaff", "#9fd0e6"));
+write("rooms/conservatory_outside_dark", room("conservatory_outside_dark", "#4a5560", "#8a949c", "#5f6870"));
+write("rooms/conservatory_outside", room("conservatory_outside", "#bfe8f5", "#eefaff", "#9fd0e6"));
+write("rooms/conservatory_inside_dark", room("conservatory_inside_dark", "#3d454d", "#7c868e", "#555d65"));
+write("rooms/conservatory_inside", room("conservatory_inside", "#a8d8f0", "#f3e8ff", "#c7a8e8"));
 
 write("pictures/lantern_light", scene(`
   <defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
@@ -48,6 +51,8 @@ const minigame = (name, about) => scene(`
 write("pictures/minigame_rune_decode", minigame("rune decode", "Decode the glowing runes to restore the books"));
 write("pictures/minigame_valley_climb", minigame("valley climb", "Climb the metal trees and fend off the spiders"));
 write("pictures/minigame_vine_blaster", minigame("vine blaster", "Blast the vines away from the Beacon, together"));
+write("pictures/minigame_crystal_match", minigame("crystal match", "Swap the crystals into rows of three to re-tune them"));
+write("pictures/minigame_crystal_memory", minigame("crystal memory", "Play the crystals' song back, one note longer each time"));
 
 write("pictures/title", scene(`
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a52"/><stop offset="1" stop-color="#d98ab8"/></linearGradient></defs>
