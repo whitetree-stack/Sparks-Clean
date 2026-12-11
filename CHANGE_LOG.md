@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Spider rig for minigames (2026-12-11)
+
+The first minigame creature, as a cut-out puppet rigged in code, from Ryan's spider parts sheet.
+
+- `src/minigames/rig/spider.ts`: the rig. Plain TypeScript drawing on a canvas, no Svelte, so a minigame can use it as it is. Two-bone legs that step in the alternating groups real spiders use (left 1, right 2, left 3, right 4, then the others; back legs lift a moment before front ones) and stay planted; faster movement takes quicker steps. The body lags, overshoots a hard stop and bobs as feet land; the abdomen swings in turns; fangs open and snap; eyes and markings glow (drawn after any darkness). Moves: walk, stalk, skitter (burst and hard stop), lunge (wind-up then dash), rear and strike, flinch from light, and defeat (legs curl, then the curled pose from the sheet). Events (`step`, `impact`, `flinch`, `defeated`...) for sound and screen shake later.
+- `src/minigames/rig/spiderDef.ts`: where things are in the cut parts (joints, eyes, fang pivots, leg lengths).
+- `rig-preview.html` (`npm run dev`, then `/rig-preview.html`): the same playable test as the published mockup: a lantern to move and flash, buttons for each move, slow motion and a bone view.
+- `npm run creatures`, also run by `npm run drops`: cuts `drops/creatures/<name>.png` into parts as listed in `tools/creatures.json`. It cleans the grey haze generated "see-through" pictures carry, darkens grey edges, cuts pieces out of a part (the fangs off the head), and makes an additive layer of the green markings.
+- Tested: `npm test` passes, including the new `tools/creature-test.mjs` (haze cleaning, finding parts while ignoring specks and a claw from the next cell, cutting pieces, the glow layer, `creatures.json`). The cutter run on the real sheet gives the same parts as the published mockup; `/rig-preview.html` loads them under `npm run dev` with no errors. Not tested on the device itself.
+
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 
 The starter becomes Sparks of the Beacon, ported from the Ren'Py version (Sparks-Final).

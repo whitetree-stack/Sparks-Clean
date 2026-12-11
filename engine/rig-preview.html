@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spider rig mockup</title>
+<style>
+  :root { color-scheme: dark; --ink: #efe6d6; --dim: #a79d8c; --gold: #e8b45a; --panel: rgba(14, 12, 18, 0.78); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: none; }
+  .hud { position: fixed; left: 16px; top: 14px; max-width: min(560px, 70vw); pointer-events: none; text-shadow: 0 1px 3px #000; }
+  .hud h1 { margin: 0 0 2px; font-size: 18px; letter-spacing: 0.02em; font-weight: 650; }
+  .hud p { margin: 0; color: var(--dim); font-size: 13px; }
+  .pips { display: flex; gap: 6px; margin-top: 8px; }
+  .pip { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold); opacity: 0.6; }
+  .pip.on { background: var(--gold); opacity: 1; box-shadow: 0 0 10px var(--gold); }
+  .bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+         padding: 8px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 14px; backdrop-filter: blur(6px); max-width: calc(100vw - 16px); }
+  .bar .sep { width: 1px; background: #ffffff22; margin: 2px 4px; }
+  button { font: inherit; font-size: 13px; color: var(--ink); background: #ffffff10; border: 1px solid #ffffff22; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
+  button:hover { background: #ffffff20; }
+  button.on { background: var(--gold); color: #1a1208; border-color: var(--gold); }
+  kbd { font: 11px ui-monospace, monospace; opacity: 0.55; margin-left: 4px; }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); }
+  body.ready .loading { display: none; }
+  #parts { position: fixed; inset: 0; background: rgba(8, 7, 12, 0.94); display: none; overflow: auto; padding: 28px 20px 90px; }
+  #parts.open { display: block; }
+  #parts h2 { margin: 0 0 4px; font-size: 17px; }
+  #parts p { margin: 0 0 16px; color: var(--dim); font-size: 13px; max-width: 760px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .grid figure { margin: 0; background: repeating-conic-gradient(#2a2733 0 25%, #222029 0 50%) 0 0 / 18px 18px; border-radius: 10px; padding: 10px; display: grid; place-items: center; min-height: 170px; }
+  .grid img { max-width: 100%; max-height: 150px; }
+  .grid figcaption { font-size: 12px; color: var(--dim); margin-top: 6px; text-align: center; }
+  .bar { z-index: 2; }
+  @media (max-width: 700px), (max-height: 520px) {
+    kbd, .hud p { display: none; }
+    .hud h1 { font-size: 14px; }
+    .bar { flex-wrap: nowrap; overflow-x: auto; bottom: 6px; padding: 5px; gap: 4px; border-radius: 10px; scrollbar-width: none; }
+    .bar::-webkit-scrollbar { display: none; }
+    button { font-size: 12px; padding: 5px 8px; white-space: nowrap; flex: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="loading">Loading the spider…</div>
+<div class="hud">
+  <h1>Spider rig mockup</h1>
+  <p id="hint">Move the lantern. Click, tap, Space or (A) to flash it. Three flashes in range defeat the spider.</p>
+  <div class="pips"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+</div>
+<div class="bar">
+  <button data-cmd="skitter">Skitter<kbd>1</kbd></button>
+  <button data-cmd="stalk">Stalk<kbd>2</kbd></button>
+  <button data-cmd="lunge">Lunge<kbd>3</kbd></button>
+  <button data-cmd="rear">Rear &amp; strike<kbd>4</kbd></button>
+  <button data-cmd="flinch">Flinch<kbd>5</kbd></button>
+  <button data-cmd="defeat">Defeat<kbd>6</kbd></button>
+  <span class="sep"></span>
+  <button data-cmd="auto">Auto<kbd>A</kbd></button>
+  <button data-cmd="slow">Slow motion<kbd>S</kbd></button>
+  <button data-cmd="bones">Show rig<kbd>B</kbd></button>
+  <button data-cmd="parts">Parts<kbd>P</kbd></button>
+  <button data-cmd="reset">Reset<kbd>R</kbd></button>
+</div>
+<div id="parts">
+  <h2>The cut-out parts</h2>
+  <p>Everything on screen is built from these stills, cut from one generated sheet by npm run creatures (the whole-spider reference cell is only used for measuring). One leg design is reused for all eight legs, mirrored and stretched to four lengths. The fangs were cut off the head so they can open and snap, and the green markings were lifted onto their own layer so they can glow. Tap anywhere to go back.</p>
+  <div class="grid">
+    <figure><img src="images/creatures/spider/head.png" alt=""><figcaption>head</figcaption></figure>
+    <figure><img src="images/creatures/spider/fang_l.png" alt=""><figcaption>left fang</figcaption></figure>
+    <figure><img src="images/creatures/spider/fang_r.png" alt=""><figcaption>right fang</figcaption></figure>
+    <figure><img src="images/creatures/spider/abdomen.png" alt=""><figcaption>abdomen</figcaption></figure>
+    <figure style="background:#000"><img src="images/creatures/spider/abdomen_glow.png" alt=""><figcaption>marking glow layer</figcaption></figure>
+    <figure><img src="images/creatures/spider/upper.png" alt=""><figcaption>upper leg</figcaption></figure>
+    <figure><img src="images/creatures/spider/lower.png" alt=""><figcaption>lower leg + claw</figcaption></figure>
+    <figure><img src="images/creatures/spider/curled.png" alt=""><figcaption>defeated pose</figcaption></figure>
+  </div>
+</div>
+<script type="module" src="/src/minigames/rig/preview.ts"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "//": "Creature parts sheets: drops/creatures/<name>.png -> assets/images/creatures/<name>/<part>.png. Parts read left to right, top to bottom; null throws a cell away. boxes (x, y, width, height on the sheet) pin the crops the rig was measured against (src/minigames/rig/*Def.ts); leave them out for a new sheet and the tool finds and prints them. cuts lift a piece out of a part (points in that part's pixels; rows from keep down stay in the part as well). glows make an additive glow layer of a part's green markings.",
+  "spider": {
+    "rows": 2,
+    "cols": 3,
+    "parts": [null, "head", "abdomen", "upper", "lower", "curled"],
+    "boxes": [[19, 25, 493, 467], [668, 64, 275, 356], [1109, 48, 356, 422], [46, 682, 440, 156], [559, 699, 434, 157], [1095, 548, 379, 450]],
+    "cuts": [
+      { "from": "head", "to": "fang_l", "shape": [[0, 0], [112.5, 0], [112.5, 65.5], [90, 88.5], [0, 88.5]], "keep": 70 },
+      { "from": "head", "to": "fang_r", "shape": [[162.5, 0], [275, 0], [275, 88.5], [185, 88.5], [162.5, 65.5]], "keep": 70 }
+    ],
+    "glows": [{ "from": "abdomen", "to": "abdomen_glow" }]
+  }
+}
