@@ -1,7 +1,7 @@
 // What is on screen right now. The game writes here; the components draw
 // whatever it says. Nothing in this file decides anything.
 
-import type { Placeholder, Said } from "../engine/director";
+import type { GameOutcome, Placeholder, Said } from "../engine/director";
 import { DEFAULT_SETTINGS, type SaveFile, type Settings } from "../engine/saves";
 
 /** The pages that open beside the menu. */
@@ -11,6 +11,10 @@ export interface Actions {
   newGame(): void;
   continueGame(): void;
   pick(index: number): void;
+  /** The minigame on the stage is finished. */
+  gameDone(outcome: GameOutcome): void;
+  /** Open or close the Minigames page from the title screen. */
+  arcade(open: boolean): void;
   /** Give the name the story is asking for. */
   answer(name: string): void;
   skip(): void;
@@ -67,6 +71,12 @@ export const view = $state({
   player: "",
   /** The name the story is asking for: the question, and the name to start from. */
   ask: null as { prompt: string; value: string } | null,
+  /** The minigame the story is playing ("# game:"), by its id in src/minigames/registry.ts. */
+  minigame: null as { id: string } | null,
+  /** The Minigames page is open (from the title screen). */
+  arcade: false,
+  /** Any minigame has been reached, so the title screen offers the Minigames page. */
+  hasGames: false,
   /** The names the characters go by right now, so a speaker can be told from their line. */
   names: [] as string[],
   placeholder: null as Placeholder | null,

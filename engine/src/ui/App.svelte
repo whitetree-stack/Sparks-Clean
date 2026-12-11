@@ -13,8 +13,13 @@
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import type { MinigameHost } from "../game";
+  import Arcade from "../minigames/framework/Arcade.svelte";
+  import Minigame from "../minigames/framework/Minigame.svelte";
+  import { GAMES, gameById } from "../minigames/registry";
 
-  let { actions }: { actions: Actions } = $props();
+  let { actions, games }: { actions: Actions; games: MinigameHost } = $props();
+  const playing = $derived(view.minigame ? gameById(view.minigame.id) : undefined);
   // The same set of actions for the life of the page, so reading it once is right.
   // svelte-ignore state_referenced_locally
   setContext("actions", actions);
@@ -109,7 +114,20 @@
   {/if}
 {/if}
 
-{#if view.screen !== "game" || view.paused}<Menu />{/if}
+<!-- A minigame the story is playing ("# game:") covers the stage until it is done. -->
+{#if view.screen === "game" && playing}
+  {#key view.minigame}
+    <Minigame def={playing} mode="story" imageUrl={games.imageUrl} records={games.records()} volume={games.volume}
+      onDone={(result) => actions.gameDone({ cleared: result.cleared, stars: result.stars })} />
+  {/key}
+{/if}
+
+{#if (view.screen !== "game" || view.paused) && !view.arcade}<Menu />{/if}
+
+{#if view.arcade && view.screen === "title"}
+  <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
+    backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
+{/if}
 
 {#if view.toast}
   <p id="toast" role="status" in:fly={{ y: -16, duration: motion(160) }} out:fade={{ duration: motion(160) }}>

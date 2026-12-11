@@ -19,12 +19,23 @@ import { MediaLibrary } from "./engine/media";
 import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
 import { Sound } from "./engine/sound";
+import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
+import { gameById } from "./minigames/registry";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
 import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
 import { view, type Actions, type Panel } from "./ui/view.svelte";
+
+/** What the minigames on the stage are given by the game. */
+export interface MinigameHost {
+  imageUrl(name: string): string | null;
+  records(): ReturnType<typeof recordsOf>;
+  memory(): MinigameMemory;
+  save(): void;
+  volume(): number;
+}
 
 /** Show an error on screen instead of leaving a dead window. */
 export function fail(error: unknown): void {
@@ -58,7 +69,7 @@ function debounce(action: () => void, ms: number): () => void {
  * Builds the game. `actions` can be handed to the interface straight away;
  * `boot()` then loads everything and brings up the title screen.
  */
-export function createGame(): { actions: Actions; boot: () => Promise<void> } {
+export function createGame(): { actions: Actions; boot: () => Promise<void>; minigameHost: MinigameHost } {
   const store = new SaveStore(storage, config.title);
   const open = prefersOpenFormats();
   const clips = new ClipLibrary(clipManifest, open);
@@ -82,6 +93,8 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
   const unlocks: Record<string, string> = {};
   /** The name last given for each name the script asks for. */
   const names: Record<string, string> = {};
+  /** Minigame stars, shards, easy mode and which games the story has reached. */
+  let games: MinigameMemory = readMemory(null);
 
   // --- settings and what is kept across saves ----------------------------
 
@@ -89,7 +102,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
     store.writeSettings(settings).catch(reportSaveProblem);
   }, 300);
   const writePersistent = debounce(() => {
-    store.writePersistent({ seenClips: [...seen], unlocks, names, readLines: [...read] }).catch(reportSaveProblem);
+    store.writePersistent({ seenClips: [...seen], unlocks, names, readLines: [...read], minigames: games }).catch(reportSaveProblem);
   }, 1000);
 
   let complained = false;
@@ -264,6 +277,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
     },
     playAgain: () => ui.playAgain(),
     toTitle: () => void toTitle().catch(fail),
+    gameDone: (outcome) => ui.gameDone(outcome),
+    arcade: (open) => {
+      view.arcade = open;
+    },
     changeSettings,
     // Closing the window must not cut off an autosave that is still being written.
     quit: () => void autoWrites.catch(() => undefined).then(() => quit()),
@@ -328,6 +345,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
 
   /** What a gamepad button does: mostly the same as its keyboard key. */
   function onPad(action: PadAction): void {
+    if (view.minigame || view.arcade) return; // a minigame reads the pad itself
     const press = (key: string) => onKey(new KeyboardEvent("keydown", { key }));
     const focused = document.activeElement;
     const slider = focused instanceof HTMLInputElement && focused.type === "range" ? focused : null;
@@ -380,6 +398,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
 
   function onKey(event: KeyboardEvent): void {
     if (!fromKeyboard(event)) return; // the gamepad already sent this press
+    if (view.minigame || view.arcade) return; // a minigame reads the keys itself
     const typing = event.target instanceof HTMLInputElement;
     const onButton = event.target instanceof HTMLButtonElement;
     const playing = view.screen === "game" && !view.paused;
@@ -472,6 +491,8 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
     for (const id of persistent.readLines) read.add(id);
     Object.assign(unlocks, persistent.unlocks);
     Object.assign(names, persistent.names);
+    games = readMemory(persistent.minigames);
+    view.hasGames = games.reached.length > 0;
     ui.remembered = names;
     // A browser only goes fullscreen from a click, so there the setting starts off.
     settings = { ...stored, fullscreen: canQuit && stored.fullscreen };
@@ -509,7 +530,23 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
       return false;
     };
     ui.player = () => director.nameOf(playerVariable);
+    // A game the story reaches opens on the Minigames page.
+    const reach = ui.minigame.bind(ui);
+    ui.minigame = (id, onDone) => {
+      if (!gameById(id)) {
+        console.warn(`[story] "# game: ${id}" is not a minigame the game knows (src/minigames/registry.ts); skipped.`);
+        return onDone({ cleared: true, stars: 0 });
+      }
+      if (!games.reached.includes(id)) {
+        games.reached.push(id);
+        view.hasGames = true;
+        writePersistent();
+      }
+      reach(id, onDone);
+    };
     director.onError = fail;
+    // Lets browser tests look inside: window.__director
+    if (import.meta.env.DEV) (window as unknown as { __director: Director }).__director = director;
 
     if (import.meta.env.VITE_CLIPS_IN_MEMORY) {
       const paths = clips.allFiles().map(({ setup, file }) => `clips/${setup}/${file}`);
@@ -542,5 +579,18 @@ export function createGame(): { actions: Actions; boot: () => Promise<void> } {
     view.screen = "title";
   }
 
-  return { actions, boot };
+  /** What the minigames need from the game: pictures, a place to keep stars, and the effects volume. */
+  const minigameHost = {
+    imageUrl: (name: string) => {
+      const path = media.image(name);
+      return path ? assetUrl(path) : null;
+    },
+    records: () => recordsOf(games, writePersistent),
+    memory: () => games,
+    save: writePersistent,
+    // Sound effects follow the Ambience slider.
+    volume: () => settings.ambienceVolume,
+  };
+
+  return { actions, boot, minigameHost };
 }

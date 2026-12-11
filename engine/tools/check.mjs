@@ -4,6 +4,8 @@
 // a character who is not in cast.json). Lists, without failing, the pictures and sounds the story asks for that are
 // not in the game yet.
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { compileStory, listClipFiles, listMedia, readCast, scanStory } from "./lib/story.mjs";
 
 const errors = [], missing = [];
@@ -18,6 +20,17 @@ try {
 const scan = scanStory();
 for (const p of scan.problems) errors.push(`${p.file}:${p.line}: ${p.message}`);
 for (const t of scan.unknownTags) errors.push(`${t.file}:${t.line}: "# ${t.tag}" is not a tag the engine knows`);
+
+// "# game:" must name a minigame the engine has, and keep its result only in a variable the script declares.
+const gameIds = new Set(
+  readdirSync(join(import.meta.dirname, "../src/minigames/games"))
+    .filter((f) => f.endsWith(".ts"))
+    .flatMap((f) => [...readFileSync(join(import.meta.dirname, "../src/minigames/games", f), "utf8").matchAll(/^\s*id: "([a-z0-9_]+)"/gm)].map((m) => m[1])),
+);
+for (const g of scan.games) {
+  if (!gameIds.has(g.id)) errors.push(`${g.file}:${g.line}: "# game: ${g.id}" is not a minigame the engine has (${[...gameIds].join(", ")})`);
+  if (g.variable && !scan.variables.has(g.variable)) errors.push(`${g.file}:${g.line}: "# game: ${g.id} ${g.variable}" keeps its result in ${g.variable}, which is not declared (VAR ${g.variable} = false)`);
+}
 
 const media = listMedia();
 const has = (kind, name) => media[kind].some((file) => file.replace(/\.[^.]+$/, "") === name);

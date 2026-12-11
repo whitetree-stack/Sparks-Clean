@@ -3,7 +3,7 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, NameRequest, Placeholder } from "../engine/director";
+import type { DirectorUI, GameOutcome, NameRequest, Placeholder } from "../engine/director";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
@@ -33,6 +33,7 @@ export class StageUI implements DirectorUI {
   private onPick: (index: number) => void = () => {};
   private onAnswer: (name: string) => void = () => {};
   private onRestart: () => void = () => {};
+  private onGameDone: (outcome: GameOutcome) => void = () => {};
   private toastTimer = 0;
 
   private state = "";
@@ -88,6 +89,18 @@ export class StageUI implements DirectorUI {
   /** The player typed a name and confirmed it. */
   answer(name: string): void {
     if (view.ask) this.onAnswer(name);
+  }
+
+  minigame(id: string, onDone: (outcome: GameOutcome) => void): void {
+    this.onGameDone = onDone;
+    view.minigame = { id };
+  }
+
+  /** The minigame on the stage is finished. */
+  gameDone(outcome: GameOutcome): void {
+    if (!view.minigame) return;
+    view.minigame = null;
+    this.onGameDone(outcome);
   }
 
   placeholder(card: Placeholder | null): void {
@@ -243,12 +256,14 @@ export class StageUI implements DirectorUI {
     view.line = null;
     view.choices = [];
     view.ask = null;
+    view.minigame = null;
     view.placeholder = null;
     view.image = null;
     view.ended = false;
     view.advanceable = false;
     this.onPick = () => {};
     this.onAnswer = () => {};
+    this.onGameDone = () => {};
   }
 
   /** A short notice that goes away by itself. */

@@ -81,6 +81,8 @@ export interface Persistent {
   names: Record<string, string>;
   /** Line ids read at least once, in any playthrough. Skip mode only skips these. */
   readLines: string[];
+  /** Minigame stars, shards and easy mode (src/minigames/framework/records.ts), checked when read. */
+  minigames?: unknown;
 }
 
 export const AUTO_SLOT = "auto";
@@ -161,6 +163,7 @@ export class SaveStore {
       unlocks: stored?.unlocks && typeof stored.unlocks === "object" ? stored.unlocks : {},
       names: stored?.names && typeof stored.names === "object" ? stored.names : {},
       readLines: Array.isArray(stored?.readLines) ? stored.readLines.filter((id) => typeof id === "string") : [],
+      minigames: stored?.minigames ?? null,
     };
   }
 

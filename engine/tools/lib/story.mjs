@@ -114,7 +114,7 @@ export function listMedia(assetDir = ASSET_DIR) {
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "wait", "silent", "push", "unlock", "name", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "wait", "silent", "push", "unlock", "name", "game", "fade"];
 
 /**
  * Read the ink files as text and list what the script asks for: rooms, times of day, who appears in which outfit
@@ -126,6 +126,7 @@ export function scanStory(storyDir = STORY_DIR, main = STORY_MAIN) {
     uses: [],          // { kind: "room" | "time" | "who" | "face" | "wear" | "picture" | "clip" | "music" | "ambience", value, file, line }
     unlocks: [],       // { id, title, file, line }
     names: [],         // { variable, prompt, file, line }
+    games: [],         // { id, variable, file, line }
     variables: new Set(),
     unknownTags: [],   // { tag, file, line }
     problems: [],      // { file, line, message }
@@ -181,6 +182,10 @@ function scanFile(file, storyDir, scan) {
       } else if (key === "name") {
         const [, variable, prompt] = value.match(/^(\S+)\s*(.*)$/) ?? [];
         if (variable) scan.names.push({ variable, prompt, file, line });
+      } else if (key === "game") {
+        const [id, variable = ""] = value.split(/\s+/);
+        if (id) scan.games.push({ id: id.toLowerCase(), variable, file, line });
+        else scan.problems.push({ file, line, message: `"# game:" needs a minigame, as in "# game: book_catch"` });
       }
     }
   });

@@ -97,10 +97,11 @@ Some of the symbols appeared to be English letters, but others were unfamiliar.
 Tristan: I think these are runes! I've read about them in books before. # face: surprised
 Tristan: If we can decode the runes, we might be able to read these other symbols! # face: determined
 Henry: I'm in! # face: determined
-// MINIGAME: rune decode goes here. Until it is rebuilt, this picture stands in for it.
-# picture: minigame_rune_decode
-The runes glow, one by one, as the boys work out what they say.
-# picture: none
+# enter: kayla # face: kayla presenting
+Aunt Kayla: Careful now. When the Lantern went dark, the runes slipped out of their books.
+// Book Catch plays once this line is read: five shelves, Tristan and Henry taking turns.
+Aunt Kayla: Catch each rune in the book that bears its mark, and the Lantern of Knowledge will shine again. # game: book_catch
+The runes glow, one by one, safe in their pages once more.
 -> conclusion
 
 = conclusion

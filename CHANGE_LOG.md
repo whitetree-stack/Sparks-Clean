@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Minigames: the framework and Book Catch (2026-12-11)
+
+Ryan: "let's start minigames". First the shared framework, then the first game, played in the story and from a new Minigames page.
+
+- `# game: <id> [var]` pauses the story and plays a minigame once the line it is on has been read (put it at the END of the line; a tag on its own line attaches to the next line). A true/false variable gets `true` when the game ends, a number variable gets the stars won (0-3). Skipping from the pause menu still counts as cleared, so no one is ever stuck. `npm run check` reports an unknown game or an undeclared variable.
+- `src/minigames/framework/`: the host (turn card, play, stars card, pause menu), the Codex-style HUD, merged input (gamepad, keys, touch pad), synthesised chimes (no sound files), and records (best stars, light shards, each brother's easy mode) kept with the persistent data.
+- Every game has levels that alternate between Tristan and Henry on one handheld. On the turn card, Y toggles that brother's easy mode and X swaps who goes.
+- Book Catch (`games/bookCatch.ts`): runes fall from the dark; the player slides the right book under each rune and snaps it shut. Five shelves, from three runes and one book to eight runes, two books and gusts of wind. Wired into Region 1 after Aunt Kayla explains the runes.
+- The title menu has a Minigames page to replay any level. `npm run build:minigames` builds a standalone page for phone testing.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, creature-test, check, svelte-check) passed. Played in the dev build with Playwright: all five shelves, turn, pause, won and lost cards, the story hand-off from Region 1 and back, and touch taps at phone size.
+
 ### All open pull requests landed on main (2026-12-11)
 
 GitHub tidy-up: every open pull request was still wanted, so all eleven are now on main. The story stack (#2, #3, #6 to #9) and the artwork (#10, which carried the art sheets of #4) merged as they were. The Codex look (#11), gamepad controls (#1) and the creature rigs (#5) were merged together here, because each clashed with main in this log and the README, and #5 also in `package.json` and `tools/drops.mjs`. Both `npm run sheets` and `npm run creatures` stay, `npm run drops` runs both cutters, and `npm test` now runs `sheet-test` and `creature-test`.

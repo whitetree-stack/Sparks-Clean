@@ -23,6 +23,8 @@
 //   # push: 10                 a slow push in on the picture, over this many seconds
 //   # unlock: map The old map  something for the Extras page: an id, then its title
 //   # name: player What's your name?   ask the player for a name; it is kept in that ink variable
+//   # game: book_catch         play a minigame (src/minigames/registry.ts); the story waits until it is done
+//   # game: vine_blaster vines_cleared   ... and keep the result in that ink variable: true/false, or the stars won
 
 import type { Story } from "inkjs";
 import type { Config } from "../config";
@@ -64,6 +66,8 @@ interface Line {
   unlock?: { id: string; title: string };
   /** After this line, ask the player for a name. */
   ask?: Ask;
+  /** After this line, play a minigame. */
+  game?: GameAsk;
   silent?: boolean;
 }
 
@@ -73,6 +77,18 @@ export interface Ask {
   variable: string;
   /** The question on the card. */
   prompt: string;
+}
+
+/** `# game: <id> [variable]`: the story stops for a minigame and keeps its result in the variable, if one is named. */
+export interface GameAsk {
+  id: string;
+  variable: string;
+}
+
+/** What a minigame hands back to the story. */
+export interface GameOutcome {
+  cleared: boolean;
+  stars: number;
 }
 
 /** What the name card is given: the question, and the name to start from. */
@@ -86,12 +102,14 @@ export interface Said {
   text: string;
 }
 
-/** Everything ink produces up to the next choice, or up to the next name it asks for. */
+/** Everything ink produces up to the next choice, or up to the next name it asks for or game it plays. */
 interface Run {
   lines: Line[];
   choices: string[];
   /** Set when the run stopped to ask for a name. */
   ask?: Ask;
+  /** Set when the run stopped for a minigame. */
+  game?: GameAsk;
 }
 
 export interface Placeholder {
@@ -118,6 +136,8 @@ export interface DirectorUI {
   choices(labels: string[], onPick: (index: number) => void): void;
   /** Show the name card, or take it away with null. */
   ask(request: NameRequest | null, onAnswer: (name: string) => void): void;
+  /** Play a minigame over the stage; onDone is called once, when it is finished. */
+  minigame(id: string, onDone: (outcome: GameOutcome) => void): void;
   /** A card shown where a picture or clip is missing, or null to remove it. */
   placeholder(card: Placeholder | null): void;
   /**
@@ -151,7 +171,7 @@ const emptyScene = (time: string): Scene => ({ room: "", time, picture: "", cast
 const copyScene = (scene: Scene): Scene => ({ ...scene, cast: scene.cast.map((member) => ({ ...member })), wardrobe: { ...scene.wardrobe } });
 
 export class Director {
-  state: "playing" | "reading" | "idle" | "asking" | "ended" | "stopped" = "stopped";
+  state: "playing" | "reading" | "idle" | "asking" | "gaming" | "ended" | "stopped" = "stopped";
   paused = false;
 
   /** Every line shown and choice made since the game was started or loaded, oldest first. */
@@ -383,6 +403,16 @@ export class Director {
       this.state = "playing";
       await this.playLines(run.lines);
 
+      if (run.game) {
+        const outcome = await this.playGame(run.game);
+        // Lines after the game may read its result, so it is set before ink words them.
+        this.setResult(run.game, outcome);
+        if (run.choices.length === 0) continue;
+        this.story.state.LoadJson(start);
+        this.setResult(run.game, outcome);
+        run.choices = this.readRun(true).choices;
+      }
+
       if (run.ask) {
         const name = await this.askName(run.ask);
         if (run.choices.length === 0) {
@@ -531,16 +561,20 @@ export class Director {
   private readRun(pastAsks = false): Run {
     const lines: Line[] = [];
     let ask: Ask | undefined;
-    while (this.story.canContinue && !ask) {
+    let game: GameAsk | undefined;
+    while (this.story.canContinue && !ask && !game) {
       const path = this.story.state.currentPathString ?? "";
       const text = (this.story.Continue() ?? "").trim();
       const line = this.readTags(text, this.story.currentTags ?? []);
       line.knot = knotOf(path);
       if (line.text || line.staging.length || Object.keys(line).length > 3) lines.push(line);
-      if (!pastAsks) ask = line.ask;
+      if (!pastAsks) {
+        ask = line.ask;
+        game = line.game;
+      }
     }
     const choices = this.story.canContinue ? [] : this.story.currentChoices.map((choice) => choice.text);
-    return { lines, choices, ask };
+    return { lines, choices, ask, game };
   }
 
   private readTags(text: string, tags: string[]): Line {
@@ -605,6 +639,12 @@ export class Director {
         case "name": {
           const [, variable, prompt] = value.match(/^(\S+)\s*(.*)$/) ?? [];
           if (variable) line.ask = { variable, prompt: prompt || "What's your name?" };
+          break;
+        }
+        case "game": {
+          const [id, variable = ""] = value.split(/\s+/);
+          if (id) line.game = { id: id.toLowerCase(), variable };
+          else this.warnOnce("game", `"# game:" needs the name of a minigame.`);
           break;
         }
         default:
@@ -823,6 +863,30 @@ export class Director {
         resolve(clean);
       });
     }));
+  }
+
+  private async playGame(game: GameAsk): Promise<GameOutcome> {
+    this.state = "gaming";
+    this.ui.subtitle("");
+    return this.guard(new Promise<GameOutcome>((resolve) => {
+      let done = false;
+      this.ui.minigame(game.id, (outcome) => {
+        if (done) return;
+        done = true;
+        resolve(outcome);
+      });
+    }));
+  }
+
+  /** Keep a minigame's result: a true/false variable gets whether it was cleared, a number the stars won. */
+  private setResult(game: GameAsk, outcome: GameOutcome): void {
+    if (!game.variable) return;
+    const was: unknown = this.story.variablesState[game.variable];
+    try {
+      this.story.variablesState[game.variable] = typeof was === "number" ? outcome.stars : outcome.cleared;
+    } catch {
+      this.warnOnce(`game ${game.variable}`, `"# game: ${game.id} ${game.variable}" has nowhere to keep the result: add "VAR ${game.variable} = false" to the script.`);
+    }
   }
 
   private setName(variable: string, name: string): void {

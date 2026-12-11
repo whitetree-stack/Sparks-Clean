@@ -86,6 +86,7 @@
           {@render page("load")}
           {@render page("settings")}
           {#if view.unlocks.length > 0}{@render page("extras")}{/if}
+          {#if view.hasGames}<button id="minigames" class="pill" onclick={() => actions.arcade(true)}>Minigames</button>{/if}
           {#if view.canQuit}<button class="pill" onclick={actions.quit}>Quit</button>{/if}
         {:else}
           <button id="menu-resume" class="pill" onclick={actions.closeMenu}>Resume</button>
