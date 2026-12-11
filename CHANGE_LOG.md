@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Expression sheets for Mom, Dad and G-Mom (2026-12-11)
+
+- `sheets.json`: Mom and Dad get two 4-pose sheets each, G-Mom three 3-pose sheets, matching the faces their regions use (happy, surprised, worried, skeptical, frustrated, laughing, proud, presenting, shrug, waving, cheering). They replace the single neutral sprites in the art prompts doc.
+- Tested: `npm test` passes (sheet test: 58 sheets; check; type check).
+
 ### Bedimurk's sprite sheets (2026-12-11)
 
 - `engine/tools/sheets.json`: three sheets for Bedimurk, the villain (`bedimurk_robe_1` to `_3`), making the ten poses the newer Ren'Py scripts use: neutral, arms crossed, thinking, pointing, angry, powerful, happy, surprised, sad and defeated. The art prompts doc has the matching prompts. Now 51 sheets.

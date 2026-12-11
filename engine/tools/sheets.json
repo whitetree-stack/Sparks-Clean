@@ -250,6 +250,80 @@
       "sprites/kayla_everyday_waving"
     ]
   },
+  "mom_everyday_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/mom_everyday_neutral",
+      "sprites/mom_everyday_happy",
+      "sprites/mom_everyday_surprised",
+      "sprites/mom_everyday_worried"
+    ]
+  },
+  "mom_everyday_2": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/mom_everyday_skeptical",
+      "sprites/mom_everyday_frustrated",
+      "sprites/mom_everyday_presenting",
+      "sprites/mom_everyday_cheering"
+    ]
+  },
+  "dad_everyday_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/dad_everyday_neutral",
+      "sprites/dad_everyday_laughing",
+      "sprites/dad_everyday_surprised",
+      "sprites/dad_everyday_frustrated"
+    ]
+  },
+  "dad_everyday_2": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/dad_everyday_presenting",
+      "sprites/dad_everyday_proud",
+      "sprites/dad_everyday_happy",
+      "sprites/dad_everyday_worried"
+    ]
+  },
+  "gmom_everyday_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/gmom_everyday_neutral",
+      "sprites/gmom_everyday_happy",
+      "sprites/gmom_everyday_surprised"
+    ]
+  },
+  "gmom_everyday_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/gmom_everyday_presenting",
+      "sprites/gmom_everyday_shrug",
+      "sprites/gmom_everyday_waving"
+    ]
+  },
+  "gmom_everyday_3": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/gmom_everyday_worried",
+      "sprites/gmom_everyday_frustrated",
+      "sprites/gmom_everyday_cheering"
+    ]
+  },
   "tristan_armor_action_1": {
     "rows": 1,
     "cols": 2,
