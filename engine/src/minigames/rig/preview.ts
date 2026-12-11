@@ -194,11 +194,12 @@ function pipwickActor(pip: PipwickRig): Actor {
   const wander = () => pip.walkTo(260 + Math.random() * (W - 520));
   return {
     name: "Pipwick", scenery: "wall", friendly: true,
-    hint: "Pipwick keeps an eye on your light. Flash it near him and he shields his eyes. Try the buttons for his walk and gestures.",
+    hint: "Pipwick keeps an eye on your light. Flash it near him and he shades his eyes. Try the buttons for his walk, his temper and his grin.",
     actions: [
       ["Walk", wander],
       ["Turn", () => pip.turn()],
-      ["Grumble", () => pip.grumble()],
+      ["Temper", () => pip.temper()],
+      ["Grin", () => pip.grin()],
       ["Lantern up", () => pip.raiseLantern()],
       ["Stomp", () => pip.stomp()],
     ],
@@ -213,7 +214,8 @@ function pipwickActor(pip: PipwickRig): Actor {
       aiTimer = 1 + Math.random() * 2.2;
       const r = Math.random(), l = L();
       if (r < 0.45) wander();
-      else if (r < 0.6) pip.grumble();
+      else if (r < 0.55) pip.temper();
+      else if (r < 0.62) pip.grin();
       else if (r < 0.72) pip.raiseLantern();
       else if (r < 0.8) pip.stomp();
       else pip.faceToward(l.x);
@@ -353,14 +355,14 @@ function frame(now: number) {
     pictures = await Promise.all([
       ...(["head", "fang_l", "fang_r", "abdomen", "abdomen_glow", "upper", "lower", "curled"] as const).map((n) => load(n, SPIDER_DIR)),
       ...(["seg_thick", "seg_mid", "seg_thin", "pod", "pod_open", "pod_withered", "pod_glow_halo", "leaf", "thorn", "tendril", "root"] as const).map((n) => load(n, VINE_DIR)),
-      ...(["head", "head_scowl", "head_blink", "torso", "upper_arm", "forearm", "forearm_grip", "leg", "satchel", "lantern", "lantern_glow"] as const).map((n) => load(n, PIPWICK_DIR)),
+      ...(["head", "head_grin", "head_fury", "head_blink", "torso", "upper_arm", "forearm", "forearm_grip", "leg", "satchel", "lantern", "lantern_glow"] as const).map((n) => load(n, PIPWICK_DIR)),
     ]);
   } catch { document.querySelector(".loading")!.textContent = MISSING; return; }
   const [head, fangL, fangR, abdomen, abdomenGlow, upper, lower, curled, segThick, segMid, segThin, pod, podOpen, podWithered, podHalo, leaf, thorn, tendril, root, ...pip] = pictures;
   const art: SpiderArt = { head, fangL, fangR, abdomen, abdomenGlow, upper, lower, curled };
   const vineArt: VineArt = { segThick, segMid, segThin, pod, podOpen, podWithered, podHalo, leaf, thorn, tendril, root };
-  const [pHead, headScowl, headBlink, torso, upperArm, forearm, forearmGrip, leg, satchel, lantern, lanternGlow] = pip;
-  const pipArt: PipwickArt = { head: pHead, headScowl, headBlink, torso, upperArm, forearm, forearmGrip, leg, satchel, lantern, lanternGlow };
+  const [pHead, headGrin, headFury, headBlink, torso, upperArm, forearm, forearmGrip, leg, satchel, lantern, lanternGlow] = pip;
+  const pipArt: PipwickArt = { head: pHead, headGrin, headFury, headBlink, torso, upperArm, forearm, forearmGrip, leg, satchel, lantern, lanternGlow };
   floor = makeFloor();
   const spider = new SpiderRig(art, spiderDef, { x: W / 2, y: H / 2, heading: -Math.PI / 2, scale: 0.85 });
   const vine = new VineRig(vineArt, vineDef, { x: W * 0.5, y: H - 175, scale: 1.35 });

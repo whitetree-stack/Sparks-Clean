@@ -1,6 +1,7 @@
-// Cutout puppet rig for Pipwick, seen side-on: a stout, grumpy old guide who waddles on stubby legs and carries
-// a lantern. Parts: head (normal, scowl, eyes shut), torso, one upper arm and forearm (far side reuses them,
-// darker; the far forearm is the gripping one), one leg, a satchel and the lantern with a separate flame glow.
+// Cutout puppet rig for Pipwick, seen three-quarter from the side: a stout, friendly gremlin with a short fuse who
+// waddles on stubby legs and carries a lantern in his near hand. Parts: four heads (smile, grin, fury, eyes shut),
+// torso, one upper arm (both sides), an open forearm (far side, darker) and a gripping one (near side, holding the
+// lantern ring), one leg (far side darker), a satchel and the lantern with a separate flame glow.
 //
 // Motion is all code: a two-beat waddle where each stiff leg pivots under the belly (so the hips rise and fall
 // over the planted boot), arms on two-bone IK with sprung hand targets, a head that lags and looks at things,
@@ -12,7 +13,7 @@ import type { Img } from "./spider";
 export type Vec = { x: number; y: number };
 
 export interface PipwickArt {
-  head: Img; headScowl: Img; headBlink: Img; torso: Img; upperArm: Img; forearm: Img; forearmGrip: Img;
+  head: Img; headGrin: Img; headFury: Img; headBlink: Img; torso: Img; upperArm: Img; forearm: Img; forearmGrip: Img;
   leg: Img; satchel: Img; lantern: Img; lanternGlow: Img;
 }
 
@@ -35,7 +36,7 @@ export interface PipwickDef {
 }
 
 export type PipwickEvent = "stomp" | "turn";
-type Gesture = "grumble" | "lanternUp" | "stomp" | "shield";
+type Gesture = "temper" | "grin" | "lanternUp" | "stomp" | "shield";
 type Mat = [number, number, number, number, number, number];
 
 const V = (x = 0, y = 0): Vec => ({ x, y });
@@ -95,7 +96,10 @@ export class PipwickRig {
     this.onEvent?.("turn", this.feet);
   }
   faceToward(x: number) { const d = Math.sign(x - this.x) as 1 | -1; if (d && d !== this.facing) this.turn(d); }
-  grumble() { this.play("grumble", 1.7); }
+  /** Short fuse: fury face, fist shaking. */
+  temper() { this.play("temper", 1.7); }
+  /** A pleased toothy grin with a little bounce. */
+  grin() { this.play("grin", 1.3); }
   raiseLantern() { this.play("lanternUp", 2.2); }
   stomp() { this.stop(); this.play("stomp", 1.15); }
   /** Squints and shields his eyes from a bright flash at `from`. */
@@ -133,7 +137,7 @@ export class PipwickRig {
     const g = this.gesture;
     if (g) { g.t += dt; if (g.t >= g.dur) this.gesture = null; }
     const w = (name: Gesture, inT = 0.2, outT = 0.3) => (g && g.name === name ? smooth(g.t / inT) * smooth((g.dur - g.t) / outT) : 0);
-    const wGrumble = w("grumble"), wUp = w("lanternUp", 0.35, 0.45), wShield = w("shield", 0.12, 0.4), wStomp = w("stomp", 0.15, 0.3);
+    const wTemper = w("temper"), wGrin = w("grin", 0.15, 0.35), wUp = w("lanternUp", 0.35, 0.45), wShield = w("shield", 0.12, 0.4), wStomp = w("stomp", 0.15, 0.3);
 
     // blink now and then
     this.blinkIn -= dt; if (this.blinkIn <= 0) { this.blinkT = 0.14; this.blinkIn = rand(2, 5.5); }
@@ -149,7 +153,7 @@ export class PipwickRig {
     }
 
     // body lean and squash (spring)
-    const leanT = 0.05 * this.amp + 0.07 * wGrumble - 0.06 * wUp - 0.12 * wShield + (g?.name === "stomp" ? (g.t < 0.5 ? -0.07 : 0.05) * wStomp : 0) + Math.sin(this.phase * Math.PI * 4) * 0.025 * this.amp;
+    const leanT = 0.05 * this.amp + 0.07 * wTemper - 0.06 * wUp - 0.12 * wShield + (g?.name === "stomp" ? (g.t < 0.5 ? -0.07 : 0.05) * wStomp : 0) + Math.sin(this.phase * Math.PI * 4) * 0.025 * this.amp;
     this.lean = damp(this.lean, leanT, 8, dt);
     this.squashV += (-this.squash * 220 - this.squashV * 14) * dt; this.squash += this.squashV * dt;
 
@@ -159,23 +163,26 @@ export class PipwickRig {
       const c = this.center, dx = (this.look.x - c.x) * this.facing, dy = this.look.y - (c.y - 90 * s);
       if (dx > 0) headT += clamp(Math.atan2(dy, dx) * 0.4, -0.22, 0.18);
     }
-    headT += wGrumble * Math.sin(this.time * 16) * 0.07 - wUp * 0.18 + wShield * 0.14;
+    headT += wTemper * Math.sin(this.time * 16) * 0.07 - wUp * 0.18 + wShield * 0.14 - wGrin * (0.08 + Math.sin(this.time * 9) * 0.05);
     headT += Math.sin(this.phase * Math.PI * 4 + 0.6) * 0.03 * this.amp;
     this.headAV += ((headT - this.headA) * 120 - this.headAV * 13) * dt; this.headA += this.headAV * dt;
 
     // hands: rest, swing with the stride, then gestures
     const sw = Math.sin(this.phase * Math.PI * 2) * this.amp;
-    let nearT = add(d.rest.nearHand, V(sw * 26, -Math.abs(sw) * 6));
-    let farT = add(d.rest.farHand, V(-sw * 8, Math.abs(sw) * 3));
+    // near hand carries the lantern (swings little), far hand is free
+    let nearT = add(d.rest.nearHand, V(sw * 10, Math.abs(sw) * 3));
+    let farT = add(d.rest.farHand, V(-sw * 24, -Math.abs(sw) * 6));
     const shake = V(Math.sin(this.time * 19) * 10, Math.cos(this.time * 23) * 7);
-    nearT = lerpV(nearT, add(V(98, 0), shake), wGrumble);
-    nearT = lerpV(nearT, V(96, -70), wShield);
-    nearT = lerpV(nearT, V(-28, 70), wStomp * 0.8);
-    farT = lerpV(farT, V(92, -78), wUp);
-    farT = lerpV(farT, V(70, 40), wStomp * 0.5);
+    farT = lerpV(farT, add(V(78, -14), shake), wTemper);
+    farT = lerpV(farT, V(0, -90), wShield);
+    farT = lerpV(farT, V(46, 46), wStomp * 0.8);
+    farT = lerpV(farT, V(40, 62), wGrin * 0.6);
+    nearT = lerpV(nearT, V(98, -28), wUp); // holds it out in front to see
+    nearT = lerpV(nearT, V(-24, 78), wStomp * 0.5);
     const hr = wShield > 0.05 ? 22 : 13;
-    this.nearHand = V(damp(this.nearHand.x, nearT.x, hr, dt), damp(this.nearHand.y, nearT.y, hr, dt));
-    this.farHand = V(damp(this.farHand.x, farT.x, 9, dt), damp(this.farHand.y, farT.y, 9, dt));
+    this.nearHand = V(damp(this.nearHand.x, nearT.x, 9, dt), damp(this.nearHand.y, nearT.y, 9, dt));
+    this.farHand = V(damp(this.farHand.x, farT.x, hr, dt), damp(this.farHand.y, farT.y, hr, dt));
+    if (g?.name === "grin" && !g.fired && g.t > 0.08) { g.fired = true; this.squashV += 1.3; } // a little hop of glee
     this.glowBoost = damp(this.glowBoost, wUp, 4, dt);
 
     this.pose = this.solve(stompLift, stompAngle);
@@ -244,24 +251,27 @@ export class PipwickRig {
       };
       return { upper: bone(d.upperArm, sh, elbow), fore: bone(fore, elbow, end), elbow, end };
     };
-    const armN = arm(shN, this.nearHand, d.forearm), armF = arm(shF, this.farHand, d.grip);
+    const armN = arm(shN, this.nearHand, d.grip), armF = arm(shF, this.farHand, d.forearm);
     // lantern hangs from the gripped ring; the swing is in screen space, so mirror it with the body
-    const lantern = place(armF.end, -this.swing * Math.sign(flip), d.lantern.scale, d.lantern.pivot);
+    const lantern = place(armN.end, -this.swing * Math.sign(flip), d.lantern.scale, d.lantern.pivot);
 
     const a = this.art;
     const g = this.gesture?.name;
-    const face = g === "shield" || this.blinkT > 0 ? a.headBlink : g === "grumble" || g === "stomp" ? a.headScowl : a.head;
+    const face = g === "shield" || this.blinkT > 0 ? a.headBlink : g === "temper" || g === "stomp" ? a.headFury : g === "grin" || g === "lanternUp" ? a.headGrin : a.head;
+    // the far arm swings behind him, but comes round in front when raised (shaking a fist, shading his eyes)
+    const farArm = [{ img: a.upperArm, m: armF.upper, shade: true }, { img: a.forearm, m: armF.fore, shade: true }];
+    const farUp = this.farHand.y < 0;
     const parts: { img: Img; m: Mat; shade?: boolean }[] = [
       { img: a.leg, m: legF, shade: true },
-      { img: a.upperArm, m: armF.upper, shade: true },
-      { img: a.lantern, m: lantern },
-      { img: a.forearmGrip, m: armF.fore, shade: true },
+      ...(farUp ? [] : farArm),
       { img: a.leg, m: legN },
       { img: a.torso, m: torso },
       { img: a.satchel, m: satchel },
       { img: face, m: head },
+      ...(farUp ? farArm : []),
       { img: a.upperArm, m: armN.upper },
-      { img: a.forearm, m: armN.fore },
+      { img: a.lantern, m: lantern },
+      { img: a.forearmGrip, m: armN.fore },
     ];
     const bones: [Vec, Vec][] = [[shN, armN.elbow], [armN.elbow, armN.end], [shF, armF.elbow], [armF.elbow, armF.end], [pelvis, neck]];
     return { root, parts, lantern, bones };

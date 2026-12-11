@@ -35,7 +35,7 @@ function writePicture(path, { width, height, pixels }) {
 }
 
 /** Every picture a creature's entry makes. */
-const outputs = (spec) => [...spec.parts.filter(Boolean), ...(spec.cuts ?? []).map((c) => c.to), ...(spec.glows ?? []).map((g) => g.to)];
+const outputs = (spec) => [...spec.parts.filter(Boolean), ...(spec.cuts ?? []).map((c) => c.to).filter(Boolean), ...(spec.glows ?? []).map((g) => g.to)];
 
 /** Cuts every creature sheet in drops/creatures/ that is newer than its pictures. */
 export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets") } = {}) {
@@ -66,7 +66,10 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
       if (!spec.boxes) report.notes.push(`creatures/${name}: no boxes in tools/creatures.json, so the rig's measurements may not fit. Found: ${JSON.stringify(found)}`);
       const pieces = new Map();
       spec.parts.forEach((part, i) => { if (part && boxes[i]) pieces.set(part, crop(sheet.rgba, sheet.width, boxes[i])); });
-      for (const { from, to, shape, keep } of spec.cuts ?? []) pieces.set(to, cutShape(pieces.get(from), shape, keep ?? Infinity).piece);
+      for (const { from, to, shape, keep } of spec.cuts ?? []) {
+        const cut = cutShape(pieces.get(from), shape, keep ?? Infinity);
+        if (to) pieces.set(to, cut.piece); // to: null just erases the shape
+      }
       for (const { from, to, color } of spec.glows ?? []) pieces.set(to, glowLayer(pieces.get(from), color));
       for (const [part, picture] of pieces) writePicture(join(outDir, `${part}.png`), picture);
       report.done.push(`creatures/${name} -> ${pieces.size} parts`);

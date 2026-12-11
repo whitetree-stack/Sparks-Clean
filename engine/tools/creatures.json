@@ -1,5 +1,5 @@
 {
-  "//": "Creature parts sheets: drops/creatures/<name>.png -> assets/images/creatures/<name>/<part>.png. Parts read left to right, top to bottom; null throws a cell away. boxes (x, y, width, height on the sheet) pin the crops the rig was measured against (src/minigames/rig/*Def.ts); leave them out for a new sheet and the tool finds and prints them. cuts lift a piece out of a part (points in that part's pixels; rows from keep down stay in the part as well). glows make an additive glow layer of a part's glowing colour (green or violet).",
+  "//": "Creature parts sheets: drops/creatures/<name>.png -> assets/images/creatures/<name>/<part>.png. Parts read left to right, top to bottom; null throws a cell away. boxes (x, y, width, height on the sheet) pin the crops the rig was measured against (src/minigames/rig/*Def.ts); leave them out for a new sheet and the tool finds and prints them. cuts lift a piece out of a part (points in that part's pixels; rows from keep down stay in the part as well); with to set to null the shape is just erased. glows make an additive glow layer of a part's glowing colour (green or violet).",
   "spider": {
     "rows": 2,
     "cols": 3,
@@ -208,10 +208,10 @@
     "rows": 3,
     "cols": 4,
     "parts": [
-      null,
-      "head",
-      "head_scowl",
       "head_blink",
+      "head",
+      "head_grin",
+      "head_fury",
       "torso",
       "upper_arm",
       "forearm",
@@ -221,79 +221,11 @@
       "lantern",
       "lantern_glow"
     ],
-    "boxes": [
-      [
-        88,
-        4,
-        253,
-        337
-      ],
-      [
-        401,
-        45,
-        340,
-        260
-      ],
-      [
-        786,
-        45,
-        339,
-        260
-      ],
-      [
-        1170,
-        46,
-        339,
-        259
-      ],
-      [
-        80,
-        353,
-        242,
-        318
-      ],
-      [
-        500,
-        362,
-        143,
-        295
-      ],
-      [
-        889,
-        357,
-        140,
-        309
-      ],
-      [
-        1271,
-        360,
-        138,
-        311
-      ],
-      [
-        109,
-        686,
-        208,
-        328
-      ],
-      [
-        454,
-        747,
-        243,
-        230
-      ],
-      [
-        879,
-        700,
-        162,
-        304
-      ],
-      [
-        1172,
-        698,
-        344,
-        306
-      ]
+    "boxes": [[15, 33, 342, 252], [400, 33, 341, 252], [783, 33, 342, 252], [1168, 32, 343, 253], [55, 346, 293, 327], [508, 371, 136, 266], [906, 372, 118, 274], [1290, 372, 122, 284], [109, 695, 175, 319], [435, 703, 267, 302], [874, 708, 159, 280], [1152, 683, 384, 341]],
+    "cuts": [
+      { "from": "torso", "to": null, "shape": [[34, 271], [50, 268], [70, 272], [90, 280], [100, 287], [104, 292], [104, 327], [34, 327]] },
+      { "from": "torso", "to": null, "shape": [[196, 296], [215, 290], [235, 286], [250, 276], [270, 276], [270, 327], [196, 327]] },
+      { "from": "torso", "to": null, "shape": [[226, 60], [268, 60], [268, 120], [253, 116], [239, 90], [228, 70]] }
     ]
   }
 }

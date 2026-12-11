@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Pipwick redesign rigged (2026-12-11)
+
+Pipwick's new look (a friendly gremlin with a short fuse), from Ryan's second parts sheet.
+
+- Same rig, re-measured for the new parts (`pipwickDef.ts`). He now carries the lantern in his near hand and swings the free far arm. That arm comes round in front of him when raised.
+- Faces: smile (everyday), grin, fury and blink. New gestures: temper (fury face, shaking hand) and grin (a little hop). Lantern up now holds the lantern out in front of him; flashing him makes him shade his eyes.
+- Cutter: a cut with `to: null` just erases its shape. Used to remove the torso's hip and far-shoulder joint balls, which would otherwise show below the waistcoat and behind the far shoulder.
+- Tested: `npm test` passes (story test, sprite test, creature test with a new erase case, check, type check). Checked his rest pose against the reference sheet, plus each gesture and the walk, in screenshots. Loaded all three creatures on a phone-sized screen with no errors.
+
 ### Arched spider legs and a limp vine collapse (2026-12-11)
 
 Ryan's notes on the mockup.

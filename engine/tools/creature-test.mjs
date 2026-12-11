@@ -65,6 +65,8 @@ const fill = (rgba, w, [x0, y0, x1, y1], px) => { for (let y = y0; y < y1; y++) 
   const problems = checkCreatures(creatures);
   check(problems.length === 0, `tools/creatures.json: ${problems.join("; ")}`);
   check(checkCreatures({ bad: { rows: 1, cols: 2, parts: ["a"] } }).length > 0, "a wrong part count is caught");
+  const erase = { ok: { rows: 1, cols: 1, parts: ["a"], cuts: [{ from: "a", to: null, shape: [[0, 0], [4, 0], [4, 4]] }] } };
+  check(checkCreatures(erase).length === 0, "a cut with no target (an erase) is allowed");
 }
 
 console.log(failures ? `creature test: ${failures} failed` : "creature test: all good");

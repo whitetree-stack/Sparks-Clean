@@ -145,8 +145,8 @@ export function checkCreatures(creatures) {
     for (const p of made) if (!name.test(p)) problems.push(`${creature}: part ${p} is not a plain name`);
     for (const { from, to, shape } of cuts) {
       if (!made.has(from)) problems.push(`${creature}: cut from ${from}, which is not a part`);
-      if (!Array.isArray(shape) || shape.length < 3) problems.push(`${creature}: cut ${to} needs a shape of 3 or more points`);
-      made.add(to);
+      if (!Array.isArray(shape) || shape.length < 3) problems.push(`${creature}: cut ${to ?? "(erase)"} needs a shape of 3 or more points`);
+      if (to) made.add(to);
     }
     for (const { from, color = "green" } of glows) {
       if (!made.has(from)) problems.push(`${creature}: glow from ${from}, which is not a part`);
