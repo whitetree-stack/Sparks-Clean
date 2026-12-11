@@ -25,7 +25,10 @@ export interface PipwickDef {
   height: number;
   torso: Part & { at: Vec; neck: Vec; shoulderNear: Vec; shoulderFar: Vec; satchel: Vec };
   head: Part & { eye: Vec };
-  leg: Part & { sole: number; near: Vec; far: Vec };
+  /** pivot is the middle of the sole; near/far are where each boot stands, relative to under his middle. */
+  leg: Part & { near: Vec; far: Vec };
+  /** How high the bottom of the waistcoat (torso pivot) sits above the ground at rest. */
+  bellyHeight: number;
   upperArm: Bone; forearm: Bone; grip: Bone;
   lantern: Part & { flame: Vec; glowFlame: Vec };
   satchel: Part;
@@ -38,6 +41,8 @@ export interface PipwickDef {
 export type PipwickEvent = "stomp" | "turn";
 type Gesture = "temper" | "grin" | "lanternUp" | "stomp" | "shield";
 type Mat = [number, number, number, number, number, number];
+/** Half a step's length, rig units. */
+const STRIDE = 17;
 
 const V = (x = 0, y = 0): Vec => ({ x, y });
 const add = (a: Vec, b: Vec) => V(a.x + b.x, a.y + b.y);
@@ -129,8 +134,7 @@ export class PipwickRig {
     this.x += this.v * dt;
     const bodySpeed = Math.abs(this.v) / s;
     this.amp = damp(this.amp, clamp(bodySpeed / 70, 0, 1), 6, dt);
-    const stride = 24; // half the step length, rig units
-    this.phase = (this.phase + (bodySpeed / (4 * stride)) * dt) % 1;
+    this.phase = (this.phase + (bodySpeed / (4 * STRIDE)) * dt) % 1; // one cycle = two steps
     if (this.amp < 0.03 && bodySpeed < 3) this.phase = damp(this.phase, this.phase < 0.5 ? 0.25 : 0.75, 3, dt); // settle mid-stance
 
     // gestures
@@ -147,8 +151,8 @@ export class PipwickRig {
     let stompLift = 0, stompAngle = 0;
     if (g?.name === "stomp") {
       const t = g.t;
-      if (t < 0.45) { const u = smooth(t / 0.45); stompLift = 34 * u; stompAngle = -0.35 * u; }
-      else if (t < 0.55) { const u = (t - 0.45) / 0.1; stompLift = 34 * (1 - u * u); stompAngle = -0.35 * (1 - u * u); }
+      if (t < 0.45) { const u = smooth(t / 0.45); stompLift = 30 * u; stompAngle = -0.22 * u; }
+      else if (t < 0.55) { const u = (t - 0.45) / 0.1; stompLift = 30 * (1 - u * u); stompAngle = -0.22 * (1 - u * u); }
       if (t >= 0.55 && !g.fired) { g.fired = true; this.squashV -= 1.6; this.onEvent?.("stomp", add(this.feet, V(this.facing * -12 * s, 0))); }
     }
 
@@ -213,29 +217,29 @@ export class PipwickRig {
     const turnSquash = Math.max(0.1, Math.abs(Math.cos(this.turnT * Math.PI)));
     const hop = Math.sin(this.turnT * Math.PI) * 6;
     const root = chain(T(this.x, this.ground), S(flip * turnSquash * s, s));
-    const L = (d.leg.sole - d.leg.pivot.y) * d.leg.scale;
-
-    // legs: stance foot slides back under the hip, swing foot lifts and comes forward
-    const stride = 24 * this.amp;
+    // Legs: short and stocky, so the boots stay nearly flat. The planted boot slides back under him at walking
+    // speed; the other lifts, tips its toe up a little and steps forward. Each leg is placed by its sole, and its
+    // top tucks up under the waistcoat.
+    const stride = STRIDE * this.amp;
     const footOf = (p: number) => {
       p = ((p % 1) + 1) % 1;
-      if (p < 0.5) return { x: stride - (p / 0.5) * 2 * stride, lift: 0, stance: true };
+      if (p < 0.5) { const u = p / 0.5; return { x: stride - u * 2 * stride, lift: 0, pitch: Math.max(0, 0.12 - u * 0.6) * this.amp }; }
       const u = (p - 0.5) / 0.5;
-      return { x: -stride + smooth(u) * 2 * stride, lift: Math.sin(u * Math.PI) * 11 * this.amp, stance: false };
+      return { x: -stride + smooth(u) * 2 * stride, lift: Math.sin(u * Math.PI) * 15 * this.amp, pitch: -Math.sin(u * Math.PI) * 0.16 * this.amp };
     };
     const fn = footOf(this.phase), ff = footOf(this.phase + 0.5);
-    const angN = -Math.asin(clamp(fn.x / L, -0.9, 0.9)) + stompAngle, angF = -Math.asin(clamp(ff.x / L, -0.9, 0.9));
-    const stanceA = fn.stance ? angN : angF;
-    const hipY = -L * Math.cos(stanceA) - Math.abs(Math.sin(this.phase * Math.PI * 2)) * 4 * this.amp - hop + this.squash * 9;
-    const pelvis = V(0, hipY);
+    // the body rises over the planted foot and dips as each boot lands, and rocks toward the planted side
+    const rise = Math.pow(Math.sin(this.phase * Math.PI * 2), 2) * 5 * this.amp;
+    const roll = Math.sin(this.phase * Math.PI * 2) * 0.04 * this.amp;
+    const pelvis = V(0, -d.bellyHeight - rise - hop + this.squash * 9);
     const breath = Math.sin(this.time * 2.1) * 0.012;
 
     const t = d.torso;
-    const torso = place(add(pelvis, t.at), this.lean, t.scale * (1 - this.squash * 0.06), t.pivot, t.scale * (1 + breath + this.squash * 0.1));
+    const torso = place(add(pelvis, t.at), this.lean + roll, t.scale * (1 - this.squash * 0.06), t.pivot, t.scale * (1 + breath + this.squash * 0.1));
     const neck = ap(torso, t.neck), shN = ap(torso, t.shoulderNear), shF = ap(torso, t.shoulderFar);
-    const head = place(neck, this.lean + this.headA, d.head.scale, d.head.pivot);
-    const legN = place(add(pelvis, V(d.leg.near.x, d.leg.near.y - fn.lift - stompLift)), angN, d.leg.scale, d.leg.pivot);
-    const legF = place(add(pelvis, V(d.leg.far.x, d.leg.far.y - ff.lift)), angF, d.leg.scale, d.leg.pivot);
+    const head = place(neck, this.lean + roll * 0.5 + this.headA, d.head.scale, d.head.pivot);
+    const legN = place(V(d.leg.near.x + fn.x, -fn.lift - stompLift), fn.pitch + stompAngle, d.leg.scale, d.leg.pivot);
+    const legF = place(V(d.leg.far.x + ff.x, -ff.lift), ff.pitch, d.leg.scale, d.leg.pivot);
     const satchelAt = ap(torso, t.satchel);
     const satchel = place(satchelAt, -this.lean * 0.6 + Math.sin(this.phase * Math.PI * 4) * 0.05 * this.amp, d.satchel.scale, d.satchel.pivot);
 
@@ -259,17 +263,19 @@ export class PipwickRig {
     const g = this.gesture?.name;
     const face = g === "shield" || this.blinkT > 0 ? a.headBlink : g === "temper" || g === "stomp" ? a.headFury : g === "grin" || g === "lanternUp" ? a.headGrin : a.head;
     // the far arm swings behind him, but comes round in front when raised (shaking a fist, shading his eyes)
-    const farArm = [{ img: a.upperArm, m: armF.upper, shade: true }, { img: a.forearm, m: armF.fore, shade: true }];
+    const farFore = [{ img: a.forearm, m: armF.fore, shade: true }];
     const farUp = this.farHand.y < 0;
+    // upper arms tuck under the waistcoat's armholes, so they go behind the torso
     const parts: { img: Img; m: Mat; shade?: boolean }[] = [
       { img: a.leg, m: legF, shade: true },
-      ...(farUp ? [] : farArm),
+      { img: a.upperArm, m: armF.upper, shade: true },
+      ...(farUp ? [] : farFore),
       { img: a.leg, m: legN },
+      { img: a.upperArm, m: armN.upper },
       { img: a.torso, m: torso },
       { img: a.satchel, m: satchel },
       { img: face, m: head },
-      ...(farUp ? farArm : []),
-      { img: a.upperArm, m: armN.upper },
+      ...(farUp ? farFore : []),
       { img: a.lantern, m: lantern },
       { img: a.forearmGrip, m: armN.fore },
     ];
