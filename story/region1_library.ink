@@ -36,11 +36,11 @@ Aunt Kayla: Yes! Well... something like her, anyway. I'm a memory made of light.
 Henry: Wait, time-out. For real? # face: skeptical
 Aunt Kayla: For real.
 Pipwick: I think it's about time I take my leave... # face: nervous
-Pipwick: Good luck, Twin Sparks! # face: happy
+Pipwick: Good luck, Luminari! # face: happy
 // EFFECT: light burst as Pipwick leaves.
 # exit: pipwick
 Henry: This is... weird. # face: skeptical
-Tristan: Yeah, a little creepy too. # face: confused
+Tristan: Yeah, and she's a little creepy too. # face: confused
 Aunt Kayla: Well that is a bit rude. # face: annoyed
 Tristan: Sorry. I didn't mean it like that. # face: neutral
 Aunt Kayla: It's quite alright. # face: neutral
@@ -53,6 +53,13 @@ Aunt Kayla: Oh, the books? I thought you might notice. # face: presenting
 Aunt Kayla: Welcome to the Luminous Library, home of the Lantern of Knowledge.
 Aunt Kayla: I wish it looked a bit more welcoming, but... # face: annoyed
 Aunt Kayla: The Lantern of Knowledge has gone dark. Its darkness has invited chaos.
+Henry: Pipwick told us about Bedimurk. Did he do this? # face: unsure
+Aunt Kayla: That grumpy old raccoon? Yes, I'm afraid so. # face: neutral
+Aunt Kayla: He snuck in through the shadows and drained the lantern's light while I was shelving books.
+Aunt Kayla: Left behind nothing but muddy pawprints and knocked-over candles. # face: annoyed
+Tristan: Why doesn't someone just... stop him? # face: confused
+Aunt Kayla: He's slippery. And he knows every dark corner better than anyone.
+Aunt Kayla: By the time you spot his shadow, he's already vanished into the night.
 Tristan: Looks pretty chaotic to me. # face: neutral
 Aunt Kayla: Yes, and without the light of knowledge, the language of this realm has begun to fade.
 Aunt Kayla: Books in this realm are not the same as books of your realm.
@@ -78,6 +85,7 @@ Aunt Kayla: I know you can do it. Pipwick found you both for a reason. # face: a
 Tristan: Alright, I guess there's no harm trying... # face: neutral
 Henry: As long as we don't have to read anything out loud. # face: smiling
 Aunt Kayla: Reading out loud helps us all understand better. I recommend it! # face: presenting
+Aunt Kayla: Now, shall we get started?
 The Guardian waved her hand, and the boys were presented with their first challenge.
 -> rune_decode
 
@@ -131,7 +139,7 @@ Henry: Enjoy your books! # face: smiling
 Aunt Kayla: Goodbye, boys! Be careful out there. # face: waving
 # exit: kayla
 Pipwick held out his lantern, its light pulsing warmly.
-Pipwick: Okay, Twin Sparks, time to move on. # face: proud # face: henry unsure # face: tristan unsure
+Pipwick: Okay, Luminari, time to move on. # face: proud # face: henry unsure # face: tristan unsure
 Pipwick: The next stop is the Ironwood Valley.
 Pipwick: And Henry, *now* you can touch the lantern. # face: offended
 Henry: Are you sure? # face: skeptical
@@ -147,4 +155,5 @@ Henry reached out and placed his hand on the lantern's frame. A soft glow envelo
 # picture: lantern_light
 Then all turned to white and silence. They felt themselves moving, floating through space and time.
 # picture: none
--> region_2_valley
+~ library_complete = true
+-> navigation_hub

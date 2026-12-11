@@ -2,6 +2,19 @@
 
 Newest first.
 
+### The story follows the newer Ren'Py scripts (2026-12-11)
+
+Ryan shared a later version of the Ren'Py scripts (the project files' `sparksgame_newshare.zip`). It replaces Sparks-Final as the source for the story.
+
+- The boys are now called the *Luminari* (was "Twin Sparks").
+- Act 1 now goes straight to the library; the old Act 2 cliff scene is gone from the newer scripts, so `act2.ink` is removed.
+- Library: Aunt Kayla now tells the boys about Bedimurk, the raccoon who drained the lantern. Small wording fixes.
+- Valley: re-ported from the newer text (new Uncle Ryan meeting, Bedimurk's vines, the hollow electrified trees, the Sparkfire Cutter). One line was softened for young players ("trying to kill us" is now "out to get us").
+- New `hub.ink`: the Crossroads. After the library the boys pick the valley, conservatory or clocktower in any order; once all four lanterns are lit, Pipwick offers the Eternal Skybridge. `region4_clocktower.ink` and `region5_skybridge.ink` are stubs until they are ported.
+- Name colours follow the newer scripts: Tristan red, Henry light blue.
+- Not carried over: the arcade (replaying minigames) waits for the minigames to be rebuilt.
+- Tested: `npm test` passes (story-test: 58 positions, 4 endings reached).
+
 ### Region 2: the Ironwood Valley (2026-12-10)
 
 - Story: `region2_valley.ink` is ported line for line from the Ren'Py version: meeting Uncle Ryan, the vines, the three ideas (once-only choices), the Sparkfire Cutter, the climb, the vine fight and the goodbye. The on-screen control hints from the Ren'Py minigames are dropped. `region3_conservatory.ink` is a stub that ends the game for now.
