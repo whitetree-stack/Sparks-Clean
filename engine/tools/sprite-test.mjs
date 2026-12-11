@@ -16,6 +16,16 @@ for (let n = 2; n <= 5; n++) {
   assert.ok(spots.every((x, i) => x > 0 && x < 1 && (i === 0 || x > spots[i - 1])), `left to right, inside the picture (${n})`);
   assert.ok(Math.abs(spots[0] + spots[n - 1] - 1) < 1e-9, "balanced about the middle");
 }
+// A pair stands together rather than at the picture's edges; a taller pair stands further apart.
+const kids = spotsFor([{ size: 0.68 }, { size: 0.56 }]);
+const grown = spotsFor([{ size: 0.82 }, { size: 0.82 }]);
+assert.ok(kids[1] - kids[0] < 0.25 && grown[1] - grown[0] > kids[1] - kids[0], "room by size");
+// Someone apart gets extra room; a big group is squeezed to fit.
+const even = spotsFor([{ size: 0.7 }, { size: 0.7 }, { size: 0.7 }]);
+const villain = spotsFor([{ size: 0.7 }, { size: 0.7 }, { size: 0.7, apart: true }]);
+assert.ok(villain[2] - villain[1] > even[2] - even[1] + 0.05, "apart stands off");
+const crowd = spotsFor(Array.from({ length: 8 }, () => ({ size: 0.8, apart: true })));
+assert.ok(crowd[0] >= 0.07 - 1e-9 && crowd[7] <= 0.93 + 1e-9, "a crowd fits the picture");
 
 // A figure 0.8 picture-heights tall with its feet at 0.97: the canvas lines land where they should.
 const { top, height } = placeFor(0.8, 0.97);

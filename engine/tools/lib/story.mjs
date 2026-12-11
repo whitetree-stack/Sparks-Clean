@@ -20,7 +20,7 @@ export const MEDIA_DIRS = {
   images: "images",
 };
 
-/** The characters: story/cast.json, { "<id>": { "name": "...", "colour": "#...", "height": 1 } }. */
+/** The characters: story/cast.json, { "<id>": { "name": "...", "colour": "#...", "height": 1, "apart": false } }. */
 export function readCast(file = CAST_FILE) {
   if (!existsSync(file)) return {};
   const cast = JSON.parse(readFileSync(file, "utf8"));

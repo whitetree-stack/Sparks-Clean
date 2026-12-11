@@ -72,12 +72,31 @@ export function fitSprite(name, m, anchors = {}) {
   return { scale, x: tx - scale * (m.middle + own.anchor[0]), y, anchored: true };
 }
 
-/** Where n characters stand, left to right, as fractions of the picture's width. */
-export function spotsFor(n) {
-  if (n <= 0) return [];
-  if (n === 1) return [0.5];
-  const edge = n === 2 ? 0.32 : n === 3 ? 0.22 : 0.14;
-  return Array.from({ length: n }, (_, i) => edge + ((1 - 2 * edge) * i) / (n - 1));
+/** How a group stands: room per figure and between figures, in picture heights, and how much of the width it may use. */
+export const STAGING = { body: 0.42, gap: 0.05, apart: 0.12, span: 0.86 };
+
+/**
+ * Where characters stand, left to right, as fractions of the picture's width. They stand as a group, side by side
+ * with room for their bodies (a taller figure takes more room), centred, rather than spread across the whole
+ * picture. Someone who keeps apart (cast.json: "apart", like a villain facing the heroes) gets extra room on both
+ * sides. A group too wide for the picture is squeezed to fit.
+ * @param {number | { size: number, apart?: boolean }[]} people a count (all the same size) or each one's size in picture heights
+ * @param {number} aspect the picture's width over its height
+ */
+export function spotsFor(people, aspect = 16 / 9) {
+  const list = typeof people === "number" ? Array.from({ length: Math.max(0, people) }, () => ({ size: 0.7 })) : people;
+  if (list.length === 0) return [];
+  if (list.length === 1) return [0.5];
+  const steps = list.slice(1).map((b, i) => {
+    const a = list[i];
+    return ((a.size + b.size) / 2) * STAGING.body + STAGING.gap + (a.apart || b.apart ? STAGING.apart : 0);
+  });
+  const total = steps.reduce((sum, d) => sum + d, 0) / aspect;
+  const squeeze = Math.min(1, STAGING.span / total);
+  const spots = [0];
+  for (const d of steps) spots.push(spots.at(-1) + (d / aspect) * squeeze);
+  const shift = 0.5 - spots.at(-1) / 2;
+  return spots.map((x) => x + shift);
 }
 
 /**

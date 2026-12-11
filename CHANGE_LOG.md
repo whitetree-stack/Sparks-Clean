@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Characters stand together as a group (2026-12-11)
+
+From Ryan's look at the first full-cast moment in each of the 18 rooms: people stood like a police lineup. Grown-ups' heads touched the top of the screen, a group was spread across the whole width, and Bedimurk stood shoulder to shoulder with G-Mom.
+
+- `spriteSize` is 0.68 (was 0.8), so the tallest grown-up has headroom.
+- `spotsFor` (`src/engine/sprites.mjs`) now takes each person's size. It gives each figure room for its body plus a small gap, centres the group, and only squeezes it when it is wider than 86% of the picture. A pair stands together rather than at the edges. `STAGING` holds the numbers.
+- `cast.json` takes `"apart": true`. Someone apart gets extra room from their neighbours; Bedimurk has it.
+- Tests: `npm test` (story-test, sprite-test with new spacing checks, sheet-test, check, svelte-check), plus the 18 room screenshots taken again in the built preview.
+
 ### Sprites line up on their faces (2026-12-11)
 
 From Ryan's look at the preview: when a character changed faces in place, the head jumped. The jumps came from sizes that differed between poses, and from some sprites being centred on their feet rather than their body.

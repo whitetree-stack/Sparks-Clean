@@ -31,8 +31,8 @@ export const config = {
    */
   spriteChange: "cut" as "cut" | "dip" | "dissolve",
   spriteDipMs: 110,
-  /** How tall a character stands, in picture heights. 0.8 shows the whole figure; about 1.9 frames from the waist up. */
-  spriteSize: 0.8,
+  /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
+  spriteSize: 0.68,
   /** Where the feet stand, as a fraction of the picture's height from the top. Past 1 the legs run off the bottom. */
   spriteFloor: 0.97,
   /** How far sprites take on the room picture's colour and brightness: 0 as drawn, 1 fully. */

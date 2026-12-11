@@ -106,6 +106,8 @@ export interface CastEntry {
   colour?: string;
   /** How tall they stand next to the others: 1 is the usual height. */
   height?: number;
+  /** Stands a little apart from the group, like a villain facing the heroes. */
+  apart?: boolean;
 }
 
 /** What the director needs from the screen. */
@@ -748,7 +750,8 @@ export class Director {
     }
     // A full picture has nobody in front of it.
     const shown = picture ? [] : cast;
-    const spots = spotsFor(shown.length);
+    const sizeOf = (who: string) => this.cfg.spriteSize * (this.cast[who]?.height ?? 1);
+    const spots = spotsFor(shown.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })));
     const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
     const list = shown.flatMap((member, i) => {
       const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
@@ -757,8 +760,7 @@ export class Director {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      const size = this.cfg.spriteSize * (this.cast[member.who]?.height ?? 1);
-      return [{ who: member.who, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(size, this.cfg.spriteFloor) }];
+      return [{ who: member.who, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(sizeOf(member.who), this.cfg.spriteFloor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));
