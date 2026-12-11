@@ -1,0 +1,92 @@
+// Cuts creature parts sheets into the pictures a minigame rig moves: npm run creatures (npm run drops does this too).
+//
+//   drops/creatures/<name>.png  ->  assets/images/creatures/<name>/<part>.png, as listed in tools/creatures.json
+//
+// A parts sheet is one generated picture with a creature's pieces in a grid (head, body, one leg segment, a key
+// pose...), made together so they match. The haze generators leave around see-through pictures is cleaned off.
+// Pieces stay .png: the rig scales and turns them, and the soft edges matter.
+//
+//   npm run creatures -- --dry     say what would happen and change nothing
+//
+// Needs ffmpeg and ffprobe on the PATH.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { join, parse, resolve } from "node:path";
+import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, glowLayer } from "./lib/creatures.mjs";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const SPEC = join(import.meta.dirname, "creatures.json");
+
+function readPicture(path) {
+  const [width, height] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], { encoding: "utf8" })
+    .trim().split(",").map(Number);
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+    { maxBuffer: width * height * 4 + 1024, stdio: ["ignore", "pipe", "ignore"] });
+  return { width, height, rgba: new Uint8Array(raw.buffer, raw.byteOffset, raw.length) };
+}
+
+function writePicture(path, { width, height, pixels }) {
+  mkdirSync(resolve(path, ".."), { recursive: true });
+  const part = path.replace(/\.png$/, ".part.png");
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-i", "-", "-frames:v", "1", part],
+    { input: pixels, stdio: ["pipe", "ignore", "pipe"] });
+  renameSync(part, path);
+}
+
+/** Every picture a creature's entry makes. */
+const outputs = (spec) => [...spec.parts.filter(Boolean), ...(spec.cuts ?? []).map((c) => c.to).filter(Boolean), ...(spec.glows ?? []).map((g) => g.to)];
+
+/** Cuts every creature sheet in drops/creatures/ that is newer than its pictures. */
+export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets") } = {}) {
+  const report = { done: [], same: [], notes: [], failed: [] };
+  const dir = join(drops, "creatures");
+  if (!existsSync(dir)) return report;
+  const creatures = JSON.parse(readFileSync(SPEC, "utf8"));
+  for (const problem of checkCreatures(creatures)) report.failed.push(`tools/creatures.json: ${problem}`);
+  if (report.failed.length) return report;
+
+  for (const entry of readdirSync(dir).sort()) {
+    if (entry.startsWith(".")) continue;
+    const { name: raw, ext } = parse(entry);
+    const name = raw.toLowerCase();
+    if (!/^\.(png|webp)$/i.test(ext)) { report.notes.push(`creatures/${entry}: a parts sheet is a .png; left alone`); continue; }
+    const spec = creatures[name];
+    if (!spec) { report.notes.push(`creatures/${entry}: not in tools/creatures.json; left alone`); continue; }
+    const path = join(dir, entry), made = statSync(path).mtimeMs;
+    const outDir = join(assets, "images", "creatures", name);
+    const outs = outputs(spec).map((p) => join(outDir, `${p}.png`));
+    if (outs.every((out) => existsSync(out) && statSync(out).mtimeMs >= made)) { report.same.push(`creatures/${name}`); continue; }
+    if (dry) { report.done.push(`creatures/${name} -> ${outs.length} parts`); continue; }
+    try {
+      const sheet = readPicture(path);
+      cleanSheet(sheet.rgba);
+      const found = findBoxes(sheet.rgba, sheet.width, sheet.height, spec.rows, spec.cols);
+      const boxes = spec.boxes ?? found;
+      if (!spec.boxes) report.notes.push(`creatures/${name}: no boxes in tools/creatures.json, so the rig's measurements may not fit. Found: ${JSON.stringify(found)}`);
+      const pieces = new Map();
+      spec.parts.forEach((part, i) => { if (part && boxes[i]) pieces.set(part, crop(sheet.rgba, sheet.width, boxes[i])); });
+      for (const { from, to, shape, keep } of spec.cuts ?? []) {
+        const cut = cutShape(pieces.get(from), shape, keep ?? Infinity);
+        if (to) pieces.set(to, cut.piece); // to: null just erases the shape
+      }
+      for (const { from, to, color } of spec.glows ?? []) pieces.set(to, glowLayer(pieces.get(from), color));
+      for (const [part, picture] of pieces) writePicture(join(outDir, `${part}.png`), picture);
+      report.done.push(`creatures/${name} -> ${pieces.size} parts`);
+    } catch (error) {
+      report.failed.push(`creatures/${entry}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);
+    }
+  }
+  return report;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
+  const fromAt = process.argv.indexOf("--from");
+  const drops = fromAt >= 0 && process.argv[fromAt + 1] ? resolve(process.argv[fromAt + 1]) : resolve(ROOT, "..", "drops");
+  const r = cutCreatures(drops, { dry: process.argv.includes("--dry") });
+  for (const [title, items] of [["Cut", r.done], ["Already cut", r.same], ["Notes", r.notes], ["Failed", r.failed]]) {
+    if (items.length) { console.log(`\n${title} (${items.length})`); for (const item of items) console.log(`  ${item}`); }
+  }
+  if (!r.done.length && !r.same.length && !r.failed.length) console.log(`No parts sheets in ${join(drops, "creatures")}`);
+  if (r.failed.length) process.exit(1);
+}

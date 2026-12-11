@@ -140,11 +140,54 @@ ChatGPT loses details between attempts, so a character's poses or an object's st
 - `npm run drops` first cuts each sheet in `drops/sheets/` into the files `engine/tools/sheets.json` lists, then brings them in as usual. Cells are found from the empty space between the images (an even split if they touch, with a note), and every cell of a sheet is cut to the same size so states line up. A sheet without a see-through background has its flat border colour cut away. `npm run sheets` does only the cutting.
 - `engine/tools/sheets.json`: 48 sheets making 156 pictures (every character sprite, the minigame action poses and the minigame objects), matching the art prompts doc.
 - Tested: `npm test` passes, including the new `sheet-test` (finding cells, keying a flat background, the even-split fallback, cutting to one size, and that `sheets.json` is sound). Cut made-up sheets with `npm run sheets` here (a see-through 1 x 4 sprite sheet and a white-background 1 x 2), then `npm run drops -- --dry` on the result. Not tried on real ChatGPT sheets yet.
+
 ### Gamepad controls (2026-12-10)
 
 For the Retroid Pocket Flip 2, the game can be played with a gamepad alone (`src/shell/gamepad.ts`, standard mapping). The buttons do what their keyboard keys do; README.md lists them. A held direction repeats. Up and down now also reach the volume sliders, and left and right change them. When the pad is in use, the focused button is always outlined. Android also sends the d-pad as arrow keys, so a press that comes both ways at once counts only once.
 
 - Tested: `npm test` passes. In a browser with a simulated gamepad: the d-pad focuses New game and A starts the game; A moves through lines; the d-pad and A pick a choice; Start opens the menu and B closes it; X turns auto-play on. Not tested on the device itself.
+
+### Pipwick redesign rigged (2026-12-11)
+
+Pipwick's new look (a friendly gremlin with a short fuse), from Ryan's second parts sheet.
+
+- Same rig, re-measured for the new parts (`pipwickDef.ts`). He now carries the lantern in his near hand and swings the free far arm. That arm comes round in front of him when raised.
+- Faces: smile (everyday), grin, fury and blink. New gestures: temper (fury face, shaking hand) and grin (a little hop). Lantern up now holds the lantern out in front of him; flashing him makes him shade his eyes.
+- Cutter: a cut with `to: null` just erases its shape. Used to remove the torso's hip and far-shoulder joint balls, which would otherwise show below the waistcoat and behind the far shoulder.
+- Ryan's fixes, same day:
+  - Shoulder: no bare joint ball shows at the shoulder any more. Both upper arms now tuck under the waistcoat armholes, and the cutter also erases the torso's near shoulder ball and the top ball of the upper arm.
+  - Legs: placed, sized and walked to match his reference. Wider stance, bigger boots, visible trouser legs, and a higher waistcoat hem.
+  - Walk: each boot stays almost flat. It is placed by its sole, slides back while planted, then lifts with the toe tipped up and steps forward. His body rises over the planted foot and rocks with each step.
+  - Proportions: torso and arms a bit wider.
+- Tested: `npm test` passes (story test, sprite test, creature test with a new erase case, check, type check). Checked his rest pose against the reference sheet, plus each gesture and the walk, in screenshots. Loaded all three creatures on a phone-sized screen with no errors.
+
+### Arched spider legs and a limp vine collapse (2026-12-11)
+
+Ryan's notes on the mockup.
+
+- Spider: the legs were solved flat on the floor, so from above they read as lying on the ground. They are now solved in 3D. Each leg rises from the hip to a knee well above the body and drops steeply to the claw, leaning a little outward so the forward and back curves stay. Seen front-on, each pair makes an M. The view is tilted slightly, so height shows on screen: knees sit higher and draw larger. Upper segments are lit and lower ones shaded. Each segment's shadow falls away by its height, and each planted claw gets a small contact shadow. Legs are about 12% longer, steps lift higher, and the body still covers the hips.
+- Vine: withering is now a full slack collapse. After its last thrash the stem goes limp (a rope pinned at the root, under gravity) and topples the way it leans. It crumples onto the ground and lies there greying, with a thud as the pod lands. Regrow brings it back.
+- Tested: `npm test` passes (story test, sprite test, creature test, check, type check). Checked the spider's rest, walk, skitter, rear and defeat poses and the vine collapse in screenshots, and loaded all three creatures on a phone-sized screen with no errors.
+
+### Vine and Pipwick rigs (2026-12-11)
+
+Two more cut-out puppets from Ryan's parts sheets, next to the spider.
+
+- `src/minigames/rig/vine.ts` + `vineDef.ts`: a menacing vine seen side-on, growing from a root clump. A chain of stem segments (thick to thin) aims its pod with a reach solver, sways in a travelling wave, and each joint follows on its own spring (stiff root, loose tip) so moves whip along the stem. Leaves, tendrils and thorns ride the joints. Moves: grow in, watch the light, coil, strike (pod opens and snaps), recoil, wither (droops and greys, withered pod) and regrow. Violet pod glow is drawn after any darkness.
+- `src/minigames/rig/pipwick.ts` + `pipwickDef.ts`: Pipwick side-on. A stiff-legged two-beat waddle (each stubby leg pivots under the belly, so the hips rise and fall over the planted boot), arms on two-bone IK with sprung hands, a head that lags and watches the light, a lantern that swings as a real pendulum from his hand, and blinks. Gestures: turn round, grumble (scowl, shaking fist), lantern up, stomp (dust), and shield his eyes from a flash (eyes shut). The far arm and leg reuse the same pictures, drawn darker. He is a friend, so flashes never "defeat" him.
+- `rig-preview.html`: now switches between spider, vine and Pipwick (buttons top right, Tab or the shoulder buttons), with each creature's own moves on the bottom bar. On narrow screens the bar scrolls from its first button.
+- Cutter: glow layers can be green or violet (`glow` colour in `tools/creatures.json`); `vine` and `pipwick` sheets added with pinned crop boxes.
+- Tested: `npm test` passes (story test, sprite test, creature test with the new violet glow case, check, type check). The cutter run on the real vine and Pipwick sheets gives the same parts as the published mockup; `/rig-preview.html` loads all three creatures under `npm run dev` with no errors. Not tested on the device itself.
+
+### Spider rig for minigames (2026-12-11)
+
+The first minigame creature, as a cut-out puppet rigged in code, from Ryan's spider parts sheet.
+
+- `src/minigames/rig/spider.ts`: the rig. Plain TypeScript drawing on a canvas, no Svelte, so a minigame can use it as it is. Two-bone legs that step in the alternating groups real spiders use (left 1, right 2, left 3, right 4, then the others; back legs lift a moment before front ones) and stay planted; faster movement takes quicker steps. Leg pairs differ in length as on real spiders (first and fourth longest, third shortest), with the lower segment longer than the upper. Knees always point outward: the front two pairs reach out and curve forward, the back two out and back (Ryan's choice). Each leg keeps its bend for good, so knees never flip or cross; claws hook in toward the body; after a stop or a turn, out-of-place feet step home. The body lags, overshoots a hard stop and bobs as feet land; the abdomen swings in turns; fangs open and snap; eyes and markings glow (drawn after any darkness). Moves: walk, stalk, skitter (burst and hard stop), lunge (wind-up then dash), rear and strike, flinch from light, and defeat (legs curl, then the curled pose from the sheet). Events (`step`, `impact`, `flinch`, `defeated`...) for sound and screen shake later.
+- `src/minigames/rig/spiderDef.ts`: where things are in the cut parts (joints, eyes, fang pivots, leg lengths).
+- `rig-preview.html` (`npm run dev`, then `/rig-preview.html`): the same playable test as the published mockup: a lantern to move and flash, buttons for each move, slow motion and a bone view.
+- `npm run creatures`, also run by `npm run drops`: cuts `drops/creatures/<name>.png` into parts as listed in `tools/creatures.json`. It cleans the grey haze generated "see-through" pictures carry, darkens grey edges, cuts pieces out of a part (the fangs off the head), and makes an additive layer of the green markings.
+- Tested: `npm test` passes, including the new `tools/creature-test.mjs` (haze cleaning, finding parts while ignoring specks and a claw from the next cell, cutting pieces, the glow layer, `creatures.json`). The cutter run on the real sheet gives the same parts as the published mockup; `/rig-preview.html` loads them under `npm run dev` with no errors. Not tested on the device itself.
 
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 
