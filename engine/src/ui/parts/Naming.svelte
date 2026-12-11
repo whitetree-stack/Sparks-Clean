@@ -68,7 +68,7 @@
     top: -0.75em;
     left: 1em;
     padding: 0.1em 0.9em 0.14em;
-    border-radius: 999px;
+    border-radius: 3px;
     background: var(--coral);
     color: #fff;
     font-family: var(--display);
@@ -87,8 +87,8 @@
     min-width: 0;
     padding: 0.32em 0.95em 0.36em;
     border: 4px solid var(--sand);
-    border-radius: 999px;
-    background: #fffaf0;
+    border-radius: 3px;
+    background: var(--leaf);
     color: var(--cocoa);
     font-weight: 700;
     cursor: text;

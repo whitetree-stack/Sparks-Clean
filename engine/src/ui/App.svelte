@@ -95,7 +95,7 @@
           <Naming ask={view.ask} />
         {:else if view.line}
           <Subtitle line={view.line} />
-          {#if view.advanceable && view.choices.length === 0 && !view.revealing}<span class="next-indicator" aria-hidden="true" in:fade={{ duration: motion(150) }}>▼</span>{/if}
+          {#if view.advanceable && view.choices.length === 0 && !view.revealing}<span class="next-indicator" aria-hidden="true" in:fade={{ duration: motion(150) }}></span>{/if}
         {/if}
       </div>
       {#if view.ended}<Ended />{/if}
@@ -198,11 +198,12 @@
     outline: none;
   }
 
+  /* Wide and low, so the box stays three lines at most and the characters' faces stay clear. */
   .talk {
     position: absolute;
-    right: 250px;
-    bottom: 56px;
-    left: 250px;
+    right: 150px;
+    bottom: 36px;
+    left: 150px;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -210,13 +211,14 @@
     pointer-events: none; /* clicks between the boxes still reach the picture */
   }
 
+  /* The wax seal in the page's corner: there is more to read. */
   .next-indicator {
     position: absolute;
-    right: 14px;
-    bottom: -21px;
-    color: var(--cream);
-    font-size: 0.75em;
-    text-shadow: 0 2px 6px rgb(0 0 0 / 0.8);
+    right: 30px;
+    bottom: 22px;
+    width: 44px;
+    height: 44px;
+    background: var(--seal) center / contain no-repeat;
     pointer-events: none;
     animation: nudge 1.1s ease-in-out infinite;
   }
@@ -229,7 +231,7 @@
   #quick {
     position: absolute;
     top: 36px;
-    right: 170px;
+    right: 190px;
     display: flex;
     gap: 10px;
   }
@@ -238,8 +240,8 @@
     padding: 0.25em 0.8em 0.3em;
     background: var(--glass);
     box-shadow: var(--shadow);
-    font-size: 0.7em;
-    opacity: 0.75;
+    font-size: 0.85em;
+    opacity: 0.85;
     transition: opacity 160ms, transform 160ms, background 160ms;
   }
 
@@ -248,7 +250,7 @@
 
   @keyframes glow {
     0%, 100% { box-shadow: var(--shadow); }
-    50% { box-shadow: 0 0 0 4px rgb(191 227 208 / 0.55), var(--shadow); }
+    50% { box-shadow: 0 0 0 5px rgb(217 173 75 / 0.7), var(--shadow); }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -274,7 +276,7 @@
     margin: 0;
     padding: 0.35em 1.2em 0.4em;
     translate: -50% 0;
-    border-radius: 999px;
+    border-radius: 3px;
     background: var(--mint);
     box-shadow: var(--shadow);
     color: var(--cocoa);

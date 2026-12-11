@@ -2,6 +2,18 @@
 
 Newest first.
 
+### The Codex look for the interface (2026-12-11)
+
+Ryan compared three UI styles in a mockup (https://claude.ai/artifact/1V9w7kC3Ks1v29pexYe2g3) and picked "Illuminated Codex": the interface is now pages of an illuminated book in place of the soft cream-and-mint cards.
+
+- `theme.css` holds the new look: vellum pages framed in ink and gold leaf (`--paper`, `--frame`), ink text, oxblood for titles, and a wax seal (`--seal`) that marks what is chosen or waiting. The old variable names stay, so `--mint` is now gold leaf and `--coral` is oxblood.
+- Fonts: Alegreya for reading and buttons, Cinzel for names and titles, and Cinzel Decorative for the game's name. Fredoka and Nunito are gone. The licences tool now lists a font once even when two of its files are imported.
+- Dialogue box: wider and lower (150 px from each side), with text at 45 px for the handheld screen. The speaker's name hangs on a ribbon in their cast colour, deepened so it reads on vellum. Names in the text, and in History, are inked the same way. The "more to read" mark is the wax seal.
+- Choices: wide vellum slips in the middle of the screen, above the box. The one pointed at (pointer, keys or gamepad) gets a gold-leaf frame, oxblood text and the seal.
+- Title screen: a long page hangs down the left like a banner, with "Sparks *of the* Beacon" set large. The title and pause menus are lines on the page rather than buttons, with the seal beside the one pointed at.
+- The Save, Load, History, Settings and Extras pages, and the quick buttons, follow the same look. The quick buttons' text is larger (25 px, was 21 px).
+- Tests: `npm test` (story-test, sprite-test, sheet-test, check, svelte-check) passed. Screenshots of the title, dialogue, choices, pause, History, Save and Settings were checked in the dev build with the real art.
+
 ### Characters stand together as a group (2026-12-11)
 
 From Ryan's look at the first full-cast moment in each of the 18 rooms: people stood like a police lineup. Grown-ups' heads touched the top of the screen, a group was spread across the whole width, and Bedimurk stood shoulder to shoulder with G-Mom.
