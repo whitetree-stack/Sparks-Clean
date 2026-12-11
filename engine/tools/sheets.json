@@ -166,6 +166,37 @@
       "sprites/pipwick_everyday_worried"
     ]
   },
+  "bedimurk_robe_1": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "sprites/bedimurk_robe_neutral",
+      "sprites/bedimurk_robe_arms_crossed",
+      "sprites/bedimurk_robe_thinking",
+      "sprites/bedimurk_robe_pointing"
+    ]
+  },
+  "bedimurk_robe_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/bedimurk_robe_angry",
+      "sprites/bedimurk_robe_powerful",
+      "sprites/bedimurk_robe_happy"
+    ]
+  },
+  "bedimurk_robe_3": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/bedimurk_robe_surprised",
+      "sprites/bedimurk_robe_sad",
+      "sprites/bedimurk_robe_defeated"
+    ]
+  },
   "ryan_everyday_1": {
     "rows": 1,
     "cols": 4,

@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Bedimurk's sprite sheets (2026-12-11)
+
+- `engine/tools/sheets.json`: three sheets for Bedimurk, the villain (`bedimurk_robe_1` to `_3`), making the ten poses the newer Ren'Py scripts use: neutral, arms crossed, thinking, pointing, angry, powerful, happy, surprised, sad and defeated. The art prompts doc has the matching prompts. Now 51 sheets.
+- Tested: `npm test` passes (sheet-test checks the new entries).
+
 ### Art sheets: related pictures made together and cut apart (2026-12-10)
 
 ChatGPT loses details between attempts, so a character's poses or an object's states made one at a time don't match. The art prompts now make them together on one sheet, and the drop tool cuts the sheet apart.
