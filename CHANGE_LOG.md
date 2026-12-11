@@ -2,6 +2,12 @@
 
 Newest first.
 
+### All open pull requests landed on main (2026-12-11)
+
+GitHub tidy-up: every open pull request was still wanted, so all eleven are now on main. The story stack (#2, #3, #6 to #9) and the artwork (#10, which carried the art sheets of #4) merged as they were. The Codex look (#11), gamepad controls (#1) and the creature rigs (#5) were merged together here, because each clashed with main in this log and the README, and #5 also in `package.json` and `tools/drops.mjs`. Both `npm run sheets` and `npm run creatures` stay, `npm run drops` runs both cutters, and `npm test` now runs `sheet-test` and `creature-test`.
+
+- Tests: `npm test` (story-test, sprite-test, sheet-test, creature-test, check, svelte-check) passed, and `vite build` built.
+
 ### People fit each room's scale (2026-12-11)
 
 Ryan: in some rooms the characters were too large for the background, so they didn't sit in it naturally.
