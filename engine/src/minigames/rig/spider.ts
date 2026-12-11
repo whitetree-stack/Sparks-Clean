@@ -66,7 +66,6 @@ interface Leg {
   swing: null | { from: Vec; fromLift: number; t: number; dur: number; height: number };
   hold: number; holdPos: Vec; holdLift: number; holdPlant: boolean; // pose override, weight 0..1, local units
   wasHeld: boolean;
-  flip: number; // which way the claw hooks
   // solved each frame
   hipW: Vec; kneeW: Vec; footW: Vec; hipH: number; kneeH: number;
 }
@@ -127,7 +126,7 @@ export class SpiderRig {
         this.legs.push({
           side, front: i, group: ((i + (side === -1 ? 0 : 1)) % 2) as 0 | 1,
           hip: m(l.hip), rest: m(l.rest), curl: m(l.curl), raise: m(l.raise), U: l.upper, L: l.lower,
-          foot: V(), lift: 0, swing: null, hold: 0, holdPos: V(), holdLift: 0, holdPlant: false, wasHeld: false, flip: 1,
+          foot: V(), lift: 0, swing: null, hold: 0, holdPos: V(), holdLift: 0, holdPlant: false, wasHeld: false,
           hipW: V(), kneeW: V(), footW: V(), hipH: 0, kneeH: 0,
         });
       });
@@ -486,9 +485,9 @@ export class SpiderRig {
       const h = Math.sqrt(Math.max(0, U * U - a * a));
       const dir = mul(d, 1 / dist); const perp = V(-dir.y, dir.x);
       const mid = add(l.hipW, mul(dir, a));
-      // Knees always bow to the same turning side of the hip-to-foot line (mirrored on the right), as the legs on
-      // the reference spider do. A fixed side never flips mid-step, so legs stay smooth and never cross over.
-      const sign = l.side === -1 ? 1 : -1;
+      // Knees always point outward: the front two pairs reach out and then curve forward, the back two pairs out and
+      // then back. Each leg keeps its side for good, so knees never flip mid-step and legs never cross.
+      const sign = (l.side === -1 ? 1 : -1) * (l.front <= 1 ? -1 : 1);
       l.kneeW = add(mid, mul(perp, h * sign));
       l.footW = footW;
       l.kneeH = (l.hipH + l.lift) * 0.5 + h / s * 0.45 + 12;
@@ -629,13 +628,10 @@ export class SpiderRig {
   private drawLeg(l: Leg,
     out: (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, thick: number, flip: number) => void) {
     const d = this.def; const s = this.scale;
-    // Claws hook toward the back of the body, and the rear legs' claws also toward the middle (as on the reference
-    // spider). Only switch sides once clearly past square, so a claw never flickers.
+    // Claws hook toward the inside of the bend, in toward the body.
     const dir = sub(l.footW, l.kneeW); const ang = Math.atan2(dir.y, dir.x);
-    const want = rot(V(-l.side * [0, 0, 0.3, 0.8][l.front], 1), this.heading + Math.PI / 2);
-    const dot = want.x * -Math.sin(ang) + want.y * Math.cos(ang);
-    if (Math.abs(dot) > 0.15 * len(want)) l.flip = dot >= 0 ? 1 : -1;
-    const flip = l.flip;
+    const toHip = sub(l.hipW, l.kneeW);
+    const flip = toHip.x * -Math.sin(ang) + toHip.y * Math.cos(ang) >= 0 ? 1 : -1;
     const kp = this.persp(l.kneeH);
     out(this.art.lower, l.kneeW, l.footW, d.lower.a, d.lower.b, d.lower.thickness * s * (kp + this.persp(l.lift)) / 2, flip);
     out(this.art.upper, l.hipW, l.kneeW, d.upper.a, d.upper.b, d.upper.thickness * s * (kp + this.persp(l.hipH)) / 2, flip);
