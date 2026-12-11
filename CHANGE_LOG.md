@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Region 5: the Eternal Skybridge and the epilogue (2026-12-11)
+
+- Story: `region5_skybridge.ink` is ported from the newer Ren'Py scripts: G-Mom and baby Logan, the shard quest, Bedimurk, his change of heart, the goodbye, the living-room epilogue and the closing card. The game now has a real ending.
+- Bedimurk joins `cast.json` and wears his `robe` outfit (matching the `bedimurk_robe_*` art sheets); his faces use that sheet's poses.
+- Minigames: the shard quest and the Bedimurk showdown are placeholder cards. `shards_collected` and `bedimurk_reached` are the variables they will set (true for now); both retry paths are in place. Keyboard hints in Pipwick's lines are dropped.
+- Small fixes: Pipwick "hurried" instead of "floated" (he walks now); Bedimurk's "cape" is his robe; the light now forms a pair of glowing glasses for Bedimurk (the old text put light on glasses he never had); "let me EXTINGUISH you" is now "let me snuff out your light". The boys change back into everyday clothes for the epilogue.
+- Not carried over: the arcade unlock at the end, and the skybridge's safety check (the Crossroads already only opens it with four beacons lit).
+- Rooms: `skybridge_outside`, `skybridge`, `living_room` (placeholders).
+- Tested: `npm test` passes (story-test: 91 positions, the ending reached; sprite test; check: 9 characters, 19 rooms; type check).
+
 ### Region 4: the Celestial Clocktower (2026-12-11)
 
 - Story: `region4_clocktower.ink` is ported from the newer Ren'Py scripts: the unstable clocktower, meeting Dad, Bedimurk's acorns in the gearbox, the falling gears, the steam pipes, and Dad's advice before the goodbye. What the boys tell Dad, and whether Mom comes up, depends on which regions are already done. The region ends at the Crossroads with `clocktower_complete` set.

@@ -6,5 +6,6 @@
   "kayla": { "name": "Aunt Kayla", "colour": "#4f9bd9", "height": 1.15 },
   "mom": { "name": "Mom", "colour": "#e58fb0", "height": 1.15 },
   "gmom": { "name": "G-Mom", "colour": "#b56fd0", "height": 1.12 },
-  "dad": { "name": "Dad", "colour": "#3f8f8f", "height": 1.2 }
+  "dad": { "name": "Dad", "colour": "#3f8f8f", "height": 1.2 },
+  "bedimurk": { "name": "Bedimurk", "colour": "#5a4a7a", "height": 0.75 }
 }
