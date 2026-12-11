@@ -41,6 +41,9 @@ write("rooms/conservatory_inside", room("conservatory_inside", "#a8d8f0", "#f3e8
 write("rooms/clocktower_outside", room("clocktower_outside", "#1e1a33", "#4a3f6b", "#2e2640"));
 write("rooms/clocktower_inside", room("clocktower_inside", "#4a3420", "#b8893f", "#3a2a1a"));
 write("rooms/clocktower_hall", room("clocktower_hall", "#3d2c1e", "#9a7440", "#30231a"));
+write("rooms/skybridge_outside", room("skybridge_outside", "#1c2148", "#e8c879", "#3a3f74"));
+write("rooms/skybridge", room("skybridge", "#262a5c", "#f2d48a", "#4a4f8a"));
+write("rooms/living_room", room("living_room", "#f2d6a8", "#fff1d6", "#b08a5a"));
 
 write("pictures/lantern_light", scene(`
   <defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
@@ -58,6 +61,8 @@ write("pictures/minigame_crystal_match", minigame("crystal match", "Swap the cry
 write("pictures/minigame_crystal_memory", minigame("crystal memory", "Play the crystals' song back, one note longer each time"));
 write("pictures/minigame_falling_gears", minigame("falling gears", "Turn and fit the falling gear pieces into full rows"));
 write("pictures/minigame_steam_pipes", minigame("steam pipes", "Lay pipes from the steam source to the clockwork"));
+write("pictures/minigame_shard_quest", minigame("shard quest", "Cross the floating bridge and gather three beacon shards"));
+write("pictures/minigame_bedimurk_showdown", minigame("bedimurk showdown", "Push your light through Bedimurk's darkness, together"));
 
 write("pictures/title", scene(`
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a52"/><stop offset="1" stop-color="#d98ab8"/></linearGradient></defs>
@@ -78,7 +83,7 @@ const sprite = (who, outfit, colour) => `<svg xmlns="http://www.w3.org/2000/svg"
 
 const cast = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "..", "story", "cast.json"), "utf8"));
 // The outfits each character wears in the story so far, besides "everyday" (which every character needs).
-const OUTFITS = { tristan: ["pajamas", "armor"], henry: ["pajamas", "armor"] };
+const OUTFITS = { tristan: ["pajamas", "armor"], henry: ["pajamas", "armor"], bedimurk: ["robe"] };
 for (const [who, entry] of Object.entries(cast)) {
   for (const outfit of ["everyday", ...(OUTFITS[who] ?? [])]) write(`sprites/${who}_${outfit}_neutral`, sprite(entry.name, outfit, entry.colour ?? "#888888"));
 }
