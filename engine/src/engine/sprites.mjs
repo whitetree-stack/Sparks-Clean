@@ -1,11 +1,12 @@
 // Where sprites stand and how they sit in a room's light. Plain functions, shared by the game and its tests.
 //
-// A sprite is assets/images/sprites/<who>_<outfit>_<face>.webp on a 1350 x 1500 canvas, the top of the figure at
-// 45 and the feet at 1455 (tools/drops.mjs puts every sprite on that canvas). It is wide enough for arms flung out
-// and a long tail, and tall enough for a sharp figure on a 1080p screen without wasting memory on the handheld.
+// A sprite is assets/images/sprites/<who>_<outfit>_<face>.webp on a 1350 x 1580 canvas, the top of the figure at
+// 125 and the feet at 1535 (tools/drops.mjs puts every sprite on that canvas). It is wide enough for arms flung out
+// and a long tail, has room above the head for arms thrown up when sprites are lined up on their faces (fitSprite),
+// and is tall enough for a sharp figure on a 1080p screen without wasting memory on the handheld.
 
 /** The sprite canvas, in pixels. */
-export const CANVAS = { width: 1350, height: 1500, top: 45, feet: 1455 };
+export const CANVAS = { width: 1350, height: 1580, top: 125, feet: 1535 };
 
 /** "sprites/pip_everyday_happy" */
 export const spriteName = (who, outfit, face) => `sprites/${who}_${outfit}_${face}`;
@@ -34,6 +35,41 @@ export function mirrored(x, look) {
   if (look === "left") return true;
   if (look === "right") return false;
   return x > 0.5 + 1e-9;
+}
+
+/** How far a sprite may leave the floor to keep its face in place: up (floating) and down, in canvas pixels. */
+export const SPRITE_FIT = { float: 40, sink: CANVAS.height - CANVAS.feet };
+
+/**
+ * Where a sprite goes on the canvas: its scale and the canvas position of the picture's top-left corner.
+ *
+ * Without anchors the figure is scaled to run from the canvas top to the feet line and is centred on its feet.
+ * With anchors (tools/sprite-anchors.json) every sprite of one character and outfit is lined up on its face, so
+ * swapping faces in a scene doesn't make the head jump: each is drawn at the same head size as the neutral sprite,
+ * its face goes to the spot where that character's faces land on average, and it stands on the floor, moved up or
+ * down by at most SPRITE_FIT to keep the face in place (a crouch or a lean stays a crouch or a lean).
+ * @param {string} name "<who>_<outfit>_<face>"
+ * @param {{ top: number, feet: number, middle: number }} m the figure: its top, its feet and the middle of its feet
+ * @param {Record<string, { size: number, anchor: [number, number], height: number }>} anchors
+ *   size: how big this drawing is next to the neutral one; anchor: the face, in picture pixels from the middle of
+ *   the feet; height: the figure's height when measured.
+ * @returns {{ scale: number, x: number, y: number, anchored: boolean }}
+ */
+export function fitSprite(name, m, anchors = {}) {
+  const tall = (CANVAS.feet - CANVAS.top) / (m.feet - m.top + 1);
+  const plain = { scale: tall, x: CANVAS.width / 2 - m.middle * tall, y: CANVAS.top - m.top * tall, anchored: false };
+  const group = name.split("_").slice(0, 2).join("_");
+  const own = anchors[name], neutral = anchors[`${group}_neutral`];
+  if (!own || !neutral || Math.abs(own.height - (m.feet - m.top + 1)) > 3) return plain;
+  const base = (CANVAS.feet - CANVAS.top) / neutral.height;
+  const median = (list) => { const s = [...list].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const family = Object.entries(anchors).filter(([n]) => n.startsWith(`${group}_`)).map(([, a]) => a);
+  const land = family.map((a) => [CANVAS.width / 2 + (base / a.size) * a.anchor[0], CANVAS.feet + (base / a.size) * a.anchor[1]]);
+  const [tx, ty] = [median(land.map((p) => p[0])), median(land.map((p) => p[1]))];
+  const scale = base / own.size;
+  const floor = CANVAS.feet - scale * m.feet, want = ty - scale * (m.feet + own.anchor[1]);
+  const y = Math.min(Math.max(want, floor - SPRITE_FIT.float), floor + SPRITE_FIT.sink);
+  return { scale, x: tx - scale * (m.middle + own.anchor[0]), y, anchored: true };
 }
 
 /** Where n characters stand, left to right, as fractions of the picture's width. */

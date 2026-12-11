@@ -2,6 +2,21 @@
 
 Newest first.
 
+### Sprites line up on their faces (2026-12-11)
+
+From Ryan's look at the preview: when a character changed faces in place, the head jumped. The jumps came from sizes that differed between poses, and from some sprites being centred on their feet rather than their body.
+
+- `engine/tools/sprite-anchors.json` records, for each of the 107 sprites, where the face is and how big that drawing is next to the character's neutral sprite. For the family, the head was found by matching it against the neutral head. For Pipwick and Bedimurk it is the nose, because their ears and snouts change too much between poses for that match. Every character was checked by overlaying each pose on the neutral one.
+- `fitSprite` (`src/engine/sprites.mjs`) places a sprite with those measurements:
+  - Its head is the same size as in the neutral sprite. The size is blended with the figure's height, so a sheet that drew bigger heads doesn't stretch the body too far.
+  - Its face goes to the spot where that character's faces land on average.
+  - It stands on the floor, moving up at most 40 px or down at most 45 px to keep the face in place. A crouch or a big lean therefore stays one.
+- A sprite without measurements, or drawn again since it was measured, is placed as before, and `npm run drops` says so.
+- The sprite canvas is now 1350×1580, with the figure's top at 125 and its feet at 1535 (was 1350×1500, 45 and 1455). The extra room above the head keeps arms thrown up from being cut off once faces are lined up. The placeholders were redrawn to match.
+- A new phone page flips through every character's faces: https://claude.ai/artifact/Vk29KXfHJDSzSqr99E5ouV. It can show the placement before this change and a ghost of the neutral pose.
+
+Tests: `npm test` (story-test, sprite-test with new `fitSprite` checks, sheet-test, check, svelte-check) all passed. `npm run drops` was re-run on the real art, and no sprite is cut off at the sides or top.
+
 ### Sprite fixes: nothing clipped, facing, Henry's size (2026-12-11)
 
 From Ryan's look at the first art preview.

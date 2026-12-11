@@ -10,17 +10,18 @@
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
-// "-" and "_". A sprite needs a see-through background; it is scaled so the top of the figure and the feet land on
-// the same lines of the canvas as every other sprite, and centred on the feet.
+// "-" and "_". A sprite needs a see-through background. It stands on the canvas's feet line; if
+// tools/sprite-anchors.json says where its face is, it is lined up on its face with the character's other sprites
+// (fitSprite in src/engine/sprites.mjs), else it is scaled to run from the canvas top to the feet and centred on them.
 //
 //   npm run drops -- --dry     say what would happen and change nothing
 //
 // Needs ffmpeg and ffprobe on the PATH.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { CANVAS } from "../src/engine/sprites.mjs";
+import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -131,6 +132,9 @@ function measure(path) {
   return { top, feet: bottom, middle: (left + right) / 2 };
 }
 
+// Where each sprite's face is, to line a character's sprites up on their faces (see fitSprite).
+const ANCHORS = JSON.parse(readFileSync(new URL("./sprite-anchors.json", import.meta.url), "utf8"));
+delete ANCHORS["//"];
 for (const drop of files("sprites", PICTURE)) {
   const named = SPRITE.exec(drop.name);
   if (!named) { notes.push(`sprites/${drop.name}: a sprite is named <who>_<outfit>_<face>, as in pip_everyday_happy; left alone`); continue; }
@@ -139,8 +143,9 @@ for (const drop of files("sprites", PICTURE)) {
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
-  const scale = (CANVAS.feet - CANVAS.top) / (m.feet - m.top + 1);
-  const x = CANVAS.width / 2 - m.middle * scale, y = CANVAS.top - m.top * scale, pad = 4000;
+  const { scale, x, y, anchored } = fitSprite(drop.name, m, ANCHORS);
+  if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
+  const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",
     `format=rgba,scale=iw*${scale.toFixed(5)}:-1:flags=lanczos,pad=iw+${2 * pad}:ih+${2 * pad}:${pad}:${pad}:color=black@0,`
     + `crop=${CANVAS.width}:${CANVAS.height}:${Math.round(pad - x)}:${Math.round(pad - y)}`,
