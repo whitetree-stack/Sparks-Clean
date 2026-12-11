@@ -2,6 +2,14 @@
 
 Newest first.
 
+### People fit each room's scale (2026-12-11)
+
+Ryan: in some rooms the characters were too large for the background, so they didn't sit in it naturally.
+
+- `roomScale` in `src/config.ts` sets how big people are in each room, next to `spriteSize`. I picked each value by placing the room's usual cast at three sizes against the picture's doors, steps, furniture and trees. Big outdoor places (the library gate, the clocktower door, the conservatory steps) are 0.72. Rooms with furniture to measure against (Dad's workshop, the living room) are 0.85. A room not listed is 1.
+- Someone smaller stands further back, so their feet move up the picture: `spriteRise` (0.35) times the step down in scale. This also keeps Pipwick's face above the text box.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, check, svelte-check), plus the 18 room screenshots taken again in the built preview.
+
 ### Characters stand together as a group (2026-12-11)
 
 From Ryan's look at the first full-cast moment in each of the 18 rooms: people stood like a police lineup. Grown-ups' heads touched the top of the screen, a group was spread across the whole width, and Bedimurk stood shoulder to shoulder with G-Mom.

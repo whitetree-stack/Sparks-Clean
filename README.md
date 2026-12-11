@@ -24,7 +24,7 @@ Then open http://localhost:1420. The page reloads when you change the story.
 | `story/cast.json` | The characters: an id, a name, a colour for their name tab, how tall they stand, and `"apart": true` for someone who keeps a little apart from the group (Bedimurk). |
 | `drops/` | Where you put new pictures, videos and sound. Not published. |
 | `engine/assets/` | What the game plays. Filled by `npm run drops`. |
-| `engine/src/config.ts` | The game's title and its settings (sprite size, fades, title picture). |
+| `engine/src/config.ts` | The game's title and its settings (sprite size, how big people are in each room, fades, title picture). |
 | `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes. |
 
 ## Writing the story
