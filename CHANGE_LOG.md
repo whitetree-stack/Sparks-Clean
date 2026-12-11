@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Sprite fixes: nothing clipped, facing, Henry's size (2026-12-11)
+
+From Ryan's look at the first art preview.
+
+- Clipping: the sheet cuts dropped no pixels, but the sprite canvas (1800×3000) was too narrow for wide poses, so 14 sprites lost their sides when placed: five of Bedimurk's, Henry's pajamas `reaching`, and eight of Pipwick's. The canvas is now 1350×1500 (`CANVAS` in `sprites.mjs`), wide enough that no sprite touches an edge, and the placeholders were redrawn to match. The sprite folder also shrank from 43 MB to 20 MB.
+- Soft edges: a cut now keeps faint pixels (hair wisps, glow) within 6 px of its figure, instead of cutting them off hard. Pixels that belong to a neighbouring figure are still left out.
+- Facing: every sprite is drawn facing screen right. A sprite now turns to face the middle of the picture, so anyone right of centre is mirrored and a sprite in the exact middle keeps the drawn direction. The new `# look: left` / `# look: right` / `# look: auto` tag (or `# look: henry left`) overrides that until `auto`. Shadows mirror with their sprite, and a sprite walking off turns toward its exit. Saves now keep each character's look, so `SAVE_VERSION` is 2.
+- Henry: his art draws his head bigger compared with his body than Tristan's (about 0.30 of his height against 0.25). His `height` is now 0.82 (was 0.95), so the two heads come out the same size on screen.
+
+Tests: `npm test` (story-test, sprite-test with new `mirrored` checks, sheet-test with a new soft-edge case, check, svelte-check), all passed.
+
 ### The finished artwork comes in (2026-12-11)
 
 Ryan made every picture in the art prompts doc: 58 sheets, 20 rooms, 2 full pictures and 16 minigame pictures. All of them match the doc and `sheets.json` (every sheet has the right number of figures on a see-through background).

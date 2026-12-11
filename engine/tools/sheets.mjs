@@ -60,7 +60,7 @@ export function sliceSheets(drops, { dry = false } = {}) {
       const { boxes, found, owner } = findCells(solid, width, height, spec.rows, spec.cols);
       if (keyed) report.notes.push(`sheets/${sheet}: no see-through background, so the flat background colour was cut away; check the edges`);
       if (!found) report.notes.push(`sheets/${sheet}: the images touch or are missing, so it was split evenly; check the cuts`);
-      const cells = cutCells(rgba, solid, width, boxes, { align: spec.align ?? "center", owner });
+      const cells = cutCells(rgba, solid, width, boxes, { align: spec.align ?? "center", owner, soft: keyed ? 0 : 6 });
       cells.forEach((cell, i) => {
         if (!outs[i]) return;
         if (!cell) { report.notes.push(`sheets/${sheet}: cell ${i + 1} (${spec.files[i]}) is empty`); return; }

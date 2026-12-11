@@ -7,3 +7,4 @@ export function tintFor(rgb: [number, number, number], strength?: number): numbe
 export function layered<T extends { x: number }>(list: T[]): (T & { depth: number; casters: T[] })[];
 export const SPRITE_SHADOW: { shift: number; drop: number; blur: number; opacity: number };
 export const SPRITE_EXIT: { ms: number; distance: number };
+export function mirrored(x: number, look?: "left" | "right" | "auto"): boolean;

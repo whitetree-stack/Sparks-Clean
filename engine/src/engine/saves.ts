@@ -8,13 +8,15 @@
 import type { Storage } from "../shell/storage";
 
 /** Bump when the shape of a save changes; a save from a newer version is left alone. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-/** A character on screen: who, in which outfit, with which face. */
+/** A character on screen: who, in which outfit, with which face, and which way they look ("# look:"). */
 export interface Member {
   who: string;
   outfit: string;
   face: string;
+  /** Set by "# look:"; absent, they face the middle of the picture (sprites.mjs: mirrored). Added in save version 2. */
+  look?: "left" | "right";
 }
 
 /** What the story has put on screen: the place, the time of day, a full picture if one is up, and who is there. */

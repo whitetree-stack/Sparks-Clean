@@ -83,12 +83,14 @@ export const view = $state({
   /** The characters' sprites over the picture: position and size as fractions of the picture. */
   sprites: [] as {
     key: string; src: string; left: string; top: string; width: string; height: string; z: number;
+    /** Drawn mirrored, to face left (every sprite is drawn facing right). */
+    flip: boolean;
     /** Who it is, and the side they leave by: -1 left, 1 right (the nearer edge). */
     who: string; side: number;
     /** The filter that tints the sprite to the light of its picture (tints). */
     tint: string;
     /** The shadows of the characters in front, drawn only on this one. */
-    shadows: { key: string; src: string; left: string; top: string; width: string; height: string }[];
+    shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],
   /** How sprites come and go: exactly as the picture does when it changes with them, otherwise a quick crossfade. */
   spriteFade: { out: 1, outDelay: 200, in: 200, delay: 0 },
@@ -146,14 +148,16 @@ const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p 
  */
 export function spriteOut(
   _node: Element,
-  { delay = 0, duration = 260, slide = 0, distance = 0.35 }: { delay?: number; duration?: number; slide?: number; distance?: number } = {},
+  { delay = 0, duration = 260, slide = 0, distance = 0.35, flip = false }: { delay?: number; duration?: number; slide?: number; distance?: number; flip?: boolean } = {},
 ) {
   const total = delay + duration;
+  // Walking off, they turn the way they go (sprites are drawn facing right); fading in place, they keep their facing.
+  const turn = (slide ? slide < 0 : flip) ? " scaleX(-1)" : "";
   return {
     duration: Math.max(1, total),
     css: (_t: number, u: number) => {
       const done = share((u * total - delay) / Math.max(1, duration));
-      return `opacity: ${1 - done}` + (slide ? `; transform: translateX(${slide * distance * 100 * easeInOut(done)}cqw)` : "");
+      return `opacity: ${1 - done}` + (slide ? `; transform: translateX(${slide * distance * 100 * easeInOut(done)}cqw)${turn}` : "");
     },
   };
 }

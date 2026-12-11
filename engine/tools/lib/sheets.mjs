@@ -174,27 +174,62 @@ export function findCells(solid, width, height, rows, cols) {
 /**
  * Copies each box out onto a canvas the same size for every cell of the sheet, so states of one object line up
  * when the game swaps them. `align` "bottom" stands figures on the same line; "center" centres them. With `owner`
- * (from findCells), only the pixels of that cell's own figure are copied, never a neighbour's hand or tail.
+ * (from findCells), only the pixels of that cell's own figure are copied, never a neighbour's hand or tail. `soft`
+ * (pixels, at most `margin`, for see-through sheets with an owner) also keeps the faint, nearly see-through pixels
+ * that far around the figure: wisps of hair and soft edges, which would otherwise be cut hard.
  * @returns {{ width: number, height: number, pixels: Uint8Array }[]}
  */
-export function cutCells(rgba, solid, width, boxes, { align = "center", margin = 16, owner = null } = {}) {
+export function cutCells(rgba, solid, width, boxes, { align = "center", margin = 16, owner = null, soft = 0 } = {}) {
   const real = boxes.filter(Boolean);
   const w = Math.max(...real.map((b) => b.w)) + 2 * margin, h = Math.max(...real.map((b) => b.h)) + 2 * margin;
+  const height = rgba.length / 4 / width;
+  const r = owner ? Math.min(soft, margin) : 0;
   return boxes.map((b, cell) => {
     if (!b) return null;
     const pixels = new Uint8Array(w * h * 4);
     const ox = Math.round((w - b.w) / 2), oy = align === "bottom" ? h - margin - b.h : Math.round((h - b.h) / 2);
-    for (let y = 0; y < b.h; y++) {
-      for (let x = 0; x < b.w; x++) {
-        const from = (b.y + y) * width + b.x + x;
-        if (!solid[from] || (owner && owner[from] !== cell + 1)) continue;
-        const to = ((oy + y) * w + ox + x) * 4;
+    // The region copied: the box, grown by the soft edge. `keep` marks its pixels that belong to this cell.
+    const x0 = Math.max(0, b.x - r), y0 = Math.max(0, b.y - r), x1 = Math.min(width, b.x + b.w + r), y1 = Math.min(height, b.y + b.h + r);
+    const rw = x1 - x0, rh = y1 - y0;
+    let keep = new Uint8Array(rw * rh);
+    for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+      const from = (y0 + y) * width + x0 + x;
+      keep[y * rw + x] = solid[from] && (!owner || owner[from] === cell + 1) ? 1 : 0;
+    }
+    if (r > 0) keep = grow(keep, rw, rh, r);
+    for (let y = 0; y < rh; y++) {
+      for (let x = 0; x < rw; x++) {
+        if (!keep[y * rw + x]) continue;
+        const from = (y0 + y) * width + x0 + x;
+        if (owner && owner[from] && owner[from] !== cell + 1) continue; // never a neighbour's pixels
+        if (!solid[from] && (r === 0 || rgba[from * 4 + 3] === 0)) continue;
+        const tx = ox + (x0 + x - b.x), ty = oy + (y0 + y - b.y);
+        if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+        const to = (ty * w + tx) * 4;
         pixels.set(rgba.subarray(from * 4, from * 4 + 4), to);
-        if (pixels[to + 3] <= CLEAR) pixels[to + 3] = 255; // a keyed sheet has no alpha of its own
+        if (solid[from] && pixels[to + 3] <= CLEAR) pixels[to + 3] = 255; // a keyed sheet has no alpha of its own
       }
     }
     return { width: w, height: h, pixels };
   });
+}
+
+/** A mask grown by `r` pixels in every direction (a square reach), in two passes. */
+function grow(mask, w, h, r) {
+  const across = new Uint8Array(mask.length), out = new Uint8Array(mask.length);
+  for (let y = 0; y < h; y++) {
+    let last = -Infinity;
+    for (let x = 0; x < w; x++) { if (mask[y * w + x]) last = x; if (x - last <= r) across[y * w + x] = 1; }
+    last = Infinity;
+    for (let x = w - 1; x >= 0; x--) { if (mask[y * w + x]) last = x; if (last - x <= r) across[y * w + x] = 1; }
+  }
+  for (let x = 0; x < w; x++) {
+    let last = -Infinity;
+    for (let y = 0; y < h; y++) { if (across[y * w + x]) last = y; if (y - last <= r) out[y * w + x] = 1; }
+    last = Infinity;
+    for (let y = h - 1; y >= 0; y--) { if (across[y * w + x]) last = y; if (last - y <= r) out[y * w + x] = 1; }
+  }
+  return out;
 }
 
 /** Problems with the sheet list: names, cell counts. Empty when all is well. */

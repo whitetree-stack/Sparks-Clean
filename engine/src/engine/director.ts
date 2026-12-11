@@ -13,6 +13,7 @@
 //   # enter: mo   # exit: mo   someone arrives or leaves
 //   # wear: pip raincoat       a change of outfit: sprites/pip_raincoat_<face>
 //   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
+//   # look: left               which way the speaker faces (left, right, or auto: toward the middle); "# look: mo right"
 //   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
@@ -31,7 +32,7 @@ import type { MediaLibrary, SoundKind } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { mirrored, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
 interface Cue {
@@ -44,7 +45,8 @@ type Staging =
   | { do: "room" | "time" | "picture"; value: string }
   | { do: "with" | "enter" | "exit"; who: string[] }
   | { do: "wear"; who: string; outfit: string }
-  | { do: "face"; who: string; face: string };
+  | { do: "face"; who: string; face: string }
+  | { do: "look"; who: string; look: "left" | "right" | "auto" };
 
 /** One line of the script: what to show and what to say. */
 interface Line {
@@ -122,7 +124,7 @@ export interface DirectorUI {
    */
   image(path: string | null, fadeMs?: number, dipMs?: number): void;
   /** The characters over the picture, left to right; [] for none. top and height are fractions of the picture's height. */
-  sprites(list: { who: string; path: string; x: number; top: number; height: number }[]): void;
+  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void;
   /** Load these sprite pictures ahead of need. */
   warmSprites(paths: string[]): void;
   /** Push slowly in on the picture now showing, over this many seconds. */
@@ -569,6 +571,14 @@ export class Director {
           else if (words.length >= 2) line.staging.push({ do: "face", who: words[0], face: words[1] });
           break;
         }
+        case "look": {
+          // "left": the speaker. "mo right": someone else. "auto": back to facing the middle.
+          const words = value.toLowerCase().split(/\s+/).filter(Boolean);
+          const [who, look] = words.length === 1 ? ["", words[0]] : words;
+          if (look === "left" || look === "right" || look === "auto") line.staging.push({ do: "look", who, look });
+          else this.warnOnce(`look ${value}`, `"# look: ${value}" should end in left, right or auto.`);
+          break;
+        }
         case "clip":
           line.clip = value.includes("/") ? value : `${CLIP_FOLDER}/${value}`;
           break;
@@ -680,6 +690,16 @@ export class Director {
           for (const m of this.scene.cast) if (m.who === who) m.face = step.face;
           break;
         }
+        case "look": {
+          const who = step.who || speaker;
+          if (!who) this.warnOnce(`look ${line.text}`, `"# look: ${step.look}" is on a line nobody speaks; write "# look: <who> ${step.look}".`);
+          for (const m of this.scene.cast) {
+            if (m.who !== who) continue;
+            if (step.look === "auto") delete m.look;
+            else m.look = step.look;
+          }
+          break;
+        }
       }
     }
     return this.render(false);
@@ -738,7 +758,7 @@ export class Director {
         return [];
       }
       const size = this.cfg.spriteSize * (this.cast[member.who]?.height ?? 1);
-      return [{ who: member.who, path: file, x: spots[i], ...placeFor(size, this.cfg.spriteFloor) }];
+      return [{ who: member.who, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(size, this.cfg.spriteFloor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));

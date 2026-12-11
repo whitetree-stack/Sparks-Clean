@@ -23,7 +23,8 @@
   // (sprites.mjs: SPRITE_EXIT).
   const glide = () => (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1)` : "none");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
-  const leave = (who: string, side: number) => ({
+  const leave = (who: string, side: number, flip: boolean) => ({
+    flip,
     duration: view.spriteFade.out,
     delay: view.spriteFade.outDelay,
     slide: motion(1) && view.spriteLeaving.includes(who) ? side : 0,
@@ -48,18 +49,19 @@
 <div class="sprites" aria-hidden="true">
   {#each view.sprites as sprite (sprite.key)}
     <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()}
+      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
       in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-      out:spriteOut|global={{ ...leave(sprite.who, sprite.side) }} />
+      out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
     {#each sprite.shadows as shadow (shadow.key)}
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
-        style:transition={glide()}
+        style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-        out:spriteOut|global={{ ...leave(sprite.who, sprite.side) }}>
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
-          style:filter="brightness(0) blur({SPRITE_SHADOW.blur}cqh)" style:opacity={SPRITE_SHADOW.opacity} />
+          style:filter="brightness(0) blur({SPRITE_SHADOW.blur}cqh)" style:opacity={SPRITE_SHADOW.opacity}
+          style:transform={shadow.flip ? "scaleX(-1)" : null} />
       </div>
     {/each}
   {/each}

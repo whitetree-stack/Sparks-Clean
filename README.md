@@ -39,6 +39,7 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# enter: mo` / `# exit: mo` | Someone arrives or leaves. |
 | `# wear: pip raincoat` | A change of outfit. Starts as `everyday`. |
 | `# face: happy` | The speaker's face from this line on. `# face: mo sad` sets someone else's. Starts as `neutral`. |
+| `# look: left` | Which way the speaker faces: `left`, `right`, or `auto`. `# look: mo right` sets someone else's. Sprites are drawn facing right; on `auto` (the start) a character faces the middle of the picture, so two people talking face each other. |
 | `# picture: kite` | A full picture over the room (`pictures/kite`). `# picture: none` takes it down. |
 | `# clip: fireworks` | Plays a video once (`clips/story/fireworks`), then returns to the room. |
 | `# music: morning 3` | Music, fading over 3 seconds. `# music: stop` ends it. |

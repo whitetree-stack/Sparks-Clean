@@ -48,6 +48,18 @@ const colours = (c) => new Set(Array.from({ length: c.width * c.height }, (_, i)
 assert.deepEqual([...colours(red)], [0], "the first cut holds only the first figure");
 assert.deepEqual([...colours(blue)], [200], "the second only the second");
 
+// A soft edge: faint pixels just outside a figure are kept (hair, anti-aliasing), faint haze far away is not.
+const hazy = sheet(30, 20, [[5, 5, 10, 10, [50, 50, 50]]]);
+const at = (x, y) => (y * 30 + x) * 4 + 3;
+hazy[at(16, 8)] = 10; // a wisp just outside
+hazy[at(28, 18)] = 10; // haze far off
+const hazyMask = solidMask(hazy, 30, 20).solid;
+const hazyCells = findCells(hazyMask, 30, 20, 1, 1);
+const [soft] = cutCells(hazy, hazyMask, 30, hazyCells.boxes, { owner: hazyCells.owner, margin: 4, soft: 3 });
+const softAlpha = (x, y) => soft.pixels[(y * soft.width + x) * 4 + 3];
+assert.equal(softAlpha(4 + 11, 4 + 3), 10, "the wisp beside the figure stays, as faint as it was");
+assert.equal([...soft.pixels].filter((v, i) => i % 4 === 3 && v === 10).length, 1, "the far haze is left behind");
+
 // Images that touch can't be told apart: split evenly and say so.
 const touching = sheet(40, 12, [[0, 1, 40, 10, [9, 9, 9]]]);
 const even = findCells(solidMask(touching, 40, 12).solid, 40, 12, 1, 2);

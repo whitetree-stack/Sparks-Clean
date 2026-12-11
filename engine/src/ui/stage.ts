@@ -7,7 +7,7 @@ import type { DirectorUI, NameRequest, Placeholder } from "../engine/director";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
-import { SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
+import { CANVAS, SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
 import { config } from "../config";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
@@ -149,7 +149,7 @@ export class StageUI implements DirectorUI {
     for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
   }
 
-  sprites(list: { who: string; path: string; x: number; top: number; height: number }[]): void {
+  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void {
     // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
     // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
     // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
@@ -163,8 +163,9 @@ export class StageUI implements DirectorUI {
     const tint = this.tintFor(view.image ?? "");
     const generation = ++this.generation % 999_000;
     // Back to front; each character carries the shadows of the ones in front (sprites.mjs: layered).
-    // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is 0.6 as wide as tall).
+    // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is `wide` as wide as tall).
     const { shift, drop } = SPRITE_SHADOW;
+    const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
     view.sprites = layered(list).map((s) => ({
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
       key: `${s.who}|${s.path}|${this.scene}`,
@@ -172,18 +173,24 @@ export class StageUI implements DirectorUI {
       side: s.x < 0.5 ? -1 : 1,
       tint,
       src: assetUrl(s.path),
-      left: `calc(${s.x * 100}cqw - ${s.height * 30}cqh)`,
+      left: `calc(${s.x * 100}cqw - ${s.height * half}cqh)`,
+      flip: s.flip,
       top: `${s.top * 100}cqh`,
-      width: `${s.height * 60}cqh`,
+      width: `${s.height * wide}cqh`,
       height: `${s.height * 100}cqh`,
       // Who stands in front first, then a character's newest sprite over the old one; shadows over both.
       z: s.depth * 1_000_000 + generation,
+      // A mirrored sprite mirrors its shadow layer too (to match its outline), so the shadows inside are placed and
+      // turned the other way round to land where they would have.
       shadows: s.casters.map((f) => ({
         key: `${f.who}|${f.path}`,
         src: assetUrl(f.path),
-        left: `calc(${(f.x - s.x) * 100}cqw + ${(s.height - f.height) * 30 + Math.sign(s.x - f.x || 1) * shift}cqh)`,
+        flip: f.flip !== s.flip,
+        left: s.flip
+          ? `calc(${(s.x - f.x) * 100}cqw + ${(s.height - f.height) * half - Math.sign(s.x - f.x || 1) * shift}cqh)`
+          : `calc(${(f.x - s.x) * 100}cqw + ${(s.height - f.height) * half + Math.sign(s.x - f.x || 1) * shift}cqh)`,
         top: `${(f.top - s.top) * 100 + drop}cqh`,
-        width: `${f.height * 60}cqh`,
+        width: `${f.height * wide}cqh`,
         height: `${f.height * 100}cqh`,
       })),
     }));

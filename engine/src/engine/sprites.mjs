@@ -1,10 +1,11 @@
 // Where sprites stand and how they sit in a room's light. Plain functions, shared by the game and its tests.
 //
-// A sprite is assets/images/sprites/<who>_<outfit>_<face>.webp on an 1800 x 3000 canvas, the top of the figure at
-// 90 and the feet at 2910 (tools/drops.mjs puts every sprite on that canvas).
+// A sprite is assets/images/sprites/<who>_<outfit>_<face>.webp on a 1350 x 1500 canvas, the top of the figure at
+// 45 and the feet at 1455 (tools/drops.mjs puts every sprite on that canvas). It is wide enough for arms flung out
+// and a long tail, and tall enough for a sharp figure on a 1080p screen without wasting memory on the handheld.
 
 /** The sprite canvas, in pixels. */
-export const CANVAS = { width: 1800, height: 3000, top: 90, feet: 2910 };
+export const CANVAS = { width: 1350, height: 1500, top: 45, feet: 1455 };
 
 /** "sprites/pip_everyday_happy" */
 export const spriteName = (who, outfit, face) => `sprites/${who}_${outfit}_${face}`;
@@ -20,6 +21,19 @@ export function spriteFor(who, outfit, face, made, defaults = { outfit: "everyda
     if (made(name)) return name;
   }
   return null;
+}
+
+/**
+ * Whether to draw a sprite mirrored. Every sprite is drawn facing screen right. Unless the script says which way
+ * ("# look: left"), a character faces the middle of the picture, so two people talking face each other; one in the
+ * very middle keeps the way they were drawn.
+ * @param {number} x where they stand, as a fraction of the picture's width
+ * @param {"left" | "right" | undefined} look
+ */
+export function mirrored(x, look) {
+  if (look === "left") return true;
+  if (look === "right") return false;
+  return x > 0.5 + 1e-9;
 }
 
 /** Where n characters stand, left to right, as fractions of the picture's width. */
