@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Region 4: the Celestial Clocktower (2026-12-11)
+
+- Story: `region4_clocktower.ink` is ported from the newer Ren'Py scripts: the unstable clocktower, meeting Dad, Bedimurk's acorns in the gearbox, the falling gears, the steam pipes, and Dad's advice before the goodbye. What the boys tell Dad, and whether Mom comes up, depends on which regions are already done. The region ends at the Crossroads with `clocktower_complete` set.
+- Minigames: the falling gears and the steam pipes are placeholder cards. `gears_aligned` and `steam_flowing` are the variables they will set (true for now); both retry paths are in place. The keyboard hints from the Ren'Py intros are dropped.
+- Known mismatch, kept as written: before the second minigame Dad describes a numbered-gear speed challenge, but the Ren'Py game then ran a pipe puzzle. The new minigame design decides which one it is.
+- Rooms: `clocktower_outside`, `clocktower_inside`, `clocktower_hall` (placeholders).
+- Tested: `npm test` passes (story-test: 91 positions, the one remaining ending (the skybridge stub) reached; sprite test; check; type check).
+
 ### Region 3: the Crystal Conservatory (2026-12-11)
 
 - Story: `region3_conservatory.ink` is ported from the newer Ren'Py scripts: the gray dome, meeting Mom, Bedimurk's scratched crystals, the crystal match, the crystal song, and the goodbye. Mom's lines about the spiders only play if the valley is already done (`valley_complete`). The region ends at the Crossroads with `conservatory_complete` set.
