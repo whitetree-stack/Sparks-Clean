@@ -21,7 +21,7 @@
     {:else}
       {@const line = splitSpeaker(entry.text, view.names)}
       {@const colour = view.cast.find((member) => member.name === line.speaker)?.colour || null}
-      <p>{#if line.speaker}<b style:color={colour}>{line.speaker}</b>{/if}<span>{plain(line.text)}</span></p>
+      <p>{#if line.speaker}<b style:--who={colour}>{line.speaker}</b>{/if}<span>{plain(line.text)}</span></p>
     {/if}
   {:else}
     <p class="none">Nothing has been said yet.</p>
@@ -48,18 +48,19 @@
     margin: 0;
   }
 
+  /* The speaker's colour, deepened to an ink that reads on vellum (as in the dialogue box). */
   b {
     padding-left: 0.9em;
-    color: var(--coral);
+    color: color-mix(in srgb, var(--who, var(--coral)) 58%, #1a0d05);
     font-family: var(--display);
-    font-size: 0.75em;
-    font-weight: 600;
+    font-size: 0.8em;
+    font-weight: 700;
   }
 
   span {
     padding: 0.35em 0.9em 0.4em;
-    border-radius: 1.1em;
-    background: #fffaf0;
+    border-radius: var(--round);
+    background: var(--leaf);
     font-weight: 600;
     line-height: 1.35;
   }

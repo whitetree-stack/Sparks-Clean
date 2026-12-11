@@ -25,7 +25,7 @@ Then open http://localhost:1420. The page reloads when you change the story.
 | `drops/` | Where you put new pictures, videos and sound. Not published. |
 | `engine/assets/` | What the game plays. Filled by `npm run drops`. |
 | `engine/src/config.ts` | The game's title and its settings (sprite size, how big people are in each room, fades, title picture). |
-| `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes. |
+| `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes (the "Codex" look: vellum, ink, gold leaf and a wax seal). |
 
 ## Writing the story
 
@@ -62,6 +62,10 @@ Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 
 Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites stand on the same floor line. A character's sprites are lined up on their faces, so swapping faces in a scene doesn't make the head jump: `engine/tools/sprite-anchors.json` records where each sprite's face is and how big it is drawn next to the neutral sprite. A sprite drawn again needs measuring again (ask Claude). Until then it is scaled from head to feet and centred on its feet, and `npm run drops` says so.
 
+### Minigame creatures
+
+Minigame creatures are cut-out puppets: a few still parts that the code moves (legs that step and plant, a body that leans and bobs). All of a creature's parts come from one generated **parts sheet**, put in `drops/creatures/<name>.png`. `npm run drops` cuts it into `engine/assets/images/creatures/<name>/` using the grid, crop boxes and extra cuts listed in `engine/tools/creatures.json`. The rig (`engine/src/minigames/rig/`) is measured against those crops, so a regenerated sheet needs re-measuring. Rigs so far: the spider, the vine and Pipwick. To watch them, run `npm run dev` and open `/rig-preview.html`.
+
 ## Commands (run from `engine/`)
 
 | Command | What it does |
@@ -71,6 +75,7 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigame
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
 | `npm run sheets` | Only cuts the sheets in `drops/sheets/` (`npm run drops` does this too). |
+| `npm run creatures` | Cuts only the creature parts sheets (`npm run drops` does this too). |
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
@@ -79,3 +84,5 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigame
 ## In the game
 
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
+
+With a gamepad (the game is played on a Retroid Pocket Flip 2): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.

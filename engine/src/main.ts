@@ -1,7 +1,9 @@
 // Start-up: size the stage, put the interface on it, start the game.
 
-import "@fontsource-variable/fredoka/wght.css";
-import "@fontsource-variable/nunito/wght.css";
+import "@fontsource-variable/alegreya/wght.css";
+import "@fontsource-variable/alegreya/wght-italic.css";
+import "@fontsource-variable/cinzel/wght.css";
+import "@fontsource/cinzel-decorative/700.css";
 import "./ui/theme.css";
 import { mount } from "svelte";
 import { createGame, fail } from "./game";

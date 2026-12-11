@@ -36,7 +36,7 @@
   li {
     padding: 0.5em 1.1em 0.55em;
     border: 4px dashed var(--sand);
-    border-radius: 999px;
+    border-radius: var(--round);
     color: var(--latte);
     font-weight: 700;
     text-align: center;

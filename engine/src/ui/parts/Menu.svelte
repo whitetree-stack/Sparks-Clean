@@ -1,10 +1,10 @@
 <!--
-  The title screen and the pause menu: one rounded card with the name in a
-  mint band and a column of pill buttons. Opening Save, Load, History,
-  Settings or Extras swaps that card for a larger one holding the page.
+  The title screen and the pause menu: a vellum page with the name at the top
+  and a column of choices, the one pointed at marked with a wax seal. Opening
+  Save, Load, History, Settings or Extras swaps that page for a larger one.
 
-  On the title screen the card sits to the left, over a clip (or picture)
-  that fills the screen.
+  On the title screen the page hangs down the left side like a banner, over a
+  clip (or picture) that fills the screen.
 -->
 <script lang="ts">
   import { getContext } from "svelte";
@@ -25,6 +25,8 @@
     extras: "Extras",
   };
   const pop = () => ({ start: 0.95, duration: motion(180) });
+  // "Sparks of the Beacon" is set as two big words with a small "of the" between them.
+  const titleParts = $derived(view.title.match(/^(.+?)\s+(of the|of)\s+(.+)$/i));
 </script>
 
 {#snippet page(panel: Panel, disabled = false)}
@@ -65,7 +67,11 @@
     {/key}
   {:else}
     <nav class="card" in:scale={pop()}>
-      <h1>{onTitle ? view.title : "Paused"}</h1>
+      {#if onTitle && titleParts}
+        <h1 class="logo"><span>{titleParts[1]}</span><small>{titleParts[2]}</small><span>{titleParts[3]}</span></h1>
+      {:else}
+        <h1>{onTitle ? view.title : "Paused"}</h1>
+      {/if}
       <div class="list dotted">
         {#if view.screen === "loading"}
           <p class="loading">{view.loading}</p>
@@ -130,50 +136,123 @@
     object-fit: cover;
   }
 
-  /* --- the menu card ------------------------------------------------------ */
+  /* --- the menu page ------------------------------------------------------ */
 
   nav {
     position: relative;
     width: 700px;
-    overflow: hidden;
+    padding: 0.6em 0 0.4em;
   }
 
-  .title nav {
-    background-color: var(--glass);
+  /* On the title screen, a long page hanging from the top edge, cut to a point at the bottom like a banner. */
+  :global(#stage:not(.portrait)) #menu.title {
+    align-items: flex-start;
+    padding-left: 130px;
+  }
+
+  :global(#stage:not(.portrait)) .title nav {
+    width: 660px;
+    height: 1000px;
+    padding: 90px 0 0;
+    clip-path: polygon(-20px -20px, calc(100% + 20px) -20px, calc(100% + 20px) 100%, 50% 92%, -20px 100%);
   }
 
   h1,
   header {
     margin: 0;
-    background: var(--mint);
   }
 
   h1 {
-    padding: 0.42em 0.8em 0.46em;
-    color: var(--coral);
+    padding: 0.3em 0.8em 0.1em;
+    color: var(--ink-line);
     font-family: var(--display);
     font-size: 2.1em;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.05;
     text-align: center;
     overflow-wrap: break-word;
   }
 
+  /* A gold rule under the heading. */
+  h1::after {
+    content: "";
+    display: block;
+    height: 4px;
+    margin: 0.35em 1.5em 0;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  /* The game's name: two big decorated words, their first letters in oxblood, and a small "of the" between. */
+  .logo span {
+    display: block;
+    color: var(--cocoa);
+    font-family: var(--fancy);
+    font-size: 1.6em;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .logo span::first-letter {
+    color: var(--coral);
+  }
+
+  .logo small {
+    display: block;
+    color: #8a5a1e;
+    font-family: var(--body);
+    font-size: 0.6em;
+    font-style: italic;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .logo::after {
+    margin-top: 0.5em;
+  }
+
   .list {
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
-    padding: 1.1em 3.2em 1.5em;
+    gap: 0.25em;
+    padding: 0.8em 3.2em 1.4em;
   }
 
-  .list button {
-    padding: 0.36em 1em 0.4em;
-    font-size: 1.15em;
+  /* The choices are lines written on the page, not buttons: the one pointed at turns oxblood and gets the seal. */
+  .list .pill {
+    position: relative;
+    padding: 0.22em 0.4em 0.26em 1.5em;
+    background: none;
+    box-shadow: none;
+    font-size: 1.35em;
+    font-weight: 600;
     line-height: 1.2;
+    text-align: left;
+  }
+
+  .list .pill:focus-visible,
+  .list .pill:focus,
+  .list .pill:hover:not(:disabled) {
+    outline: none;
+    background: none;
+    box-shadow: none;
+    color: var(--coral);
+    transform: none;
+  }
+
+  .list .pill:focus-visible::before,
+  .list .pill:focus::before,
+  .list .pill:hover:not(:disabled)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.3em;
+    width: 1em;
+    height: 1em;
+    background: var(--seal) center / contain no-repeat;
   }
 
   /* The line the autosave returns to, under "Continue". */
-  small {
+  .list small {
     display: block;
     overflow: hidden;
     color: var(--latte);
@@ -202,8 +281,12 @@
     overflow: hidden;
   }
 
+  /* A page's heading sits on a band of darker vellum, ruled off in ink and gold. */
   header {
     position: relative;
+    background: linear-gradient(#eadcb4, #dcc58f);
+    box-shadow: 0 3px 0 var(--ink-line), 0 6px 0 var(--gold), 0 9px 0 var(--ink-line);
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -215,6 +298,7 @@
     left: 1.2em;
     padding: 0.25em 1.1em 0.3em;
     background: var(--cream);
+    font-size: 0.85em;
   }
 
   h2 {

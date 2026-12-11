@@ -8,6 +8,7 @@
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
+//   drops/creatures/<name>.png                     ->  assets/images/creatures/<name>/<part>.png (tools/creatures.json)
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
 // "-" and "_". A sprite needs a see-through background. It stands on the canvas's feet line; if
@@ -23,6 +24,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join, parse, relative, resolve, sep } from "node:path";
 import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
+import { cutCreatures } from "./creatures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DRY = process.argv.includes("--dry");
@@ -169,6 +171,12 @@ for (const kind of ["music", "ambience"]) {
     if (!stale(drop, dest)) { same.push(drop.name); continue; }
     run(`${kind}/${drop.name}`, dest, ["-i", drop.path, "-vn", "-c:a", "libopus", "-b:a", "128k", "-map_metadata", "-1"]);
   }
+}
+
+// --- creature parts sheets (minigame rigs) -------------------------------------------------------------------
+{
+  const r = cutCreatures(DROPS, { dry: DRY, assets: ASSETS });
+  done.push(...r.done); same.push(...r.same); notes.push(...r.notes); failed.push(...r.failed);
 }
 
 const list = (title, items) => { if (items.length) { console.log(`\n${title} (${items.length})`); for (const item of items) console.log(`  ${item}`); } };
