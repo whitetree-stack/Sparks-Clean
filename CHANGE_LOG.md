@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Region 3: the Crystal Conservatory (2026-12-11)
+
+- Story: `region3_conservatory.ink` is ported from the newer Ren'Py scripts: the gray dome, meeting Mom, Bedimurk's scratched crystals, the crystal match, the crystal song, and the goodbye. Mom's lines about the spiders only play if the valley is already done (`valley_complete`). The region ends at the Crossroads with `conservatory_complete` set.
+- Minigames: the crystal match and the crystal memory song are not rebuilt yet. Placeholder cards stand in for both. `crystals_matched` and `song_remembered` are the variables they will set; until then both are true. Both retry paths are in place. The Ren'Py difficulty menu is dropped; the new minigames will handle difficulty themselves.
+- Rooms: `conservatory_outside_dark`, `conservatory_outside`, `conservatory_inside_dark`, `conservatory_inside` (placeholders; the old single `conservatory` placeholder is removed).
+- The boys' placeholder sprites are regenerated in their new name colours.
+- Tested: `npm test` passes (story-test: 69 positions, 4 endings reached; sprite test; check; type check).
+
 ### The story follows the newer Ren'Py scripts (2026-12-11)
 
 Ryan shared a later version of the Ren'Py scripts (the project files' `sparksgame_newshare.zip`). It replaces Sparks-Final as the source for the story.
