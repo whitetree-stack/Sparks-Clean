@@ -20,7 +20,7 @@ export const MEDIA_DIRS = {
   images: "images",
 };
 
-/** The characters: story/cast.json, { "<id>": { "name": "...", "colour": "#...", "height": 1 } }. */
+/** The characters: story/cast.json, { "<id>": { "name": "...", "colour": "#...", "height": 1, "apart": false } }. */
 export function readCast(file = CAST_FILE) {
   if (!existsSync(file)) return {};
   const cast = JSON.parse(readFileSync(file, "utf8"));
@@ -114,7 +114,7 @@ export function listMedia(assetDir = ASSET_DIR) {
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "picture", "clip", "music", "ambience", "wait", "silent", "push", "unlock", "name", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "wait", "silent", "push", "unlock", "name", "fade"];
 
 /**
  * Read the ink files as text and list what the script asks for: rooms, times of day, who appears in which outfit
@@ -171,6 +171,10 @@ function scanFile(file, storyDir, scan) {
         if (who && outfit) use("wear", `${who} ${outfit}`);
         else scan.problems.push({ file, line, message: `"# wear:" needs a character and an outfit, as in "# wear: pip raincoat"` });
       } else if (key === "face") use("face", value);
+      else if (key === "look") {
+        if (!/^([a-z][a-z0-9_-]*\s+)?(left|right|auto)$/i.test(value)) scan.problems.push({ file, line, message: `"# look:" is left, right or auto, for the speaker or a character: "# look: left", "# look: mo right"` });
+        else if (/\s/.test(value)) use("who", value.split(/\s+/)[0]);
+      }
       else if (key === "unlock") {
         const [, id, title] = value.match(/^(\S+)\s*(.*)$/) ?? [];
         if (id) scan.unlocks.push({ id, title: title || id, file, line });

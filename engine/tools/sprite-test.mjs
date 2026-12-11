@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, layered, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, SPRITE_FIT, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -16,13 +16,51 @@ for (let n = 2; n <= 5; n++) {
   assert.ok(spots.every((x, i) => x > 0 && x < 1 && (i === 0 || x > spots[i - 1])), `left to right, inside the picture (${n})`);
   assert.ok(Math.abs(spots[0] + spots[n - 1] - 1) < 1e-9, "balanced about the middle");
 }
+// A pair stands together rather than at the picture's edges; a taller pair stands further apart.
+const kids = spotsFor([{ size: 0.68 }, { size: 0.56 }]);
+const grown = spotsFor([{ size: 0.82 }, { size: 0.82 }]);
+assert.ok(kids[1] - kids[0] < 0.25 && grown[1] - grown[0] > kids[1] - kids[0], "room by size");
+// Someone apart gets extra room; a big group is squeezed to fit.
+const even = spotsFor([{ size: 0.7 }, { size: 0.7 }, { size: 0.7 }]);
+const villain = spotsFor([{ size: 0.7 }, { size: 0.7 }, { size: 0.7, apart: true }]);
+assert.ok(villain[2] - villain[1] > even[2] - even[1] + 0.05, "apart stands off");
+const crowd = spotsFor(Array.from({ length: 8 }, () => ({ size: 0.8, apart: true })));
+assert.ok(crowd[0] >= 0.07 - 1e-9 && crowd[7] <= 0.93 + 1e-9, "a crowd fits the picture");
 
 // A figure 0.8 picture-heights tall with its feet at 0.97: the canvas lines land where they should.
 const { top, height } = placeFor(0.8, 0.97);
 assert.ok(Math.abs(top + (height * CANVAS.feet) / CANVAS.height - 0.97) < 1e-9, "feet on the floor");
 assert.ok(Math.abs((height * (CANVAS.feet - CANVAS.top)) / CANVAS.height - 0.8) < 1e-9, "the figure is the size asked for");
 
+// Sprites are drawn facing right: on their own they face the middle, so a pair faces each other.
+assert.equal(mirrored(0.32), false, "left of the middle: faces right, as drawn");
+assert.equal(mirrored(0.68), true, "right of the middle: mirrored to face left");
+assert.equal(mirrored(0.5), false, "in the very middle: as drawn");
+assert.equal(mirrored(0.2, "left"), true, "# look: left wins");
+assert.equal(mirrored(0.8, "right"), false, "# look: right wins");
+
 assert.deepEqual(tintFor([128, 128, 128], 0.5), [1, 1, 1], "plain grey light changes nothing");
 const order = layered([{ x: 0.2 }, { x: 0.5 }, { x: 0.8 }]);
 assert.equal(order.at(-1).x, 0.5, "the one in the middle stands in front");
+// Lining sprites up on their faces. Two drawings of one character: the second is drawn 10% bigger, its face 20 px
+// to the left of its feet's middle.
+const fig = { top: 100, feet: 1099, middle: 400 };
+const plain = fitSprite("pip_everyday_happy", fig, {});
+assert.equal(plain.anchored, false, "no anchors: stands on its feet");
+assert.ok(Math.abs(plain.y + fig.top * plain.scale - CANVAS.top) < 1e-9 && Math.abs(plain.x + fig.middle * plain.scale - CANVAS.width / 2) < 1e-9, "top on the top line, centred on the feet");
+const anchors = {
+  pip_everyday_neutral: { size: 1, anchor: [0, -900], height: 1000 },
+  pip_everyday_happy: { size: 1.1, anchor: [-22, -990], height: 1000 },
+};
+const face = (name) => { const p = fitSprite(name, fig, anchors); const a = anchors[name].anchor;
+  return { ...p, fx: p.x + p.scale * (fig.middle + a[0]), fy: p.y + p.scale * (fig.feet + a[1]), feet: p.y + p.scale * fig.feet }; };
+const [n, h] = [face("pip_everyday_neutral"), face("pip_everyday_happy")];
+assert.ok(n.anchored && h.anchored);
+assert.ok(Math.abs(n.scale / h.scale - 1.1) < 1e-9, "drawn bigger: shrunk to the same head size");
+assert.ok(Math.abs(n.fx - h.fx) < 1e-9 && Math.abs(n.fy - h.fy) < 1e-9, "the faces land in the same spot");
+assert.ok(Math.abs(n.feet - CANVAS.feet) < 1e-9 && Math.abs(h.feet - CANVAS.feet) < 1e-9, "both stand on the floor");
+const leaning = { ...anchors, pip_everyday_sad: { size: 1, anchor: [0, -700], height: 1000 } };
+const sad = fitSprite("pip_everyday_sad", fig, leaning);
+assert.ok(CANVAS.feet - (sad.y + sad.scale * fig.feet) <= SPRITE_FIT.float + 1e-9, "a crouch lifts the feet only so far");
+assert.equal(fitSprite("pip_everyday_happy", { ...fig, top: 300 }, anchors).anchored, false, "drawn again since measuring: on its feet");
 console.log("sprite-test: all passed");

@@ -21,10 +21,10 @@ Then open http://localhost:1420. The page reloads when you change the story.
 | Folder | What it holds |
 |---|---|
 | `story/main.ink` | The story. It can `INCLUDE` other `.ink` files in the same folder. |
-| `story/cast.json` | The characters: an id, a name, a colour for their name tab, and how tall they stand. |
+| `story/cast.json` | The characters: an id, a name, a colour for their name tab, how tall they stand, and `"apart": true` for someone who keeps a little apart from the group (Bedimurk). |
 | `drops/` | Where you put new pictures, videos and sound. Not published. |
 | `engine/assets/` | What the game plays. Filled by `npm run drops`. |
-| `engine/src/config.ts` | The game's title and its settings (sprite size, fades, title picture). |
+| `engine/src/config.ts` | The game's title and its settings (sprite size, how big people are in each room, fades, title picture). |
 | `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes. |
 
 ## Writing the story
@@ -39,6 +39,7 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# enter: mo` / `# exit: mo` | Someone arrives or leaves. |
 | `# wear: pip raincoat` | A change of outfit. Starts as `everyday`. |
 | `# face: happy` | The speaker's face from this line on. `# face: mo sad` sets someone else's. Starts as `neutral`. |
+| `# look: left` | Which way the speaker faces: `left`, `right`, or `auto`. `# look: mo right` sets someone else's. Sprites are drawn facing right; on `auto` (the start) a character faces the middle of the picture, so two people talking face each other. |
 | `# picture: kite` | A full picture over the room (`pictures/kite`). `# picture: none` takes it down. |
 | `# clip: fireworks` | Plays a video once (`clips/story/fireworks`), then returns to the room. |
 | `# music: morning 3` | Music, fading over 3 seconds. `# music: stop` ends it. |
@@ -56,8 +57,10 @@ Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 - **Sprites** are named `<who>_<outfit>_<face>`, for example `pip_everyday_happy.png`, with a see-through background and the whole figure in the picture. Every character needs at least `<who>_everyday_neutral`. A face or outfit that is not made falls back to the neutral face, then the everyday outfit.
 - **Rooms** are named for the place, with the time of day after it if there is more than one: `garden.png`, `garden_evening.png`. Wide pictures, 16:9.
 - **Full pictures** go in `drops/pictures/` under any name.
+- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size. Each cell is one figure with any loose bits beside it, so an arm or tail that reaches past a neighbour still comes out whole and clean; if two figures touch, it falls back to the empty space between them, then an even split, and says so. A flat background colour is cut away if the sheet isn't see-through.
+- **Minigame pictures** go in `drops/minigames/<game>/<name>.png` (backdrops, cloud layers, and the objects the sheets make). They come in as `assets/images/minigames/<game>/<name>.webp`, still see-through.
 
-Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites are scaled so every character's head and feet sit on the same lines.
+Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites stand on the same floor line. A character's sprites are lined up on their faces, so swapping faces in a scene doesn't make the head jump: `engine/tools/sprite-anchors.json` records where each sprite's face is and how big it is drawn next to the neutral sprite. A sprite drawn again needs measuring again (ask Claude). Until then it is scaled from head to feet and centred on its feet, and `npm run drops` says so.
 
 ## Commands (run from `engine/`)
 
@@ -67,6 +70,7 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`
 | `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
+| `npm run sheets` | Only cuts the sheets in `drops/sheets/` (`npm run drops` does this too). |
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |

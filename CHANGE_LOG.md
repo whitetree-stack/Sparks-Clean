@@ -2,6 +2,61 @@
 
 Newest first.
 
+### People fit each room's scale (2026-12-11)
+
+Ryan: in some rooms the characters were too large for the background, so they didn't sit in it naturally.
+
+- `roomScale` in `src/config.ts` sets how big people are in each room, next to `spriteSize`. I picked each value by placing the room's usual cast at three sizes against the picture's doors, steps, furniture and trees. Big outdoor places (the library gate, the clocktower door, the conservatory steps) are 0.72. Rooms with furniture to measure against (Dad's workshop, the living room) are 0.85. A room not listed is 1.
+- Someone smaller stands further back, so their feet move up the picture: `spriteRise` (0.35) times the step down in scale. This also keeps Pipwick's face above the text box.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, check, svelte-check), plus the 18 room screenshots taken again in the built preview.
+
+### Characters stand together as a group (2026-12-11)
+
+From Ryan's look at the first full-cast moment in each of the 18 rooms: people stood like a police lineup. Grown-ups' heads touched the top of the screen, a group was spread across the whole width, and Bedimurk stood shoulder to shoulder with G-Mom.
+
+- `spriteSize` is 0.68 (was 0.8), so the tallest grown-up has headroom.
+- `spotsFor` (`src/engine/sprites.mjs`) now takes each person's size. It gives each figure room for its body plus a small gap, centres the group, and only squeezes it when it is wider than 86% of the picture. A pair stands together rather than at the edges. `STAGING` holds the numbers.
+- `cast.json` takes `"apart": true`. Someone apart gets extra room from their neighbours; Bedimurk has it.
+- Tests: `npm test` (story-test, sprite-test with new spacing checks, sheet-test, check, svelte-check), plus the 18 room screenshots taken again in the built preview.
+
+### Sprites line up on their faces (2026-12-11)
+
+From Ryan's look at the preview: when a character changed faces in place, the head jumped. The jumps came from sizes that differed between poses, and from some sprites being centred on their feet rather than their body.
+
+- `engine/tools/sprite-anchors.json` records, for each of the 107 sprites, where the face is and how big that drawing is next to the character's neutral sprite. For the family, the head was found by matching it against the neutral head. For Pipwick and Bedimurk it is the nose, because their ears and snouts change too much between poses for that match. Every character was checked by overlaying each pose on the neutral one.
+- `fitSprite` (`src/engine/sprites.mjs`) places a sprite with those measurements:
+  - Its head is the same size as in the neutral sprite. The size is blended with the figure's height, so a sheet that drew bigger heads doesn't stretch the body too far.
+  - Its face goes to the spot where that character's faces land on average.
+  - It stands on the floor, moving up at most 40 px or down at most 45 px to keep the face in place. A crouch or a big lean therefore stays one.
+- A sprite without measurements, or drawn again since it was measured, is placed as before, and `npm run drops` says so.
+- The sprite canvas is now 1350×1580, with the figure's top at 125 and its feet at 1535 (was 1350×1500, 45 and 1455). The extra room above the head keeps arms thrown up from being cut off once faces are lined up. The placeholders were redrawn to match.
+- A new phone page flips through every character's faces: https://claude.ai/artifact/Vk29KXfHJDSzSqr99E5ouV. It can show the placement before this change and a ghost of the neutral pose.
+
+Tests: `npm test` (story-test, sprite-test with new `fitSprite` checks, sheet-test, check, svelte-check) all passed. `npm run drops` was re-run on the real art, and no sprite is cut off at the sides or top.
+
+### Sprite fixes: nothing clipped, facing, Henry's size (2026-12-11)
+
+From Ryan's look at the first art preview.
+
+- Clipping: the sheet cuts dropped no pixels, but the sprite canvas (1800×3000) was too narrow for wide poses, so 14 sprites lost their sides when placed: five of Bedimurk's, Henry's pajamas `reaching`, and eight of Pipwick's. The canvas is now 1350×1500 (`CANVAS` in `sprites.mjs`), wide enough that no sprite touches an edge, and the placeholders were redrawn to match. The sprite folder also shrank from 43 MB to 20 MB.
+- Soft edges: a cut now keeps faint pixels (hair wisps, glow) within 6 px of its figure, instead of cutting them off hard. Pixels that belong to a neighbouring figure are still left out.
+- Facing: every sprite is drawn facing screen right. A sprite now turns to face the middle of the picture, so anyone right of centre is mirrored and a sprite in the exact middle keeps the drawn direction. The new `# look: left` / `# look: right` / `# look: auto` tag (or `# look: henry left`) overrides that until `auto`. Shadows mirror with their sprite, and a sprite walking off turns toward its exit. Saves now keep each character's look, so `SAVE_VERSION` is 2.
+- Henry: his art draws his head bigger compared with his body than Tristan's (about 0.30 of his height against 0.25). His `height` is now 0.82 (was 0.95), so the two heads come out the same size on screen.
+
+Tests: `npm test` (story-test, sprite-test with new `mirrored` checks, sheet-test with a new soft-edge case, check, svelte-check), all passed.
+
+### The finished artwork comes in (2026-12-11)
+
+Ryan made every picture in the art prompts doc: 58 sheets, 20 rooms, 2 full pictures and 16 minigame pictures. All of them match the doc and `sheets.json` (every sheet has the right number of figures on a see-through background).
+
+- Sheet cutter: 9 sheets (Bedimurk's three, G-Mom 3, Henry armor 1 and 2, Henry pajamas 2, Mom 2, Uncle Ryan 1) have an arm, hand or tail reaching past the neighbour's edge, so there was no empty column between figures and they were split evenly, cutting off hands and leaving slivers of the neighbour. Cells are now found from the figures themselves: the largest pieces are the figures, loose bits join the nearest one, and each cut copies only its own figure's pixels. The old gap and even-split methods remain as fallbacks. All 58 sheets now cut cleanly.
+- `npm run drops` brings in `drops/minigames/<game>/<name>.png` as see-through `assets/images/minigames/<game>/<name>.webp` (it skipped that folder before, so the minigame art had nowhere to go).
+- A real picture now always wins over its `.svg` placeholder. Before, on a device that prefers non-Ogg audio, the placeholder could be picked over the new art.
+- Bedimurk's `arms_crossed` face is now `arms-crossed`: the drop tool reads `<who>_<outfit>_<face>`, so an underscore inside a face was skipped. `checkSheets` now catches such names.
+- Story: the boys wake up in their pajamas in the epilogue (there is no everyday art for them; they left home in pajamas). Faces with no art are swapped for the nearest made one: Uncle Ryan `annoyed` is `skeptical`/`frustrated`, and in the epilogue Henry `determined` and `unsure` are `happy` and `worried`, Tristan `smiling` is `happy`.
+- Every picture the story asks for is now made; only music, ambience and the tunnel clip are still missing.
+- Tested: `npm test` passes (story-test: 91 positions, the ending reached; sprite test; sheet test with a new overlapping-figures case; check; type check). Ran `npm run drops` on Ryan's real files here and looked over all 186 cut pictures; built and played the game in a browser with the art.
+
 ### Region 5: the Eternal Skybridge and the epilogue (2026-12-11)
 
 - Story: `region5_skybridge.ink` is ported from the newer Ren'Py scripts: G-Mom and baby Logan, the shard quest, Bedimurk, his change of heart, the goodbye, the living-room epilogue and the closing card. The game now has a real ending.
@@ -55,6 +110,24 @@ Ryan shared a later version of the Ren'Py scripts (the project files' `sparksgam
 - Minigame: the rune decode is not rebuilt yet. A `// MINIGAME:` note marks its place, and a placeholder card (`pictures/minigame_rune_decode`) stands in for it, so the story plays through.
 - Placeholders for `rooms/library_inside` and `rooms/valley`.
 - Tested: `npm test` passes (story test: 45 positions, 4 endings; sprite test; check; type check). Played from the start to the Valley stub in a browser here.
+
+### Expression sheets for Mom, Dad and G-Mom (2026-12-11)
+
+- `sheets.json`: Mom and Dad get two 4-pose sheets each, G-Mom three 3-pose sheets, matching the faces their regions use (happy, surprised, worried, skeptical, frustrated, laughing, proud, presenting, shrug, waving, cheering). They replace the single neutral sprites in the art prompts doc.
+- Tested: `npm test` passes (sheet test: 58 sheets; check; type check).
+
+### Bedimurk's sprite sheets (2026-12-11)
+
+- `engine/tools/sheets.json`: three sheets for Bedimurk, the villain (`bedimurk_robe_1` to `_3`), making the ten poses the newer Ren'Py scripts use: neutral, arms crossed, thinking, pointing, angry, powerful, happy, surprised, sad and defeated. The art prompts doc has the matching prompts. Now 51 sheets.
+- Tested: `npm test` passes (sheet-test checks the new entries).
+
+### Art sheets: related pictures made together and cut apart (2026-12-10)
+
+ChatGPT loses details between attempts, so a character's poses or an object's states made one at a time don't match. The art prompts now make them together on one sheet, and the drop tool cuts the sheet apart.
+
+- `npm run drops` first cuts each sheet in `drops/sheets/` into the files `engine/tools/sheets.json` lists, then brings them in as usual. Cells are found from the empty space between the images (an even split if they touch, with a note), and every cell of a sheet is cut to the same size so states line up. A sheet without a see-through background has its flat border colour cut away. `npm run sheets` does only the cutting.
+- `engine/tools/sheets.json`: 48 sheets making 156 pictures (every character sprite, the minigame action poses and the minigame objects), matching the art prompts doc.
+- Tested: `npm test` passes, including the new `sheet-test` (finding cells, keying a flat background, the even-split fallback, cutting to one size, and that `sheets.json` is sound). Cut made-up sheets with `npm run sheets` here (a see-through 1 x 4 sprite sheet and a white-background 1 x 2), then `npm run drops -- --dry` on the result. Not tried on real ChatGPT sheets yet.
 
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 

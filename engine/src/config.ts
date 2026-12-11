@@ -31,10 +31,38 @@ export const config = {
    */
   spriteChange: "cut" as "cut" | "dip" | "dissolve",
   spriteDipMs: 110,
-  /** How tall a character stands, in picture heights. 0.8 shows the whole figure; about 1.9 frames from the waist up. */
-  spriteSize: 0.8,
+  /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
+  spriteSize: 0.68,
   /** Where the feet stand, as a fraction of the picture's height from the top. Past 1 the legs run off the bottom. */
   spriteFloor: 0.97,
+  /**
+   * How big people are in each room, next to spriteSize, so they fit the room's own scale: a giant gate or a vast hall
+   * makes them smaller. Someone smaller stands further back, so their feet move up the picture by spriteRise for each
+   * whole step down in scale. A room not listed is 1. Keyed by the room's name in "# room:".
+   */
+  roomScale: {
+    bedroom: 0.8,
+    realm_vista: 0.78,
+    realm_closeup: 0.78,
+    realm_cliff: 0.78,
+    library_outside: 0.72,
+    library_inside: 0.78,
+    crossroads: 0.78,
+    valley_edge: 0.78,
+    valley: 0.8,
+    valley_canopy: 0.78,
+    conservatory_outside: 0.72,
+    conservatory_outside_dark: 0.72,
+    conservatory_inside: 0.8,
+    conservatory_inside_dark: 0.8,
+    clocktower_outside: 0.72,
+    clocktower_hall: 0.85,
+    clocktower_inside: 0.75,
+    skybridge_outside: 0.78,
+    skybridge: 0.82,
+    living_room: 0.85,
+  } as Record<string, number>,
+  spriteRise: 0.35,
   /** How far sprites take on the room picture's colour and brightness: 0 as drawn, 1 fully. */
   spriteTint: 0.25,
 

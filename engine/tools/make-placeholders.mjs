@@ -4,6 +4,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { CANVAS } from "../src/engine/sprites.mjs";
 
 const IMAGES = resolve(import.meta.dirname, "..", "assets", "images");
 const write = (name, svg) => {
@@ -70,10 +71,13 @@ write("pictures/title", scene(`
   <path d="M900 900 L960 380 L1020 900Z" fill="#2a2150"/><circle cx="960" cy="360" r="46" fill="#ffd36b"/>
   <path d="M0 880 Q480 780 960 860 T1920 820 V1080 H0Z" fill="#2a2150"/>${label("pictures/title")}`));
 
-// --- sprites: 1800 x 3000, the top of the figure at 90 and the feet at 2910 -----------------------------------
+// --- sprites: on the sprite canvas (src/engine/sprites.mjs), drawn at 1800 x 3000 and centred -------------------
 // A plain figure in the character's colour, with their name and outfit written on it. Only the neutral face is
 // drawn; every other face falls back to it until the real sprites are in.
-const sprite = (who, outfit, colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 3000" width="1800" height="3000">
+// The drawing runs from 90 (top of the head) to 2910 (feet) around x 900; the view box puts those on the canvas lines.
+const UNIT = (2910 - 90) / (CANVAS.feet - CANVAS.top);
+const VIEW = [900 - (CANVAS.width * UNIT) / 2, 90 - CANVAS.top * UNIT, CANVAS.width * UNIT, CANVAS.height * UNIT].map((n) => +n.toFixed(2)).join(" ");
+const sprite = (who, outfit, colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW}" width="${CANVAS.width}" height="${CANVAS.height}">
   <circle cx="900" cy="560" r="470" fill="${colour}"/>
   <rect x="380" y="1060" width="1040" height="1850" rx="300" fill="${colour}"/>
   <g fill="#3b2a2a"><circle cx="720" cy="520" r="42"/><circle cx="1080" cy="520" r="42"/></g>

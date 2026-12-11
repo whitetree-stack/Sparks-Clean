@@ -27,8 +27,14 @@ export class MediaLibrary {
       const byName = new Map<string, string>();
       for (const file of manifest[kind]) {
         const name = file.replace(/\.[^.]+$/, "");
+        const had = byName.get(name);
+        if (kind === "images") {
+          // A real picture always beats its placeholder drawing (.svg), whichever the build lists first.
+          if (!had || had.endsWith(".svg")) byName.set(name, `${FOLDER[kind]}/${file}`);
+          continue;
+        }
         const open = !UNIVERSAL.test(file);
-        if (!byName.has(name) || open === preferOpen) byName.set(name, `${FOLDER[kind]}/${file}`);
+        if (!had || open === preferOpen) byName.set(name, `${FOLDER[kind]}/${file}`);
       }
       this.files.set(kind, byName);
     }

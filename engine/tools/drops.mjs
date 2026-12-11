@@ -1,24 +1,28 @@
 // Brings new pictures, videos and sound from drops/ (beside engine/) into the game: npm run drops
 //
+//   drops/sheets/<sheet>.png                       ->  cut into drops/... first, as tools/sheets.json lists
 //   drops/rooms/<room>.png, <room>_<time>.png      ->  assets/images/rooms/<name>.webp
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
+//   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
-// "-" and "_". A sprite needs a see-through background; it is scaled so the top of the figure and the feet land on
-// the same lines of the canvas as every other sprite, and centred on the feet.
+// "-" and "_". A sprite needs a see-through background. It stands on the canvas's feet line; if
+// tools/sprite-anchors.json says where its face is, it is lined up on its face with the character's other sprites
+// (fitSprite in src/engine/sprites.mjs), else it is scaled to run from the canvas top to the feet and centred on them.
 //
 //   npm run drops -- --dry     say what would happen and change nothing
 //
 // Needs ffmpeg and ffprobe on the PATH.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
-import { join, parse, resolve } from "node:path";
-import { CANVAS } from "../src/engine/sprites.mjs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { join, parse, relative, resolve, sep } from "node:path";
+import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
+import { sliceSheets } from "./sheets.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DRY = process.argv.includes("--dry");
@@ -66,6 +70,12 @@ function run(label, dest, args) {
   }
 }
 
+// --- sheets: cut first, so their pictures are brought in below -------------------------------------------------
+{
+  const cut = sliceSheets(DROPS, { dry: DRY });
+  done.push(...cut.done); same.push(...cut.same); notes.push(...cut.notes); failed.push(...cut.failed);
+}
+
 // --- rooms and full pictures ----------------------------------------------------------------------------------
 for (const folder of ["rooms", "pictures"]) {
   for (const drop of files(folder, PICTURE)) {
@@ -76,6 +86,18 @@ for (const folder of ["rooms", "pictures"]) {
       "-vf", `scale='min(${LARGEST.width},iw)':'min(${LARGEST.height},ih)':force_original_aspect_ratio=decrease:flags=lanczos`,
       "-frames:v", "1", "-c:v", "libwebp", "-quality", "90"]);
   }
+}
+
+// --- minigame pictures: backdrops, layers and the objects cut from sheets, kept see-through ---------------------
+for (const drop of files("minigames", PICTURE)) {
+  const game = relative(join(DROPS, "minigames"), resolve(drop.path, "..")).split(sep).join("/");
+  if (!NAME.test(drop.name) || !/^[a-z0-9_]+$/.test(game)) { notes.push(`minigames/${game}/${drop.name}: use drops/minigames/<game>/<name>.png, lower-case letters, digits, "-" and "_"; left alone`); continue; }
+  const dest = join(ASSETS, "images", "minigames", game, `${drop.name}.webp`);
+  if (!stale(drop, dest)) { same.push(`${game}/${drop.name}`); continue; }
+  // Tall pictures (a tower cutaway) keep their height: only the longer side is capped.
+  run(`minigames/${game}/${drop.name}`, dest, ["-i", drop.path,
+    "-vf", `format=rgba,scale='if(gt(iw,ih),min(${LARGEST.width},iw),-2)':'if(gt(iw,ih),-2,min(${LARGEST.width},ih))':flags=lanczos`,
+    "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
 }
 
 // --- sprites --------------------------------------------------------------------------------------------------
@@ -110,6 +132,9 @@ function measure(path) {
   return { top, feet: bottom, middle: (left + right) / 2 };
 }
 
+// Where each sprite's face is, to line a character's sprites up on their faces (see fitSprite).
+const ANCHORS = JSON.parse(readFileSync(new URL("./sprite-anchors.json", import.meta.url), "utf8"));
+delete ANCHORS["//"];
 for (const drop of files("sprites", PICTURE)) {
   const named = SPRITE.exec(drop.name);
   if (!named) { notes.push(`sprites/${drop.name}: a sprite is named <who>_<outfit>_<face>, as in pip_everyday_happy; left alone`); continue; }
@@ -118,8 +143,9 @@ for (const drop of files("sprites", PICTURE)) {
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
-  const scale = (CANVAS.feet - CANVAS.top) / (m.feet - m.top + 1);
-  const x = CANVAS.width / 2 - m.middle * scale, y = CANVAS.top - m.top * scale, pad = 4000;
+  const { scale, x, y, anchored } = fitSprite(drop.name, m, ANCHORS);
+  if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
+  const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",
     `format=rgba,scale=iw*${scale.toFixed(5)}:-1:flags=lanczos,pad=iw+${2 * pad}:ih+${2 * pad}:${pad}:${pad}:color=black@0,`
     + `crop=${CANVAS.width}:${CANVAS.height}:${Math.round(pad - x)}:${Math.round(pad - y)}`,
