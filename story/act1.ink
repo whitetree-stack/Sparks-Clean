@@ -49,7 +49,7 @@ Pipwick: I'll have you know, I am *Pipwick Lanternfirth*, certified Messenger of
 Tristan: What are you TALKING about?!
 Pipwick: Ah, yes, there it is, your faces! The resemblance is undeniable. # face: excited
 Pipwick: Two boys. One with red-blonde hair, the other brown. Each with courageous, intelligent eyes!
-Pipwick: Yes, yes, the *Twin Sparks!*
+Pipwick: Yes, yes, the *Luminari!*
 Tristan: The what now? # face: confused
 Henry: Did he just call me eyes smart? # face: confused
 Pipwick: Indeed! You are prophesied saviors of my world. The Great Beacon has almost been extinguished, and our realm will perish if it's not restored. # face: proud
@@ -162,4 +162,4 @@ The lantern flickered again, pulling them into the void.
 Tristan: Oh great. # face: unsure
 And so, their adventure began.
 # picture: none
--> act_2_start
+-> region_1_library

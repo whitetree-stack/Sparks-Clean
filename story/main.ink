@@ -1,5 +1,6 @@
 // Sparks of the Beacon
-// Tristan and Henry are carried into the Lantern Realm to relight its five guardian lanterns.
+// Tristan and Henry, the Luminari, are carried into the Lantern Realm to relight its five guardian lanterns.
+// After the library, they pick the next region at the Crossroads (hub.ink); the skybridge comes last.
 //
 // Outfits: "everyday" (the default), "pajamas" (Act 1 bedroom) and "armor" (the boys, from the Lantern Realm on).
 // Faces used so far: neutral, happy, smiling, sad, sleepy, laughing, cheering, surprised, scared, worried, confused,
@@ -11,9 +12,11 @@
 // until it is rebuilt, a placeholder picture named minigame_<name> stands in for it.
 
 INCLUDE act1.ink
-INCLUDE act2.ink
+INCLUDE hub.ink
 INCLUDE region1_library.ink
 INCLUDE region2_valley.ink
 INCLUDE region3_conservatory.ink
+INCLUDE region4_clocktower.ink
+INCLUDE region5_skybridge.ink
 
 -> prologue
