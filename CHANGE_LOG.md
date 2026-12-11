@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Arched spider legs and a limp vine collapse (2026-12-11)
+
+Ryan's notes on the mockup.
+
+- Spider: the legs were solved flat on the floor, so from above they read as lying on the ground. They are now solved in 3D. Each leg rises from the hip to a knee well above the body and drops steeply to the claw, leaning a little outward so the forward and back curves stay. Seen front-on, each pair makes an M. The view is tilted slightly, so height shows on screen: knees sit higher and draw larger. Upper segments are lit and lower ones shaded. Each segment's shadow falls away by its height, and each planted claw gets a small contact shadow. Legs are about 12% longer, steps lift higher, and the body still covers the hips.
+- Vine: withering is now a full slack collapse. After its last thrash the stem goes limp (a rope pinned at the root, under gravity) and topples the way it leans. It crumples onto the ground and lies there greying, with a thud as the pod lands. Regrow brings it back.
+- Tested: `npm test` passes (story test, sprite test, creature test, check, type check). Checked the spider's rest, walk, skitter, rear and defeat poses and the vine collapse in screenshots, and loaded all three creatures on a phone-sized screen with no errors.
+
 ### Vine and Pipwick rigs (2026-12-11)
 
 Two more cut-out puppets from Ryan's parts sheets, next to the spider.

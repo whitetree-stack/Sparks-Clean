@@ -70,6 +70,11 @@ interface Leg {
   hipW: Vec; kneeW: Vec; footW: Vec; hipH: number; kneeH: number;
 }
 
+/** How far knees lean out from straight up (radians); the rest of the bend points at the camera. */
+const KNEE_OUT = 0.55;
+/** Oblique camera: screen px moved up per px of height, so raised knees and bodies sit visibly above the floor. */
+const TILT = 0.3;
+
 type ActionName = "lunge" | "rear" | "flinch" | "defeat" | "tap";
 interface Action { name: ActionName; t: number; phase: number; target: Vec; dir: Vec; leg?: number }
 
@@ -82,7 +87,7 @@ export class SpiderRig {
   // ----- public tuning -----
   scale: number;
   /** Light direction for shadows: offset in px per rig unit of height. */
-  shadowDir = V(0.3, 0.5);
+  shadowDir = V(0.42, 0.62);
   showBones = false;
   onEvent: ((e: SpiderEvent, at: Vec) => void) | null = null;
 
@@ -446,7 +451,7 @@ export class SpiderRig {
           if (l.group !== g || l.swing || l.hold > 0.001) continue;
           // Like real spiders, the four legs of a group do not lift at quite the same moment: a quick wave runs
           // from the back legs to the front ones.
-          if (err(l) > thresh * 0.3) l.swing = { from: l.foot, fromLift: 0, t: -(3 - l.front) * 0.09, dur: dur * rand(0.92, 1.08), height: lerp(22, 34, fast) };
+          if (err(l) > thresh * 0.3) l.swing = { from: l.foot, fromLift: 0, t: -(3 - l.front) * 0.09, dur: dur * rand(0.92, 1.08), height: lerp(34, 50, fast) };
         }
         this.lastGroup = g;
         break;
@@ -454,7 +459,7 @@ export class SpiderRig {
     }
     // Way out of reach: scramble regardless of the pattern.
     for (const l of this.legs) {
-      if (!l.swing && l.hold <= 0.001 && err(l) > thresh * 2.2) l.swing = { from: l.foot, fromLift: 0, t: 0, dur: dur * 0.8, height: 18 };
+      if (!l.swing && l.hold <= 0.001 && err(l) > thresh * 2.2) l.swing = { from: l.foot, fromLift: 0, t: 0, dur: dur * 0.8, height: 28 };
     }
   }
 
@@ -475,22 +480,32 @@ export class SpiderRig {
       const frontRise = this.pitch * (l.front === 0 ? 1 : l.front === 1 ? 0.7 : l.front === 2 ? 0.25 : 0);
       l.hipH = this.height.x - 4 + frontRise * 90;
       l.hipW = this.body(add(l.hip, V(0, frontRise * 14)));
+      // Legs are solved in 3D: hip and foot at their heights, the knee bent up toward the camera and a little
+      // outward, as on a real spider (seen front-on, each pair makes an M). Seen from above, that shows as a
+      // foreshortened upper segment, a knee that is larger and lifted, and a shadow that falls well away from it.
       const U = l.U * s, L = l.L * s;
-      let d = sub(l.footW, l.hipW); let dist = len(d);
+      const hip3 = { x: l.hipW.x, y: l.hipW.y, z: l.hipH * s };
+      let dx = l.footW.x - hip3.x, dy = l.footW.y - hip3.y, dz = l.lift * s - hip3.z;
+      let D = Math.hypot(dx, dy, dz);
       const maxR = (U + L) * 0.985, minR = Math.abs(U - L) + 4 * s;
-      if (dist > maxR) { d = mul(d, maxR / dist); dist = maxR; }
-      if (dist < minR) { d = dist > 1e-6 ? mul(d, minR / dist) : V(minR, 0); dist = minR; }
-      const footW = add(l.hipW, d);
-      const a = (U * U - L * L + dist * dist) / (2 * dist);
-      const h = Math.sqrt(Math.max(0, U * U - a * a));
-      const dir = mul(d, 1 / dist); const perp = V(-dir.y, dir.x);
-      const mid = add(l.hipW, mul(dir, a));
-      // Knees always point outward: the front two pairs reach out and then curve forward, the back two pairs out and
-      // then back. Each leg keeps its side for good, so knees never flip mid-step and legs never cross.
+      const k0 = D > maxR ? maxR / D : D < minR && D > 1e-6 ? minR / D : 1;
+      dx *= k0; dy *= k0; dz *= k0; D = Math.max(Math.hypot(dx, dy, dz), 1e-6);
+      const u = { x: dx / D, y: dy / D, z: dz / D };
+      // Knees always point outward and up: the front two pairs reach out and then curve forward, the back two
+      // pairs out and then back. Each leg keeps its side for good, so knees never flip mid-step and legs never cross.
       const sign = (l.side === -1 ? 1 : -1) * (l.front <= 1 ? -1 : 1);
-      l.kneeW = add(mid, mul(perp, h * sign));
-      l.footW = footW;
-      l.kneeH = (l.hipH + l.lift) * 0.5 + h / s * 0.45 + 12;
+      const hl = Math.hypot(dx, dy) || 1;
+      const side = { x: (-dy / hl) * sign, y: (dx / hl) * sign };
+      const n0 = { x: side.x * Math.sin(KNEE_OUT), y: side.y * Math.sin(KNEE_OUT), z: Math.cos(KNEE_OUT) };
+      const un = u.x * n0.x + u.y * n0.y + u.z * n0.z;
+      let n = { x: n0.x - u.x * un, y: n0.y - u.y * un, z: n0.z - u.z * un };
+      const nl = Math.hypot(n.x, n.y, n.z) || 1; n = { x: n.x / nl, y: n.y / nl, z: n.z / nl };
+      const a = (U * U - L * L + D * D) / (2 * D);
+      const h = Math.sqrt(Math.max(0, U * U - a * a));
+      const knee3 = { x: hip3.x + u.x * a + n.x * h, y: hip3.y + u.y * a + n.y * h, z: hip3.z + u.z * a + n.z * h };
+      l.footW = add(l.hipW, V(dx, dy));
+      l.kneeW = V(knee3.x, knee3.y);
+      l.kneeH = knee3.z / s;
     }
   }
 
@@ -508,7 +523,9 @@ export class SpiderRig {
   }
   private body(p: Vec) { return this.local(p, true); }
   private toLocalDir(w: Vec) { return rot(w, -(this.heading + Math.PI / 2)); }
-  private persp(h: number) { return 1 + h * 0.0024; }
+  private persp(h: number) { return 1 + h * 0.003; }
+  /** Ground point + height (rig units) to where it is drawn. */
+  private proj(p: Vec, h: number) { return V(p.x, p.y - h * this.scale * TILT); }
 
   // ================= drawing =================
 
@@ -518,9 +535,16 @@ export class SpiderRig {
     if (rigAlpha > 0) {
       ctx.globalAlpha = 0.5 * rigAlpha;
       for (const l of this.legs) {
-        this.drawLeg(l, (img, ...rest) => this.blitShadow(ctx, img, rest, (l.hipH + l.kneeH) / 2, (l.kneeH + l.lift) / 2));
+        this.drawLeg(l, (img, A, B, ia, ib, th, flip) => this.blitShadow(ctx, img, [A, B, ia, ib, th, flip], img === this.art.upper ? l.hipH : l.kneeH, img === this.art.upper ? l.kneeH : l.lift), { ground: true });
       }
       this.drawBodyParts(ctx, true);
+      // small hard contact shadow where each claw touches the floor
+      ctx.globalAlpha = 0.55 * rigAlpha; ctx.fillStyle = "#000";
+      for (const l of this.legs) {
+        const k = clamp(1 - l.lift / 30, 0, 1); if (k <= 0) continue;
+        ctx.save(); ctx.globalAlpha = 0.5 * k * rigAlpha; ctx.translate(l.footW.x, l.footW.y); ctx.scale(1, 0.6);
+        ctx.beginPath(); ctx.arc(0, 0, 7 * this.scale, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
     }
     if (this.fade > 0) {
       ctx.globalAlpha = 0.5 * this.fade;
@@ -534,11 +558,18 @@ export class SpiderRig {
     const rigAlpha = 1 - this.fade;
     if (rigAlpha > 0) {
       ctx.globalAlpha = rigAlpha;
-      const raised = (l: Leg) => l.lift > 42 || this.curlAmt > 0.5;
+      // lower segments first, then the upper ones climbing to the knees; the body covers the hip ends
       const order = [...this.legs].sort((a, b) => b.front - a.front);
-      for (const l of order) if (!raised(l)) this.drawLeg(l, (img, A, B, ia, ib, th, flip) => this.bone(ctx, img, A, B, ia, ib, th, flip));
+      const put = (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, th: number, flip: number) => this.bone(ctx, img, A, B, ia, ib, th, flip);
+      const folded = this.curlAmt > 0.5; // curling legs fold over the body
+      // lit from above: high knees catch the light, feet down on the floor sit in shade
+      if (!folded) {
+        ctx.filter = "brightness(0.8)"; for (const l of order) this.drawLeg(l, put, { only: "lower" });
+        ctx.filter = "brightness(1.18)"; for (const l of order) this.drawLeg(l, put, { only: "upper" });
+        ctx.filter = "none";
+      }
       this.drawBodyParts(ctx, false);
-      for (const l of order) if (raised(l)) this.drawLeg(l, (img, A, B, ia, ib, th, flip) => this.bone(ctx, img, A, B, ia, ib, th, flip));
+      if (folded) for (const l of order) this.drawLeg(l, put);
     }
     if (this.fade > 0) { ctx.globalAlpha = this.fade; this.drawCurled(ctx, false); }
     ctx.globalAlpha = 1;
@@ -580,12 +611,12 @@ export class SpiderRig {
     };
     // abdomen
     ctx.save();
-    this.abdomenTransform(ctx, shadow ? mul(this.shadowDir, (hb + 6) * this.scale) : V());
+    this.abdomenTransform(ctx, shadow ? mul(this.shadowDir, (hb + 6) * this.scale) : undefined);
     draw(this.art.abdomen, 0, 0);
     ctx.restore();
     // head + fangs
     ctx.save();
-    this.headTransform(ctx, shadow ? mul(this.shadowDir, (hb + 10 + this.pitch * 150) * this.scale) : V());
+    this.headTransform(ctx, shadow ? mul(this.shadowDir, (hb + 10 + this.pitch * 150) * this.scale) : undefined);
     draw(this.art.head, 0, 0);
     const f = this.fang * 0.32;
     for (const [img, fd, sgn] of [[this.art.fangL, d.fangs.left, -1], [this.art.fangR, d.fangs.right, 1]] as const) {
@@ -595,19 +626,19 @@ export class SpiderRig {
     ctx.restore();
   }
 
-  private headTransform(ctx: CanvasRenderingContext2D, shift = V()) {
+  private headTransform(ctx: CanvasRenderingContext2D, shift?: Vec) {
     const d = this.def; const s = this.scale;
     const h = this.height.x + 10 + this.pitch * 150;
-    const p = add(this.body(V(0, this.pitch * 16)), shift);
+    const p = add(shift ? this.body(V(0, this.pitch * 16)) : this.proj(this.body(V(0, this.pitch * 16)), h), shift ?? V());
     const k = d.bodyScale * s * this.persp(h);
     ctx.translate(p.x, p.y); ctx.rotate(this.heading + Math.PI / 2 + this.headYaw);
     ctx.scale(k, k * (1 - 0.16 * this.pitch)); ctx.translate(-d.head.origin.x, -d.head.origin.y);
   }
 
-  private abdomenTransform(ctx: CanvasRenderingContext2D, shift = V()) {
+  private abdomenTransform(ctx: CanvasRenderingContext2D, shift?: Vec) {
     const d = this.def; const s = this.scale;
     const h = this.height.x + 6 + this.pitch * 20;
-    const p = add(this.body(d.abdomen.at), shift);
+    const p = add(shift ? this.body(d.abdomen.at) : this.proj(this.body(d.abdomen.at), h), shift ?? V());
     const breathe = 1 + Math.sin(this.breath * 2.2) * 0.018 + this.glow * 0.01;
     const k = d.bodyScale * s * this.persp(h);
     ctx.translate(p.x, p.y); ctx.rotate(this.heading + Math.PI / 2 + this.abdYaw.x);
@@ -625,16 +656,19 @@ export class SpiderRig {
     ctx.restore();
   }
 
-  private drawLeg(l: Leg,
-    out: (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, thick: number, flip: number) => void) {
+  private drawLeg(l: Leg, out: (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, thick: number, flip: number) => void,
+    opts: { ground?: boolean; only?: "upper" | "lower" } = {}) {
     const d = this.def; const s = this.scale;
-    // Claws hook toward the inside of the bend, in toward the body.
+    const P = (p: Vec, h: number) => (opts.ground ? p : this.proj(p, h));
+    const hip = P(l.hipW, l.hipH), knee = P(l.kneeW, l.kneeH), foot = P(l.footW, l.lift);
+    // Claws hook toward the inside of the bend, in toward the body (judged on the ground plan, so it never flickers).
     const dir = sub(l.footW, l.kneeW); const ang = Math.atan2(dir.y, dir.x);
     const toHip = sub(l.hipW, l.kneeW);
-    const flip = toHip.x * -Math.sin(ang) + toHip.y * Math.cos(ang) >= 0 ? 1 : -1;
+    const side = toHip.x * -Math.sin(ang) + toHip.y * Math.cos(ang);
+    const flip = Math.abs(side) < 2 * s ? (l.side === 1 ? 1 : -1) * (l.front <= 1 ? 1 : -1) : side >= 0 ? 1 : -1;
     const kp = this.persp(l.kneeH);
-    out(this.art.lower, l.kneeW, l.footW, d.lower.a, d.lower.b, d.lower.thickness * s * (kp + this.persp(l.lift)) / 2, flip);
-    out(this.art.upper, l.hipW, l.kneeW, d.upper.a, d.upper.b, d.upper.thickness * s * (kp + this.persp(l.hipH)) / 2, flip);
+    if (opts.only !== "upper") out(this.art.lower, knee, foot, d.lower.a, d.lower.b, d.lower.thickness * s * (kp + this.persp(l.lift)) / 2, flip);
+    if (opts.only !== "lower") out(this.art.upper, hip, knee, d.upper.a, d.upper.b, d.upper.thickness * s * (kp + this.persp(l.hipH)) / 2, flip);
   }
 
   /** Draws a bone picture so its joint `ia` lands on A and `ib` on B, stretched along and scaled across. */
@@ -658,10 +692,11 @@ export class SpiderRig {
     ctx.save(); ctx.lineWidth = 2;
     for (const l of this.legs) {
       ctx.strokeStyle = l.group ? "#4cf" : "#fc4";
-      ctx.beginPath(); ctx.moveTo(l.hipW.x, l.hipW.y); ctx.lineTo(l.kneeW.x, l.kneeW.y); ctx.lineTo(l.footW.x, l.footW.y); ctx.stroke();
+      const hp = this.proj(l.hipW, l.hipH), kp = this.proj(l.kneeW, l.kneeH), fp = this.proj(l.footW, l.lift);
+      ctx.beginPath(); ctx.moveTo(hp.x, hp.y); ctx.lineTo(kp.x, kp.y); ctx.lineTo(fp.x, fp.y); ctx.stroke();
       ctx.fillStyle = l.swing || l.hold > 0.01 ? "#f44" : "#4f4";
-      ctx.beginPath(); ctx.arc(l.footW.x, l.footW.y, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(l.kneeW.x, l.kneeW.y, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(fp.x, fp.y, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(kp.x, kp.y, 3, 0, Math.PI * 2); ctx.fill();
     }
     const o = this.body(V()); const nose = this.body(V(0, -60));
     ctx.strokeStyle = "#f0f"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();

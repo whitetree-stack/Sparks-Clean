@@ -38,6 +38,7 @@ const mul = (a: Vec, s: number) => V(a.x * s, a.y * s);
 const len = (a: Vec) => Math.hypot(a.x, a.y);
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerpV = (a: Vec, b: Vec, t: number) => V(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const damp = (cur: number, target: number, rate: number, dt: number) => target + (cur - target) * Math.exp(-rate * dt);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -62,12 +63,14 @@ export class VineRig {
   private joints: Vec[] = []; private angles: number[] = [];
   private stiff = 1; // multiplies joint springs (fast moves)
   private reach: Vec; private goal: Vec; private reachRate = 3; // reach eases toward goal
-  private wave = 1; private coilAmt = 0; private droop = 0;
+  private wave = 1; private coilAmt = 0;
   private open = 0; private openTarget = 0; private openRate = 10;
   private glow = 0.6; private glowTarget = 0.6;
   private tremble = 0; private time = Math.random() * 10;
   private podAim = 0; private podFlip = 1;
   private grow: number; private wither = 0;
+  /** Once withered the stem goes limp: a rope of joints (now and last frame) that falls under gravity onto the ground. */
+  private slack: { p: Vec[]; q: Vec[]; landed: boolean; lean: number } | null = null;
   private action: Action | null = null;
   private idleTimer = 1.5;
   private sproutSway: number[];
@@ -88,7 +91,7 @@ export class VineRig {
 
   /** Regrows from the root, healthy. */
   regrow() {
-    this.withered = false; this.wither = 0; this.action = null; this.grow = 0; this.droop = 0; this.coilAmt = 0;
+    this.withered = false; this.wither = 0; this.action = null; this.grow = 0; this.coilAmt = 0; this.slack = null;
     this.bend = this.rest(); this.bendV = this.bend.map(() => 0); this.ik = [...this.bend];
     this.open = this.openTarget = 0; this.glow = this.glowTarget = 0.6;
   }
@@ -117,7 +120,7 @@ export class VineRig {
     this.runAction(dt);
     if (!this.action && !this.withered) this.idle(dt);
     this.drive(dt);
-    this.solve();
+    if (this.slack) this.fall(dt); else this.solve();
   }
 
   private start(name: ActionName, target: Vec) {
@@ -195,22 +198,29 @@ export class VineRig {
         if (a.phase === 0) { // last thrash
           this.withered = true; this.tremble = 4; this.openTarget = 1; this.glowTarget = 1.2; this.wave = 2; this.stiff = 3;
           if (a.t > 0.35) next(1);
-        } else if (a.phase === 1) { // droop and shrivel
-          const k = smooth(Math.min(a.t / 1.2, 1));
-          const side = this.look ? Math.sign(this.look.x - this.base.x) || 1 : 1;
-          this.goal = add(this.base, V(side * this.length * 0.55, -this.length * 0.3)); this.reachRate = 1.5;
-          this.droop = k; this.wither = k; this.tremble = 3 * (1 - k); this.wave = 1 - k; this.stiff = lerp(3, 0.5, k);
-          this.openTarget = lerp(1, 0, k); this.glowTarget = lerp(1.2, 0, k); this.coilAmt = 0;
-          if (a.t > 1.2) { this.onEvent?.("withered", this.center); next(2); }
+        } else if (a.phase === 1) { // goes limp: the whole stem collapses to the ground and shrivels
+          if (!this.slack) {
+            this.grow = this.n + 1; this.solve(); // fully grown before it goes limp
+            const side = this.look ? Math.sign(this.look.x - this.base.x) || 1 : 1;
+            const lean = Math.sign(this.tipPos.x - this.base.x) || side;
+            const p = this.joints.map((j) => ({ ...j }));
+            // a small last push the way it leans, so it topples rather than folding straight down
+            const q = p.map((j, i) => V(j.x - lean * 3 * this.scale * (i / this.n), j.y));
+            this.slack = { p, q, landed: false, lean };
+          }
+          const k = smooth(Math.min(a.t / 1.4, 1));
+          this.wither = k; this.tremble = 0; this.wave = 0; this.coilAmt = 0;
+          this.openTarget = lerp(1, 0, Math.min(1, a.t * 2)); this.glowTarget = lerp(1.2, 0, k);
+          if (a.t > 1.4) { this.onEvent?.("withered", this.center); next(2); }
         } else {
-          this.tremble = a.t < 1.2 && Math.sin(a.t * 6) > 0.7 ? 0.6 : 0;
+          this.tremble = 0;
         }
         break;
       }
     }
   }
 
-  /** Aims the reach solution at `reach`, adds sway, coil and droop, and lets every joint spring after it. */
+  /** Aims the reach solution at `reach`, adds sway and coil, and lets every joint spring after it. */
   private drive(dt: number) {
     const n = this.n;
     // CCD toward the (smoothed) reach point, starting from last frame's solution so it never jumps
@@ -228,13 +238,12 @@ export class VineRig {
     }
     const rest = this.rest();
     const side = this.look ? Math.sign(this.look.x - this.base.x) || 1 : 1;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n && !this.slack; i++) {
       this.ik[i] = lerp(this.ik[i], rest[i], 0.01); // keep a natural posture
       const f = i / (n - 1);
       const sway = this.wave * 0.11 * Math.sin(this.time * 2.2 - i * 0.75) * (0.3 + f);
       const coil = this.coilAmt * side * -0.42 * f * f * 1.8;
-      const droopAngle = this.droop * 0.1 * f * side; // the tip sags as it dies
-      const target = this.ik[i] + sway + coil + droopAngle;
+      const target = this.ik[i] + sway + coil;
       // springs: stiff at the root, loose at the tip, so motion travels along the stem
       const k = lerp(90, 28, f) * this.stiff * this.stiff, c = 2 * Math.sqrt(k) * 0.55;
       const jitter = this.tremble ? rand(-1, 1) * this.tremble * 0.012 : 0;
@@ -249,9 +258,9 @@ export class VineRig {
       this.sproutSway[i] = damp(this.sproutSway[i], clamp(tgt, -0.6, 0.6), 6, dt);
     }
     // pod looks a little further toward its interest than the stem points
-    const lastA = this.fk(this.bend).angles[n - 1];
+    const lastA = this.slack ? this.angles[n - 1] : this.fk(this.bend).angles[n - 1];
     const aim = this.look ? clamp(wrap(Math.atan2(this.look.y - this.tipPos.y, this.look.x - this.tipPos.x) - lastA), -0.5, 0.5) : 0;
-    this.podAim = damp(this.podAim, this.withered ? 0.9 * Math.sign(Math.cos(lastA)) : aim, 6, dt);
+    this.podAim = damp(this.podAim, this.slack ? 0 : aim, 6, dt);
   }
 
   /** Joint positions and absolute angles for a set of bends. */
@@ -266,6 +275,45 @@ export class VineRig {
       pts.push(p); angles.push(a);
     }
     return { pts, angles, tip: p };
+  }
+
+  /** Limp stem: verlet rope with the root pinned, a little stiffness near the root, landing on the ground. */
+  private fall(dt: number) {
+    const sl = this.slack!; const { p, q } = sl; const n = this.n, s = this.scale;
+    const ground = this.base.y - 12 * s;
+    const lens = this.def.segments.map((g) => g.length * s);
+    const steps = 3, h = dt / steps, g = 2600 * s;
+    for (let st = 0; st < steps; st++) {
+      for (let i = 1; i <= n; i++) {
+        const vx = (p[i].x - q[i].x) * 0.992, vy = (p[i].y - q[i].y) * 0.992;
+        q[i] = { ...p[i] };
+        p[i] = V(p[i].x + vx + sl.lean * g * 0.18 * h * h * (i / n), p[i].y + vy + g * h * h); // tips over the way it leans
+      }
+      for (let it = 0; it < 10; it++) {
+        p[0] = { ...this.base };
+        for (let i = 0; i < n; i++) {
+          const a = p[i], b = p[i + 1], d = sub(b, a), l = len(d) || 1e-6, diff = (l - lens[i]) / l;
+          const wa = i === 0 ? 0 : 0.5, wb = i === 0 ? 1 : 0.5;
+          p[i] = add(a, mul(d, diff * wa)); p[i + 1] = add(b, mul(d, -diff * wb));
+        }
+        // a touch of stiffness so it arcs as it falls instead of kinking at one joint
+        for (let i = 1; i < n; i++) {
+          const straight = add(p[i], sub(p[i], p[i - 1]));
+          const want = add(p[i], mul(sub(straight, p[i]), lens[i] / (len(sub(straight, p[i])) || 1)));
+          const w = 0.006;
+          p[i + 1] = lerpV(p[i + 1], want, w);
+        }
+        for (let i = 1; i <= n; i++) {
+          if (p[i].y > ground) {
+            p[i] = V(p[i].x, ground);
+            q[i] = V(lerp(q[i].x, p[i].x, 0.25), Math.max(q[i].y, ground)); // friction, no bounce through the floor
+            if (i === n && !sl.landed) { sl.landed = true; this.onEvent?.("impact", p[i]); }
+          }
+        }
+      }
+    }
+    this.joints = p.map((j) => ({ ...j }));
+    this.angles = p.slice(1).map((b, i) => Math.atan2(b.y - p[i].y, b.x - p[i].x));
   }
 
   private solve() {
@@ -312,7 +360,7 @@ export class VineRig {
       const at = add(this.joints[sp.joint], off), segA = this.angles[j];
       const img = sp.kind === "leaf" ? this.art.leaf : sp.kind === "tendril" ? this.art.tendril : this.art.thorn;
       const pivot = d.sproutArt[sp.kind];
-      const droop = this.wither * 0.9 * sp.side;
+      const droop = this.wither * 0.5 * sp.side;
       const g = clamp(this.grow - sp.joint, 0, 1);
       ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(segA + sp.side * sp.angle + this.sproutSway[i] + droop);
       const k = sp.scale * s * g; ctx.scale(k, k * sp.side);
