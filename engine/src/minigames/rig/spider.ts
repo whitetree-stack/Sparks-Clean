@@ -24,7 +24,7 @@ export interface SpiderDef {
   abdomen: { attach: Vec; at: Vec }; // attach (abdomen pixels) sits at `at` (rig units)
   upper: { a: Vec; b: Vec; thickness: number }; // joint centres; thickness = rig units per pixel across the bone
   lower: { a: Vec; b: Vec; thickness: number }; // knee ball to claw tip
-  legs: { hip: Vec; rest: Vec; curl: Vec; raise: Vec; upper: number; lower: number; bend: Vec }[]; // rig units, front to back
+  legs: { hip: Vec; rest: Vec; curl: Vec; raise: Vec; upper: number; lower: number }[]; // rig units, front to back
   curled: { origin: Vec; scale: number };
 }
 
@@ -60,7 +60,7 @@ class Spring {
 
 interface Leg {
   side: -1 | 1; group: 0 | 1; front: number; // front: 0 = first pair .. 3 = last pair
-  hip: Vec; rest: Vec; curl: Vec; raise: Vec; U: number; L: number; bend: Vec; // local rig units (side applied)
+  hip: Vec; rest: Vec; curl: Vec; raise: Vec; U: number; L: number; // local rig units (side applied)
   foot: Vec; // world px
   lift: number; // rig units above the ground
   swing: null | { from: Vec; fromLift: number; t: number; dur: number; height: number };
@@ -111,6 +111,7 @@ export class SpiderRig {
   private action: Action | null = null;
   private idleTimer = rand(1, 2.5);
   private lastGroup: 0 | 1 = 1;
+  private stillTime = 0;
   defeated = false;
 
   private shadows = new Map<Img, Shadow>();
@@ -125,7 +126,7 @@ export class SpiderRig {
         const m = (p: Vec) => V(side === -1 ? p.x : -p.x, p.y);
         this.legs.push({
           side, front: i, group: ((i + (side === -1 ? 0 : 1)) % 2) as 0 | 1,
-          hip: m(l.hip), rest: m(l.rest), curl: m(l.curl), raise: m(l.raise), U: l.upper, L: l.lower, bend: m(l.bend),
+          hip: m(l.hip), rest: m(l.rest), curl: m(l.curl), raise: m(l.raise), U: l.upper, L: l.lower,
           foot: V(), lift: 0, swing: null, hold: 0, holdPos: V(), holdLift: 0, holdPlant: false, wasHeld: false, flip: 1,
           hipW: V(), kneeW: V(), footW: V(), hipH: 0, kneeH: 0,
         });
@@ -335,7 +336,7 @@ export class SpiderRig {
     const s = this.scale;
     const g = this.goal;
     let targetSpeed = 0;
-    let turnRate = 6;
+    let turnRate = 4.5;
     let wantHeading: number | null = this.faceTarget;
     if (g) {
       const to = sub(g.at, this.pos); const dist = len(to);
@@ -403,7 +404,10 @@ export class SpiderRig {
     const fast = clamp(Math.max(len(add(this.vel, this.push)) / (1100 * s), Math.abs(this.angVel) / 7), 0, 1);
     const dur = lerp(0.19, 0.065, fast);
     const lead = dur * 0.9;
-    const thresh = lerp(30, 50, fast) * s;
+    // Standing still a moment: feet that ended a turn or a stop out of place step home, so legs never stay crossed.
+    const still = !this.moving && Math.abs(this.angVel) < 0.3;
+    this.stillTime = still ? this.stillTime + dt : 0;
+    const thresh = (this.stillTime > 0.12 ? 10 : lerp(30, 50, fast)) * s;
 
     for (const l of this.legs) {
       // Held legs follow their pose; when let go they step back down (or plant where they are).
@@ -451,7 +455,7 @@ export class SpiderRig {
     }
     // Way out of reach: scramble regardless of the pattern.
     for (const l of this.legs) {
-      if (!l.swing && l.hold <= 0.001 && err(l) > thresh * 3) l.swing = { from: l.foot, fromLift: 0, t: 0, dur: dur * 0.8, height: 18 };
+      if (!l.swing && l.hold <= 0.001 && err(l) > thresh * 2.2) l.swing = { from: l.foot, fromLift: 0, t: 0, dur: dur * 0.8, height: 18 };
     }
   }
 
@@ -462,7 +466,7 @@ export class SpiderRig {
     return { p: lerpV(sw.from, target, smooth(t)), h: lerp(sw.fromLift, 0, t) + Math.sin(t * Math.PI) * sw.height };
   }
 
-  /** Two-bone IK for every leg, knee on the side of the leg's bend direction. */
+  /** Two-bone IK for every leg. */
   private solve() {
     const s = this.scale;
     for (const l of this.legs) {
@@ -482,8 +486,9 @@ export class SpiderRig {
       const h = Math.sqrt(Math.max(0, U * U - a * a));
       const dir = mul(d, 1 / dist); const perp = V(-dir.y, dir.x);
       const mid = add(l.hipW, mul(dir, a));
-      const bendW = rot(l.bend, this.heading + Math.PI / 2);
-      const sign = perp.x * bendW.x + perp.y * bendW.y >= 0 ? 1 : -1;
+      // Knees always bow to the same turning side of the hip-to-foot line (mirrored on the right), as the legs on
+      // the reference spider do. A fixed side never flips mid-step, so legs stay smooth and never cross over.
+      const sign = l.side === -1 ? 1 : -1;
       l.kneeW = add(mid, mul(perp, h * sign));
       l.footW = footW;
       l.kneeH = (l.hipH + l.lift) * 0.5 + h / s * 0.45 + 12;

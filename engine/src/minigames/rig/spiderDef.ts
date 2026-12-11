@@ -19,13 +19,15 @@ export const spiderDef: SpiderDef = {
     { x: 98, y: 168, r: 8 }, { x: 177, y: 168, r: 8 },
   ],
   abdomen: { attach: { x: 178, y: 30 }, at: { x: 0, y: 42 } },
-  upper: { a: { x: 31, y: 84 }, b: { x: 409, y: 84 }, thickness: 0.4 },
-  lower: { a: { x: 28, y: 59 }, b: { x: 415, y: 148 }, thickness: 0.4 },
+  upper: { a: { x: 31, y: 84 }, b: { x: 409, y: 84 }, thickness: 0.37 },
+  lower: { a: { x: 28, y: 59 }, b: { x: 415, y: 148 }, thickness: 0.37 },
+  // Like real spiders, the pairs differ: the first and fourth are longest, the third shortest. Upper = coxa to
+  // femur, lower = patella to claw, which is the longer part of a real leg.
   legs: [
-    { hip: { x: -38, y: -42 }, rest: { x: -235, y: -150 }, curl: { x: -25, y: -55 }, raise: { x: -200, y: -225 }, upper: 130, lower: 150, bend: { x: -1, y: -0.25 } },
-    { hip: { x: -46, y: -16 }, rest: { x: -265, y: -20 }, curl: { x: -30, y: -5 }, raise: { x: -255, y: -120 }, upper: 120, lower: 135, bend: { x: -1, y: -0.1 } },
-    { hip: { x: -45, y: 12 }, rest: { x: -255, y: 110 }, curl: { x: -30, y: 40 }, raise: { x: -255, y: 110 }, upper: 120, lower: 140, bend: { x: -1, y: 0.1 } },
-    { hip: { x: -38, y: 35 }, rest: { x: -190, y: 235 }, curl: { x: -25, y: 90 }, raise: { x: -190, y: 235 }, upper: 135, lower: 160, bend: { x: -1, y: 0.25 } },
+    { hip: { x: -38, y: -42 }, rest: { x: -259, y: -163 }, curl: { x: -25, y: -55 }, raise: { x: -200, y: -225 }, upper: 140, lower: 175 },
+    { hip: { x: -46, y: -16 }, rest: { x: -270, y: -20 }, curl: { x: -30, y: -5 }, raise: { x: -255, y: -120 }, upper: 125, lower: 155 },
+    { hip: { x: -45, y: 12 }, rest: { x: -223, y: 95 }, curl: { x: -30, y: 40 }, raise: { x: -223, y: 95 }, upper: 110, lower: 135 },
+    { hip: { x: -38, y: 35 }, rest: { x: -198, y: 245 }, curl: { x: -25, y: 90 }, raise: { x: -198, y: 245 }, upper: 145, lower: 185 },
   ],
   curled: { origin: { x: 189, y: 144 }, scale: 0.81 },
 };
