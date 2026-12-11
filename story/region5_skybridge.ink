@@ -146,7 +146,7 @@ The final beacon shard clicked into place!
 // SOUND: beacon_activate
 // SOUND: magic_shimmer
 A bridge of pure light materialized before them, stretching toward a dark platform in the distance.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms_crossed
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed
 Upon it stood a hunched figure in an oversized robe—a raccoon with a dark mask across his face, shielding his eyes.
 # face: henry surprised
 Tristan: There he is... # face: surprised
@@ -324,7 +324,7 @@ And then... peace.
 
 // --- EPILOGUE ---
 = game_epilogue
-# room: living_room # with: nobody # music: epilogue 2 # wear: tristan everyday # wear: henry everyday
+# room: living_room # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas
 ...
 Tristan opened his eyes slowly.
 He was lying on the couch in Grandma's living room, warm sunlight streaming through the windows.
@@ -336,8 +336,8 @@ Henry: I... I think so? I remember everything. The library, the valley, the crys
 Tristan: The giant metal spiders.
 Henry: Bedimurk.
 They looked at each other, the same question in their eyes.
-# face: henry determined
-Tristan: We actually did it. # face: smiling
+# face: henry happy
+Tristan: We actually did it. # face: happy
 Henry: We saved the realm!
 Before they could say more, the sound of footsteps approached.
 Mom: Oh good, you're awake! Dinner's almost ready.
@@ -347,7 +347,7 @@ Mom: You two must have been exhausted—you've been napping for hours!
 Tristan: Mom... do you remember anything? About the Crystal Conservatory? # face: confused
 Mom: The what now? # face: surprised
 Mom: Did you have weird dreams? You shouldn't eat so much candy before naps. # face: neutral
-Henry: It wasn't a dream! We— # face: unsure
+Henry: It wasn't a dream! We— # face: worried
 Henry stopped as G-Mom appeared behind Mom, holding baby Logan.
 # enter: gmom
 She caught the boys' eyes and gave them a tiny, knowing wink.
@@ -375,8 +375,8 @@ G-Mom: Your mother doesn't remember—most people forget when they grow up. # fa
 G-Mom: But some of us... we hold onto the light.
 She tucked the crystal back into her pocket.
 G-Mom: Now, this stays between us. Some adventures are meant to be secrets.
-Henry: We won't tell anyone! # face: determined
-Tristan: But... will we ever go back? # face: smiling
+Henry: We won't tell anyone! # face: happy
+Tristan: But... will we ever go back? # face: happy
 G-Mom: When the realm needs you, Pipwick will find you. He always does. # face: presenting
 G-Mom: But for now... you've earned a rest. And cookies. # face: neutral
 The boys exchanged a glance, then grinned.

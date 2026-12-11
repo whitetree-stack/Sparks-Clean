@@ -44,7 +44,7 @@ Henry: We're on a quest to save the realm! # face: determined
 Uncle Ryan: How did you get here? This place isn't exactly on any tourist maps. # face: skeptical
 Pipwick: I brought them here, Guardian Ryan! # face: happy
 Pipwick: They are the Luminari, chosen to restore light to this realm! # face: proud
-Uncle Ryan: Oh, enough with the 'Guardian' stuff, Pipwick. # face: annoyed
+Uncle Ryan: Oh, enough with the 'Guardian' stuff, Pipwick. # face: skeptical
 Uncle Ryan: I'm more of an explorer, really. I just... like it here. # face: neutral
 Henry: Pipwick mentioned the Beacon was in danger... # face: unsure
 Uncle Ryan: Danger doesn't even begin to cover it. Look up. # face: skeptical
@@ -106,7 +106,7 @@ Uncle Ryan: Alright, but even if you get up there... how are you going to cut th
         Tristan: Hey Pipwick, you've got all kinds of gadgets. Got anything that could cut through metal vines? # face: confused
         Pipwick: I thought you'd never ask! # face: happy
         Pipwick: I happen to have a portable energy cutter! It can slice through almost any material. # face: proud
-        Uncle Ryan: You've had that this WHOLE TIME?! # face: annoyed
+        Uncle Ryan: You've had that this WHOLE TIME?! # face: frustrated
         # face: ryan skeptical
         Pipwick: Well, yes, but you never asked! # face: nervous
         Pipwick: Besides, it requires two operators to function properly. One to aim, one to fire. # face: offended

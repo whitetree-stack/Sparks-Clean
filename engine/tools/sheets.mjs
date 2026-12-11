@@ -57,10 +57,10 @@ export function sliceSheets(drops, { dry = false } = {}) {
     try {
       const { width, height, rgba } = readPicture(path);
       const { solid, keyed } = solidMask(rgba, width, height);
-      const { boxes, found } = findCells(solid, width, height, spec.rows, spec.cols);
+      const { boxes, found, owner } = findCells(solid, width, height, spec.rows, spec.cols);
       if (keyed) report.notes.push(`sheets/${sheet}: no see-through background, so the flat background colour was cut away; check the edges`);
       if (!found) report.notes.push(`sheets/${sheet}: the images touch or are missing, so it was split evenly; check the cuts`);
-      const cells = cutCells(rgba, solid, width, boxes, { align: spec.align ?? "center" });
+      const cells = cutCells(rgba, solid, width, boxes, { align: spec.align ?? "center", owner });
       cells.forEach((cell, i) => {
         if (!outs[i]) return;
         if (!cell) { report.notes.push(`sheets/${sheet}: cell ${i + 1} (${spec.files[i]}) is empty`); return; }

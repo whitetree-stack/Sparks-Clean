@@ -56,9 +56,10 @@ Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 - **Sprites** are named `<who>_<outfit>_<face>`, for example `pip_everyday_happy.png`, with a see-through background and the whole figure in the picture. Every character needs at least `<who>_everyday_neutral`. A face or outfit that is not made falls back to the neutral face, then the everyday outfit.
 - **Rooms** are named for the place, with the time of day after it if there is more than one: `garden.png`, `garden_evening.png`. Wide pictures, 16:9.
 - **Full pictures** go in `drops/pictures/` under any name.
-- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size, using the empty space between the images; a flat background colour is cut away if the sheet isn't see-through.
+- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size. Each cell is one figure with any loose bits beside it, so an arm or tail that reaches past a neighbour still comes out whole and clean; if two figures touch, it falls back to the empty space between them, then an even split, and says so. A flat background colour is cut away if the sheet isn't see-through.
+- **Minigame pictures** go in `drops/minigames/<game>/<name>.png` (backdrops, cloud layers, and the objects the sheets make). They come in as `assets/images/minigames/<game>/<name>.webp`, still see-through.
 
-Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites are scaled so every character's head and feet sit on the same lines.
+Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites are scaled so every character's head and feet sit on the same lines.
 
 ## Commands (run from `engine/`)
 

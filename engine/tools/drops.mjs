@@ -4,6 +4,7 @@
 //   drops/rooms/<room>.png, <room>_<time>.png      ->  assets/images/rooms/<name>.webp
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
+//   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
@@ -18,7 +19,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from "node:fs";
-import { join, parse, resolve } from "node:path";
+import { join, parse, relative, resolve, sep } from "node:path";
 import { CANVAS } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
 
@@ -84,6 +85,18 @@ for (const folder of ["rooms", "pictures"]) {
       "-vf", `scale='min(${LARGEST.width},iw)':'min(${LARGEST.height},ih)':force_original_aspect_ratio=decrease:flags=lanczos`,
       "-frames:v", "1", "-c:v", "libwebp", "-quality", "90"]);
   }
+}
+
+// --- minigame pictures: backdrops, layers and the objects cut from sheets, kept see-through ---------------------
+for (const drop of files("minigames", PICTURE)) {
+  const game = relative(join(DROPS, "minigames"), resolve(drop.path, "..")).split(sep).join("/");
+  if (!NAME.test(drop.name) || !/^[a-z0-9_]+$/.test(game)) { notes.push(`minigames/${game}/${drop.name}: use drops/minigames/<game>/<name>.png, lower-case letters, digits, "-" and "_"; left alone`); continue; }
+  const dest = join(ASSETS, "images", "minigames", game, `${drop.name}.webp`);
+  if (!stale(drop, dest)) { same.push(`${game}/${drop.name}`); continue; }
+  // Tall pictures (a tower cutaway) keep their height: only the longer side is capped.
+  run(`minigames/${game}/${drop.name}`, dest, ["-i", drop.path,
+    "-vf", `format=rgba,scale='if(gt(iw,ih),min(${LARGEST.width},iw),-2)':'if(gt(iw,ih),-2,min(${LARGEST.width},ih))':flags=lanczos`,
+    "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
 }
 
 // --- sprites --------------------------------------------------------------------------------------------------

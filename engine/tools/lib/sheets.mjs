@@ -77,10 +77,85 @@ export function contentBox(solid, width, [x0, x1], [y0, y1]) {
 }
 
 /**
- * Finds the cells of a sheet laid out in `rows` x `cols`, read left to right, top to bottom.
- * @returns {{ boxes: ({x:number,y:number,w:number,h:number}|null)[], found: boolean }}
+ * Labels the separate pieces of a sheet (8-connected solid pixels).
+ * @returns {{ labels: Int32Array, pieces: { area: number, x0: number, y0: number, x1: number, y1: number }[] }}
+ *   labels[i] is the piece's index + 1, or 0 for empty.
+ */
+export function pieces(solid, width, height) {
+  const labels = new Int32Array(width * height), found = [], stack = [];
+  for (let start = 0; start < labels.length; start++) {
+    if (!solid[start] || labels[start]) continue;
+    const id = found.length + 1, p = { area: 0, x0: width, y0: height, x1: -1, y1: -1 };
+    labels[start] = id; stack.push(start);
+    while (stack.length) {
+      const i = stack.pop(), x = i % width, y = (i - x) / width;
+      p.area++; if (x < p.x0) p.x0 = x; if (x > p.x1) p.x1 = x; if (y < p.y0) p.y0 = y; if (y > p.y1) p.y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const j = ny * width + nx;
+        if (solid[j] && !labels[j]) { labels[j] = id; stack.push(j); }
+      }
+    }
+    found.push(p);
+  }
+  return { labels, pieces: found };
+}
+
+/**
+ * Finds cells from the figures themselves: the rows x cols largest pieces are the figures, and every smaller loose
+ * bit (a strand of hair, a sparkle) joins the nearest one. This works when figures overlap in their columns (an arm
+ * reaching past a neighbour's elbow) as long as they don't touch. It gives up (null) when the largest pieces don't
+ * sit one per cell of an even grid, which is what happens when two figures touch.
+ * @returns {{ boxes: {x:number,y:number,w:number,h:number}[], owner: Int32Array } | null}
+ *   owner[i] is the cell index + 1 a pixel belongs to, or 0.
+ */
+export function findFigures(solid, width, height, rows, cols) {
+  const n = rows * cols;
+  const { labels, pieces: all } = pieces(solid, width, height);
+  if (all.length < n) return null;
+  const order = all.map((_, i) => i).sort((a, b) => all[b].area - all[a].area);
+  const figures = order.slice(0, n);
+  // The figures must be clearly bigger than any loose bit, and sit one per cell of an even grid.
+  if (all.length > n && all[order[n]].area * 2 > all[order[n - 1]].area) return null;
+  const centre = (p) => [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2];
+  const cellOf = (p) => { const [cx, cy] = centre(p); return Math.min(rows - 1, Math.floor((cy / height) * rows)) * cols + Math.min(cols - 1, Math.floor((cx / width) * cols)); };
+  const cellFor = new Int32Array(all.length + 1);
+  const taken = new Set();
+  for (const f of figures) {
+    const cell = cellOf(all[f]);
+    if (taken.has(cell)) return null;
+    taken.add(cell);
+    cellFor[f + 1] = cell + 1;
+  }
+  // Loose bits join the nearest figure, if close enough to belong to it.
+  const reach = Math.max(8, Math.round(width * 0.06));
+  const gap = (a, b) => Math.max(0, a.x0 - b.x1, b.x0 - a.x1) + Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+  for (const i of order.slice(n)) {
+    let best = -1, bestGap = Infinity;
+    for (const f of figures) { const g = gap(all[i], all[f]); if (g < bestGap) { bestGap = g; best = f; } }
+    if (bestGap <= reach) cellFor[i + 1] = cellFor[best + 1];
+  }
+  const owner = new Int32Array(labels.length);
+  const box = Array.from({ length: n }, () => ({ x0: width, y0: height, x1: -1, y1: -1 }));
+  for (let i = 0; i < labels.length; i++) {
+    const cell = labels[i] && cellFor[labels[i]];
+    if (!cell) continue;
+    owner[i] = cell;
+    const b = box[cell - 1], x = i % width, y = (i - x) / width;
+    if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+  }
+  return { boxes: box.map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 })), owner };
+}
+
+/**
+ * Finds the cells of a sheet laid out in `rows` x `cols`, read left to right, top to bottom: from the separate
+ * figures when it can (see findFigures), else from the empty space between them, else an even split.
+ * @returns {{ boxes: ({x:number,y:number,w:number,h:number}|null)[], found: boolean, owner: Int32Array | null }}
  */
 export function findCells(solid, width, height, rows, cols) {
+  const figures = findFigures(solid, width, height, rows, cols);
+  if (figures) return { boxes: figures.boxes, found: true, owner: figures.owner };
   const rowFilled = new Uint8Array(height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (solid[y * width + x]) { rowFilled[y] = 1; break; }
   const r = splitSpans(rowFilled, 0, height, rows);
@@ -93,25 +168,26 @@ export function findCells(solid, width, height, rows, cols) {
     found &&= c.found;
     for (const xs of c.spans) boxes.push(contentBox(solid, width, xs, [y0, y1]));
   }
-  return { boxes, found };
+  return { boxes, found, owner: null };
 }
 
 /**
  * Copies each box out onto a canvas the same size for every cell of the sheet, so states of one object line up
- * when the game swaps them. `align` "bottom" stands figures on the same line; "center" centres them.
+ * when the game swaps them. `align` "bottom" stands figures on the same line; "center" centres them. With `owner`
+ * (from findCells), only the pixels of that cell's own figure are copied, never a neighbour's hand or tail.
  * @returns {{ width: number, height: number, pixels: Uint8Array }[]}
  */
-export function cutCells(rgba, solid, width, boxes, { align = "center", margin = 16 } = {}) {
+export function cutCells(rgba, solid, width, boxes, { align = "center", margin = 16, owner = null } = {}) {
   const real = boxes.filter(Boolean);
   const w = Math.max(...real.map((b) => b.w)) + 2 * margin, h = Math.max(...real.map((b) => b.h)) + 2 * margin;
-  return boxes.map((b) => {
+  return boxes.map((b, cell) => {
     if (!b) return null;
     const pixels = new Uint8Array(w * h * 4);
     const ox = Math.round((w - b.w) / 2), oy = align === "bottom" ? h - margin - b.h : Math.round((h - b.h) / 2);
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
         const from = (b.y + y) * width + b.x + x;
-        if (!solid[from]) continue;
+        if (!solid[from] || (owner && owner[from] !== cell + 1)) continue;
         const to = ((oy + y) * w + ox + x) * 4;
         pixels.set(rgba.subarray(from * 4, from * 4 + 4), to);
         if (pixels[to + 3] <= CLEAR) pixels[to + 3] = 255; // a keyed sheet has no alpha of its own
@@ -125,6 +201,7 @@ export function cutCells(rgba, solid, width, boxes, { align = "center", margin =
 export function checkSheets(sheets) {
   const problems = [];
   const name = /^[a-z0-9][a-z0-9_-]*$/, out = /^(sprites|pictures|minigames\/[a-z0-9_]+)\/[a-z0-9][a-z0-9_-]*$/;
+  const sprite = /^sprites\/[a-z][a-z0-9]*_[a-z0-9-]+_[a-z0-9-]+$/; // the drop tool's sprite names
   const seen = new Set();
   for (const [sheet, spec] of Object.entries(sheets)) {
     if (sheet.startsWith("//")) continue;
@@ -136,6 +213,7 @@ export function checkSheets(sheets) {
     for (const file of files ?? []) {
       if (file === null) continue; // a cell that is thrown away
       if (!out.test(file)) problems.push(`${sheet}: ${file} is not sprites/<name>, pictures/<name> or minigames/<game>/<name>`);
+      else if (file.startsWith("sprites/") && !sprite.test(file)) problems.push(`${sheet}: ${file} is not sprites/<who>_<outfit>_<face> (use "-" inside a face, as in arms-crossed)`);
       if (seen.has(file)) problems.push(`${sheet}: ${file} is made by two sheets`);
       seen.add(file);
     }

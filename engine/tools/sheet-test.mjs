@@ -36,6 +36,18 @@ assert.equal(keyedMask.solid[0], 0, "the border is cut away");
 const two = findCells(keyedMask.solid, 60, 30, 1, 2);
 assert.deepEqual(two.boxes.map((b) => [b.x, b.w]), [[5, 20], [35, 20]]);
 
+// Figures that overlap in their columns (an arm reaching past a neighbour) but don't touch: each cell is its own
+// figure, a loose bit joins the nearest figure, and a cut never carries a piece of the neighbour.
+const reach = sheet(40, 26, [[2, 2, 20, 10, [200, 0, 0]], [23, 3, 1, 1, [200, 0, 0]], [15, 14, 20, 10, [0, 0, 200]]]);
+const reachMask = solidMask(reach, 40, 26).solid;
+const fig = findCells(reachMask, 40, 26, 1, 2);
+assert.ok(fig.found && fig.owner, "found from the figures");
+assert.deepEqual(fig.boxes.map((b) => [b.x, b.y, b.w, b.h]), [[2, 2, 22, 10], [15, 14, 20, 10]]);
+const [red, blue] = cutCells(reach, reachMask, 40, fig.boxes, { owner: fig.owner, margin: 0 });
+const colours = (c) => new Set(Array.from({ length: c.width * c.height }, (_, i) => c.pixels[i * 4 + 3] ? c.pixels[i * 4 + 2] : -1).filter((b) => b >= 0));
+assert.deepEqual([...colours(red)], [0], "the first cut holds only the first figure");
+assert.deepEqual([...colours(blue)], [200], "the second only the second");
+
 // Images that touch can't be told apart: split evenly and say so.
 const touching = sheet(40, 12, [[0, 1, 40, 10, [9, 9, 9]]]);
 const even = findCells(solidMask(touching, 40, 12).solid, 40, 12, 1, 2);
@@ -46,4 +58,5 @@ assert.deepEqual(even.boxes.map((b) => [b.x, b.w]), [[0, 20], [20, 20]]);
 const sheets = JSON.parse(readFileSync(new URL("./sheets.json", import.meta.url), "utf8"));
 assert.deepEqual(checkSheets(sheets), []);
 assert.ok(checkSheets({ bad: { rows: 1, cols: 2, files: ["sprites/a"] } }).length, "a wrong cell count is caught");
+assert.ok(checkSheets({ bad: { rows: 1, cols: 1, files: ["sprites/bob_robe_arms_crossed"] } }).length, "a sprite name the drop tool can't read is caught");
 console.log(`sheet-test: all passed (${Object.keys(sheets).filter((k) => !k.startsWith("//")).length} sheets listed)`);

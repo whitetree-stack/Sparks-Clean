@@ -2,6 +2,18 @@
 
 Newest first.
 
+### The finished artwork comes in (2026-12-11)
+
+Ryan made every picture in the art prompts doc: 58 sheets, 20 rooms, 2 full pictures and 16 minigame pictures. All of them match the doc and `sheets.json` (every sheet has the right number of figures on a see-through background).
+
+- Sheet cutter: 9 sheets (Bedimurk's three, G-Mom 3, Henry armor 1 and 2, Henry pajamas 2, Mom 2, Uncle Ryan 1) have an arm, hand or tail reaching past the neighbour's edge, so there was no empty column between figures and they were split evenly, cutting off hands and leaving slivers of the neighbour. Cells are now found from the figures themselves: the largest pieces are the figures, loose bits join the nearest one, and each cut copies only its own figure's pixels. The old gap and even-split methods remain as fallbacks. All 58 sheets now cut cleanly.
+- `npm run drops` brings in `drops/minigames/<game>/<name>.png` as see-through `assets/images/minigames/<game>/<name>.webp` (it skipped that folder before, so the minigame art had nowhere to go).
+- A real picture now always wins over its `.svg` placeholder. Before, on a device that prefers non-Ogg audio, the placeholder could be picked over the new art.
+- Bedimurk's `arms_crossed` face is now `arms-crossed`: the drop tool reads `<who>_<outfit>_<face>`, so an underscore inside a face was skipped. `checkSheets` now catches such names.
+- Story: the boys wake up in their pajamas in the epilogue (there is no everyday art for them; they left home in pajamas). Faces with no art are swapped for the nearest made one: Uncle Ryan `annoyed` is `skeptical`/`frustrated`, and in the epilogue Henry `determined` and `unsure` are `happy` and `worried`, Tristan `smiling` is `happy`.
+- Every picture the story asks for is now made; only music, ambience and the tunnel clip are still missing.
+- Tested: `npm test` passes (story-test: 91 positions, the ending reached; sprite test; sheet test with a new overlapping-figures case; check; type check). Ran `npm run drops` on Ryan's real files here and looked over all 186 cut pictures; built and played the game in a browser with the art.
+
 ### Region 5: the Eternal Skybridge and the epilogue (2026-12-11)
 
 - Story: `region5_skybridge.ink` is ported from the newer Ren'Py scripts: G-Mom and baby Logan, the shard quest, Bedimurk, his change of heart, the goodbye, the living-room epilogue and the closing card. The game now has a real ending.

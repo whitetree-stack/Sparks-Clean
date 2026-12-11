@@ -172,7 +172,7 @@
     "align": "bottom",
     "files": [
       "sprites/bedimurk_robe_neutral",
-      "sprites/bedimurk_robe_arms_crossed",
+      "sprites/bedimurk_robe_arms-crossed",
       "sprites/bedimurk_robe_thinking",
       "sprites/bedimurk_robe_pointing"
     ]
