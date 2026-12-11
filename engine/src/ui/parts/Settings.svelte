@@ -91,8 +91,8 @@
     align-items: center;
     gap: 0.8em;
     padding: 0.35em 0.9em;
-    border-radius: 1.1em;
-    background: #fffaf0;
+    border-radius: var(--round);
+    background: var(--leaf);
     font-family: var(--display);
     font-weight: 500;
   }

@@ -39,7 +39,7 @@ const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const fonts = [...readFileSync(join(ROOT, "src", "main.ts"), "utf8").matchAll(/import "(@fontsource[^"/]*\/[^"/]+)/g)].map(
   (match) => match[1],
 );
-for (const name of [...fonts, ...Object.keys(pkg.dependencies ?? {})]) {
+for (const name of new Set([...fonts, ...Object.keys(pkg.dependencies ?? {})])) {
   const folder = join(ROOT, "node_modules", ...name.split("/"));
   if (!existsSync(folder)) {
     console.warn(`Skipped ${name}: not installed. Run "npm install" first.`);

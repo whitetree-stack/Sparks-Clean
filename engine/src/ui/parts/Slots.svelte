@@ -98,8 +98,8 @@
     min-width: 0;
     padding: 12px 12px 0;
     border: 0;
-    border-radius: 26px;
-    background: #fffaf0;
+    border-radius: var(--round);
+    background: var(--leaf);
     box-shadow: 0 4px 12px rgb(70 45 35 / 0.12);
     color: var(--cocoa);
     text-align: left;
