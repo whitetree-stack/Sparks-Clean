@@ -32,7 +32,9 @@ write("rooms/realm_closeup", room("realm_closeup", "#7b5cc4", "#f0b3d8", "#5a459
 write("rooms/realm_cliff", room("realm_cliff", "#3f3a8f", "#f2b880", "#3a3470"));
 write("rooms/library_outside", room("library_outside", "#8fc6ef", "#f6e7b8", "#8a7bb8"));
 write("rooms/library_inside", room("library_inside", "#5a3d2b", "#c99a5b", "#3f2a1d"));
-write("rooms/valley", room("valley", "#9fd3f0", "#e8f3d0", "#4f7a45"));
+write("rooms/valley", room("valley", "#2b3340", "#6f8296", "#3d4a3a"));
+write("rooms/valley_canopy", room("valley_canopy", "#1f2633", "#55667a", "#59636e"));
+write("rooms/conservatory", room("conservatory", "#bfe8f5", "#eefaff", "#9fd0e6"));
 
 write("pictures/lantern_light", scene(`
   <defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
@@ -44,6 +46,8 @@ const minigame = (name, about) => scene(`
   ${title("Minigame: " + name, 480, 80, "#ffd36b")}${title(about, 580, 44, "#ffffffcc")}${title("(not built yet)", 660, 40, "#ffffff88")}
   ${label(`pictures/minigame_${name.replace(/ /g, "_")}`)}`);
 write("pictures/minigame_rune_decode", minigame("rune decode", "Decode the glowing runes to restore the books"));
+write("pictures/minigame_valley_climb", minigame("valley climb", "Climb the metal trees and fend off the spiders"));
+write("pictures/minigame_vine_blaster", minigame("vine blaster", "Blast the vines away from the Beacon, together"));
 
 write("pictures/title", scene(`
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a52"/><stop offset="1" stop-color="#d98ab8"/></linearGradient></defs>
