@@ -56,6 +56,24 @@ Ryan shared a later version of the Ren'Py scripts (the project files' `sparksgam
 - Placeholders for `rooms/library_inside` and `rooms/valley`.
 - Tested: `npm test` passes (story test: 45 positions, 4 endings; sprite test; check; type check). Played from the start to the Valley stub in a browser here.
 
+### Expression sheets for Mom, Dad and G-Mom (2026-12-11)
+
+- `sheets.json`: Mom and Dad get two 4-pose sheets each, G-Mom three 3-pose sheets, matching the faces their regions use (happy, surprised, worried, skeptical, frustrated, laughing, proud, presenting, shrug, waving, cheering). They replace the single neutral sprites in the art prompts doc.
+- Tested: `npm test` passes (sheet test: 58 sheets; check; type check).
+
+### Bedimurk's sprite sheets (2026-12-11)
+
+- `engine/tools/sheets.json`: three sheets for Bedimurk, the villain (`bedimurk_robe_1` to `_3`), making the ten poses the newer Ren'Py scripts use: neutral, arms crossed, thinking, pointing, angry, powerful, happy, surprised, sad and defeated. The art prompts doc has the matching prompts. Now 51 sheets.
+- Tested: `npm test` passes (sheet-test checks the new entries).
+
+### Art sheets: related pictures made together and cut apart (2026-12-10)
+
+ChatGPT loses details between attempts, so a character's poses or an object's states made one at a time don't match. The art prompts now make them together on one sheet, and the drop tool cuts the sheet apart.
+
+- `npm run drops` first cuts each sheet in `drops/sheets/` into the files `engine/tools/sheets.json` lists, then brings them in as usual. Cells are found from the empty space between the images (an even split if they touch, with a note), and every cell of a sheet is cut to the same size so states line up. A sheet without a see-through background has its flat border colour cut away. `npm run sheets` does only the cutting.
+- `engine/tools/sheets.json`: 48 sheets making 156 pictures (every character sprite, the minigame action poses and the minigame objects), matching the art prompts doc.
+- Tested: `npm test` passes, including the new `sheet-test` (finding cells, keying a flat background, the even-split fallback, cutting to one size, and that `sheets.json` is sound). Cut made-up sheets with `npm run sheets` here (a see-through 1 x 4 sprite sheet and a white-background 1 x 2), then `npm run drops -- --dry` on the result. Not tried on real ChatGPT sheets yet.
+
 ### Sparks of the Beacon: Act 1 and the Act 2 opening (2026-12-10)
 
 The starter becomes Sparks of the Beacon, ported from the Ren'Py version (Sparks-Final).

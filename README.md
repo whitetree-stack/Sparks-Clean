@@ -56,6 +56,7 @@ Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 - **Sprites** are named `<who>_<outfit>_<face>`, for example `pip_everyday_happy.png`, with a see-through background and the whole figure in the picture. Every character needs at least `<who>_everyday_neutral`. A face or outfit that is not made falls back to the neutral face, then the everyday outfit.
 - **Rooms** are named for the place, with the time of day after it if there is more than one: `garden.png`, `garden_evening.png`. Wide pictures, 16:9.
 - **Full pictures** go in `drops/pictures/` under any name.
+- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size, using the empty space between the images; a flat background colour is cut away if the sheet isn't see-through.
 
 Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites are scaled so every character's head and feet sit on the same lines.
 
@@ -67,6 +68,7 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`
 | `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
+| `npm run sheets` | Only cuts the sheets in `drops/sheets/` (`npm run drops` does this too). |
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
