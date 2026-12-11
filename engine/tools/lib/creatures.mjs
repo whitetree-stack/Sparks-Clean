@@ -111,14 +111,20 @@ export function cutShape(part, shape, keep = Infinity) {
   return { piece: { width: bw, height: bh, pixels: piece }, at: [bx, by] };
 }
 
-/** A layer of only the glowing green markings, flat bright green, to be drawn with additive blending. */
-export function greenGlow(part, color = [150, 255, 70]) {
+/** How strongly a pixel belongs to a glowing marking of each colour, 0..1. */
+const GLOWS = {
+  green: { color: [150, 255, 70], pick: (r, g, b) => ramp((g - b - 35) / 70) * ramp((g - r * 0.75) / 40) },
+  violet: { color: [200, 110, 255], pick: (r, g, b) => ramp((b - 150) / 60) * ramp((b - g - 50) / 50) * ramp((r - g) / 40) },
+};
+const ramp = (v) => Math.min(1, Math.max(0, v));
+
+/** A layer of only the glowing markings of one colour, flat and bright, to be drawn with additive blending. */
+export function glowLayer(part, kind = "green") {
+  const { color, pick } = GLOWS[kind];
   const out = new Uint8Array(part.pixels.length);
   const p = part.pixels;
-  const ramp = (v) => Math.min(1, Math.max(0, v));
   for (let i = 0; i < p.length; i += 4) {
-    const [r, g, b, a] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
-    const m = ramp((g - b - 35) / 70) * ramp((g - r * 0.75) / 40) * (a / 255);
+    const m = pick(p[i], p[i + 1], p[i + 2]) * (p[i + 3] / 255);
     out[i] = color[0]; out[i + 1] = color[1]; out[i + 2] = color[2]; out[i + 3] = Math.floor(m * 255);
   }
   return { width: part.width, height: part.height, pixels: out };
@@ -142,7 +148,10 @@ export function checkCreatures(creatures) {
       if (!Array.isArray(shape) || shape.length < 3) problems.push(`${creature}: cut ${to} needs a shape of 3 or more points`);
       made.add(to);
     }
-    for (const { from } of glows) if (!made.has(from)) problems.push(`${creature}: glow from ${from}, which is not a part`);
+    for (const { from, color = "green" } of glows) {
+      if (!made.has(from)) problems.push(`${creature}: glow from ${from}, which is not a part`);
+      if (!GLOWS[color]) problems.push(`${creature}: glow colour ${color} is not ${Object.keys(GLOWS).join(" or ")}`);
+    }
   }
   return problems;
 }

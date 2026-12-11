@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Vine and Pipwick rigs (2026-12-11)
+
+Two more cut-out puppets from Ryan's parts sheets, next to the spider.
+
+- `src/minigames/rig/vine.ts` + `vineDef.ts`: a menacing vine seen side-on, growing from a root clump. A chain of stem segments (thick to thin) aims its pod with a reach solver, sways in a travelling wave, and each joint follows on its own spring (stiff root, loose tip) so moves whip along the stem. Leaves, tendrils and thorns ride the joints. Moves: grow in, watch the light, coil, strike (pod opens and snaps), recoil, wither (droops and greys, withered pod) and regrow. Violet pod glow is drawn after any darkness.
+- `src/minigames/rig/pipwick.ts` + `pipwickDef.ts`: Pipwick side-on. A stiff-legged two-beat waddle (each stubby leg pivots under the belly, so the hips rise and fall over the planted boot), arms on two-bone IK with sprung hands, a head that lags and watches the light, a lantern that swings as a real pendulum from his hand, and blinks. Gestures: turn round, grumble (scowl, shaking fist), lantern up, stomp (dust), and shield his eyes from a flash (eyes shut). The far arm and leg reuse the same pictures, drawn darker. He is a friend, so flashes never "defeat" him.
+- `rig-preview.html`: now switches between spider, vine and Pipwick (buttons top right, Tab or the shoulder buttons), with each creature's own moves on the bottom bar. On narrow screens the bar scrolls from its first button.
+- Cutter: glow layers can be green or violet (`glow` colour in `tools/creatures.json`); `vine` and `pipwick` sheets added with pinned crop boxes.
+- Tested: `npm test` passes (story test, sprite test, creature test with the new violet glow case, check, type check). The cutter run on the real vine and Pipwick sheets gives the same parts as the published mockup; `/rig-preview.html` loads all three creatures under `npm run dev` with no errors. Not tested on the device itself.
+
 ### Spider rig for minigames (2026-12-11)
 
 The first minigame creature, as a cut-out puppet rigged in code, from Ryan's spider parts sheet.

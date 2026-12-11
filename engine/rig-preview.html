@@ -17,6 +17,8 @@
   .pip.on { background: var(--gold); opacity: 1; box-shadow: 0 0 10px var(--gold); }
   .bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
          padding: 8px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 14px; backdrop-filter: blur(6px); max-width: calc(100vw - 16px); }
+  .group { display: contents; }
+  .who { position: fixed; right: 12px; top: 12px; z-index: 2; display: flex; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 12px; }
   .bar .sep { width: 1px; background: #ffffff22; margin: 2px 4px; }
   button { font: inherit; font-size: 13px; color: var(--ink); background: #ffffff10; border: 1px solid #ffffff22; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
   button:hover { background: #ffffff20; }
@@ -36,7 +38,8 @@
   @media (max-width: 700px), (max-height: 520px) {
     kbd, .hud p { display: none; }
     .hud h1 { font-size: 14px; }
-    .bar { flex-wrap: nowrap; overflow-x: auto; bottom: 6px; padding: 5px; gap: 4px; border-radius: 10px; scrollbar-width: none; }
+    .bar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; left: 6px; right: 6px; transform: none; bottom: 6px; padding: 5px; gap: 4px; border-radius: 10px; scrollbar-width: none; }
+    .who { top: 8px; right: 8px; padding: 4px; gap: 4px; }
     .bar::-webkit-scrollbar { display: none; }
     button { font-size: 12px; padding: 5px 8px; white-space: nowrap; flex: none; }
   }
@@ -44,19 +47,15 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div class="loading">Loading the spider…</div>
+<div class="loading">Loading the creatures…</div>
 <div class="hud">
-  <h1>Spider rig mockup</h1>
-  <p id="hint">Move the lantern. Click, tap, Space or (A) to flash it. Three flashes in range defeat the spider.</p>
+  <h1>Creature rig mockup</h1>
+  <p id="hint"></p>
   <div class="pips"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
 </div>
+<div class="who" id="who"></div>
 <div class="bar">
-  <button data-cmd="skitter">Skitter<kbd>1</kbd></button>
-  <button data-cmd="stalk">Stalk<kbd>2</kbd></button>
-  <button data-cmd="lunge">Lunge<kbd>3</kbd></button>
-  <button data-cmd="rear">Rear &amp; strike<kbd>4</kbd></button>
-  <button data-cmd="flinch">Flinch<kbd>5</kbd></button>
-  <button data-cmd="defeat">Defeat<kbd>6</kbd></button>
+  <span id="acts" class="group"></span>
   <span class="sep"></span>
   <button data-cmd="auto">Auto<kbd>A</kbd></button>
   <button data-cmd="slow">Slow motion<kbd>S</kbd></button>
@@ -65,8 +64,8 @@
   <button data-cmd="reset">Reset<kbd>R</kbd></button>
 </div>
 <div id="parts">
-  <h2>The cut-out parts</h2>
-  <p>Everything on screen is built from these stills, cut from one generated sheet by npm run creatures (the whole-spider reference cell is only used for measuring). One leg design is reused for all eight legs, mirrored and stretched to four lengths. The fangs were cut off the head so they can open and snap, and the green markings were lifted onto their own layer so they can glow. Tap anywhere to go back.</p>
+  <h2>Spider</h2>
+  <p>Everything on screen is built from these stills, cut from the one ChatGPT sheet (the whole-spider reference cell is only used for measuring). One leg design is reused for all eight legs, mirrored and stretched to four lengths. The fangs were cut off the head so they can open and snap, and the green markings were lifted onto their own layer so they can glow. Tap anywhere to go back.</p>
   <div class="grid">
     <figure><img src="images/creatures/spider/head.png" alt=""><figcaption>head</figcaption></figure>
     <figure><img src="images/creatures/spider/fang_l.png" alt=""><figcaption>left fang</figcaption></figure>
@@ -76,6 +75,35 @@
     <figure><img src="images/creatures/spider/upper.png" alt=""><figcaption>upper leg</figcaption></figure>
     <figure><img src="images/creatures/spider/lower.png" alt=""><figcaption>lower leg + claw</figcaption></figure>
     <figure><img src="images/creatures/spider/curled.png" alt=""><figcaption>defeated pose</figcaption></figure>
+  </div>
+  <h2 style="margin-top:22px">Vine</h2>
+  <div class="grid">
+    <figure><img src="images/creatures/vine/seg_thick.png" alt=""><figcaption>thick stem</figcaption></figure>
+    <figure><img src="images/creatures/vine/seg_mid.png" alt=""><figcaption>middle stem</figcaption></figure>
+    <figure><img src="images/creatures/vine/seg_thin.png" alt=""><figcaption>thin stem</figcaption></figure>
+    <figure><img src="images/creatures/vine/pod.png" alt=""><figcaption>pod</figcaption></figure>
+    <figure><img src="images/creatures/vine/pod_open.png" alt=""><figcaption>pod open</figcaption></figure>
+    <figure><img src="images/creatures/vine/pod_withered.png" alt=""><figcaption>pod withered</figcaption></figure>
+    <figure style="background:#000"><img src="images/creatures/vine/pod_glow_halo.png" alt=""><figcaption>pod glow</figcaption></figure>
+    <figure><img src="images/creatures/vine/leaf.png" alt=""><figcaption>leaf</figcaption></figure>
+    <figure><img src="images/creatures/vine/tendril.png" alt=""><figcaption>tendril</figcaption></figure>
+    <figure><img src="images/creatures/vine/thorn.png" alt=""><figcaption>thorn</figcaption></figure>
+    <figure><img src="images/creatures/vine/root.png" alt=""><figcaption>root clump</figcaption></figure>
+  </div>
+  <h2 style="margin-top:22px">Pipwick</h2>
+  <p>The far arm and leg reuse the same pictures, drawn darker.</p>
+  <div class="grid">
+    <figure><img src="images/creatures/pipwick/head.png" alt=""><figcaption>head</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/head_scowl.png" alt=""><figcaption>head, scowl</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/head_blink.png" alt=""><figcaption>head, eyes shut</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/torso.png" alt=""><figcaption>torso</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/upper_arm.png" alt=""><figcaption>upper arm</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/forearm.png" alt=""><figcaption>forearm</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/forearm_grip.png" alt=""><figcaption>forearm, gripping</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/leg.png" alt=""><figcaption>leg + boot</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/satchel.png" alt=""><figcaption>satchel</figcaption></figure>
+    <figure><img src="images/creatures/pipwick/lantern.png" alt=""><figcaption>lantern</figcaption></figure>
+    <figure style="background:#000"><img src="images/creatures/pipwick/lantern_glow.png" alt=""><figcaption>flame glow</figcaption></figure>
   </div>
 </div>
 <script type="module" src="/src/minigames/rig/preview.ts"></script>

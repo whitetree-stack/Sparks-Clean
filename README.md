@@ -61,7 +61,7 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/videos/`
 
 ### Minigame creatures
 
-Minigame creatures are cut-out puppets: a few still parts that the code moves (legs that step and plant, a body that leans and bobs). All of a creature's parts come from one generated **parts sheet**, put in `drops/creatures/<name>.png`. `npm run drops` cuts it into `engine/assets/images/creatures/<name>/` using the grid, crop boxes and extra cuts listed in `engine/tools/creatures.json`. The rig (`engine/src/minigames/rig/`) is measured against those crops, so a regenerated sheet needs re-measuring. To watch a rig, run `npm run dev` and open `/rig-preview.html`.
+Minigame creatures are cut-out puppets: a few still parts that the code moves (legs that step and plant, a body that leans and bobs). All of a creature's parts come from one generated **parts sheet**, put in `drops/creatures/<name>.png`. `npm run drops` cuts it into `engine/assets/images/creatures/<name>/` using the grid, crop boxes and extra cuts listed in `engine/tools/creatures.json`. The rig (`engine/src/minigames/rig/`) is measured against those crops, so a regenerated sheet needs re-measuring. Rigs so far: the spider, the vine and Pipwick. To watch them, run `npm run dev` and open `/rig-preview.html`.
 
 ## Commands (run from `engine/`)
 

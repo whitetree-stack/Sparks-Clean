@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
-import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, greenGlow } from "./lib/creatures.mjs";
+import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, glowLayer } from "./lib/creatures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SPEC = join(import.meta.dirname, "creatures.json");
@@ -67,7 +67,7 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
       const pieces = new Map();
       spec.parts.forEach((part, i) => { if (part && boxes[i]) pieces.set(part, crop(sheet.rgba, sheet.width, boxes[i])); });
       for (const { from, to, shape, keep } of spec.cuts ?? []) pieces.set(to, cutShape(pieces.get(from), shape, keep ?? Infinity).piece);
-      for (const { from, to } of spec.glows ?? []) pieces.set(to, greenGlow(pieces.get(from)));
+      for (const { from, to, color } of spec.glows ?? []) pieces.set(to, glowLayer(pieces.get(from), color));
       for (const [part, picture] of pieces) writePicture(join(outDir, `${part}.png`), picture);
       report.done.push(`creatures/${name} -> ${pieces.size} parts`);
     } catch (error) {

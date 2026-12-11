@@ -1,14 +1,299 @@
 {
-  "//": "Creature parts sheets: drops/creatures/<name>.png -> assets/images/creatures/<name>/<part>.png. Parts read left to right, top to bottom; null throws a cell away. boxes (x, y, width, height on the sheet) pin the crops the rig was measured against (src/minigames/rig/*Def.ts); leave them out for a new sheet and the tool finds and prints them. cuts lift a piece out of a part (points in that part's pixels; rows from keep down stay in the part as well). glows make an additive glow layer of a part's green markings.",
+  "//": "Creature parts sheets: drops/creatures/<name>.png -> assets/images/creatures/<name>/<part>.png. Parts read left to right, top to bottom; null throws a cell away. boxes (x, y, width, height on the sheet) pin the crops the rig was measured against (src/minigames/rig/*Def.ts); leave them out for a new sheet and the tool finds and prints them. cuts lift a piece out of a part (points in that part's pixels; rows from keep down stay in the part as well). glows make an additive glow layer of a part's glowing colour (green or violet).",
   "spider": {
     "rows": 2,
     "cols": 3,
-    "parts": [null, "head", "abdomen", "upper", "lower", "curled"],
-    "boxes": [[19, 25, 493, 467], [668, 64, 275, 356], [1109, 48, 356, 422], [46, 682, 440, 156], [559, 699, 434, 157], [1095, 548, 379, 450]],
-    "cuts": [
-      { "from": "head", "to": "fang_l", "shape": [[0, 0], [112.5, 0], [112.5, 65.5], [90, 88.5], [0, 88.5]], "keep": 70 },
-      { "from": "head", "to": "fang_r", "shape": [[162.5, 0], [275, 0], [275, 88.5], [185, 88.5], [162.5, 65.5]], "keep": 70 }
+    "parts": [
+      null,
+      "head",
+      "abdomen",
+      "upper",
+      "lower",
+      "curled"
     ],
-    "glows": [{ "from": "abdomen", "to": "abdomen_glow" }]
+    "boxes": [
+      [
+        19,
+        25,
+        493,
+        467
+      ],
+      [
+        668,
+        64,
+        275,
+        356
+      ],
+      [
+        1109,
+        48,
+        356,
+        422
+      ],
+      [
+        46,
+        682,
+        440,
+        156
+      ],
+      [
+        559,
+        699,
+        434,
+        157
+      ],
+      [
+        1095,
+        548,
+        379,
+        450
+      ]
+    ],
+    "cuts": [
+      {
+        "from": "head",
+        "to": "fang_l",
+        "shape": [
+          [
+            0,
+            0
+          ],
+          [
+            112.5,
+            0
+          ],
+          [
+            112.5,
+            65.5
+          ],
+          [
+            90,
+            88.5
+          ],
+          [
+            0,
+            88.5
+          ]
+        ],
+        "keep": 70
+      },
+      {
+        "from": "head",
+        "to": "fang_r",
+        "shape": [
+          [
+            162.5,
+            0
+          ],
+          [
+            275,
+            0
+          ],
+          [
+            275,
+            88.5
+          ],
+          [
+            185,
+            88.5
+          ],
+          [
+            162.5,
+            65.5
+          ]
+        ],
+        "keep": 70
+      }
+    ],
+    "glows": [
+      {
+        "from": "abdomen",
+        "to": "abdomen_glow"
+      }
+    ]
+  },
+  "vine": {
+    "rows": 3,
+    "cols": 4,
+    "parts": [
+      null,
+      "seg_thick",
+      "seg_mid",
+      "seg_thin",
+      "pod",
+      "pod_open",
+      "leaf",
+      "thorn",
+      "tendril",
+      "root",
+      "pod_withered",
+      "pod_glow_halo"
+    ],
+    "boxes": [
+      [
+        46,
+        18,
+        323,
+        317
+      ],
+      [
+        407,
+        117,
+        340,
+        137
+      ],
+      [
+        829,
+        135,
+        263,
+        94
+      ],
+      [
+        1228,
+        151,
+        234,
+        65
+      ],
+      [
+        49,
+        391,
+        299,
+        235
+      ],
+      [
+        433,
+        358,
+        305,
+        295
+      ],
+      [
+        804,
+        424,
+        313,
+        163
+      ],
+      [
+        1241,
+        445,
+        209,
+        135
+      ],
+      [
+        50,
+        790,
+        280,
+        116
+      ],
+      [
+        407,
+        758,
+        339,
+        192
+      ],
+      [
+        824,
+        742,
+        275,
+        228
+      ],
+      [
+        1175,
+        714,
+        337,
+        261
+      ]
+    ]
+  },
+  "pipwick": {
+    "rows": 3,
+    "cols": 4,
+    "parts": [
+      null,
+      "head",
+      "head_scowl",
+      "head_blink",
+      "torso",
+      "upper_arm",
+      "forearm",
+      "forearm_grip",
+      "leg",
+      "satchel",
+      "lantern",
+      "lantern_glow"
+    ],
+    "boxes": [
+      [
+        88,
+        4,
+        253,
+        337
+      ],
+      [
+        401,
+        45,
+        340,
+        260
+      ],
+      [
+        786,
+        45,
+        339,
+        260
+      ],
+      [
+        1170,
+        46,
+        339,
+        259
+      ],
+      [
+        80,
+        353,
+        242,
+        318
+      ],
+      [
+        500,
+        362,
+        143,
+        295
+      ],
+      [
+        889,
+        357,
+        140,
+        309
+      ],
+      [
+        1271,
+        360,
+        138,
+        311
+      ],
+      [
+        109,
+        686,
+        208,
+        328
+      ],
+      [
+        454,
+        747,
+        243,
+        230
+      ],
+      [
+        879,
+        700,
+        162,
+        304
+      ],
+      [
+        1172,
+        698,
+        344,
+        306
+      ]
+    ]
   }
 }

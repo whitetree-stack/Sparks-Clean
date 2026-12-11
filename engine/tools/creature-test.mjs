@@ -1,7 +1,7 @@
 // Checks the creature parts cutter (tools/lib/creatures.mjs) on small made-up sheets, and tools/creatures.json.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, greenGlow } from "./lib/creatures.mjs";
+import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, glowLayer } from "./lib/creatures.mjs";
 
 let failures = 0;
 const check = (ok, what) => { if (!ok) { failures++; console.log(`FAIL ${what}`); } };
@@ -52,9 +52,11 @@ const fill = (rgba, w, [x0, y0, x1, y1], px) => { for (let y = y0; y < y1; y++) 
 // Glow layer: green markings only.
 {
   const part = { width: 2, height: 1, pixels: new Uint8Array([200, 255, 40, 255, 30, 30, 30, 255]) };
-  const glow = greenGlow(part);
+  const glow = glowLayer(part, "green");
   check(glow.pixels[3] > 200, "bright green marking glows");
   check(glow.pixels[7] === 0, "dark body does not");
+  const violet = glowLayer({ width: 2, height: 1, pixels: new Uint8Array([230, 120, 255, 255, 110, 60, 100, 255]) }, "violet");
+  check(violet.pixels[3] > 150 && violet.pixels[7] === 0, "violet glow picks the bright violet, not the dull purple leaf");
 }
 
 // The real list.
