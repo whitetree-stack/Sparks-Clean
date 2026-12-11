@@ -38,6 +38,9 @@ write("rooms/conservatory_outside_dark", room("conservatory_outside_dark", "#4a5
 write("rooms/conservatory_outside", room("conservatory_outside", "#bfe8f5", "#eefaff", "#9fd0e6"));
 write("rooms/conservatory_inside_dark", room("conservatory_inside_dark", "#3d454d", "#7c868e", "#555d65"));
 write("rooms/conservatory_inside", room("conservatory_inside", "#a8d8f0", "#f3e8ff", "#c7a8e8"));
+write("rooms/clocktower_outside", room("clocktower_outside", "#1e1a33", "#4a3f6b", "#2e2640"));
+write("rooms/clocktower_inside", room("clocktower_inside", "#4a3420", "#b8893f", "#3a2a1a"));
+write("rooms/clocktower_hall", room("clocktower_hall", "#3d2c1e", "#9a7440", "#30231a"));
 
 write("pictures/lantern_light", scene(`
   <defs><radialGradient id="glow"><stop offset="0" stop-color="#fffbe6"/><stop offset="0.5" stop-color="#ffd36b"/><stop offset="1" stop-color="#f29f3a"/></radialGradient></defs>
@@ -53,6 +56,8 @@ write("pictures/minigame_valley_climb", minigame("valley climb", "Climb the meta
 write("pictures/minigame_vine_blaster", minigame("vine blaster", "Blast the vines away from the Beacon, together"));
 write("pictures/minigame_crystal_match", minigame("crystal match", "Swap the crystals into rows of three to re-tune them"));
 write("pictures/minigame_crystal_memory", minigame("crystal memory", "Play the crystals' song back, one note longer each time"));
+write("pictures/minigame_falling_gears", minigame("falling gears", "Turn and fit the falling gear pieces into full rows"));
+write("pictures/minigame_steam_pipes", minigame("steam pipes", "Lay pipes from the steam source to the clockwork"));
 
 write("pictures/title", scene(`
   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a52"/><stop offset="1" stop-color="#d98ab8"/></linearGradient></defs>
