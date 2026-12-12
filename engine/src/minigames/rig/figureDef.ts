@@ -8,13 +8,15 @@ import type { Img } from "./spider";
  */
 export const figureDefs: Record<string, FigureDef> = {
   tristan_armor: {
+    // Each body is scaled so the neck stands the same height above the feet in every stance (the second sheet drew
+    // him about 4% taller, the wide cheering stance a little shorter), so his head doesn't rise and fall between poses.
     bodies: {
       relaxed: { foot: { x: 181, y: 811 }, neck: { x: 135, y: 42 } },
       hips: { foot: { x: 256, y: 810 }, neck: { x: 206, y: 42 } },
-      cheer: { foot: { x: 245, y: 979 }, neck: { x: 179, y: 222 } },
-      shrug: { foot: { x: 312, y: 845 }, neck: { x: 244, y: 43 } },
-      startled: { foot: { x: 235, y: 842 }, neck: { x: 131, y: 43 }, lean: -4 },
-      crossed: { foot: { x: 204, y: 844 }, neck: { x: 131, y: 43 } },
+      cheer: { foot: { x: 245, y: 979 }, neck: { x: 179, y: 222 }, scale: 769 / 757 },
+      shrug: { foot: { x: 312, y: 845 }, neck: { x: 244, y: 43 }, scale: 769 / 802 },
+      startled: { foot: { x: 235, y: 842 }, neck: { x: 131, y: 43 }, lean: -4, scale: 769 / 799 },
+      crossed: { foot: { x: 204, y: 844 }, neck: { x: 131, y: 43 }, scale: 769 / 801 },
     },
     head: { scale: 0.85, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 } },
     blinks: ["neutral"],
