@@ -39,7 +39,7 @@ const CHARGE_S = 0.75;
 /** The top of the bough the boys stand on. */
 const GROUND = 1002;
 /** Where each boy stands, and how tall he is (Henry is only a little shorter). */
-const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 560, height: 370 }, henry: { x: 1360, height: 350 } };
+const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 560, height: 290 }, henry: { x: 1360, height: 275 } };
 /** Spitters stop this far from the Beacon's middle and lob spores from there. */
 const SPIT_AT = BEACON.r + 420;
 

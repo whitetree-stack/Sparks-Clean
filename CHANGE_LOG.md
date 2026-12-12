@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Vine Blaster: smaller boys (2026-12-12)
+
+- From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.
+- Tests: `npm test` passed. Wave 2 was checked in the browser as both boys, with no page errors.
+
 ### The Climb: pixel tileset interior (2026-12-12)
 
 Ryan sent two pixel tile sheets (16 px grid) for the inside of the trunk.
