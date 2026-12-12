@@ -255,3 +255,40 @@ export function checkSheets(sheets) {
   }
   return problems;
 }
+
+/**
+ * Clears specks from a cut picture in place: blobs (alpha above CLEAR, touching sideways or corner to corner) of
+ * fewer than `most` pixels. Generators leave stray dots in the "clear" background; small sparkles that belong to the
+ * picture are bigger than this. Returns how many pixels it cleared.
+ */
+export function clearSpecks({ width: w, height: h, pixels }, most = 40) {
+  const seen = new Uint8Array(w * h);
+  let cleared = 0;
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || pixels[start * 4 + 3] <= CLEAR) continue;
+    const blob = [start], stack = [start];
+    seen[start] = 1;
+    while (stack.length && blob.length <= most) {
+      const i = stack.pop(), x = i % w, y = (i / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy, j = ny * w + nx;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[j] || pixels[j * 4 + 3] <= CLEAR) continue;
+        seen[j] = 1; blob.push(j); stack.push(j);
+      }
+    }
+    if (blob.length > most) { // a real part of the picture: mark the rest of it seen without keeping it in memory
+      while (stack.length) {
+        const i = stack.pop(), x = i % w, y = (i / w) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy, j = ny * w + nx;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[j] || pixels[j * 4 + 3] <= CLEAR) continue;
+          seen[j] = 1; stack.push(j);
+        }
+      }
+      continue;
+    }
+    for (const i of blob) pixels.fill(0, i * 4, i * 4 + 4);
+    cleared += blob.length;
+  }
+  return cleared;
+}

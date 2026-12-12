@@ -1397,7 +1397,7 @@ class Stretch implements Level {
     for (const [key, id] of this.pickups) {
       const [l, r] = key.split(",").map(Number);
       if (r < first - 1 || r > last) continue;
-      drawPickup(g, a.pickups, id, LANES[l], rowY(r) - 62, 70, this.time + r);
+      drawPickup(g, a.pickups, id, LANES[l], rowY(r) - 66, 84, this.time + r);
     }
     if (this.effects.has("ward")) {
       g.globalCompositeOperation = "lighter";

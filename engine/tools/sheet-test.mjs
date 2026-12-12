@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkSheets, cutCells, findCells, solidMask } from "./lib/sheets.mjs";
+import { checkSheets, clearSpecks, cutCells, findCells, solidMask } from "./lib/sheets.mjs";
 
 /** A sheet with filled rectangles [x, y, w, h, [r, g, b]] on a background ([r, g, b, a]). */
 function sheet(width, height, rects, background = [0, 0, 0, 0]) {
@@ -71,4 +71,18 @@ const sheets = JSON.parse(readFileSync(new URL("./sheets.json", import.meta.url)
 assert.deepEqual(checkSheets(sheets), []);
 assert.ok(checkSheets({ bad: { rows: 1, cols: 2, files: ["sprites/a"] } }).length, "a wrong cell count is caught");
 assert.ok(checkSheets({ bad: { rows: 1, cols: 1, files: ["sprites/bob_robe_arms_crossed"] } }).length, "a sprite name the drop tool can't read is caught");
+// Specks: a dot of a few pixels is cleared, a sparkle bigger than the limit and the picture itself stay.
+{
+  const w = 40, h = 40, pixels = new Uint8Array(w * h * 4);
+  const fill = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) pixels.set([200, 200, 200, 255], (y * w + x) * 4); };
+  fill(5, 5, 25, 25); // the picture
+  fill(30, 30, 32, 32); // a 4-pixel speck
+  fill(30, 5, 38, 13); // a 64-pixel sparkle
+  const cleared = clearSpecks({ width: w, height: h, pixels });
+  assert.equal(cleared, 4, "only the speck is cleared");
+  assert.equal(pixels[(31 * w + 31) * 4 + 3], 0, "speck gone");
+  assert.equal(pixels[(8 * w + 33) * 4 + 3], 255, "sparkle stays");
+  assert.equal(pixels[(10 * w + 10) * 4 + 3], 255, "picture stays");
+}
+
 console.log(`sheet-test: all passed (${Object.keys(sheets).filter((k) => !k.startsWith("//")).length} sheets listed)`);

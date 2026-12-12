@@ -2,7 +2,7 @@
 // `minigame_pickups` sheet when it is cut, else a painted stand-in), timed effects, and the small badges and
 // call-outs that show them.
 
-import { canvas, softLight, type Img } from "../framework/draw";
+import { canvas, softLight, trimmed, type Img } from "../framework/draw";
 
 export type PickupId = "ward" | "featherleaf" | "sap" | "gloom" | "twin" | "quickfire" | "beacon_ward" | "flare_shard";
 
@@ -32,7 +32,8 @@ export async function loadPickups(image: (name: string) => Promise<Img | null>):
   const pics = await Promise.all(ids.map((id) => image(`minigames/shared/pickup_${id}`)));
   const art = { halo: {} } as PickupArt;
   ids.forEach((id, i) => {
-    art[id] = pics[i] ?? standIn(id);
+    const pic = pics[i];
+    art[id] = pic ? trimmed(pic) : standIn(id); // cut sheet cells share one size: trim each to its item
     art.halo[id] = softLight(`rgba(${PICKUPS[id].glow},0.9)`, 128);
   });
   return art;

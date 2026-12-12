@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Minigames: pickup art from Ryan's sheet (2026-12-12)
+
+- The pickups use Ryan's `minigame_pickups` sheet when it is cut, each trimmed to its item on load, and draw a little bigger (84 px on the climb's holds, 90 px in Vine Blaster's sky).
+- Sheet cutter (`tools/lib/sheets.mjs`): every cut picture loses specks, blobs of fewer than 40 pixels, with a note saying how many pixels went. The pickup sheet had 22 (a few dots around Twin Spark and one by the Beacon Ward); Featherleaf's motes of light are bigger and stay.
+- Tests: `npm test`, with a new speck test in `sheet-test.mjs`, all passed. Both games checked in the browser with the new art.
+
 ### Minigames: power-ups and nerfs (2026-12-12)
 
 - `games/pickups.ts`: eight pickups shared by The Climb and Vine Blaster, with timed effects, badges under the hearts that drain as time runs out, and a call-out of the name when one is taken. Pictures come from the new `minigame_pickups` sheet (`tools/sheets.json`, prompt in the art doc) and are painted stand-ins until it is cut.

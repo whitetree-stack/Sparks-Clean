@@ -886,7 +886,7 @@ class Wave implements Level {
     this.fx.draw(g, false);
     for (const p of this.drops) {
       const fade = Math.min(1, p.t / 0.3, (p.life - p.t) / 1.5);
-      drawPickup(g, a.pickups, p.id, p.x, p.y, 76, this.time + p.x * 0.01, fade);
+      drawPickup(g, a.pickups, p.id, p.x, p.y, 90, this.time + p.x * 0.01, fade);
     }
     if (this.effects.has("beacon_ward")) {
       // a gold shimmer round the Beacon while the ward holds
