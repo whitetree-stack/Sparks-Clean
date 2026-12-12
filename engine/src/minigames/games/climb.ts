@@ -1158,7 +1158,7 @@ class Stretch implements Level {
     const shoulderDrop = pose.pelvis.y - (rig.shoulders[0].y + rig.shoulders[1].y) / 2;
     const hipDrop = (rig.hipJoints[0].y + rig.hipJoints[1].y) / 2 - pose.pelvis.y;
     const drop = reach * 0.93 + shoulderDrop;
-    const crouch = ROW - 8 + 4 - legLen * 0.5 - hipDrop;
+    const crouch = ROW - 8 + 4 - legLen * 0.6 - hipDrop;
     this.brace = damp(this.brace, this.legsFree() ? 0 : 1, 9, dt);
     const theta = clamp(this.pend.x, -0.6, 0.6);
     const rootY = this.y - 4 + lerp(drop, crouch, this.brace) - Math.abs(L.y - R.y) * 0.25 + this.sag.x;

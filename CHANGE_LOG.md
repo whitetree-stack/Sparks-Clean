@@ -2,6 +2,13 @@
 
 Newest first.
 
+### The Climb: full-length legs in the crouch (2026-12-12)
+
+From Ryan's note that the legs looked scaled down.
+- `rig/boy.ts` is back to drawing every limb at its full length. The shortened "end-on" thighs are gone, so in a crouch the knees bend out to the sides instead.
+- The crouch is a little higher: hips 0.6 of a leg above the boots, up from 0.5. This keeps the knees from splaying too wide.
+- Tests: `npm test` passed. The climb bot won stretch 2 as Tristan and stretch 4 as Henry with no page errors. Frame captures of both boys were checked.
+
 ### The Climb: crouched on the wall (2026-12-12)
 
 From Ryan's note that the climber looked like he was standing upright.
