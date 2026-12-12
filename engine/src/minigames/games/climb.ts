@@ -12,6 +12,7 @@ import { spiderDef } from "../rig/spiderDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { loadBoy } from "../rig/boyDef";
+import { buildTiles, type TileArt } from "./climbTiles";
 import { canvas, clamp, damp, easeBack, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -62,6 +63,8 @@ interface Art {
   ledge: HTMLCanvasElement;
   spider: SpiderArt | null;
   spiderStill: Img | null;
+  /** The interior from Ryan's pixel tile sheets, when they are there (else the painted one above). */
+  tiles: TileArt | null;
   light: HTMLCanvasElement;
   warm: HTMLCanvasElement;
   cool: HTMLCanvasElement;
@@ -1478,9 +1481,10 @@ class Stretch implements Level {
     g.translate(rand(-shake, shake), rand(-shake, shake));
 
     // The wall scrolls a touch slower than the holds, so the hollow has depth.
-    const wallY = (((-cam * 0.92) % H) + H) % H;
-    g.drawImage(a.wall, 0, wallY - H);
-    g.drawImage(a.wall, 0, wallY);
+    const wall = a.tiles?.wall ?? a.wall, wh = wall.height;
+    const wallY = (((-cam * 0.92) % wh) + wh) % wh;
+    g.drawImage(wall, 0, wallY - wh);
+    g.drawImage(wall, 0, wallY);
 
     g.save();
     g.translate(0, -cam);
@@ -1503,10 +1507,10 @@ class Stretch implements Level {
       for (let l = 0; l < 3; l++) {
         const x = LANES[l], y = rowY(r);
         const kind = this.cells[r][l];
-        if (kind === "gap") g.drawImage(a.broken, x - 85, y - 60);
+        if (kind === "gap") this.drawHold(g, a.tiles?.broken ?? a.broken, x, y);
         else if (kind === "spark") {
           g.drawImage(a.scorch, x - 100, y - 70);
-          g.drawImage(a.knots[this.knot[r][l]], x - 85, y - 60);
+          this.drawHold(g, a.tiles?.holds[this.knot[r][l]] ?? a.knots[this.knot[r][l]], x, y);
           g.fillStyle = "rgba(20,30,50,0.45)";
           g.beginPath();
           g.ellipse(x, y - 2, 62, 26, 0, 0, Math.PI * 2);
@@ -1516,12 +1520,12 @@ class Stretch implements Level {
           const left = this.crumbling.get(`${l},${r}`);
           const k = left === undefined ? 0 : 1 - left / (this.c.easy ? CRUMBLE_EASY_S : CRUMBLE_S);
           const j = k * 6;
-          g.drawImage(a.cracked[this.knot[r][l]], x - 85 + rand(-j, j), y - 60 + rand(-j, j) * 0.5);
-        } else g.drawImage(a.knots[this.knot[r][l]], x - 85, y - 60);
+          this.drawHold(g, a.tiles?.cracked[this.knot[r][l]] ?? a.cracked[this.knot[r][l]], x + rand(-j, j), y + rand(-j, j) * 0.5);
+        } else this.drawHold(g, a.tiles?.holds[this.knot[r][l]] ?? a.knots[this.knot[r][l]], x, y);
       }
     }
     // the rest ring halfway up
-    if (this.restRow >= 0 && rowY(this.restRow) > cam - 200 && rowY(this.restRow) < cam + H + 200) g.drawImage(a.ring, W / 2 - 500, rowY(this.restRow) + 40);
+    if (this.restRow >= 0 && rowY(this.restRow) > cam - 200 && rowY(this.restRow) < cam + H + 200) g.drawImage(a.tiles?.ring ?? a.ring, W / 2 - 500, rowY(this.restRow) + 40);
     // falling scrap
     for (const p of this.scrap) {
       if (p.warn > 0) continue;
@@ -1535,6 +1539,10 @@ class Stretch implements Level {
     if (this.shardCell && !this.shards) {
       const sx = this.shardX(), sy = rowY(this.shardCell.row);
       const dir = this.shardCell.lane === 0 ? -1 : 1;
+      if (a.tiles) {
+        // a bracket out on its own beside the column, holding the shard up
+        this.drawHold(g, a.tiles.holds[2], sx, sy - 10);
+      } else {
       g.strokeStyle = "#5b3f26";
       g.lineCap = "round";
       g.lineWidth = 22;
@@ -1542,6 +1550,7 @@ class Stretch implements Level {
       g.moveTo(LANES[this.shardCell.lane] + dir * 40, sy + 5);
       g.quadraticCurveTo(sx - dir * 40, sy + 15, sx + dir * 30, sy - 10);
       g.stroke();
+      }
     }
     // spiders under the climber's light
     for (const s of this.spiders) {
@@ -1554,7 +1563,10 @@ class Stretch implements Level {
     }
     this.drawClimber(g);
     // the ledge goes in front, so the climber pulls up over it
-    if (last >= this.top) g.drawImage(a.ledge, W / 2 - 550, rowY(this.top) - 60);
+    if (last >= this.top) {
+      const ledge = a.tiles?.ledge ?? a.ledge;
+      g.drawImage(ledge, Math.round(W / 2 - ledge.width / 2), rowY(this.top) - 60);
+    }
     this.fx.draw(g, false);
     g.restore();
 
@@ -1650,6 +1662,15 @@ class Stretch implements Level {
     g.rotate(Math.PI);
     g.drawImage(img, -w / 2, -h / 2, w, h);
     g.restore();
+  }
+
+  /** A hold centred on its column; painted holds are 170 px wide with their grip line 60 px down, tile holds have their own. */
+  private drawHold(g: CanvasRenderingContext2D, img: HTMLCanvasElement, x: number, y: number): void {
+    const top = this.c.art.tiles ? this.c.art.tiles.holdTop : 60;
+    const smooth = g.imageSmoothingEnabled;
+    if (this.c.art.tiles) g.imageSmoothingEnabled = false;
+    g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - top));
+    g.imageSmoothingEnabled = smooth;
   }
 
   /** Over a broken hold with a good one above it: gold chevrons rising through the gap say ▲ leaps. */
@@ -1800,10 +1821,12 @@ export const climb: MinigameDef<Art> = {
 
   async load(image) {
     const parts = ["head", "fang_l", "fang_r", "abdomen", "abdomen_glow", "upper", "lower", "curled"] as const;
-    const [tristan, henry, still, ...spiderParts] = await Promise.all([
+    const [tristan, henry, still, tilesBack, tilesMain, ...spiderParts] = await Promise.all([
       loadBoy(image, "tristan"),
       loadBoy(image, "henry"),
       image("minigames/shared/spider_front"),
+      image("minigames/climb/tiles_back"),
+      image("minigames/climb/tiles_main"),
       ...parts.map((p) => image(`creatures/spider/${p}`)),
     ]);
     const have = spiderParts.every(Boolean);
@@ -1846,6 +1869,7 @@ export const climb: MinigameDef<Art> = {
       ledge: paintLedge(),
       spider: have ? { head, fangL, fangR, abdomen, abdomenGlow, upper, lower, curled } : null,
       spiderStill: still ? trimmed(still) : null,
+      tiles: tilesBack && tilesMain ? buildTiles(tilesBack, tilesMain) : null,
       light: holeLight(),
       warm: softLight("rgba(255,190,100,0.8)", 256),
       cool: softLight("rgba(150,200,255,0.8)", 256),

@@ -5,6 +5,7 @@
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
+//                                                      (tiles_<name>.png pixel tile sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
@@ -96,6 +97,11 @@ for (const drop of files("minigames", PICTURE)) {
   if (!NAME.test(drop.name) || !/^[a-z0-9_]+$/.test(game)) { notes.push(`minigames/${game}/${drop.name}: use drops/minigames/<game>/<name>.png, lower-case letters, digits, "-" and "_"; left alone`); continue; }
   const dest = join(ASSETS, "images", "minigames", game, `${drop.name}.webp`);
   if (!stale(drop, dest)) { same.push(`${game}/${drop.name}`); continue; }
+  // Pixel-art tile sheets (tiles_*.png) stay pixel-exact: lossless and never resized.
+  if (drop.name.startsWith("tiles_")) {
+    run(`minigames/${game}/${drop.name}`, dest, ["-i", drop.path, "-vf", "format=rgba", "-frames:v", "1", "-c:v", "libwebp", "-lossless", "1"]);
+    continue;
+  }
   // Tall pictures (a tower cutaway) keep their height: only the longer side is capped.
   run(`minigames/${game}/${drop.name}`, dest, ["-i", drop.path,
     "-vf", `format=rgba,scale='if(gt(iw,ih),min(${LARGEST.width},iw),-2)':'if(gt(iw,ih),-2,min(${LARGEST.width},ih))':flags=lanczos`,

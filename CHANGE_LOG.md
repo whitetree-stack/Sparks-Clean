@@ -2,6 +2,17 @@
 
 Newest first.
 
+### The Climb: pixel tileset interior (2026-12-12)
+
+Ryan sent two pixel tile sheets (16 px grid) for the inside of the trunk.
+- New `games/climbTiles.ts` builds the interior from the sheets, cut in art pixels and blown up 3x with no smoothing:
+  - The wall is cobble panels framed in iron, with the odd red sigil or cross-brace, between rough rock sides. It has old vines, girders and a chain on it, and repeats every 1152 px.
+  - Holds are a small rock shelf, the same shelf flipped, or a plank on a wooden bracket. Cracked holds get one-pixel cracks. A broken hold is a bracket whose plank has snapped off.
+  - The rest ring is a scaffold plank on three brackets, and the top is a long rock shelf. The light shard sits on a bracket.
+- If the sheets aren't there, the painted interior is used as before.
+- Drops: the sheets go in `drops/minigames/climb/` as `tiles_back.png` (the background set) and `tiles_main.png` (the main set). `npm run drops` keeps `tiles_*` sheets pixel-exact: lossless webp, never resized.
+- Tests: `npm test` passed. The climb bot won stretch 2 with no page errors. Screenshots were checked of the climb, the rest ring, the cracked, broken and sparking holds, and the top shelf.
+
 ### The Climb: smoother torso (2026-12-12)
 
 From Ryan's note that the motion was herky-jerky and the torso jumped around.
