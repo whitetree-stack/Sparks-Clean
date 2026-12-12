@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Minigames: calmer boy rigs, spiders that come back (2026-12-12)
+
+From Ryan's look at the rigged boys.
+
+- The Climb: the climber hangs with both hands on one hold and both boots on the hold two below. A climb step sends one hand up, the other follows onto the same hold, then the boots step up one after the other. The boys are a little smaller (316 and 305 px tall), which keeps the legs from folding.
+- The Climb: a spider that lunged stayed where the lunge left it, often on top of the climber, while the game still thought it was on its hold further up, so touching it did nothing. Spiders now walk back to their hold after a lunge.
+- Vine Blaster: the boys stand upright with straight legs and do not lean or turn their heads; only the arms move, held straight toward the aim (Tristan's two arms meet at the Cutter's grip). Arms hang straight at their sides while waiting. The boys are smaller (370 and 350 px).
+- Tests: `npm test`, all passed. Bot runs of Climb stretch 3 and Vine Blaster waves 2 and 5 with no page errors; a scripted spider-above test bites and the spider returns home.
+
 ### Minigames: polish pass from Ryan's first play (2026-12-12)
 
 - Book Catch: one book instead of two to swap between (the L1/R1 swap was confusing). A claps it shut: both halves swing up and meet, spine down, into an end-on closed book with a puff of light. The next runes show in a queue beside the medallion. Later shelves drop ink blots that glue the book shut for a moment when caught.

@@ -38,7 +38,7 @@ const CHARGE_S = 0.75;
 /** The top of the bough the boys stand on. */
 const GROUND = 1002;
 /** Where each boy stands, and how tall he is (Henry is only a little shorter). */
-const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 560, height: 420 }, henry: { x: 1360, height: 395 } };
+const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 560, height: 370 }, henry: { x: 1360, height: 350 } };
 /** Spitters stop this far from the Beacon's middle and lob spores from there. */
 const SPIT_AT = BEACON.r + 420;
 
@@ -275,9 +275,10 @@ class Wave implements Level {
     const rig = new BoyRig(art, def, { scale: scaleForHeight(def, stand.height), pelvis: { x: stand.x, y: GROUND - stand.height * 0.45 } });
     const k = def.scale * rig.scale;
     const leg = rig.leg;
-    const hipHalf = Math.abs(def.hips.hip.x - def.hips.waist.x) * k, stance = hipHalf + 34 * k;
-    const footY = GROUND - 16 * k;
-    const reach = (leg.thigh + leg.shin) * 0.94; // knees a little soft
+    // standing straight: legs at full length, feet just under the hips
+    const hipHalf = Math.abs(def.hips.hip.x - def.hips.waist.x) * k, stance = hipHalf + 3;
+    const footY = GROUND - 6;
+    const reach = (leg.thigh + leg.shin) * 0.998;
     const pelvisY = footY - Math.sqrt(reach * reach - (stance - hipHalf) ** 2) - (def.hips.hip.y - def.hips.waist.y) * k;
     rig.pose.pelvis = { x: stand.x, y: pelvisY };
     rig.pose.feet = [{ x: stand.x - stance, y: footY }, { x: stand.x + stance, y: footY }];
@@ -377,26 +378,28 @@ class Wave implements Level {
         const mid = { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 };
         const dx = this.aim.x - mid.x, dy = this.aim.y - mid.y, d = Math.hypot(dx, dy) || 1;
         const ux = dx / d, uy = dy / d;
-        pose.lean = damp(pose.lean, clamp(ux * 0.14, -0.14, 0.14), 8, dt);
-        pose.look = damp(pose.look, clamp(ux * 1.8, -1, 1), 8, dt);
-        const kick = this.recoil * 26;
+        // Only the arms move: the body stays upright, the arms stay straight unless a shot kicks them back.
+        pose.lean = 0;
+        pose.look = 0;
+        const kick = this.recoil * 18;
         if (p === "tristan") {
-          // both hands on the Cutter, held out toward the ring
-          const out = reach * 0.86 - kick;
-          const grip = { x: mid.x + ux * out, y: mid.y + uy * out + breathe };
-          pose.hands = [{ x: grip.x - ux * 22, y: grip.y - uy * 22 }, grip];
+          // both hands on the Cutter, arms straight out from both shoulders to meet at the grip
+          const half = (shR.x - shL.x) / 2;
+          const out = Math.sqrt(Math.max(1, (reach * 0.985) ** 2 - half * half)) - kick;
+          const grip = { x: mid.x + ux * out, y: mid.y + uy * out + breathe * 0.5 };
+          pose.hands = [{ x: grip.x - ux * 12, y: grip.y - uy * 12 }, grip];
           pose.toolHand = 1;
           pose.toolAngle = Math.atan2(uy, ux) + Math.PI / 2;
         } else {
           // the lantern held up and out in his right hand, swinging a little; the left hand out for balance
           // always out to his right side, never across behind his head, so the lantern stays in sight
-          const out = reach * 0.93 - kick;
+          const out = reach * 0.985 - kick;
           const ax = this.aim.x - shR.x, ay = this.aim.y - shR.y, ad = Math.hypot(ax, ay) || 1;
           let hx = ax / ad, hy = ay / ad;
           if (hx < 0.72) { hx = 0.72; hy = -Math.sqrt(1 - hx * hx); }
           const hand = { x: shR.x + hx * out, y: shR.y + hy * out + breathe };
           const moved = hand.x - pose.hands[1].x;
-          pose.hands = [{ x: shL.x - reach * 0.45, y: shL.y + reach * 0.75 + breathe }, hand];
+          pose.hands = [{ x: shL.x - reach * 0.2, y: shL.y + reach * 0.96 }, hand];
           pose.toolHand = 1;
           this.sway.v += (-moved * 0.004 - this.sway.t * 60 * dt - this.sway.v * 4 * dt);
           this.sway.t = clamp(this.sway.t + this.sway.v * dt, -0.5, 0.5);
@@ -404,9 +407,9 @@ class Wave implements Level {
         }
       } else {
         // waiting: tool lowered, looking up at the Beacon
-        pose.lean = damp(pose.lean, 0, 4, dt);
-        pose.look = damp(pose.look, p === "tristan" ? 0.5 : -0.5, 4, dt);
-        pose.hands = [{ x: shL.x - reach * 0.25, y: shL.y + reach * 0.92 + breathe }, { x: shR.x + reach * 0.25, y: shR.y + reach * 0.92 + breathe }];
+        pose.lean = 0;
+        pose.look = 0;
+        pose.hands = [{ x: shL.x - reach * 0.2, y: shL.y + reach * 0.96 }, { x: shR.x + reach * 0.2, y: shR.y + reach * 0.96 }];
         pose.toolHand = 1;
         pose.toolAngle = p === "tristan" ? Math.PI * 0.85 : 0;
       }

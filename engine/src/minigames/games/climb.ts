@@ -43,6 +43,7 @@ type Cell = "hold" | "gap" | "spark" | "crumble";
 const CRUMBLE_S = 1.1, CRUMBLE_EASY_S = 1.9;
 /** A hand's reach out from the column's middle. */
 const HAND_X = 40;
+const FOOT_X = 22;
 
 interface Art {
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
@@ -464,6 +465,9 @@ class Stretch implements Level {
   private rig: BoyRig;
   /** Where each hand is (left, right), tweening from one hold to the next. */
   private hands = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2 }));
+  /** Boots, tweened like the hands: both stand on one hold two rows below the hands. */
+  private feet = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2 }));
+  private footHold = "";
 
   constructor(private c: LevelContext<Art>) {
     this.cfg = STRETCHES[Math.min(c.level, STRETCHES.length - 1)];
@@ -476,9 +480,10 @@ class Stretch implements Level {
     this.camY = this.y - HANDS_ON_SCREEN;
     this.scrapIn = cfgDebris(this.cfg.debris, c.easy) + 3;
     const boy = c.art.boys[c.player];
-    this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 320 : 340), pelvis: { x: this.x, y: this.y + 200 } });
+    this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 305 : 316), pelvis: { x: this.x, y: this.y + 200 } });
     this.placeHands(0.01);
-    for (const h of this.hands) [h.x, h.y] = [h.tx, h.ty];
+    this.placeFeet(0.01, 0);
+    for (const h of [...this.hands, ...this.feet]) [h.x, h.y] = [h.tx, h.ty];
     this.poseClimber(1);
     this.hud = { hearts: this.hearts, heartsMax: this.hearts, progress: 0, goal: this.top, icons: [], active: -1, note: "" };
     this.updateHud();
@@ -708,6 +713,7 @@ class Stretch implements Level {
           this.x = this.to.x;
           this.mode = "hang";
           this.modeT = 0;
+          this.placeHands(0.18);
         }
         break;
       case "blocked":
@@ -751,7 +757,8 @@ class Stretch implements Level {
     }
     const kind = this.cell(this.lane, next);
     const side = hand === "l1" ? 0 : 1;
-    this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, this.c.easy ? 0.2 : 0.17);
+    const reachS = this.c.easy ? 0.2 : 0.17;
+    this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS);
     if (kind === "gap") {
       // Nothing there: the hand closes on air.
       this.mistakes++;
@@ -766,6 +773,9 @@ class Stretch implements Level {
     }
     this.go("climb", LANES[this.lane], rowY(next));
     this.row = next;
+    // the other hand joins it on the hold, then the boots step up one after the other
+    this.moveHand(1 - side, LANES[this.lane] + (side ? -HAND_X : HAND_X), rowY(next) - 4, reachS, 0.08);
+    this.placeFeet(0.16, 0.3, 1 - side);
     this.best = Math.max(this.best, this.row);
     this.tilt = hand === "l1" ? -0.07 : 0.07;
     this.stretchK = 1;
@@ -798,6 +808,7 @@ class Stretch implements Level {
     this.moveHand(1 - lead, LANES[lane] + (lead ? -HAND_X : HAND_X), this.hands[1 - lead].ty, 0.24);
     this.tilt = dir * 0.14;
     this.swingV -= dir * 3;
+    this.placeFeet(0.2, 0.22, lead);
     this.c.sfx.whoosh({ gain: 0.05, length: 0.2, from: 500, to: 900 });
   }
 
@@ -850,18 +861,33 @@ class Stretch implements Level {
     this.go("slide", LANES[this.lane], rowY(to));
     this.shake = 0.6;
     this.placeHands(0.5);
+    this.placeFeet(0.5, 0);
   }
 
-  /** Both hands to the current column: one on this row, the other lower, ready to climb. */
+  /** Both hands on the current hold. */
   private placeHands(dur: number): void {
     const x = LANES[this.lane];
     this.moveHand(1, x + HAND_X, rowY(this.row) - 4, dur);
-    this.moveHand(0, x - HAND_X, rowY(this.row) + ROW * 0.55, dur);
+    this.moveHand(0, x - HAND_X, rowY(this.row) - 4, dur);
   }
 
-  private moveHand(i: number, x: number, y: number, dur: number): void {
+  /** Both boots on the hold two rows below the hands; `stagger` steps one foot after the other. */
+  private placeFeet(dur: number, stagger: number, lead = 0): void {
+    const x = LANES[this.lane], y = rowY(this.row - 2) - 8;
+    this.footHold = `${this.lane},${this.row}`;
+    this.moveFoot(lead, x + (lead ? FOOT_X : -FOOT_X), y, dur, stagger * 0.4);
+    this.moveFoot(1 - lead, x + (lead ? -FOOT_X : FOOT_X), y, dur, stagger);
+  }
+
+  /** A tween that waits `delay` seconds before it starts. */
+  private moveHand(i: number, x: number, y: number, dur: number, delay = 0): void {
     const h = this.hands[i];
-    [h.fx, h.fy, h.tx, h.ty, h.t, h.dur] = [h.x, h.y, x, y, 0, dur];
+    [h.fx, h.fy, h.tx, h.ty, h.t, h.dur] = [h.x, h.y, x, y, -delay / dur, dur];
+  }
+
+  private moveFoot(i: number, x: number, y: number, dur: number, delay = 0): void {
+    const f = this.feet[i];
+    [f.fx, f.fy, f.tx, f.ty, f.t, f.dur] = [f.x, f.y, x, y, -delay / dur, dur];
   }
 
   /** A cracked hold under the climber's weight gives way when its time runs out, and drops him two holds. */
@@ -926,9 +952,15 @@ class Stretch implements Level {
   private poseClimber(dt: number): void {
     for (const [i, h] of this.hands.entries()) {
       h.t = Math.min(1, h.t + dt / h.dur);
-      const k = easeOut(h.t);
+      const k = easeOut(Math.max(0, h.t));
       h.x = lerp(h.fx, h.tx, k) + Math.sin(k * Math.PI) * (i ? 18 : -18);
       h.y = lerp(h.fy, h.ty, k) - Math.sin(k * Math.PI) * 14;
+    }
+    for (const f of this.feet) {
+      f.t = Math.min(1, f.t + dt / f.dur);
+      const k = easeInOut(Math.max(0, f.t));
+      f.x = lerp(f.fx, f.tx, k);
+      f.y = lerp(f.fy, f.ty, k) - Math.sin(k * Math.PI) * 26; // the knee lifts the boot clear of the hold
     }
     const rig = this.rig, pose = rig.pose;
     const [L, R] = this.hands;
@@ -949,23 +981,12 @@ class Stretch implements Level {
       pose.feet = [{ x: this.x - 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }, { x: this.x + 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }];
       return;
     }
-    // He hangs from the higher hand, arm nearly straight; the lower hand pulls in at chest height.
+    // He hangs from his hands with arms nearly straight; while one hand reaches ahead the body rises with it.
     const shoulderDrop = pose.pelvis.y - (rig.shoulders[0].y + rig.shoulders[1].y) / 2;
-    const high = Math.min(L.y, R.y);
-    pose.pelvis = { x: mid.x + this.swing * 46, y: high + reach * 0.88 + shoulderDrop + this.stretchK * 10 };
-    // feet step up with the hands: the foot under the lower hand is higher
-    const lowLeft = L.y > R.y;
-    const sway = this.swing * 30;
-    // Boots stand on the holds below: the nearest row within reach for the high foot, the next one down if it reaches.
-    const rowsBelow = [1, 2, 3, 4].map((k) => rowY(this.row - k)).filter((y) => y >= pose.pelvis.y + legLen * 0.45);
-    const hi = Math.min(rowsBelow[0] ?? pose.pelvis.y + legLen * 0.72, pose.pelvis.y + legLen * 0.9);
-    const lo = rowsBelow[1] !== undefined && rowsBelow[1] <= pose.pelvis.y + legLen * 0.97 ? rowsBelow[1] : Math.min(hi + 20, pose.pelvis.y + legLen * 0.95);
-    const footX = LANES[this.lane] + this.swing * 20;
-    const target = [
-      { x: footX - 38 + sway, y: (lowLeft ? hi : lo) - 6 },
-      { x: footX + 38 + sway, y: (lowLeft ? lo : hi) - 6 },
-    ];
-    pose.feet = pose.feet.map((f, i) => ({ x: damp(f.x, target[i].x, 10, dt), y: damp(f.y, target[i].y, 10, dt) })) as [typeof target[0], typeof target[1]];
+    const hold = Math.min(L.y, R.y) * 0.65 + Math.max(L.y, R.y) * 0.35;
+    pose.pelvis = { x: mid.x + this.swing * 30, y: hold + reach * 0.97 + shoulderDrop + this.stretchK * 4 };
+    if (this.mode === "hang" && this.footHold !== `${this.lane},${this.row}`) this.placeFeet(0.18, 0.2);
+    pose.feet = [{ x: this.feet[0].x, y: this.feet[0].y }, { x: this.feet[1].x, y: this.feet[1].y }];
   }
 
   private hit(what: "spark" | "spider" | "scrap"): void {
@@ -1066,8 +1087,12 @@ class Stretch implements Level {
         continue;
       }
       if (s.state !== "out") continue;
-      // Face the climber.
-      if (s.rig && !s.rig.busy && !s.rig.moving) s.rig.face(this.x, this.y + 100);
+      // A spider that lunged stays where the lunge left it unless sent home: walk back to its hold, else face the climber.
+      if (s.rig && !s.rig.busy && !s.rig.moving && !s.striking) {
+        const p = s.rig.pos, home = { x: LANES[s.lane], y: rowY(s.row) };
+        if (Math.hypot(p.x - home.x, p.y - home.y) > 30) s.rig.moveTo(home.x, home.y, { style: "stalk" });
+        else s.rig.face(this.x, this.y + 100);
+      }
       if (!s.rig && s.striking) {
         s.lunge += dt;
         if (s.lunge > 0.9) s.bit = true;
