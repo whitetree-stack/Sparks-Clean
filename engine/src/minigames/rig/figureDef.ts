@@ -18,7 +18,7 @@ export const figureDefs: Record<string, FigureDef> = {
       startled: { foot: { x: 235, y: 842 }, neck: { x: 131, y: 43 }, lean: -4, scale: 769 / 799 },
       crossed: { foot: { x: 204, y: 844 }, neck: { x: 131, y: 43 }, scale: 769 / 801 },
     },
-    head: { scale: 0.85, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 } },
+    head: { scale: 1.08, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 } },
     blinks: ["neutral"],
     fallback: "relaxed",
   },
