@@ -2,6 +2,33 @@
 
 Newest first.
 
+### Light Bounce, the conservatory's garden puzzle (2026-12-12)
+
+Ryan picked Light Bounce for the conservatory's crystal match slot.
+- New minigame `light_bounce` (`games/lightBounce.ts`), eight hand-made gardens, the brothers taking turns. A sunbeam crosses the frozen garden floor. Turn the glass prisms to bounce it onto every frozen flower. A flower blooms where the light reaches it, then becomes a prism that can be turned too.
+- Later gardens add planters in the way, ice that melts in the light, and rose and blue glass that tint the beam. Rose flowers and bluebells only wake to their own colour; a dashed ring shows which colour a flower wants. The last garden has two suns.
+- Controls: the d-pad picks a prism, A turns it a quarter turn, Y starts the garden over. In easy mode, B shows the next prism to turn. If the garden can no longer be solved, the bar says to press Y.
+- Stars come from turns against the fewest possible (par). The light shard sits on a stretch of floor the beam only crosses near the end, and is taken when the light runs over it.
+- The light grows out from where it changed, flowers bloom and ice melts when the light arrives, and the frozen conservatory behind the board thaws as flowers bloom.
+- The rules and a breadth-first solver are in `games/lightBounceBoard.ts`; the gardens are in `games/lightBounceLevels.ts`. `tools/light-bounce-test.mjs` (now first in `npm test`) checks that every garden can be solved, isn't solved at the start, and prints its par.
+- Ryan's prism, ice and flower pictures (`minigames/light_bounce/`) are used when present. They aren't brought in yet, so prisms, ice and flowers are drawn in code for now.
+- Touch: `touchPad: "stickFaces"` gives the stick plus the face-button diamond. On touch screens the board fits between them.
+- Story: `# game: light_bounce crystals_matched` replaces the crystal match stand-in. Mom's and Pipwick's setup lines, the retry lines and the victory line now describe bouncing sunlight onto frozen flowers instead of swapping crystals.
+- Tests: `npm test` passed. A bot using the hint won all eight gardens at par with no page errors. The phone viewport check of the published preview had no errors or missing files.
+
+### Crystal Song, the conservatory's memory song (2026-12-12)
+
+- New minigame `crystal_song` (`games/crystalSong.ts`), five verses, the brothers taking turns. It plays in the conservatory where the crystal memory song stand-in picture was (`# game: crystal_song song_remembered`).
+- Four crystals float in a diamond, each in the same spot as its button on the pad: Y gold (top), X blue (left), B red (right), A green (bottom). The crystals sing a tune and the player sings it back. Each round the tune grows by one note.
+- Verse 3 brings long notes (hold the button until the ring fills); verse 4 brings two-crystal chords (press both together); verse 5 has both and is faster. A strip of gems under the crystals shows the tune's length, which notes are long or chords, and how far it has got. R1 plays the tune again.
+- A slip costs a heart and the tune plays again. Stars: no slips 3, one or two 2. The light shard comes out of the gold crystal if the verse's last, longest tune is sung with no slip or replay.
+- Each tune sung right melts frost: Ryan's frozen conservatory fades into the thawed one, the frost on the crystals thins and the conservatory lantern lights. The active brother points his Cutter or lantern at each crystal he sings, with a streak of light in its colour.
+- Every crystal wears its button letter in a ring of its colour, lit as it sings (Ryan: the controller mapping wasn't obvious). On a PC with no controller, the keyboard key shows under it too.
+- Easy mode: five hearts, slower tunes played twice, and a glimmer on the next crystal after a wait.
+- `Sfx.sustain` is a held note that rings until let go. Games can ask for the face-button diamond on the touch pad (`touchPad: "faces"`).
+- Art: `drops/sheets/crystals.png`, `drops/sheets/lantern_conservatory.png`, `drops/minigames/conservatory/frozen.png` and `thawed.png`, all from Ryan's PC.
+- Tests: `npm test` passed. A bot won all five verses (and verse 1 in easy mode, and verse 5 after a slip) with no page errors. A phone viewport check of the published preview tapped the face pad, with no errors or missing files.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

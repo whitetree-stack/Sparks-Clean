@@ -174,16 +174,27 @@
 
     {#if touch && ui.phase === "play" && !ui.paused}
       <div class="touch" aria-hidden="true">
-        <div class="stick" role="slider" aria-valuenow={0} tabindex="-1" bind:this={stickEl}
-          onpointerdown={(e) => { stickEl?.setPointerCapture(e.pointerId); stick(e); }}
-          onpointermove={(e) => knob.on && stick(e)} onpointerup={(e) => stick(e, true)} onpointercancel={(e) => stick(e, true)}>
-          <span class="knob" style:transform="translate({knob.x * 70}px, {knob.y * 70}px)"></span>
-        </div>
-        <button class="tb l1" {...pad("l1")}>L1</button>
-        <button class="tb r1" {...pad("r1")}>R1</button>
-        <button class="tb r2" {...pad("r2")}>R2</button>
-        <button class="tb b" {...pad("b")}>B</button>
-        <button class="tb a" {...pad("a")}>A</button>
+        {#if def.touchPad !== "faces"}
+          <div class="stick" role="slider" aria-valuenow={0} tabindex="-1" bind:this={stickEl}
+            onpointerdown={(e) => { stickEl?.setPointerCapture(e.pointerId); stick(e); }}
+            onpointermove={(e) => knob.on && stick(e)} onpointerup={(e) => stick(e, true)} onpointercancel={(e) => stick(e, true)}>
+            <span class="knob" style:transform="translate({knob.x * 70}px, {knob.y * 70}px)"></span>
+          </div>
+        {/if}
+        {#if def.touchPad === "faces" || def.touchPad === "stickFaces"}
+          <!-- the four face buttons where they sit on the pad, for games that use all four -->
+          {#if def.touchPad === "faces"}<button class="tb r1" {...pad("r1")}>R1</button>{/if}
+          <button class="tb face fy" {...pad("y")}>Y</button>
+          <button class="tb face fx" {...pad("x")}>X</button>
+          <button class="tb face fb" {...pad("b")}>B</button>
+          <button class="tb face fa" {...pad("a")}>A</button>
+        {:else}
+          <button class="tb l1" {...pad("l1")}>L1</button>
+          <button class="tb r1" {...pad("r1")}>R1</button>
+          <button class="tb r2" {...pad("r2")}>R2</button>
+          <button class="tb b" {...pad("b")}>B</button>
+          <button class="tb a" {...pad("a")}>A</button>
+        {/if}
         <button class="tb start" onclick={() => host?.press("start")}>II</button>
       </div>
     {/if}
@@ -580,5 +591,10 @@
   .tb.l1 { left: 40px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.r1 { right: 40px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.r2 { right: 190px; top: 200px; border-radius: 30px; height: 100px; }
+  .tb.face { width: 160px; height: 160px; font-size: 52px; }
+  .tb.fy { right: 210px; bottom: 380px; box-shadow: inset 0 0 0 5px rgb(232 178 60 / 0.9); }
+  .tb.fx { right: 380px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(80 150 235 / 0.9); }
+  .tb.fb { right: 40px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(220 60 50 / 0.9); }
+  .tb.fa { right: 210px; bottom: 40px; box-shadow: inset 0 0 0 5px rgb(80 200 90 / 0.9); }
   .tb.start { left: 50%; translate: -50% 0; bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
 </style>
