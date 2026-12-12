@@ -3,8 +3,8 @@
 // small settle, swaps the head, and lets the head spring to its new place on the neck. On top run the idle
 // (breathing, a slow weight shift, head drift, blinks) and a talking nod while the character speaks.
 //
-// The art comes from parts sheets cut by `npm run creatures`: <who>_heads (one head per feeling and a blink) and
-// <who>_<outfit>_stances_1/_2 (three headless bodies each, ending in a bare neck stub). Measurements are per sheet
+// The art comes from parts sheets cut by `npm run creatures`: <who>_heads (one neckless head per feeling and a blink) and
+// <who>_<outfit>_stances_1/_2 (three headless bodies each, ending in a long bare neck). Measurements are per sheet
 // (figureDef.ts).
 //
 // No DOM or framework code beyond a canvas: give it images and a 2D context. Rig units are body-picture pixels.
@@ -62,7 +62,7 @@ export interface FigureArt {
 export interface BodyDef {
   /** The middle of the bottom of the boots. */
   foot: Vec;
-  /** Where the head's neck sits: the middle of the neck stub, a little below its top. */
+  /** Where the head sits: the middle of the flat top of the body's long bare neck. */
   neck: Vec;
   /** How far the neck leans from upright, in degrees (+ toward screen right). */
   lean?: number;
@@ -73,10 +73,10 @@ export interface BodyDef {
 export interface FigureDef {
   bodies: Partial<Record<Stance, BodyDef>>;
   /**
-   * The head pictures: their scale against the bodies, the bottom middle of the neck, and the eyes. `taper` narrows the
-   * neck below row `top` to `to` of its drawn width, so a head drawn big still meets the body's thinner neck.
+   * The neckless head pictures: their scale against the bodies, the point behind the jaw that sits on the body's neck
+   * top (the head turns about it), and the eyes.
    */
-  head: { scale: number; neck: Vec; eyes: Vec; taper?: { top: number; to: number } };
+  head: { scale: number; neck: Vec; eyes: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
   blinks: Emotion[];
   /** A stance with no art yet stands in for one that has it. */

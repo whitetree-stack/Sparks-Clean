@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Story figures: long-necked bodies and neckless heads (2026-12-12)
+
+- Ryan re-rendered Tristan's sheets so the bodies end in a long bare neck and the heads have no neck. The head now simply sits over the neck's flat top and turns about a point behind the jaw, so the two no longer need to match. The neck taper and the faded neck bottom are gone (`feathered`, `taper`).
+- Remeasured in `figureDef.ts` and `tools/creatures.json` (new pinned boxes): neck tops, belt buckles and feet for all six stances, the head's pivot and eyes. Heights are evened on the neck top again (the second sheet is about 1.6% taller). The startled stance's neck is now upright, so its lean is dropped.
+- Tests: `npm test` passed. In the browser, all six stances were checked side by side (head heights match) and the neck join at every look (level, Henry, Pipwick, Dad): the jaw covers the neck top at every tilt.
+
 ### Story figures on the stage, lowered-eyes heads, looking at the listener (2026-12-12)
 
 - The story stage draws a figure in place of the still sprites wherever one is ready: same box, tint and mirroring, on a canvas (`src/ui/figures.ts`, `use:figure` in `App.svelte`). The canvas stays across changes of face, so feelings flow from one to the next. The director now passes each sprite's outfit and face (`SpriteCue`). Faces a figure can't show (sleepy, waving, presenting...) and characters without figure art keep their stills, and cast shadows aren't drawn on figures. Story faces with no head of their own show as the nearest feeling (proud → determined, annoyed/offended/angry → frustrated, sad → worried, thinking/arms-crossed → skeptical, shrug → unsure).
