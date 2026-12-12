@@ -2,6 +2,20 @@
 
 Newest first.
 
+### Light Bounce, the conservatory's garden puzzle (2026-12-12)
+
+Ryan picked Light Bounce for the conservatory's crystal match slot.
+- New minigame `light_bounce` (`games/lightBounce.ts`), eight hand-made gardens, the brothers taking turns. A sunbeam crosses the frozen garden floor. Turn the glass prisms to bounce it onto every frozen flower. A flower blooms where the light reaches it, then becomes a prism that can be turned too.
+- Later gardens add planters in the way, ice that melts in the light, and rose and blue glass that tint the beam. Rose flowers and bluebells only wake to their own colour; a dashed ring shows which colour a flower wants. The last garden has two suns.
+- Controls: the d-pad picks a prism, A turns it a quarter turn, Y starts the garden over. In easy mode, B shows the next prism to turn. If the garden can no longer be solved, the bar says to press Y.
+- Stars come from turns against the fewest possible (par). The light shard sits on a stretch of floor the beam only crosses near the end, and is taken when the light runs over it.
+- The light grows out from where it changed, flowers bloom and ice melts when the light arrives, and the frozen conservatory behind the board thaws as flowers bloom.
+- The rules and a breadth-first solver are in `games/lightBounceBoard.ts`; the gardens are in `games/lightBounceLevels.ts`. `tools/light-bounce-test.mjs` (now first in `npm test`) checks that every garden can be solved, isn't solved at the start, and prints its par.
+- Ryan's prism, ice and flower pictures (`minigames/light_bounce/`) are used when present. They aren't brought in yet, so prisms, ice and flowers are drawn in code for now.
+- Touch: `touchPad: "stickFaces"` gives the stick plus the face-button diamond. On touch screens the board fits between them.
+- Story: `# game: light_bounce crystals_matched` replaces the crystal match stand-in. Mom's and Pipwick's setup lines, the retry lines and the victory line now describe bouncing sunlight onto frozen flowers instead of swapping crystals.
+- Tests: `npm test` passed. A bot using the hint won all eight gardens at par with no page errors. The phone viewport check of the published preview had no errors or missing files.
+
 ### Crystal Song, the conservatory's memory song (2026-12-12)
 
 - New minigame `crystal_song` (`games/crystalSong.ts`), five verses, the brothers taking turns. It plays in the conservatory where the crystal memory song stand-in picture was (`# game: crystal_song song_remembered`).
