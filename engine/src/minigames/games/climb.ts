@@ -1,7 +1,8 @@
 // The Climb (Region 2, Ironwood Valley). The trees are electrified outside, so the boys climb up INSIDE a hollow
-// metal trunk. Press L1 and R1 in turn to pull up hand over hand; ◀ ▶ moves across to another column of handholds.
-// Some holds have broken off, some crackle with the current leaking through the bark, cracked ones give way if you
-// hang on them, loose scrap rattles down from above, and metal spiders crawl out of the crevices. A flashes your light
+// metal trunk. Press L1 and R1 in turn to pull up hand over hand; ◀ ▶ moves across to another column of handholds,
+// ▲ leaps past a broken hold and ▼ climbs back down. Some holds have broken off, some crackle with the current
+// leaking through the bark, cracked ones give way if you hang on them, loose scrap rattles down from above, and metal
+// spiders crawl out of the crevices. A flashes your light
 // (Henry's lantern, Tristan's Sparkfire Cutter) and sends them scuttling home. Glowing moss on some holds refills the
 // light. Long stretches have a rest ring halfway that stops a fall. Each stretch ends at a ledge where the other
 // brother takes over. The climber is a cutout rig seen from behind (rig/boy.ts), hand over hand.
@@ -11,7 +12,7 @@ import { spiderDef } from "../rig/spiderDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { loadBoy } from "../rig/boyDef";
-import { canvas, clamp, damp, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
+import { canvas, clamp, damp, easeBack, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 
@@ -405,7 +406,31 @@ interface Spider {
   lunge: number;
 }
 
-type Mode = "hang" | "climb" | "shift" | "slide" | "wobble" | "blocked" | "top";
+type Mode = "hang" | "climb" | "shift" | "slide" | "wobble" | "blocked" | "leap" | "top";
+
+/** A damped spring (a harmonic oscillator): the climber's sway, sag and dangling legs are made of these. */
+class Spring {
+  x = 0;
+  v = 0;
+  constructor(public k: number, public damping: number) {}
+  kick(v: number): void {
+    this.v += v;
+  }
+  /** Small fixed steps, so a slow frame can't make it blow up. Returns the acceleration of the last step. */
+  step(dt: number, force = 0): number {
+    let acc = 0;
+    for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      acc = force - this.k * this.x - this.damping * this.v;
+      this.v += acc * h;
+      this.x += this.v * h;
+    }
+    return acc;
+  }
+}
+
+/** Leap timing: crouch and pull, then fly up two holds. */
+const LEAP_WIND = 0.2, LEAP_FLY = 0.3;
 
 const rowY = (row: number) => -row * ROW;
 /** Seconds until the next piece of scrap (easy mode: less often). */
@@ -440,11 +465,16 @@ class Stretch implements Level {
   private x = LANES[1];
   private y = 0;
   private hand: "l1" | "r1" | null = null;
-  private queued: "l1" | "r1" | "left" | "right" | "down" | null = null;
-  private swing = 0;
-  private swingV = 0;
+  private queued: "l1" | "r1" | "left" | "right" | "down" | "up" | null = null;
+  // Procedural motion: the body swings on a pendulum from the hands, sags on a spring when it catches a hold, and
+  // the legs are a second, lagging pendulum when they dangle (no foothold below, falling, or after a leap).
+  private pend = new Spring(38, 5);
+  private legSwing = new Spring(26, 2.6);
+  private sag = new Spring(140, 10);
   private tilt = 0;
-  private stretchK = 0;
+  private dangle = 0;
+  /** Where the hands catch at the end of a leap. */
+  private leapTo = 0;
   private hurt = 0;
   private safe = 0;
 
@@ -470,9 +500,9 @@ class Stretch implements Level {
   private restReached = false;
   private rig: BoyRig;
   /** Where each hand is (left, right), tweening from one hold to the next. */
-  private hands = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2 }));
+  private hands = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2, side: 0 }));
   /** Boots, tweened like the hands: both stand on one hold two rows below the hands. */
-  private feet = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2 }));
+  private feet = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2, free: false }));
   private footHold = "";
 
   constructor(private c: LevelContext<Art>) {
@@ -668,6 +698,7 @@ class Stretch implements Level {
       else if (input.pressed("left")) this.queued = "left";
       else if (input.pressed("right")) this.queued = "right";
       else if (input.pressed("down")) this.queued = "down";
+      else if (input.pressed("up")) this.queued = "up";
       if (input.pressed("a")) this.flashLight();
       if (this.c.easy && this.charges < 3) {
         this.refill += dt;
@@ -698,11 +729,16 @@ class Stretch implements Level {
   }
 
   private stepClimber(dt: number, playing: boolean): void {
-    // The body hangs from the hands and swings like a pendulum.
-    this.swingV += (-this.swing * 38 - this.swingV * 4.2) * dt;
-    this.swing += this.swingV * dt;
+    // The body hangs from the hands and swings like a pendulum: stiff while the boots are braced on the wall,
+    // loose and slow while the legs dangle. The legs swing a beat behind the body.
+    const free = this.legsFree();
+    this.pend.k = free ? 13 : 38;
+    this.pend.damping = free ? 1.1 : 5;
+    const swingAcc = this.pend.step(dt);
+    this.legSwing.step(dt, -swingAcc * 0.5);
+    this.sag.step(dt);
     this.tilt = damp(this.tilt, 0, 6, dt);
-    this.stretchK = damp(this.stretchK, 0, 7, dt);
+    this.dangle = Math.max(0, this.dangle - dt);
 
     const tween = (dur: number, ease = easeOut) => {
       const k = ease(Math.min(1, this.modeT / dur));
@@ -718,13 +754,36 @@ class Stretch implements Level {
           this.queued = null;
           if (q === "left" || q === "right") this.shift(q === "left" ? -1 : 1);
           else if (q === "down") this.descend();
+          else if (q === "up") this.leap();
           else this.reach(q);
         }
         if (playing && this.spark(this.lane, this.row) === 2 && this.safe <= 0) this.hit("spark");
         break;
       case "climb":
-        if (tween(this.handTime(this.c.easy ? 0.2 : 0.17))) this.arrive();
+        // the body pulls up first (arms bend), and the free hand reaches while it rises
+        if (tween(this.handTime(this.c.easy ? 0.2 : 0.17) * 1.25, easeInOut)) {
+          this.sag.kick(90); // the catch: weight drops onto the arms
+          this.arrive();
+        }
         break;
+      case "leap": {
+        // crouch and pull (a quarter of the way), then fly: the body overshoots the hold a little and drops onto it
+        const wind = this.handTime(LEAP_WIND), fly = this.handTime(LEAP_FLY);
+        const t = this.modeT;
+        const k = t < wind ? easeInOut(t / wind) * 0.22 : 0.22 + 0.78 * easeBack(Math.min(1, (t - wind) / fly));
+        this.x = lerp(this.from.x, this.to.x, Math.min(1, k));
+        this.y = lerp(this.from.y, this.to.y, k);
+        if (t >= wind + fly) {
+          this.y = this.to.y;
+          this.sag.kick(260);
+          this.push(rand(-1, 1) < 0 ? -4 : 4);
+          this.legSwing.kick(rand(-2, 2));
+          this.dangle = 0.7;
+          this.c.sfx.thud(0.3);
+          this.arrive();
+        }
+        break;
+      }
       case "shift":
         if (tween(this.handTime(0.2), easeInOut)) this.arrive();
         break;
@@ -732,7 +791,7 @@ class Stretch implements Level {
         if (tween(0.55, easeInOut)) {
           this.mode = "hang";
           this.modeT = 0;
-          this.swingV += rand(-3, 3);
+          this.push(rand(-3, 3));
           this.c.sfx.thud(0.4);
           if (this.hearts <= 0) this.state = "lost";
         } else if (Math.random() < dt * 30) {
@@ -770,7 +829,7 @@ class Stretch implements Level {
     const sfx = this.c.sfx;
     if (this.hand === hand) {
       // Same hand twice: it just re-grips. The body sways to show it.
-      this.swingV += (hand === "l1" ? -1 : 1) * 2.2;
+      this.push((hand === "l1" ? -1 : 1) * 2.2);
       sfx.pop(0.08);
       return;
     }
@@ -789,18 +848,18 @@ class Stretch implements Level {
       this.strike(spider);
       this.mode = "blocked";
       this.modeT = 0;
-      this.swingV += (hand === "l1" ? -1 : 1) * 3;
+      this.push((hand === "l1" ? -1 : 1) * 3);
       return;
     }
     const kind = this.cell(this.lane, next);
     const side = hand === "l1" ? 0 : 1;
     const reachS = this.handTime(this.c.easy ? 0.2 : 0.17);
-    this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS);
     if (kind === "gap") {
+      this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS);
       // Nothing there: the hand closes on air.
       this.mistakes++;
       sfx.oops();
-      this.swingV += (hand === "l1" ? -1 : 1) * 6;
+      this.push((hand === "l1" ? -1 : 1) * 6);
       this.fx.burst(this.x, rowY(next), this.c.art.rust, { count: 10, speed: 160, size: 16, life: 0.8, gravity: 700 });
       if (this.c.easy || this.useWard()) {
         this.to = { x: LANES[this.lane], y: this.y };
@@ -810,16 +869,41 @@ class Stretch implements Level {
     }
     this.go("climb", LANES[this.lane], rowY(next));
     this.row = next;
-    // the other hand joins it on the hold, then the boots step up one after the other
-    this.moveHand(1 - side, LANES[this.lane] + (side ? -HAND_X : HAND_X), rowY(next) - 4, reachS, 0.08);
+    // The pull starts first and the hand lets go a moment later; the other hand joins it on the hold, then the
+    // boots step up one after the other.
+    this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS, reachS * 0.25);
+    this.moveHand(1 - side, LANES[this.lane] + (side ? -HAND_X : HAND_X), rowY(next) - 4, reachS, reachS * 0.25 + 0.1);
     this.placeFeet(0.16, 0.3, 1 - side);
     this.best = Math.max(this.best, this.row);
     this.tilt = hand === "l1" ? -0.07 : 0.07;
-    this.stretchK = 1;
-    this.swingV += (hand === "l1" ? 1 : -1) * 1.4;
+    this.push((hand === "l1" ? 1 : -1) * 1.4);
     sfx.chime(Math.min(4 + Math.floor(this.row / 3), 12), { gain: 0.1, length: 0.35 });
     sfx.thud(0.18);
     for (let i = 0; i < 4; i++) this.fx.add({ x: this.x + rand(-40, 40), y: rowY(next) + 10, vx: rand(-40, 40), vy: rand(20, 80), img: this.c.art.rust, size: rand(6, 12), life: rand(0.6, 1.1), gravity: 600, additive: false });
+  }
+
+  /** Can ▲ leap from here: a broken hold right above, a good one above that, no spider on it? */
+  private canLeap(): boolean {
+    const over = this.row + 1, to = this.row + 2;
+    return this.mode === "hang" && this.dangle <= 0 && to < this.top && this.cell(this.lane, over) === "gap" &&
+      this.cell(this.lane, to) !== "gap" && !this.spiderAt(this.lane, to);
+  }
+
+  /** ▲: crouch, pull and spring past a broken hold to the one above it, catching it with both hands. */
+  private leap(): void {
+    if (!this.canLeap()) {
+      this.c.sfx.pop(0.06);
+      return;
+    }
+    const to = this.row + 2, x = LANES[this.lane];
+    this.row = to;
+    this.hand = null;
+    this.go("leap", x, rowY(to));
+    // the hands let go at the top of the pull and fly up overhead (poseClimber); the boots push off and trail
+    this.leapTo = rowY(to) - 4;
+    this.sag.kick(-60);
+    this.best = Math.max(this.best, this.row);
+    this.c.sfx.whoosh({ gain: 0.12, length: 0.4, from: 300, to: 1100 });
   }
 
   /** ▼: back down one hold, out of a dead end. */
@@ -843,11 +927,11 @@ class Stretch implements Level {
     if (spider) {
       // Reaching across at a spider makes it strike; after the bite it backs off up its column, so the way opens.
       this.strike(spider);
-      this.swingV += dir * 2;
+      this.push(dir * 2);
       return;
     }
     if (lane < 0 || lane > 2 || this.cell(lane, this.row) === "gap") {
-      this.swingV += dir * 2;
+      this.push(dir * 2);
       this.c.sfx.pop(0.06);
       return;
     }
@@ -858,7 +942,7 @@ class Stretch implements Level {
     this.moveHand(lead, LANES[lane] + (lead ? HAND_X : -HAND_X), this.hands[lead].ty, 0.16);
     this.moveHand(1 - lead, LANES[lane] + (lead ? -HAND_X : HAND_X), this.hands[1 - lead].ty, 0.24);
     this.tilt = dir * 0.14;
-    this.swingV -= dir * 3;
+    this.push(-dir * 3);
     this.placeFeet(0.2, 0.22, lead);
     this.c.sfx.whoosh({ gain: 0.05, length: 0.2, from: 500, to: 900 });
   }
@@ -1004,44 +1088,134 @@ class Stretch implements Level {
     this.scrap = this.scrap.filter((p) => p.y < this.camY + H + 200);
   }
 
-  /** Hands follow their tweens with a little arc; the body hangs below them, swinging; the feet find the wall. */
+  /** Nothing under the boots: no hold two rows down, falling, or in the air and just caught after a leap. */
+  private legsFree(): boolean {
+    if (this.mode === "top") return false;
+    if (this.mode === "slide" || this.dangle > 0) return true;
+    if (this.mode === "leap") return this.modeT > this.handTime(LEAP_WIND) * 0.7;
+    return this.row >= 2 && this.cell(this.lane, this.row - 2) === "gap";
+  }
+
+  /** A shove to the body's swing (sideways speed, in the old swing units). */
+  private push(v: number): void {
+    this.pend.kick(v * (this.legsFree() ? 0.24 : 0.11)); // with nothing under the boots, a shove swings him much further
+  }
+
+  /**
+   * Procedural climbing pose, after Uproom Games' procedural climbing dev log: hands and feet are effectors that
+   * tween from their last hold to the next (eased at both ends, with a mid-path arc and per-limb delays); the root
+   * has its own tween (this.x/y) so the body pulls up before the hand lets go; a pendulum hung from the hands swings
+   * the body; springs add the sag of a catch; with nothing under the boots the legs dangle on a second pendulum.
+   */
   private poseClimber(dt: number): void {
+    const rig = this.rig, pose = rig.pose, a = this.c.art;
     for (const [i, h] of this.hands.entries()) {
+      const was = h.t;
       h.t = Math.min(1, h.t + dt / h.dur);
-      const k = easeOut(Math.max(0, h.t));
-      h.x = lerp(h.fx, h.tx, k) + Math.sin(k * Math.PI) * (i ? 18 : -18);
-      h.y = lerp(h.fy, h.ty, k) - Math.sin(k * Math.PI) * 14;
+      const k = easeInOut(Math.max(0, h.t)), arc = Math.sin(k * Math.PI);
+      // out from the body a little, then down onto the hold from above
+      h.x = lerp(h.fx, h.tx, k) + arc * (i ? 16 : -16);
+      h.y = lerp(h.fy, h.ty, k) - arc * 22;
+      if (was < 1 && h.t >= 1 && h.fy - h.ty > 40) this.sag.kick(45); // a hand catches: the arm takes weight
     }
     for (const f of this.feet) {
+      const was = f.t;
       f.t = Math.min(1, f.t + dt / f.dur);
       const k = easeInOut(Math.max(0, f.t));
       f.x = lerp(f.fx, f.tx, k);
       f.y = lerp(f.fy, f.ty, k) - Math.sin(k * Math.PI) * 26; // the knee lifts the boot clear of the hold
+      if (was < 1 && f.t >= 1 && !f.free && Math.hypot(f.tx - f.fx, f.ty - f.fy) > 30) {
+        this.sag.kick(30); // a boot plants: a small push through the body
+        for (let n = 0; n < 3; n++) this.fx.add({ x: f.x + rand(-16, 16), y: f.y + 6, vx: rand(-50, 50), vy: rand(10, 60), img: a.rust, size: rand(5, 9), life: rand(0.4, 0.8), gravity: 700, additive: false });
+      }
     }
-    const rig = this.rig, pose = rig.pose;
     const [L, R] = this.hands;
     const reach = rig.arm.upper + rig.arm.fore;
     const torso = rig.torsoHeight * 0.55;
-    const mid = { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2 };
-    pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
-    pose.grips = [true, true];
+    const leg = rig.leg, legLen = leg.thigh + leg.shin;
     pose.toolHand = -1;
     pose.look = 0;
-    pose.lean = this.tilt + this.swing * 0.12;
-    const leg = rig.leg, legLen = leg.thigh + leg.shin;
+    // a hand is open from the moment it lets go until it closes on the next hold
+    pose.grips = [L.t <= 0 || L.t >= 1, R.t <= 0 || R.t >= 1];
     if (this.mode === "top") {
       // up and over the ledge: the body rises to stand on it, the hands push down beside him
+      const mid = { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2 };
       const k = easeInOut(Math.min(1, this.modeT / 0.8));
       const stand = rowY(this.top) + 40 - legLen * 0.95;
+      pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
+      pose.lean = 0;
       pose.pelvis = { x: this.x, y: lerp(mid.y + reach * 0.3 + torso, stand, k) };
       pose.feet = [{ x: this.x - 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }, { x: this.x + 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }];
       return;
     }
-    // He hangs from his hands with arms nearly straight; while one hand reaches ahead the body rises with it.
+
+    // ROOT: hanging below the hold with arms nearly straight. Hands at different heights lift him a quarter of the
+    // difference. The pendulum swings him about the hands (rising a little at the ends of the swing); the spine
+    // follows the swing most of the way, and the sag spring dips him when he catches.
     const shoulderDrop = pose.pelvis.y - (rig.shoulders[0].y + rig.shoulders[1].y) / 2;
-    const hold = Math.min(L.y, R.y) * 0.65 + Math.max(L.y, R.y) * 0.35;
-    pose.pelvis = { x: mid.x + this.swing * 30, y: hold + reach * 0.97 + shoulderDrop + this.stretchK * 4 };
-    if (this.mode === "hang" && this.footHold !== `${this.lane},${this.row}`) this.placeFeet(0.18, 0.2);
+    const drop = reach * 0.93 + shoulderDrop;
+    const theta = clamp(this.pend.x, -0.6, 0.6);
+    const rootY = this.y - 4 + drop - Math.abs(L.y - R.y) * 0.25 + this.sag.x;
+    const arm = Math.max(60, drop);
+    pose.lean = this.tilt - theta * 0.7;
+    pose.pelvis = { x: this.x + Math.sin(theta) * arm, y: rootY - (1 - Math.cos(theta)) * arm };
+
+    if (this.mode === "leap") {
+      // In the air the arms stretch overhead and close on the hold as he reaches it.
+      const wind = this.handTime(LEAP_WIND), fly = this.handTime(LEAP_FLY);
+      const u = clamp((this.modeT - wind) / fly, 0, 1);
+      if (u > 0) {
+        const sh = rig.shoulders;
+        for (const [i, h] of this.hands.entries()) {
+          const up = { x: sh[i].x + (i ? 24 : -24), y: sh[i].y - reach * 0.97 };
+          const hold = { x: this.to.x + (i ? HAND_X : -HAND_X), y: this.leapTo };
+          const k = easeInOut(u) ** 2;
+          [h.x, h.y] = [lerp(up.x, hold.x, k), lerp(up.y, hold.y, k)];
+          [h.fx, h.fy, h.tx, h.ty, h.t] = [h.x, h.y, h.x, h.y, 1];
+        }
+        pose.grips = [u >= 1, u >= 1];
+      }
+    }
+    pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
+
+    // A pull-up stops at lock-off: no hand drops below his chest, so the body waits for the hands to come up.
+    {
+      const sh = rig.shoulders;
+      const low = Math.max(...[0, 1].map((i) => pose.hands[i].y - sh[i].y - 4));
+      if (low > 0) pose.pelvis = { x: pose.pelvis.x, y: pose.pelvis.y + low };
+    }
+    // Arms can't stretch: if a hand is out of reach the body is pulled toward it.
+    for (let pass = 0; pass < 2; pass++) {
+      const sh = rig.shoulders;
+      for (const i of [0, 1]) {
+        const dx = pose.hands[i].x - sh[i].x, dy = pose.hands[i].y - sh[i].y, d = Math.hypot(dx, dy), max = reach * 0.985;
+        if (d > max) pose.pelvis = { x: pose.pelvis.x + (dx * (d - max)) / d, y: pose.pelvis.y + (dy * (d - max)) / d };
+      }
+    }
+
+    // LEGS: braced on the hold two rows below, or dangling below the hips, trailing the swing.
+    const free = this.legsFree();
+    if (free && !this.feet[0].free) this.legSwing.kick(-this.pend.v * 0.8 + rand(-0.6, 0.6));
+    const hips = rig.hipJoints;
+    const angle = this.legSwing.x - theta * 0.25;
+    for (const [i, f] of this.feet.entries()) {
+      const hip = hips[i];
+      if (free) {
+        const bend = this.mode === "leap" ? 0.99 : 0.93; // straight and trailing in the air, a little bent hanging
+        const a2 = angle + (i ? 0.05 : -0.05);
+        const goal = { x: hip.x + Math.sin(a2) * legLen * bend, y: hip.y + Math.cos(a2) * legLen * bend };
+        f.x = damp(f.x, goal.x, 16, dt);
+        f.y = damp(f.y, goal.y, 16, dt);
+        [f.fx, f.fy, f.tx, f.ty, f.t] = [f.x, f.y, f.x, f.y, 1];
+        this.footHold = "";
+      } else {
+        // a boot left behind while the body pulls up slides up the wall with it until it steps
+        const dx = f.x - hip.x, dy = f.y - hip.y, d = Math.hypot(dx, dy), max = legLen * 0.99;
+        if (d > max) [f.x, f.y] = [hip.x + (dx * max) / d, hip.y + (dy * max) / d];
+      }
+      f.free = free;
+    }
+    if (!free && (this.mode === "hang" || this.mode === "blocked") && this.footHold !== `${this.lane},${this.row}`) this.placeFeet(0.18, 0.2);
     pose.feet = [{ x: this.feet[0].x, y: this.feet[0].y }, { x: this.feet[1].x, y: this.feet[1].y }];
   }
 
@@ -1339,6 +1513,7 @@ class Stretch implements Level {
 
     g.drawImage(a.shade, 0, 0);
     this.drawDarkness(g, cam);
+    if (this.state === "playing" && this.canLeap()) this.drawLeapHint(g, cam);
 
     // Things that glow, over the dark.
     g.save();
@@ -1427,6 +1602,29 @@ class Stretch implements Level {
     g.translate(x, y);
     g.rotate(Math.PI);
     g.drawImage(img, -w / 2, -h / 2, w, h);
+    g.restore();
+  }
+
+  /** Over a broken hold with a good one above it: gold chevrons rising through the gap say ▲ leaps. */
+  private drawLeapHint(g: CanvasRenderingContext2D, cam: number): void {
+    const x = LANES[this.lane], y = rowY(this.row + 1) - cam;
+    g.save();
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.lineWidth = 9;
+    for (let i = 0; i < 3; i++) {
+      const k = (this.time * 1.4 + i / 3) % 1;
+      g.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+      g.strokeStyle = "#f3d58a";
+      g.shadowColor = "rgba(255,200,90,0.9)";
+      g.shadowBlur = 14;
+      const cy = y + 50 - k * 110;
+      g.beginPath();
+      g.moveTo(x - 30, cy + 16);
+      g.lineTo(x, cy - 10);
+      g.lineTo(x + 30, cy + 16);
+      g.stroke();
+    }
     g.restore();
   }
 
@@ -1541,10 +1739,13 @@ export const climb: MinigameDef<Art> = {
       ? "Dust trickling down and a glint above mean scrap is coming down that column: move across with ◀ ▶."
       : i === 1
         ? "A cracked hold shakes more and more while you hang on it. Climb on before it breaks."
-        : "Press L1, then R1, then L1, one hand after the other. Move across before a broken hold, and flash your light (A) when a spider gets close.",
+        : i === 2
+          ? "Gold arrows over a broken hold mean you can leap: press ▲ to spring up past it to the next hold."
+          : "Press L1, then R1, then L1, one hand after the other. Move across before a broken hold, or leap past it with ▲. Flash your light (A) when a spider gets close.",
   controls: () => [
     ["L1 R1", "climb, one hand then the other"],
     ["◀ ▶", "move across"],
+    ["▲", "leap past a broken hold"],
     ["▼", "climb down a hold"],
     ["A", "flash your light"],
   ],

@@ -2,6 +2,16 @@
 
 Newest first.
 
+### The Climb: procedural climbing (2026-12-12)
+
+From Uproom Games' procedural climbing dev log, which Ryan sent. Their system has hands, feet and root as separate effectors, a pendulum and springs for sway and impacts, braced and free-hanging poses, and jumps. What fits our 2D back-view rig is now in `games/climb.ts`:
+- Limb timing: every hand and foot tweens from its last hold to the next, eased at both ends, with a mid-path arc (out from the body, then down onto the hold) and its own delay. A hand is open while it travels and closes on the hold.
+- The root has its own tween, so a climb is a pull-up first, then the hand lets go and reaches. A lock-off limit keeps the lower hand at chest height or above, and arms can't over-stretch, so the body follows the hands.
+- A pendulum hung from the hands swings the body: it rises a little at the ends of the swing, and the spine follows the swing. A sag spring dips him when a hand catches or a boot plants (with a puff of grit).
+- Braced or free: with no hold under the boots (a broken hold two rows down, a fall, or just after a leap), the legs dangle on a second, lagging pendulum. The swing loosens until the boots find the wall again.
+- New move: ▲ leaps past a broken hold to the good one above it. He crouches and pulls, flies with his arms overhead and legs trailing, then catches with a drop and a swing. Gold chevrons rising through the gap show when a leap is possible. It is in the controls list and the third stretch's hint.
+- Tests: `npm test` passed (story, sprite, sheet and creature tests, plus svelte-check with 0 errors). A climb bot that leaps won all six stretches as Tristan and stretch 1 as Henry, with no page errors. Frame-by-frame captures were checked for the reach, the leap and the free hang.
+
 ### Minigames: pickup art from Ryan's sheet (2026-12-12)
 
 - The pickups use Ryan's `minigame_pickups` sheet when it is cut, each trimmed to its item on load, and draw a little bigger (84 px on the climb's holds, 90 px in Vine Blaster's sky).
