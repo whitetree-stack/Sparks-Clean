@@ -1,30 +1,25 @@
-import { EMOTIONS, type FarHand, type FigureArt, type FigureDef, type Hand } from "./figure";
+import { EMOTIONS, STANCES, type FigureArt, type FigureDef, type Stance } from "./figure";
 import type { Img } from "./spider";
 
 /**
- * Measurements for the story rigs' parts sheets (drops/creatures/<who>_heads.png and <who>_<outfit>_body.png, cut by
- * `npm run creatures`). Points are in each cut part's own pixels; each part's `scale` sizes it against the torso,
- * because the sheet draws its pieces at different sizes. A regenerated sheet needs measuring again.
+ * Measurements for the story figures' sheets (drops/creatures/<who>_heads.png and <who>_<outfit>_stances_1/_2.png,
+ * cut by `npm run creatures`). Points are in each cut picture's own pixels. A regenerated sheet needs measuring again.
  */
 export const figureDefs: Record<string, FigureDef> = {
   tristan_armor: {
-    torso: { belt: { x: 150, y: 262 }, neck: { x: 150, y: 36 }, shoulder: { x: 70, y: 122 }, farShoulder: { x: 250, y: 112 } },
-    pauldron: { at: { x: 2, y: 30 } },
-    legs: { scale: 1.06, top: { x: 110, y: 6 }, foot: { x: 112, y: 352 } },
-    head: { scale: 0.85, neck: { x: 158, y: 288 } },
-    upperArm: { scale: 0.9, shoulder: { x: 85, y: 165 }, elbow: { x: 85, y: 294 } },
-    farUpperArm: { scale: 0.86, shoulder: { x: 86, y: 165 }, elbow: { x: 86, y: 294 } },
-    forearm: {
-      scale: 0.74,
-      elbow: { open: { x: 61, y: 34 }, fist: { x: 63, y: 34 }, point: { x: 68, y: 34 }, palm: { x: 68, y: 34 }, up: { x: 62, y: 34 } },
+    bodies: {
+      relaxed: { foot: { x: 181, y: 811 }, neck: { x: 135, y: 42 } },
+      hips: { foot: { x: 256, y: 810 }, neck: { x: 206, y: 42 } },
+      cheer: { foot: { x: 245, y: 979 }, neck: { x: 179, y: 222 } },
     },
-    farForearm: { scale: 0.72, elbow: { open: { x: 55, y: 34 }, fist: { x: 57, y: 34 }, palm: { x: 54, y: 34 } } },
+    head: { scale: 0.85, neck: { x: 158, y: 288 } },
     blinks: ["neutral"],
+    fallback: "relaxed",
   },
 };
 
-const HANDS: Record<Hand, string> = { open: "forearm", fist: "forearm_fist", point: "forearm_point", palm: "forearm_palm", up: "forearm_up" };
-const FAR_HANDS: Record<FarHand, string> = { open: "far_forearm", fist: "far_forearm_fist", palm: "far_forearm_palm" };
+/** Which sheet holds which stance. */
+const SHEET: Record<Stance, 1 | 2> = { relaxed: 1, hips: 1, cheer: 1, shrug: 2, startled: 2, crossed: 2 };
 
 /** The head picture with the bottom of its neck faded out, so it sinks into the collar instead of ending in a line. */
 function feathered(img: Img, neckY: number, px = 18): Img {
@@ -41,26 +36,20 @@ function feathered(img: Img, neckY: number, px = 18): Img {
   return c;
 }
 
-/** A character's parts in one outfit, or null while any picture is missing. */
+/** A character in one outfit: every head, and the stances that are drawn and measured. Null without the fallback stance. */
 export async function loadFigure(image: (name: string) => Promise<Img | null>, who: string, outfit: string): Promise<{ art: FigureArt; def: FigureDef } | null> {
   const def = figureDefs[`${who}_${outfit}`];
   if (!def) return null;
-  const body = (n: string) => image(`creatures/${who}_${outfit}_body/${n}`);
-  const head = (n: string) => image(`creatures/${who}_heads/${n}`);
   const faces = [...EMOTIONS, "blink"] as const;
-  const [heads, parts, near, far] = await Promise.all([
-    Promise.all(faces.map(head)),
-    Promise.all(["torso", "legs", "near_pauldron", "upper_arm", "far_upper_arm"].map(body)),
-    Promise.all(Object.values(HANDS).map(body)),
-    Promise.all(Object.values(FAR_HANDS).map(body)),
+  const [heads, bodies] = await Promise.all([
+    Promise.all(faces.map((f) => image(`creatures/${who}_heads/${f}`))),
+    Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
   ]);
-  const [torso, legs, pauldron, upperArm, farUpperArm] = parts;
-  if (heads.some((h) => !h) || !torso || !legs || !upperArm || !farUpperArm || near.some((x) => !x) || far.some((x) => !x)) return null;
+  if (heads.some((h) => !h)) return null;
   const art: FigureArt = {
     heads: Object.fromEntries(faces.map((f, i) => [f, feathered(heads[i]!, def.head.neck.y)])) as FigureArt["heads"],
-    torso, legs, pauldron, upperArm, farUpperArm,
-    forearm: Object.fromEntries(Object.keys(HANDS).map((h, i) => [h, near[i]!])) as FigureArt["forearm"],
-    farForearm: Object.fromEntries(Object.keys(FAR_HANDS).map((h, i) => [h, far[i]!])) as FigureArt["farForearm"],
+    bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
   };
+  if (!art.bodies[def.fallback]) return null;
   return { art, def };
 }

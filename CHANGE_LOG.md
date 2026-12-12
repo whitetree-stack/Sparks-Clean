@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Story figures: stances instead of a limb rig (2026-12-12)
+
+The limb rig "still doesn't look right" (Ryan). So each outfit now gets six whole headless bodies (stances), and a head per feeling goes on top.
+
+- `FigureRig` (`engine/src/minigames/rig/figure.ts`) is rewritten. `FEELING` maps each feeling to a stance (relaxed, hips, cheer, shrug, startled, crossed) and a head tilt. A change of feeling crossfades the body with a small settle. The head crossfades and springs to the new neck point. The idle adds breathing, weight shift, head drift and blinks, and a talking nod runs while the character speaks. A few feelings get a kick (surprised jolts) or their own motion (laughing shake, cheering bounce).
+- Sheets: `tristan_armor_stances_1` (relaxed, hips, cheer) and `_2` (shrug, startled, crossed), 1x3, in `tools/creatures.json`. The limb sheet `tristan_armor_body` is removed. A stance without art falls back to relaxed.
+- Tests: `npm test` passed. Stances 1-3 were checked in the browser.
+
 ### Story rigs: Tristan proof (2026-12-12)
 
 Ryan wants the story sprites as cutout rigs: one body per outfit, a head per feeling, body language per feeling, an idle, and smooth changes.
