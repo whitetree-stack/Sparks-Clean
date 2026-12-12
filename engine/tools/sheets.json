@@ -385,6 +385,21 @@
       "minigames/book_catch/rune_8"
     ]
   },
+  "minigame_pickups": {
+    "rows": 2,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "minigames/shared/pickup_ward",
+      "minigames/shared/pickup_featherleaf",
+      "minigames/shared/pickup_sap",
+      "minigames/shared/pickup_gloom",
+      "minigames/shared/pickup_twin",
+      "minigames/shared/pickup_quickfire",
+      "minigames/shared/pickup_beacon_ward",
+      "minigames/shared/pickup_flare_shard"
+    ]
+  },
   "shelf_sort_books": {
     "rows": 2,
     "cols": 3,

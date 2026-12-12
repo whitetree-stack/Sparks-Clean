@@ -10,6 +10,7 @@ import { VineRig, type VineArt } from "../rig/vine";
 import { vineDef } from "../rig/vineDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { canvas, clamp, damp, drawCover, H, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -49,6 +50,7 @@ interface Art {
   beacon: [Img, Img, Img]; // caged, half free, free
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
   vine: VineArt;
+  pickups: PickupArt;
   orb: Record<Player, HTMLCanvasElement>;
   orbBig: Record<Player, HTMLCanvasElement>;
   spark: Record<Player, HTMLCanvasElement>;
@@ -246,6 +248,11 @@ class Wave implements Level {
   private flareRing = -1;
   private boys: Record<Player, BoyRig>;
   private sway = { t: 0, v: 0 };
+  /** Power-ups that drift down from withered pods, and Gloom Motes that float across: shoot one to take it. */
+  private drops: { id: PickupId; x: number; y: number; vx: number; t: number; life: number }[] = [];
+  private effects = new Effects();
+  private callouts = new Callouts();
+  private moteIn = rand(14, 22);
 
   constructor(private c: LevelContext<Art>) {
     this.cfg = WAVES[Math.min(c.level, WAVES.length - 1)];
@@ -295,9 +302,11 @@ class Wave implements Level {
 
     // Aim: the stick moves the ring; easy mode pulls it gently onto the nearest vine or spore.
     if (playing) {
-      const speed = 1250;
-      this.aim.x = clamp(this.aim.x + input.x * speed * dt, 60, W - 60);
-      this.aim.y = clamp(this.aim.y + input.y * speed * dt, 100, 820);
+      // Gloom makes the ring heavy and wandering
+      const gloom = this.effects.has("gloom");
+      const speed = gloom ? 520 : 1250;
+      this.aim.x = clamp(this.aim.x + input.x * speed * dt + (gloom ? Math.sin(this.time * 2.3) * 90 * dt : 0), 60, W - 60);
+      this.aim.y = clamp(this.aim.y + input.y * speed * dt + (gloom ? Math.cos(this.time * 1.7) * 70 * dt : 0), 100, 820);
       if (easy && Math.hypot(input.x, input.y) < 0.2) {
         const near = this.nearestTarget(this.aim.x, this.aim.y, 220);
         if (near) {
@@ -310,7 +319,7 @@ class Wave implements Level {
       this.fireIn -= dt;
       if (input.held("r2") && this.fireIn <= 0 && this.charge === 0) {
         this.fire(false);
-        this.fireIn = 0.15;
+        this.fireIn = this.effects.has("quickfire") ? 0.07 : 0.15;
       }
       const m = this.muzzle();
       if (input.held("a")) {
@@ -333,6 +342,13 @@ class Wave implements Level {
         this.spawn(this.queue.shift()!);
         this.spawnIn = this.cfg.every * rand(0.8, 1.25) / (easy ? 0.8 : 1);
       }
+      this.effects.tick(dt);
+      // From the second wave, Gloom Motes float across now and then: leave them be
+      if (this.c.level >= 1 && this.time > this.moteIn) {
+        this.moteIn = this.time + rand(16, 26);
+        const left = Math.random() < 0.5;
+        this.drops.push({ id: "gloom", x: left ? -60 : W + 60, y: rand(180, 520), vx: left ? 110 : -110, t: 0, life: 30 });
+      }
       if (!this.wisp && this.time > this.wispAt && !this.shards) {
         const left = Math.random() < 0.5;
         this.wisp = { x: left ? -60 : W + 60, y: rand(160, 380), t: 0, vx: left ? 170 : -170, caught: false };
@@ -344,6 +360,8 @@ class Wave implements Level {
     this.stepVines(dt);
     this.stepSpores(dt);
     this.stepWisp(dt);
+    this.stepDrops(dt);
+    this.callouts.update(dt);
     this.poseBoys(dt);
     this.fx.update(dt);
     this.beaconShake = Math.max(0, this.beaconShake - dt * 2.5);
@@ -359,6 +377,8 @@ class Wave implements Level {
     const live = this.vines.filter((v) => !v.gone && !v.rig.withered);
     this.hud.note =
       this.flare >= 1 ? "L1: Beacon Flare!" :
+      this.drops.some((p) => p.id !== "gloom") ? "Shoot the power-up to take it" :
+      this.drops.some((p) => p.id === "gloom") ? "Don't shoot the Gloom Mote" :
       live.some((v) => v.kind === "heart") ? "Hit the hearts while they're open" :
       live.some((v) => v.kind === "old") ? "Thick vine! Hold A to charge" :
       this.spores.length ? "Shoot the spores!" : "Hold R2 to fire";
@@ -431,7 +451,12 @@ class Wave implements Level {
     const dx = this.aim.x - m.x, dy = this.aim.y - m.y;
     const d = Math.hypot(dx, dy) || 1;
     const speed = big ? 1900 : 2400;
-    this.orbs.push({ x: m.x, y: m.y, vx: (dx / d) * speed, vy: (dy / d) * speed, big, t: 0, life: Math.min(1.2, d / speed + 0.25), hit: new Set() });
+    const life = Math.min(1.2, d / speed + 0.25);
+    const shot = (turn: number) => {
+      const c = Math.cos(turn), s = Math.sin(turn), ux = dx / d, uy = dy / d;
+      this.orbs.push({ x: m.x, y: m.y, vx: (ux * c - uy * s) * speed, vy: (ux * s + uy * c) * speed, big, t: 0, life, hit: new Set() });
+    };
+    if (this.effects.has("twin")) { shot(-0.07); shot(0.07); } else shot(0);
     this.recoil = big ? 1 : 0.5;
     const sfx = this.c.sfx;
     if (big) sfx.whoosh({ gain: 0.35, length: 0.6, from: 300, to: 2200 });
@@ -570,6 +595,14 @@ class Wave implements Level {
 
   private hurtBeacon(): void {
     if (this.state !== "playing") return;
+    if (this.effects.has("beacon_ward")) {
+      this.effects.end("beacon_ward");
+      this.callouts.add("Warded!", BEACON.x, BEACON.y - 160, true);
+      this.beaconGlow = 1;
+      this.c.sfx.chime(11, { gain: 0.3, length: 0.9 });
+      this.fx.burst(BEACON.x, BEACON.y, this.c.art.pickups.halo.beacon_ward, { count: 22, speed: 480, size: 60, life: 0.7, gravity: 0 });
+      return;
+    }
     this.energy--;
     this.lostEnergy++;
     this.beaconShake = 1;
@@ -643,6 +676,13 @@ class Wave implements Level {
           if (!o.big) o.t = o.life; // a small orb is spent; a big one carries on
         }
       }
+      for (const p of this.drops) {
+        if (p.t < p.life && Math.hypot(o.x - p.x, o.y - p.y) < (o.big ? 90 : 60)) {
+          p.t = p.life;
+          this.take(p);
+          if (!o.big) o.t = o.life;
+        }
+      }
       if (this.wisp && !this.wisp.caught && Math.hypot(o.x - this.wisp.x, o.y - this.wisp.y) < 70) {
         this.wisp.caught = true;
         this.shards = 1;
@@ -699,9 +739,36 @@ class Wave implements Level {
     v.rig.defeat();
     this.cleared++;
     this.gainFlare(v.kind === "heart" ? 0.3 : 0.12);
+    // A withered pod sometimes lets go a power-up (a Bramble Heart always does)
+    if (v.kind === "heart" || Math.random() < (this.c.easy ? 0.4 : 0.3)) {
+      const at = this.toScreen(v, v.rig.center);
+      const id = pick(["twin", "quickfire", "beacon_ward", "flare_shard"] as PickupId[]);
+      this.drops.push({ id, x: clamp(at.x, 80, W - 80), y: clamp(at.y, 140, 760), vx: rand(-30, 30), t: 0, life: 7 });
+    }
     const sfx = this.c.sfx;
     sfx.chime(2 + Math.min(this.cleared, 10), { gain: 0.3, length: 1 });
     sfx.whoosh({ gain: 0.15, length: 0.9, from: 900, to: 150 });
+  }
+
+  private stepDrops(dt: number): void {
+    for (const p of this.drops) {
+      p.t += dt;
+      p.x += p.vx * dt;
+      if (p.id !== "gloom") p.y += 34 * dt; // power-ups sink slowly; a mote drifts level
+      else p.y += Math.sin(p.t * 1.6) * 40 * dt;
+    }
+    this.drops = this.drops.filter((p) => p.t < p.life && p.x > -120 && p.x < W + 120);
+  }
+
+  /** A shot took a drifting pickup. */
+  private take(p: { id: PickupId; x: number; y: number }): void {
+    const info = PICKUPS[p.id], sfx = this.c.sfx;
+    if (p.id === "flare_shard") this.gainFlare(0.5);
+    else this.effects.add(p.id, p.id === "beacon_ward" ? Infinity : p.id === "gloom" ? 5 : 9);
+    this.callouts.add(info.name, p.x, p.y - 50, info.good);
+    if (info.good) sfx.chime(9, { gain: 0.3, length: 0.9 });
+    else { sfx.oops(); sfx.pop(0.2); }
+    this.fx.burst(p.x, p.y, this.c.art.pickups.halo[p.id], { count: 16, speed: 320, size: 44, life: 0.7, gravity: 0 });
   }
 
   private nearestTarget(x: number, y: number, within: number): { x: number; y: number } | null {
@@ -817,7 +884,25 @@ class Wave implements Level {
     }
     g.restore();
     this.fx.draw(g, false);
+    for (const p of this.drops) {
+      const fade = Math.min(1, p.t / 0.3, (p.life - p.t) / 1.5);
+      drawPickup(g, a.pickups, p.id, p.x, p.y, 76, this.time + p.x * 0.01, fade);
+    }
+    if (this.effects.has("beacon_ward")) {
+      // a gold shimmer round the Beacon while the ward holds
+      g.save();
+      g.strokeStyle = `rgba(255,214,120,${0.45 + 0.2 * Math.sin(this.time * 4)})`;
+      g.lineWidth = 6;
+      g.setLineDash([22, 14]);
+      g.lineDashOffset = -this.time * 40;
+      g.beginPath();
+      g.arc(BEACON.x, BEACON.y, 230, 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+    }
     g.drawImage(a.vignette, 0, 0);
+    this.callouts.draw(g);
+    drawBadges(g, a.pickups, this.effects, 34, 160); // under the hearts
     this.drawAim(g);
   }
 
@@ -1008,6 +1093,7 @@ export const vineBlaster: MinigameDef<Art> = {
       beacon: [beacon(caged, "#3a3020"), beacon(half, "#8a6a30"), beacon(free, "#e0b040")],
       boys: { tristan, henry },
       vine,
+      pickups: await loadPickups(image),
       // Tristan's Cutter shoots blue-white light, Henry's lantern warm gold
       orb: { tristan: softLight("rgba(200,235,255,1)", 64), henry: softLight("rgba(255,214,130,1)", 64) },
       orbBig: { tristan: softLight("rgba(235,245,255,1)", 128), henry: softLight("rgba(255,232,170,1)", 128) },

@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Minigames: power-ups and nerfs (2026-12-12)
+
+- `games/pickups.ts`: eight pickups shared by The Climb and Vine Blaster, with timed effects, badges under the hearts that drain as time runs out, and a call-out of the name when one is taken. Pictures come from the new `minigame_pickups` sheet (`tools/sheets.json`, prompt in the art doc) and are painted stand-ins until it is cut.
+- The Climb: a Warding Rune (takes the next hurt, a missed hold included) or Featherleaf (quick hands for 9 s, and cracked holds don't crumble) sits on a hold in every stretch, two from the third. From the second stretch, Sticky Sap (slow hands for 5 s) and Gloom (the light shrinks for 6 s) sit on holds in rows with another way past. ▼ climbs down a hold: a column could lead into a dead end with no way back.
+- Vine Blaster: a withered pod sometimes lets go a power-up (a Bramble Heart always does) that sinks slowly; shoot it to take it. Twin Spark (two shots at once), Quickfire (twice the fire rate), Beacon Ward (the next vine or spore that reaches the Beacon does no harm) and Flare Shard (half a Beacon Flare). From the second wave, Gloom Motes float across: shoot one and the aiming ring goes heavy and wanders for 5 s.
+- Tests: `npm test`, all passed. Bot runs of Climb stretches 2, 4, 5 and 6 (with path planning, using ▼) and Vine Blaster waves 2 and 5 with no page errors; each pickup taken by hand in the browser.
+
 ### Minigames: calmer boy rigs, spiders that come back (2026-12-12)
 
 From Ryan's look at the rigged boys.

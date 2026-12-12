@@ -9,6 +9,7 @@
 import { SpiderRig, type SpiderArt } from "../rig/spider";
 import { spiderDef } from "../rig/spiderDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
+import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { loadBoy } from "../rig/boyDef";
 import { canvas, clamp, damp, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
@@ -47,6 +48,7 @@ const FOOT_X = 22;
 
 interface Art {
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  pickups: PickupArt;
   cracked: HTMLCanvasElement[];
   scrap: HTMLCanvasElement;
   ring: HTMLCanvasElement;
@@ -419,6 +421,10 @@ class Stretch implements Level {
   private phase: number[][] = [];
   private knot: number[][] = [];
   private moss = new Set<string>();
+  /** Power-ups and nerfs sitting on holds, taken by climbing onto them. */
+  private pickups = new Map<string, PickupId>();
+  private effects = new Effects();
+  private callouts = new Callouts();
   private shardCell: { lane: number; row: number } | null = null;
   private spiders: Spider[] = [];
   private top: number;
@@ -434,7 +440,7 @@ class Stretch implements Level {
   private x = LANES[1];
   private y = 0;
   private hand: "l1" | "r1" | null = null;
-  private queued: "l1" | "r1" | "left" | "right" | null = null;
+  private queued: "l1" | "r1" | "left" | "right" | "down" | null = null;
   private swing = 0;
   private swingV = 0;
   private tilt = 0;
@@ -597,6 +603,28 @@ class Stretch implements Level {
         break;
       }
     }
+    // Pickups: a Warding Rune or Featherleaf to reach for, and from the second stretch on, Sticky Sap and Gloom on
+    // holds in rows with another way past, so they can be climbed around.
+    const level = this.c.level;
+    const wanted: PickupId[] = [pick(["ward", "featherleaf"] as PickupId[])];
+    if (level >= 2) wanted.push(pick(["ward", "featherleaf"] as PickupId[]));
+    if (level >= 1) wanted.push(pick(["sap", "gloom"] as PickupId[]));
+    if (level >= 3) wanted.push(pick(["sap", "gloom"] as PickupId[]));
+    const free = (l: number, r: number) => {
+      const k = `${l},${r}`;
+      return this.cells[r][l] === "hold" && !used.has(k) && !this.moss.has(k) && !this.pickups.has(k) && r !== this.restRow &&
+        !(this.shardCell && this.shardCell.lane === l && this.shardCell.row === r);
+    };
+    for (const id of wanted) {
+      for (let tries = 0; tries < 200; tries++) {
+        const r = Math.floor(rand(3, this.top - 1)), l = Math.floor(rand(0, 3));
+        const ways = [0, 1, 2].filter((x) => this.cells[r][x] !== "gap").length;
+        if (free(l, r) && (PICKUPS[id].good || ways >= 2)) {
+          this.pickups.set(`${l},${r}`, id);
+          break;
+        }
+      }
+    }
   }
 
   /** Columns reachable on a new row, from the columns reachable on the row below. */
@@ -639,12 +667,15 @@ class Stretch implements Level {
       else if (input.pressed("r1")) this.queued = "r1";
       else if (input.pressed("left")) this.queued = "left";
       else if (input.pressed("right")) this.queued = "right";
+      else if (input.pressed("down")) this.queued = "down";
       if (input.pressed("a")) this.flashLight();
       if (this.c.easy && this.charges < 3) {
         this.refill += dt;
         if (this.refill > 7) [this.refill, this.charges] = [0, this.charges + 1];
       }
     }
+    if (playing) this.effects.tick(dt);
+    this.callouts.update(dt);
     this.stepClimber(dt, playing);
     this.stepCrumbles(dt);
     this.stepScrap(dt);
@@ -686,15 +717,16 @@ class Stretch implements Level {
           const q = this.queued;
           this.queued = null;
           if (q === "left" || q === "right") this.shift(q === "left" ? -1 : 1);
+          else if (q === "down") this.descend();
           else this.reach(q);
         }
         if (playing && this.spark(this.lane, this.row) === 2 && this.safe <= 0) this.hit("spark");
         break;
       case "climb":
-        if (tween(this.c.easy ? 0.2 : 0.17)) this.arrive();
+        if (tween(this.handTime(this.c.easy ? 0.2 : 0.17))) this.arrive();
         break;
       case "shift":
-        if (tween(0.2, easeInOut)) this.arrive();
+        if (tween(this.handTime(0.2), easeInOut)) this.arrive();
         break;
       case "slide":
         if (tween(0.55, easeInOut)) {
@@ -729,6 +761,11 @@ class Stretch implements Level {
   }
 
   /** L1 or R1: pull up to the next hold, if this is the other hand from last time. */
+  /** How long hand moves take: Featherleaf makes them quick, Sticky Sap slow. */
+  private handTime(base: number): number {
+    return base * (this.effects.has("featherleaf") ? 0.6 : 1) * (this.effects.has("sap") ? 2.2 : 1);
+  }
+
   private reach(hand: "l1" | "r1"): void {
     const sfx = this.c.sfx;
     if (this.hand === hand) {
@@ -757,7 +794,7 @@ class Stretch implements Level {
     }
     const kind = this.cell(this.lane, next);
     const side = hand === "l1" ? 0 : 1;
-    const reachS = this.c.easy ? 0.2 : 0.17;
+    const reachS = this.handTime(this.c.easy ? 0.2 : 0.17);
     this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS);
     if (kind === "gap") {
       // Nothing there: the hand closes on air.
@@ -765,7 +802,7 @@ class Stretch implements Level {
       sfx.oops();
       this.swingV += (hand === "l1" ? -1 : 1) * 6;
       this.fx.burst(this.x, rowY(next), this.c.art.rust, { count: 10, speed: 160, size: 16, life: 0.8, gravity: 700 });
-      if (this.c.easy) {
+      if (this.c.easy || this.useWard()) {
         this.to = { x: LANES[this.lane], y: this.y };
         [this.mode, this.modeT] = ["wobble", 0];
       } else this.slide(2);
@@ -783,6 +820,20 @@ class Stretch implements Level {
     sfx.chime(Math.min(4 + Math.floor(this.row / 3), 12), { gain: 0.1, length: 0.35 });
     sfx.thud(0.18);
     for (let i = 0; i < 4; i++) this.fx.add({ x: this.x + rand(-40, 40), y: rowY(next) + 10, vx: rand(-40, 40), vy: rand(20, 80), img: this.c.art.rust, size: rand(6, 12), life: rand(0.6, 1.1), gravity: 600, additive: false });
+  }
+
+  /** ▼: back down one hold, out of a dead end. */
+  private descend(): void {
+    const below = this.row - 1;
+    if (below < 0 || this.cell(this.lane, below) === "gap" || this.spiderAt(this.lane, below)) {
+      this.c.sfx.pop(0.06);
+      return;
+    }
+    this.row = below;
+    this.hand = null;
+    this.go("shift", LANES[this.lane], rowY(below));
+    this.placeHands(this.handTime(0.22));
+    this.placeFeet(0.2, 0.1);
   }
 
   /** ◀ ▶: move across to the hold beside, if there is one. */
@@ -825,7 +876,7 @@ class Stretch implements Level {
     this.modeT = 0;
     const key = `${this.lane},${this.row}`;
     const a = this.c.art;
-    if (this.cell(this.lane, this.row) === "crumble" && !this.crumbling.has(key)) {
+    if (this.cell(this.lane, this.row) === "crumble" && !this.crumbling.has(key) && !this.effects.has("featherleaf")) {
       this.crumbling.set(key, this.c.easy ? CRUMBLE_EASY_S : CRUMBLE_S);
       this.c.sfx.crackle(0.12);
     }
@@ -833,6 +884,11 @@ class Stretch implements Level {
       this.restReached = true;
       this.c.sfx.chime(8, { gain: 0.3, length: 1.2 });
       this.fx.burst(W / 2, this.y + 70, a.emberWarm, { count: 24, speed: 420, size: 30, life: 0.9, gravity: 200 });
+    }
+    const got = this.pickups.get(key);
+    if (got) {
+      this.pickups.delete(key);
+      this.take(got);
     }
     if (this.moss.has(key)) {
       this.moss.delete(key);
@@ -989,8 +1045,32 @@ class Stretch implements Level {
     pose.feet = [{ x: this.feet[0].x, y: this.feet[0].y }, { x: this.feet[1].x, y: this.feet[1].y }];
   }
 
+  /** Takes a pickup off the hold the climber just reached. */
+  private take(id: PickupId): void {
+    const info = PICKUPS[id], sfx = this.c.sfx;
+    this.effects.add(id, id === "ward" ? Infinity : id === "featherleaf" ? 9 : id === "sap" ? 5 : 6);
+    this.callouts.add(info.name, this.x, this.y - 60, info.good);
+    if (info.good) sfx.chime(9, { gain: 0.3, length: 0.9 });
+    else { sfx.oops(); sfx.pop(0.2); }
+    this.fx.burst(this.x, this.y, this.c.art.pickups.halo[id], { count: 14, speed: 300, size: 40, life: 0.7, gravity: info.good ? -80 : 200 });
+  }
+
+  /** A Warding Rune takes the next hurt instead of the climber. True if one was there to use. */
+  private useWard(): boolean {
+    if (!this.effects.has("ward")) return false;
+    this.effects.end("ward");
+    this.callouts.add("Warded!", this.x, this.y - 60, true);
+    this.c.sfx.chime(11, { gain: 0.3, length: 0.8 });
+    this.fx.burst(this.x, this.y + 80, this.c.art.pickups.halo.ward, { count: 20, speed: 420, size: 50, life: 0.6, gravity: 0 });
+    return true;
+  }
+
   private hit(what: "spark" | "spider" | "scrap"): void {
     if (this.safe > 0 || this.state !== "playing") return;
+    if (this.useWard()) {
+      this.safe = 1.2;
+      return;
+    }
     this.hearts--;
     this.mistakes++;
     this.hurt = 1;
@@ -1313,7 +1393,22 @@ class Stretch implements Level {
     g.globalAlpha = 1;
     this.drawFlash(g);
     this.fx.draw(g, true);
+    g.globalCompositeOperation = "source-over";
+    for (const [key, id] of this.pickups) {
+      const [l, r] = key.split(",").map(Number);
+      if (r < first - 1 || r > last) continue;
+      drawPickup(g, a.pickups, id, LANES[l], rowY(r) - 62, 70, this.time + r);
+    }
+    if (this.effects.has("ward")) {
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.35 + 0.15 * Math.sin(this.time * 4);
+      g.drawImage(a.pickups.halo.ward, this.x - 190, this.y - 40, 380, 380);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+    }
+    this.callouts.draw(g);
     g.restore();
+    drawBadges(g, a.pickups, this.effects, 34, 160); // under the hearts
 
     if (this.hurt > 0) {
       g.globalAlpha = this.hurt * 0.35;
@@ -1355,7 +1450,7 @@ class Stretch implements Level {
       d.globalAlpha = clamp(alpha, 0, 1);
       d.drawImage(a.light, (x - r) / 2, (y - cam - r * sy) / 2, r, r * sy);
     };
-    const lightR = this.c.easy ? 760 : 700;
+    const lightR = (this.c.easy ? 760 : 700) * (this.effects.has("gloom") ? 0.5 : 1);
     hole(this.x, this.y + 80, lightR + Math.sin(this.time * 5) * 10);
     const f = this.flashMax ? this.flash / this.flashMax : 0;
     if (f > 0) {
@@ -1368,6 +1463,7 @@ class Stretch implements Level {
         if (s === 2) hole(LANES[l], rowY(r), 420, 0.85);
         else if (s === 1) hole(LANES[l], rowY(r), 200, 0.4);
         if (this.moss.has(`${l},${r}`)) hole(LANES[l], rowY(r), 240, 0.6);
+        if (this.pickups.has(`${l},${r}`)) hole(LANES[l], rowY(r) - 60, 220, 0.55);
       }
     }
     if (this.shardCell && !this.shards) hole(this.shardX(), rowY(this.shardCell.row) - 70, 260, 0.6);
@@ -1449,6 +1545,7 @@ export const climb: MinigameDef<Art> = {
   controls: () => [
     ["L1 R1", "climb, one hand then the other"],
     ["◀ ▶", "move across"],
+    ["▼", "climb down a hold"],
     ["A", "flash your light"],
   ],
   doneText: "You made it to the top of the tree!",
@@ -1488,6 +1585,7 @@ export const climb: MinigameDef<Art> = {
     }
     return {
       boys: { tristan, henry },
+      pickups: await loadPickups(image),
       cracked: [paintCracked(0), paintCracked(1), paintCracked(2)],
       scrap: paintScrap(),
       ring: paintRing(),
