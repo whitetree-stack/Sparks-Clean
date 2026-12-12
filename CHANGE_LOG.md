@@ -2,6 +2,35 @@
 
 Newest first.
 
+### Clocktower minigames: Gear Fit and Pendulum Timing (2026-12-12)
+
+Ryan picked Pendulum Timing for the second clocktower slot; Gear Fit is the design doc's main clocktower puzzle.
+- **Gear Fit** (`# game: gear_fit gears_aligned`) replaces the falling-gears stand-in. A row-clearing falling-piece game would copy a famous game too closely.
+  - Hang brass gears on Dad's 7×4 peg wall so the drive wheel's turn reaches the clock hands.
+  - Medium gears mesh side by side. A small gear meshes with a medium gear above or below it, or with a large one beside it. Two large gears mesh corner to corner. Pairs that are too big clash (they can't be hung); pairs that are too small spin past each other.
+  - Acorns block pegs, and an acorn-stuck gear jams any train that touches it.
+  - Later walls have two clocks, and some have a short tray.
+  - The rules are in `gearFitBoard.ts` (no drawing, so node runs them). The 32 walls are in `gearFitLevels.ts`. The story plays the first 8.
+  - Each wall stores its par (fewest gears) and one answer. Stars are for gears used against par.
+  - In easy mode, B points at the next gear of the answer, or at a hung gear that's in the way.
+  - The shard sits on a peg off the best answer, where one extra gear would still turn.
+  - Gears were going to have to turn the clock the right way, but on this wall every gear's direction is fixed by its column and size, so that rule was dropped.
+  - `tools/gear-fit-test.mjs` (in `npm test`) replays every answer. With `--full` it proves par is the fewest.
+- **Pendulum Timing** (`# game: pendulum pendulum_swinging`) replaces the steam pipes.
+  - Press A as the pendulum swings through the mark. A ring closing onto the disc shows the beat.
+  - Two count-in beats come first. A push off the beat or a missed beat costs a heart, and the swing sags.
+  - There are 8 swings: steady, quicker, a sliding weight (tempo changes), two pendulums (A left, B right), then harder mixes. The story plays the first 5.
+  - The active brother sends a pulse of light from his Cutter or lantern on each push.
+  - Easy mode has 5 hearts, slower swings and a wider window.
+- Story: Dad's lines in `region4_clocktower.ink` are rewritten for the peg wall, the acorns and the pendulum. `steam_flowing` is now `pendulum_swinging`.
+- Ryan's art is in: `sheets/gears`, `sheets/clock_parts`, `sheets/lantern_time`, `minigames/gear_fit/pegboard` and `minigames/clocktower/interior`.
+- Tests:
+  - `npm test` passed.
+  - `node tools/gear-fit-test.mjs --full` passed.
+  - A bot hung the stored answers on walls 1, 6 and 32 and won each at par.
+  - A timing bot won all 8 swings with no misses.
+  - Both games start from the story at the right lines.
+
 ### Light Bounce: 44 gardens, Ryan's art (2026-12-12)
 
 Ryan asked for "a ton more levels with ramping complexity".
