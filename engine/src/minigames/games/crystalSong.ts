@@ -15,11 +15,13 @@ import { loadBoy } from "../rig/boyDef";
 /** In pad order: A (bottom), B (right), X (left), Y (top). Colours follow the usual pad colours. */
 const KEYS: Button[] = ["a", "b", "x", "y"];
 const CRYSTALS = [
-  { key: "A", art: "crystal_green", colour: "120,230,120", x: 1130, y: 700, h: 320, step: 0 },
+  { key: "A", art: "crystal_green", colour: "120,230,120", x: 1130, y: 680, h: 310, step: 0 },
   { key: "B", art: "crystal_red", colour: "255,110,90", x: 1480, y: 480, h: 300, step: 3 },
   { key: "X", art: "crystal_blue", colour: "110,180,255", x: 780, y: 480, h: 300, step: 2 },
   { key: "Y", art: "crystal_gold", colour: "255,210,100", x: 1130, y: 270, h: 260, step: 5 },
 ] as const;
+/** The same buttons on a keyboard, for testing on a PC (see framework/input.ts). */
+const KEYBOARD = ["Space", "K", "U", "I"];
 /** Back to front, so the nearer crystals cover the farther. */
 const DRAW_ORDER = [3, 2, 1, 0];
 /** Where the floor is under each crystal (they float above it). */
@@ -173,6 +175,10 @@ class VerseLevel implements Level {
   private sway = { t: 0, v: 0 };
   private shardFly: { x: number; y: number; t: number } | null = null;
   private snowIn = 0;
+  /** A controller has been seen: the keyboard keys under the crystals are hidden. */
+  private padSeen = false;
+  /** On a touch screen the on-screen pad shows the letters, so no keyboard keys. */
+  private touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
   constructor(private c: LevelContext<Art>) {
     this.v = VERSES[Math.min(c.level, VERSES.length - 1)];
@@ -248,6 +254,7 @@ class VerseLevel implements Level {
   }
 
   update(dt: number, input: Input): void {
+    this.padSeen = input.padSeen;
     this.time += dt;
     this.phaseT += dt;
     const playing = this.state === "playing";
@@ -647,24 +654,34 @@ class VerseLevel implements Level {
       drawCentred(g, a.glow[k], x, y, h * 1.5, { alpha: glow });
       g.restore();
     }
-    // easy mode: the button's letter under the crystal
-    if (this.c.easy) {
-      const by = def.y + def.h * 0.5 + 34;
-      g.save();
-      g.fillStyle = "rgba(30,20,10,0.6)";
-      g.strokeStyle = `rgba(${def.colour},0.95)`;
-      g.lineWidth = 5;
-      g.beginPath();
-      g.arc(x, by, 30, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.fillStyle = "#fff6e0";
-      g.font = "700 36px Cinzel, Georgia, serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(def.key, x, by + 2);
-      g.restore();
+    // the button's letter under the crystal, lit as it sings; the keyboard key too while no controller is seen
+    const by = def.y + def.h * 0.5 + 44;
+    const r = 40 * (1 + cr.glow * 0.15);
+    g.save();
+    g.fillStyle = "rgba(30,20,10,0.72)";
+    g.strokeStyle = `rgba(${def.colour},${0.8 + cr.glow * 0.2})`;
+    g.lineWidth = 6;
+    g.shadowColor = `rgba(${def.colour},1)`;
+    g.shadowBlur = 10 + cr.glow * 30;
+    g.beginPath();
+    g.arc(x, by, r, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = "#fff6e0";
+    g.font = "700 48px Cinzel, Georgia, serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(def.key, x, by + 3);
+    if (!this.padSeen && !this.touch) {
+      g.font = "600 26px Alegreya, Georgia, serif";
+      g.lineWidth = 6;
+      g.strokeStyle = "rgba(20,12,6,0.85)";
+      g.strokeText(`key ${KEYBOARD[k]}`, x, by + r + 20);
+      g.fillStyle = "rgba(255,246,224,0.95)";
+      g.fillText(`key ${KEYBOARD[k]}`, x, by + r + 20);
     }
+    g.restore();
   }
 
   /** A streak of light from the tool to the crystal it sang. */
@@ -835,7 +852,7 @@ export const crystalSong: MinigameDef<Art> = {
   levelName: (i) => `Verse ${i + 1}`,
   goal: (i) =>
     [
-      "Listen to the crystals, then sing their tune back. Each crystal sits where its button is on the pad.",
+      "Listen to the crystals, then sing their tune back. Each crystal sits where its button is on the pad, and wears its letter.",
       "Longer tunes. Every tune you sing back grows by one note.",
       "Some notes are long! Hold the button until the ring fills.",
       "Some notes are two crystals at once. Press both together.",
