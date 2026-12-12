@@ -59,8 +59,8 @@ export interface BodyDef {
 
 export interface FigureDef {
   bodies: Partial<Record<Stance, BodyDef>>;
-  /** The head pictures: their scale against the bodies, and the bottom middle of the neck. */
-  head: { scale: number; neck: Vec };
+  /** The head pictures: their scale against the bodies, the bottom middle of the neck, and the eyes. */
+  head: { scale: number; neck: Vec; eyes: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
   blinks: Emotion[];
   /** A stance with no art yet stands in for one that has it. */
@@ -112,6 +112,8 @@ export class FigureRig {
   calm = false;
   /** Marks the neck point over the art. */
   bones = false;
+  /** Whose eyes he looks at, in screen pixels (a shorter listener tips his chin down), or null to look level. */
+  lookAt: Vec | null = null;
 
   emotion: Emotion = "neutral";
   private since = 0;
@@ -144,6 +146,20 @@ export class FigureRig {
     return { x: (b.neck.x - b.foot.x) * k, y: (b.neck.y - b.foot.y) * k, lean: b.lean ?? 0 };
   }
 
+  /** Where his eyes are now, in screen pixels. */
+  get eyes(): Vec {
+    const h = this.def.head, n = this.neckOf(this.body.now), k = this.scale;
+    return { x: this.at.x + (n.x + (h.eyes.x - h.neck.x) * h.scale) * k * (this.flip ? -1 : 1), y: this.at.y + (n.y + (h.eyes.y - h.neck.y) * h.scale) * k };
+  }
+
+  /** Chin-down degrees to look at `lookAt`; capped, because the eyes are drawn level and a bigger tip reads as a bent neck. */
+  private gaze(): number {
+    if (!this.lookAt) return 0;
+    const e = this.eyes, dx = Math.abs(this.lookAt.x - e.x), dy = this.lookAt.y - e.y;
+    const deg = (Math.atan2(dy, Math.max(dx, 1)) * 180) / Math.PI;
+    return Math.max(-8, Math.min(12, deg * 0.8));
+  }
+
   /** Change of feeling: the head swaps at once (a quick crossfade); the body crossfades if the stance changes. */
   feel(emotion: Emotion): void {
     if (emotion === this.emotion) return;
@@ -170,7 +186,7 @@ export class FigureRig {
     this.neckX.step(n.x, dt); this.neckY.step(n.y, dt); this.neckLean.step(n.lean, dt);
     const drift = calm ? 0 : Math.sin(t * 0.61) * 1.1 + Math.sin(t * 1.37 + 2) * 0.5;
     const nod = talk ? (Math.sin(t * 6.1) + Math.sin(t * 3.7 + 1.3)) * 1.4 : 0;
-    this.tilt.step(FEELING[this.emotion].tilt + drift + nod + (motion.tilt ?? 0), dt);
+    this.tilt.step(FEELING[this.emotion].tilt + this.gaze() + drift + nod + (motion.tilt ?? 0), dt);
     this.bob.step((motion.bob ?? 0) + (talk ? -Math.abs(Math.sin(t * 6.1)) * 1.2 : 0), dt);
     this.squash.step(0, dt);
     const fade = (f: number, ms: number) => Math.min(1, f + (dt * 1000) / ms);

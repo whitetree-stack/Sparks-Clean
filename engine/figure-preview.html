@@ -16,7 +16,8 @@
   .bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
          padding: 8px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 14px; max-width: calc(100vw - 16px); }
   .tools { position: fixed; right: 12px; top: 12px; display: flex; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 12px; }
-  button { font: inherit; font-size: 13px; color: var(--ink); background: #ffffff10; border: 1px solid #ffffff22; border-radius: 9px; padding: 6px 10px; cursor: pointer; text-transform: capitalize; }
+  button { font: inherit; font-size: 13px; color: var(--ink); background: #ffffff10; border: 1px solid #ffffff22; border-radius: 9px; padding: 6px 10px; cursor: pointer; }
+  #feelings button { text-transform: capitalize; }
   button:hover { background: #ffffff20; }
   button.on { background: var(--gold); color: #1a1208; border-color: var(--gold); }
   .loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 20px; text-align: center; }
@@ -38,6 +39,7 @@
 <div class="tools">
   <button data-cmd="auto">Auto</button>
   <button data-cmd="talk">Talk</button>
+  <button data-cmd="look">Look: level</button>
   <button data-cmd="flip">Flip</button>
   <button data-cmd="slow">Slow</button>
   <button data-cmd="bones">Rig</button>

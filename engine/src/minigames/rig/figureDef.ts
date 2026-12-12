@@ -12,7 +12,7 @@ export const figureDefs: Record<string, FigureDef> = {
       hips: { foot: { x: 256, y: 810 }, neck: { x: 206, y: 42 } },
       cheer: { foot: { x: 245, y: 979 }, neck: { x: 179, y: 222 } },
     },
-    head: { scale: 0.85, neck: { x: 158, y: 288 } },
+    head: { scale: 0.85, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 } },
     blinks: ["neutral"],
     fallback: "relaxed",
   },

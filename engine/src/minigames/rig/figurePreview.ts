@@ -36,7 +36,9 @@ function makeRoom() {
 }
 const room = makeRoom();
 
-const state = { auto: false, slow: false, autoAt: 0, autoIdx: 0 };
+const state = { auto: false, slow: false, autoAt: 0, autoIdx: 0, listener: "" };
+/** Stand-in listeners, by cast height (story/cast.json), to show where he looks. */
+const LISTENERS: Record<string, number> = { Henry: 0.82, Pipwick: 0.62, Dad: 1.2 };
 let rig: FigureRig | null = null;
 
 const bar = document.getElementById("feelings")!;
@@ -55,7 +57,7 @@ const toolButtons = document.querySelectorAll<HTMLButtonElement>(".tools button"
 function sync() {
   for (const b of toolButtons) {
     const c = b.dataset.cmd!;
-    b.classList.toggle("on", c === "auto" ? state.auto : c === "slow" ? state.slow : c === "talk" ? !!rig?.talking : c === "flip" ? !!rig?.flip : !!rig?.bones);
+    b.classList.toggle("on", c === "auto" ? state.auto : c === "slow" ? state.slow : c === "talk" ? !!rig?.talking : c === "flip" ? !!rig?.flip : c === "look" ? !!state.listener : !!rig?.bones);
   }
 }
 for (const b of toolButtons) b.onclick = () => {
@@ -66,6 +68,7 @@ for (const b of toolButtons) b.onclick = () => {
   if (c === "talk") rig.talking = !rig.talking;
   if (c === "flip") rig.flip = !rig.flip;
   if (c === "bones") rig.bones = !rig.bones;
+  if (c === "look") { const names = ["", ...Object.keys(LISTENERS)]; state.listener = names[(names.indexOf(state.listener) + 1) % names.length]; b.textContent = state.listener ? `Look: ${state.listener}` : "Look: level"; }
   sync();
 };
 
@@ -87,6 +90,16 @@ function frame(now: number) {
         rig.talking = state.autoIdx % 2 === 0; sync();
       }
     }
+    const h = LISTENERS[state.listener];
+    if (h) {
+      // The listener's eyes: as far below the floor line as their height says, a stage width away.
+      const mine = rig.at.y - rig.eyes.y;
+      const at = { x: W * 0.8, y: rig.at.y - mine * h };
+      rig.lookAt = at;
+      g.fillStyle = "rgba(255,230,180,0.18)"; g.beginPath(); g.arc(at.x, at.y, 26, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(255,230,180,0.85)"; g.beginPath(); g.arc(at.x, at.y, 6, 0, Math.PI * 2); g.fill();
+      g.font = "26px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(`${state.listener}'s eyes`, at.x, at.y - 40);
+    } else rig.lookAt = null;
     rig.update(dt);
     // a soft contact shadow under the boots
     const sh = g.createRadialGradient(rig.at.x, rig.at.y, 4, rig.at.x, rig.at.y, 150);
