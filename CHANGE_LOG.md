@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Story rigs: Tristan proof (2026-12-12)
+
+Ryan wants the story sprites as cutout rigs: one body per outfit, a head per feeling, body language per feeling, an idle, and smooth changes.
+
+- New `FigureRig` (`engine/src/minigames/rig/figure.ts`), a canvas rig in 3/4 view facing right, with the far arm behind the body and the near arm in front, coming out from under its shoulder plate. Each of the 15 feelings has a stance (arms, hand piece, lean, shoulders, head tilt). The joints spring toward the stance, the head crossfades, and the hands crossfade. Some feelings have their own motion (a fist pump, a laughing shake, a tremble, a head scratch) or a kick at the start (surprised jolts back). The idle adds breathing, weight shift, head drift and blinks on heads that have one. A talking nod runs while the character speaks.
+- `figureDef.ts`: measurements for `tristan_armor`, and `loadFigure`, which fades the bottom of each head's neck so it sinks into the collar.
+- Parts sheets `tristan_heads` (4x4) and `tristan_armor_body` (4x3) are in `tools/creatures.json`. Cuts there lift the near shoulder plate off the torso and trim the armor off the upper arms, because this first sheet draws it twice.
+- Preview page `figure-preview.html`, built with `npm run build:figures`.
+- Not wired into the story stage yet.
+- Tests: `npm test` passed. Every feeling was checked in the browser, with no page errors.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.
