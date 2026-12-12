@@ -72,8 +72,11 @@ export interface BodyDef {
 
 export interface FigureDef {
   bodies: Partial<Record<Stance, BodyDef>>;
-  /** The head pictures: their scale against the bodies, the bottom middle of the neck, and the eyes. */
-  head: { scale: number; neck: Vec; eyes: Vec };
+  /**
+   * The head pictures: their scale against the bodies, the bottom middle of the neck, and the eyes. `taper` narrows the
+   * neck below row `top` to `to` of its drawn width, so a head drawn big still meets the body's thinner neck.
+   */
+  head: { scale: number; neck: Vec; eyes: Vec; taper?: { top: number; to: number } };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
   blinks: Emotion[];
   /** A stance with no art yet stands in for one that has it. */

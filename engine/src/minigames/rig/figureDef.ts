@@ -18,7 +18,9 @@ export const figureDefs: Record<string, FigureDef> = {
       startled: { foot: { x: 235, y: 842 }, neck: { x: 131, y: 43 }, lean: -4, scale: 769 / 799 },
       crossed: { foot: { x: 204, y: 844 }, neck: { x: 131, y: 43 }, scale: 769 / 801 },
     },
-    head: { scale: 1.08, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 } },
+    // The head is drawn 27% bigger than the neck stubs call for (Ryan: a child's proportions), so its neck is
+    // narrowed back to the stubs' width (about 55 px against 69 x 1.08).
+    head: { scale: 1.08, neck: { x: 158, y: 288 }, eyes: { x: 205, y: 140 }, taper: { top: 250, to: 0.76 } },
     blinks: ["neutral"],
     fallback: "relaxed",
   },
@@ -27,12 +29,26 @@ export const figureDefs: Record<string, FigureDef> = {
 /** Which sheet holds which stance. */
 const SHEET: Record<Stance, 1 | 2> = { relaxed: 1, hips: 1, cheer: 1, shrug: 2, startled: 2, crossed: 2 };
 
-/** The head picture with the bottom of its neck faded out, so it sinks into the collar instead of ending in a line. */
-function feathered(img: Img, neckY: number, px = 18): Img {
+/**
+ * The head picture ready to draw: its neck narrowed below the jaw (easing in over a few rows) when the def asks, and
+ * the bottom of the neck faded out, so it sinks into the collar instead of ending in a line.
+ */
+function feathered(img: Img, head: FigureDef["head"], px = 18): Img {
+  const neckY = head.neck.y;
   const c = document.createElement("canvas");
   c.width = img.width; c.height = img.height;
   const g = c.getContext("2d")!;
-  g.drawImage(img, 0, 0);
+  g.imageSmoothingQuality = "high";
+  const t = head.taper;
+  if (!t) g.drawImage(img, 0, 0);
+  else {
+    const cx = head.neck.x, ease = 14;
+    g.drawImage(img, 0, 0, img.width, t.top, 0, 0, img.width, t.top);
+    for (let y = t.top; y < img.height; y++) {
+      const k = 1 + (t.to - 1) * Math.min(1, (y - t.top) / ease);
+      g.drawImage(img, 0, y, img.width, 1, cx * (1 - k), y, img.width * k, 1);
+    }
+  }
   g.globalCompositeOperation = "destination-out";
   const grad = g.createLinearGradient(0, neckY - px, 0, neckY);
   grad.addColorStop(0, "rgba(0,0,0,0)");
@@ -53,7 +69,7 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
     Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
   ]);
   if (heads.some((h) => !h)) return null;
-  const set = (pics: (Img | null)[]) => Object.fromEntries(faces.map((f, i) => [f, feathered(pics[i]!, def.head.neck.y)])) as FigureArt["heads"];
+  const set = (pics: (Img | null)[]) => Object.fromEntries(faces.map((f, i) => [f, feathered(pics[i]!, def.head)])) as FigureArt["heads"];
   const art: FigureArt = {
     heads: set(heads),
     headsDown: down.every(Boolean) ? set(down) : null,
