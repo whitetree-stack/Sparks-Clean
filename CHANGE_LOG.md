@@ -2,6 +2,34 @@
 
 Newest first.
 
+### Light Bounce: 44 gardens, Ryan's art (2026-12-12)
+
+Ryan asked for "a ton more levels with ramping complexity".
+- There are now 44 gardens. The eight hand-made ones come first, and the story plays only those (`storyLevels` in `MinigameDef`; the host stops there in story mode). The Minigames page has all 44, and it now scrolls to keep the picked level in view.
+- The 36 new gardens come in six steps of six:
+  1. Decoy prisms.
+  2. Ice and rose glass.
+  3. Two suns with both colours.
+  4. Bigger boards with more ice.
+  5. Five flowers.
+  6. 11×7 boards with par 9 to 10.
+- How they were made:
+  - A generator (kept outside the repo) lays the beam's path first: lamp, prisms, flower, the flower bending the beam on to the next. Then it adds ice, glass, decoys and planters, and scrambles the prisms.
+  - Only gardens the solver liked were kept: in par range, every ice block and glass pane in use, and nothing solved at the start.
+  - From each pool I picked the highest par, preferring gardens where a bloomed flower must be turned.
+- Each garden stores its par and one best solution (`solution`, cells in order). The game never searches on the handheld:
+  - The hint follows the stored solution from wherever the player has got to.
+  - The shard is placed from it.
+  - The "stuck" check is gone. It can't happen: a bloom or a melt only ever opens new ways.
+- `tools/light-bounce-test.mjs` replays every stored solution (fast, in `npm test`). With `--full` it also proves no shorter solution exists; that takes about a minute and was run.
+- Ryan's art is in: `sheets/flowers` (flower A, the rose, and flower B, the blue star) and `sheets/light_bounce_props` (prism, ice block). Rose flowers use A, bluebells use B, and plain flowers are B warmed to gold. Flowers are drawn a little bigger.
+- The turn card names each garden.
+- The easy hint waits until the light has fully settled, including blooms that send light on to further flowers, so it never points at a wasted turn.
+- Tests:
+  - `npm test` passed.
+  - `node tools/light-bounce-test.mjs --full` passed.
+  - A play-through bot that only follows the easy hint won all 44 gardens at exactly par, with no page errors.
+
 ### Light Bounce, the conservatory's garden puzzle (2026-12-12)
 
 Ryan picked Light Bounce for the conservatory's crystal match slot.

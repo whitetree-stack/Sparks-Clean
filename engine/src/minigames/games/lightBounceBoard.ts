@@ -190,13 +190,13 @@ const keyOf = (b: Board, s: State) => b.cells.map((_, i) => (turnable(b, s, i) ?
  * The fewest turns to bloom every flower from here, and the first turn to make: a breadth-first search over the
  * board's states. Returns null if it can't be done from here (only start over helps).
  */
-export function solve(b: Board, from: State, limit = 200000): { turns: number; first: number; end: State } | null {
+export function solve(b: Board, from: State, limit = 200000): { turns: number; first: number; end: State; moves: number[] } | null {
   const start = settle(b, cloneState(from));
-  if (solved(b, start)) return { turns: 0, first: -1, end: start };
-  const queue: { s: State; turns: number; first: number }[] = [{ s: start, turns: 0, first: -1 }];
+  if (solved(b, start)) return { turns: 0, first: -1, end: start, moves: [] };
+  const queue: { s: State; turns: number; first: number; moves: number[] }[] = [{ s: start, turns: 0, first: -1, moves: [] }];
   const seen = new Set([keyOf(b, start)]);
   for (let head = 0; head < queue.length && seen.size < limit; head++) {
-    const { s, turns, first } = queue[head];
+    const { s, turns, first, moves } = queue[head];
     for (let i = 0; i < b.cells.length; i++) {
       if (!turnable(b, s, i)) continue;
       const next = cloneState(s);
@@ -206,8 +206,8 @@ export function solve(b: Board, from: State, limit = 200000): { turns: number; f
       if (seen.has(k)) continue;
       seen.add(k);
       const f = first < 0 ? i : first;
-      if (solved(b, next)) return { turns: turns + 1, first: f, end: next };
-      queue.push({ s: next, turns: turns + 1, first: f });
+      if (solved(b, next)) return { turns: turns + 1, first: f, end: next, moves: [...moves, i] };
+      queue.push({ s: next, turns: turns + 1, first: f, moves: [...moves, i] });
     }
   }
   return null;

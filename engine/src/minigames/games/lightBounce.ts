@@ -7,8 +7,8 @@
 import { canvas, clamp, damp, drawCover, easeOut, H, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
-import { parse, solve, startState, trace, turnable, wakes, type Board, type Colour, type State, type Trace } from "./lightBounceBoard";
-import { GARDENS } from "./lightBounceLevels";
+import { cloneState, parse, settle, startState, trace, turnable, wakes, type Board, type Colour, type State, type Trace } from "./lightBounceBoard";
+import { GARDENS, STORY_GARDENS, type Garden as GardenData } from "./lightBounceLevels";
 
 const BEAM: Record<Colour, string> = { gold: "255,214,120", rose: "255,120,170", blue: "120,185,255" };
 const PETALS: Record<"plain" | Colour, [string, string]> = {
@@ -55,6 +55,10 @@ class Garden implements Level {
   private board: Board;
   private s: State;
   private par: number;
+  private data: GardenData;
+  /** The board after each turn of the stored best solution, from the start: the hint steers toward the next one. */
+  private steps: State[];
+  private goalState: State;
   private turns = 0;
   private cell: number;
   private ox: number;
@@ -74,14 +78,17 @@ class Garden implements Level {
   private shardT = -1;
   private hintCell = -1;
   private hintT = 0;
-  private stuck = false;
+  private hintAsked = false;
   private wonT = -1;
 
   constructor(private c: LevelContext<Art>) {
     const garden = GARDENS[Math.min(c.level, GARDENS.length - 1)];
+    this.data = garden;
     this.board = parse(garden.rows);
     this.s = startState(this.board);
-    this.par = solve(this.board, this.s)?.turns ?? 1;
+    this.par = garden.par;
+    this.steps = replay(this.board, garden.solution);
+    this.goalState = this.steps[this.steps.length - 1];
     const b = this.board;
     // on a touch screen the stick and buttons sit at the sides, so the garden fits between them
     const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
@@ -128,8 +135,7 @@ class Garden implements Level {
   /** The light shard waits on a stretch of floor the beam only crosses once the garden is nearly solved. */
   private placeShard(): void {
     const b = this.board;
-    const end = solve(b, this.s)?.end;
-    if (!end) return;
+    const end = this.goalState;
     const litCells = (st: State) => {
       const set = new Set<number>();
       for (const sg of trace(b, st).segments) {
@@ -159,7 +165,9 @@ class Garden implements Level {
       }
       if (input.pressed("a") && turnable(b, this.s, this.cursor)) this.turn(this.cursor);
       if (input.pressed("y")) this.startOver();
-      if (easy && input.pressed("b")) this.hint();
+      if (easy && input.pressed("b")) this.hintAsked = true;
+      // the hint waits for the light to settle, so it never counts on a bloom that a quick turn would cut off
+      if (this.hintAsked && !this.busy()) { this.hintAsked = false; this.hint(); }
     }
     this.cursorAt.x = damp(this.cursorAt.x, this.centre(this.cursor).x, 22, dt);
     this.cursorAt.y = damp(this.cursorAt.y, this.centre(this.cursor).y, 22, dt);
@@ -178,7 +186,7 @@ class Garden implements Level {
 
     const bloomed = this.s.bloomed.filter(Boolean).length;
     this.hud.progress = bloomed;
-    this.hud.note = this.stuck ? "Stuck? Y: start over" : `Turns ${this.turns} · best ${this.par}`;
+    this.hud.note = `Turns ${this.turns} · best ${this.par}`;
     if (this.state === "playing" && bloomed === this.hud.goal && this.blooming.size === 0) {
       this.state = "won";
       this.wonT = 0;
@@ -207,7 +215,15 @@ class Garden implements Level {
     this.c.sfx.chime(4, { gain: 0.16, length: 0.4 });
     this.c.sfx.whoosh({ gain: 0.08, length: 0.25, from: 1200, to: 2600 });
     this.fx.burst(p.x, p.y, this.c.art.spark.gold, { count: 8, speed: 180, size: 26, life: 0.4, gravity: 0 });
-    this.checkStuck();
+  }
+
+  /** The light is still travelling, a flower blooming or ice melting, or more of either still to come. */
+  busy(): boolean {
+    if (this.blooming.size || this.melting.size) return true;
+    for (const p of this.paths.values()) if (p.shown < p.length - 0.5) return true;
+    // a bloom that just finished may send light on to more flowers or ice before the paths catch up
+    const ahead = settle(this.board, cloneState(this.s));
+    return ahead.bloomed.some((on, i) => on !== this.s.bloomed[i]) || ahead.melted.some((on, i) => on !== this.s.melted[i]);
   }
 
   private startOver(): void {
@@ -219,22 +235,29 @@ class Garden implements Level {
     this.paths.clear();
     this.angle = fresh.slash.map((sl) => (sl ? -Math.PI / 4 : Math.PI / 4));
     this.cursor = this.firstTurnable();
-    this.stuck = false;
     this.c.sfx.whoosh({ gain: 0.2, length: 0.6, from: 2400, to: 500 });
   }
 
-  /** Easy mode: show the next prism to turn. */
+  /**
+   * Easy mode: show the next prism to turn, by following the stored best solution (nothing is searched on the
+   * handheld). Find how far along it the garden already is (the furthest step whose blooms and melts have all happened),
+   * then point at a piece that doesn't yet face the way the next step needs: the solution's own piece first.
+   */
   private hint(): void {
-    const next = solve(this.board, this.s);
-    if (!next || next.first < 0) { this.stuck = !next; return; }
-    this.cursor = next.first;
-    this.hintCell = next.first;
+    const b = this.board, sol = this.data.solution, s = this.s;
+    let k = 0;
+    this.steps.forEach((st, n) => {
+      if (st.bloomed.every((on, i) => !on || s.bloomed[i]) && st.melted.every((on, i) => !on || s.melted[i])) k = n;
+    });
+    const target = this.steps[Math.min(k + 1, this.steps.length - 1)];
+    const off = (i: number) => turnable(b, s, i) && s.slash[i] !== target.slash[i];
+    const order = [sol[k], ...sol, ...b.cells.map((_, i) => i)].filter((i) => i !== undefined);
+    const next = order.find(off);
+    if (next === undefined) return;
+    this.cursor = next;
+    this.hintCell = next;
     this.hintT = 2.5;
     this.c.sfx.chime(9, { gain: 0.12, length: 0.6 });
-  }
-
-  private checkStuck(): void {
-    this.stuck = solve(this.board, this.s, 40000) === null;
   }
 
   /** Trace the beams, grow them out from where they changed, and let the light bloom flowers and melt ice it reaches. */
@@ -290,7 +313,6 @@ class Garden implements Level {
         const colour: Colour = cell.t === "flower" && cell.colour ? cell.colour : "gold";
         this.fx.burst(p.x, p.y, this.c.art.spark[colour], { count: 18, speed: 320, size: 40, life: 0.9, gravity: -40 });
         for (let k = 0; k < 6; k++) this.fx.add({ x: p.x + rand(-30, 30), y: p.y + rand(-30, 30), vx: rand(-40, 40), vy: rand(-90, -40), img: this.c.art.mote, size: rand(30, 60), life: rand(1, 1.8), drag: 0.6 });
-        this.checkStuck();
       } else this.blooming.set(i, now);
     }
     for (const [i, time] of this.melting) {
@@ -300,7 +322,6 @@ class Garden implements Level {
         this.s.melted[i] = true;
         const p = this.centre(i);
         this.fx.burst(p.x, p.y, this.c.art.spark.blue, { count: 14, speed: 220, size: 30, life: 0.7, gravity: 260 });
-        this.checkStuck();
       } else this.melting.set(i, now);
     }
   }
@@ -544,7 +565,7 @@ class Garden implements Level {
     const art = this.c.art.flowers[kind === "gold" ? "plain" : kind];
     const sway = Math.sin(this.time * 1.6 + i) * 0.05;
     if (art) {
-      const size = s * lerp(0.7, 0.78, open);
+      const size = s * lerp(0.82, 0.9, open);
       if (open < 1) drawImg(g, art.frozen, p.x, p.y, size, sway, 1 - open);
       if (open > 0) drawImg(g, art.open, p.x, p.y, size * lerp(0.6, 1, open), sway, open);
     } else this.paintFlower(g, p.x, p.y, s, kind, open, sway);
@@ -729,6 +750,18 @@ class Garden implements Level {
   }
 }
 
+/** Play a stored solution from the start: the board after each turn (the first is the board before any). */
+function replay(b: Board, moves: number[]): State[] {
+  const s = settle(b, startState(b));
+  const out = [cloneState(s)];
+  for (const i of moves) {
+    s.slash[i] = !s.slash[i];
+    settle(b, s);
+    out.push(cloneState(s));
+  }
+  return out;
+}
+
 /** How far two beams run along the same way from their lamp, so a new beam only regrows past where it changed. */
 function sharedLength(a: Path, b: Path): number {
   let len = 0;
@@ -768,11 +801,11 @@ function standIn(w: number, h: number, colour: string): HTMLCanvasElement {
   return c;
 }
 
-/** The same picture in another hue, made once (for the blue flower when only one coloured flower is drawn). */
-function hueShift(img: Img, deg: number): HTMLCanvasElement {
+/** The same picture through a CSS filter, made once at load (never per frame). */
+function tint(img: Img, filter: string): HTMLCanvasElement {
   const c = canvas(img.width, img.height);
   const g = c.getContext("2d")!;
-  g.filter = `hue-rotate(${deg}deg)`;
+  g.filter = filter;
   g.drawImage(img, 0, 0);
   return c;
 }
@@ -782,9 +815,10 @@ export const lightBounce: MinigameDef<Art> = {
   title: "Light Bounce",
   place: "The Crystal Conservatory · Mom",
   levels: GARDENS.length,
+  storyLevels: STORY_GARDENS,
   touchPad: "stickFaces",
   levelName: (i) => `Garden ${i + 1}`,
-  goal: (i) => GARDENS[i]?.goal ?? "Bounce the sunbeam onto every frozen flower.",
+  goal: (i) => (GARDENS[i] ? `${GARDENS[i].name}. ${GARDENS[i].goal}` : "Bounce the sunbeam onto every frozen flower."),
   hint: (i) =>
     i >= 5
       ? "A dashed ring shows which colour a flower wants. Send the beam through glass of that colour first."
@@ -809,7 +843,9 @@ export const lightBounce: MinigameDef<Art> = {
       image("minigames/light_bounce/flower_b_open"),
     ]);
     const pair = (f: Img | null, o: Img | null) => (f && o ? { frozen: trimmed(f), open: trimmed(o) } : null);
-    const plain = pair(aFrozen, aOpen), rose = pair(bFrozen, bOpen);
+    // Ryan's sheet: flower A is the rose, flower B the blue star; plain flowers are the star warmed to gold
+    const rose = pair(aFrozen, aOpen), blue = pair(bFrozen, bOpen);
+    const plain = blue ? { frozen: tint(blue.frozen, "sepia(0.35)"), open: tint(blue.open, "hue-rotate(185deg) saturate(1.2) brightness(1.08)") } : null;
     const icon = canvas(64, 64);
     const ig = icon.getContext("2d")!;
     ig.fillStyle = "#f3c56a";
@@ -830,7 +866,7 @@ export const lightBounce: MinigameDef<Art> = {
       flowers: {
         plain,
         rose,
-        blue: rose ? { frozen: rose.frozen, open: hueShift(rose.open, 200) } : null,
+        blue,
       },
       spark: { gold: twinkle(BEAM.gold), rose: twinkle(BEAM.rose), blue: twinkle(BEAM.blue) },
       glow: { gold: softLight(`rgba(${BEAM.gold},0.8)`, 128), rose: softLight(`rgba(${BEAM.rose},0.8)`, 128), blue: softLight(`rgba(${BEAM.blue},0.8)`, 128) },

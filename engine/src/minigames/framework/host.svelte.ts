@@ -91,7 +91,7 @@ export class Host {
     o.canvas.height = H;
     this.sfx = new Sfx(o.volume);
     this.ui.title = o.def.title;
-    this.ui.levels = o.def.levels;
+    this.ui.levels = this.count;
     this.ui.doneText = o.def.doneText;
     this.ui.level = o.from ?? 0;
     this.ui.menuItems = [...MENU.slice(0, 3), o.mode === "story" ? "Skip this game" : "Back to the list"];
@@ -151,11 +151,17 @@ export class Host {
     this.ui.phase = "turn";
   }
 
+  /** Levels this sitting plays: the story may stop short of the game's full set, which the Minigames page keeps. */
+  private get count(): number {
+    const def = this.o.def;
+    return this.o.mode === "story" ? Math.min(def.levels, def.storyLevels ?? def.levels) : def.levels;
+  }
+
   private makeLevel(): void {
     this.current = this.o.def.level({
       art: this.art,
       level: this.ui.level,
-      levels: this.o.def.levels,
+      levels: this.count,
       easy: this.ui.easy,
       player: this.ui.player,
       sfx: this.sfx,
@@ -177,7 +183,7 @@ export class Host {
         this.ui.phase = "turn";
         return;
       case "won":
-        if (this.ui.level + 1 < this.o.def.levels) {
+        if (this.ui.level + 1 < this.count) {
           this.ui.level++;
           this.ui.tries = 0;
           this.turn();
@@ -194,7 +200,7 @@ export class Host {
       cleared: true,
       skipped: this.skipped,
       stars: this.earned.reduce((a, b) => a + b, 0),
-      maxStars: this.o.def.levels * 3,
+      maxStars: this.count * 3,
       shards: this.shardCount,
     };
     this.dispose();

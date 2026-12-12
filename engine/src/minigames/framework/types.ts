@@ -59,6 +59,8 @@ export interface MinigameDef<Art = unknown> {
   /** The region and guardian, for the arcade list. */
   place: string;
   levels: number;
+  /** How many of the levels the story plays, from the first; the Minigames page offers them all. Default: all. */
+  storyLevels?: number;
   /** "Shelf 2", "Stretch 4", "Wave 1". */
   levelName(level: number): string;
   /** What this level asks, said on the turn card. */
