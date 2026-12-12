@@ -2,6 +2,18 @@
 
 Newest first.
 
+### Crystal Song, the conservatory's memory song (2026-12-12)
+
+- New minigame `crystal_song` (`games/crystalSong.ts`), five verses, the brothers taking turns. It plays in the conservatory where the crystal memory song stand-in picture was (`# game: crystal_song song_remembered`).
+- Four crystals float in a diamond, each in the same spot as its button on the pad: Y gold (top), X blue (left), B red (right), A green (bottom). The crystals sing a tune and the player sings it back. Each round the tune grows by one note.
+- Verse 3 brings long notes (hold the button until the ring fills); verse 4 brings two-crystal chords (press both together); verse 5 has both and is faster. A strip of gems under the crystals shows the tune's length, which notes are long or chords, and how far it has got. R1 plays the tune again.
+- A slip costs a heart and the tune plays again. Stars: no slips 3, one or two 2. The light shard comes out of the gold crystal if the verse's last, longest tune is sung with no slip or replay.
+- Each tune sung right melts frost: Ryan's frozen conservatory fades into the thawed one, the frost on the crystals thins and the conservatory lantern lights. The active brother points his Cutter or lantern at each crystal he sings, with a streak of light in its colour.
+- Easy mode: five hearts, slower tunes played twice, the button letters under the crystals, and a glimmer on the next crystal after a wait.
+- `Sfx.sustain` is a held note that rings until let go. Games can ask for the face-button diamond on the touch pad (`touchPad: "faces"`).
+- Art: `drops/sheets/crystals.png`, `drops/sheets/lantern_conservatory.png`, `drops/minigames/conservatory/frozen.png` and `thawed.png`, all from Ryan's PC.
+- Tests: `npm test` passed. A bot won all five verses (and verse 1 in easy mode, and verse 5 after a slip) with no page errors. A phone viewport check of the published preview tapped the face pad, with no errors or missing files.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

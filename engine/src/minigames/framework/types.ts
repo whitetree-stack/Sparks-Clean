@@ -69,6 +69,8 @@ export interface MinigameDef<Art = unknown> {
   controls(level: number): [button: string, does: string][];
   /** Said when every level is done. */
   doneText: string;
+  /** The on-screen pad for touch screens: the usual stick and buttons, or the four face buttons in a diamond. */
+  touchPad?: "stick" | "faces";
   /** Load the pictures; `image(name)` gives a picture under assets/images, or null if it is missing. */
   load(image: (name: string) => Promise<Img | null>): Promise<Art>;
   level(context: LevelContext<Art>): Level;

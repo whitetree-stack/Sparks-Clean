@@ -167,11 +167,9 @@ Tristan: Let's wake these crystals up. # face: determined
 // SOUND: game_start
 // The Ren'Py version asked for a difficulty here; the new minigame will handle that itself.
 # room: conservatory_inside # with: nobody
-The crystals began to glow softly, humming a forgotten melody...
-// MINIGAME: the crystal memory song goes here. It should set song_remembered. Until it is rebuilt, this picture stands in.
-# picture: minigame_crystal_memory
-The crystals play their notes, and the boys play them back, one longer song at a time.
-# picture: none
+// Crystal Song plays once this line is read: five verses, Tristan and Henry taking turns. It sets song_remembered.
+The crystals began to glow softly, humming a forgotten melody... # game: crystal_song song_remembered
+The crystals play their notes, and the boys sing them back, one longer song at a time.
 { song_remembered: -> conservatory_victory | -> conservatory_memory_retry }
 
 = conservatory_memory_retry
