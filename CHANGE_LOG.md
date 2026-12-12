@@ -2,6 +2,16 @@
 
 Newest first.
 
+### The Climb: smoother torso (2026-12-12)
+
+From Ryan's note that the motion was herky-jerky and the torso jumped around.
+- The cause: the pose solve has hard limits (straight legs, lock-off, arm reach) that switch on and off as hands and boots let go and land. Those limits made the hips jump by up to about 50 px in a single frame.
+- The hips now follow the solved pose with a critically damped spring, so they never jump or overshoot. The boots hold the hips steadily, including while they are stepping, so the limits no longer switch on and off.
+- The lean into each reach is a spring kick instead of an instant tilt.
+- Moves are a little slower. A reach takes 0.22 s (0.25 s in easy), up from 0.17 s (0.2 s). Moving across takes 0.28 s, up from 0.2 s. On a move across, the boots follow the hands sooner, so the legs no longer stretch into a split.
+- Measured with a frame-by-frame trace (`/tmp/pw/track.cjs`): the biggest per-frame change in hip speed fell from about 90 px to under 10 px.
+- Tests: `npm test` passed. The climb bot won stretch 3 as Tristan and stretch 1 as Henry with no page errors.
+
 ### The Climb: full-length legs in the crouch (2026-12-12)
 
 From Ryan's note that the legs looked scaled down.

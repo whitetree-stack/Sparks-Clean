@@ -471,7 +471,11 @@ class Stretch implements Level {
   private pend = new Spring(38, 5);
   private legSwing = new Spring(26, 2.6);
   private sag = new Spring(140, 10);
-  private tilt = 0;
+  /** A lean into each reach, on a spring so the torso turns smoothly instead of snapping. */
+  private tilt = new Spring(70, 15);
+  /** Where the hips really are: a critically damped follower of the solved pose, so nothing in the solve can jerk
+   * the torso (limits switching on and off, modes changing). */
+  private hip: { x: number; y: number; vx: number; vy: number } | null = null;
   private dangle = 0;
   /** 1 with the boots braced on the wall (crouched), 0 hanging free; eased between. */
   private brace = 1;
@@ -739,7 +743,7 @@ class Stretch implements Level {
     const swingAcc = this.pend.step(dt);
     this.legSwing.step(dt, -swingAcc * 0.5);
     this.sag.step(dt);
-    this.tilt = damp(this.tilt, 0, 6, dt);
+    this.tilt.step(dt);
     this.dangle = Math.max(0, this.dangle - dt);
 
     const tween = (dur: number, ease = easeOut) => {
@@ -763,7 +767,7 @@ class Stretch implements Level {
         break;
       case "climb":
         // the body pulls up first (arms bend), and the free hand reaches while it rises
-        if (tween(this.handTime(this.c.easy ? 0.2 : 0.17) * 1.25, easeInOut)) {
+        if (tween(this.reachTime() * 1.3, easeInOut)) {
           this.sag.kick(90); // the catch: weight drops onto the arms
           this.arrive();
         }
@@ -787,7 +791,7 @@ class Stretch implements Level {
         break;
       }
       case "shift":
-        if (tween(this.handTime(0.2), easeInOut)) this.arrive();
+        if (tween(this.handTime(0.28), easeInOut)) this.arrive();
         break;
       case "slide":
         if (tween(0.55, easeInOut)) {
@@ -827,6 +831,11 @@ class Stretch implements Level {
     return base * (this.effects.has("featherleaf") ? 0.6 : 1) * (this.effects.has("sap") ? 2.2 : 1);
   }
 
+  /** How long one hand takes to reach the next hold. */
+  private reachTime(): number {
+    return this.handTime(this.c.easy ? 0.25 : 0.22);
+  }
+
   private reach(hand: "l1" | "r1"): void {
     const sfx = this.c.sfx;
     if (this.hand === hand) {
@@ -855,7 +864,7 @@ class Stretch implements Level {
     }
     const kind = this.cell(this.lane, next);
     const side = hand === "l1" ? 0 : 1;
-    const reachS = this.handTime(this.c.easy ? 0.2 : 0.17);
+    const reachS = this.reachTime();
     if (kind === "gap") {
       this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS);
       // Nothing there: the hand closes on air.
@@ -877,7 +886,7 @@ class Stretch implements Level {
     this.moveHand(1 - side, LANES[this.lane] + (side ? -HAND_X : HAND_X), rowY(next) - 4, reachS, reachS * 0.25 + 0.1);
     this.placeFeet(0.16, 0.25, 1 - side, reachS * 0.55);
     this.best = Math.max(this.best, this.row);
-    this.tilt = hand === "l1" ? -0.07 : 0.07;
+    this.tilt.kick(hand === "l1" ? -0.9 : 0.9);
     this.push((hand === "l1" ? 1 : -1) * 1.4);
     sfx.chime(Math.min(4 + Math.floor(this.row / 3), 12), { gain: 0.1, length: 0.35 });
     sfx.thud(0.18);
@@ -941,11 +950,11 @@ class Stretch implements Level {
     this.go("shift", LANES[lane], this.y);
     // the leading hand crosses first, the other follows
     const lead = dir > 0 ? 1 : 0;
-    this.moveHand(lead, LANES[lane] + (lead ? HAND_X : -HAND_X), this.hands[lead].ty, 0.16);
-    this.moveHand(1 - lead, LANES[lane] + (lead ? -HAND_X : HAND_X), this.hands[1 - lead].ty, 0.24);
-    this.tilt = dir * 0.14;
+    this.moveHand(lead, LANES[lane] + (lead ? HAND_X : -HAND_X), this.hands[lead].ty, this.handTime(0.22));
+    this.moveHand(1 - lead, LANES[lane] + (lead ? -HAND_X : HAND_X), this.hands[1 - lead].ty, this.handTime(0.3));
+    this.tilt.kick(dir * 1.7);
     this.push(-dir * 3);
-    this.placeFeet(0.2, 0.22, lead);
+    this.placeFeet(this.handTime(0.24), 0.1, lead, 0.04);
     this.c.sfx.whoosh({ gain: 0.05, length: 0.2, from: 500, to: 900 });
   }
 
@@ -1098,6 +1107,24 @@ class Stretch implements Level {
     return this.row >= 1 && this.cell(this.lane, this.row - 1) === "gap";
   }
 
+  /** Critically damped follow toward `goal`: no jumps, no overshoot, settles in about a sixth of a second. */
+  private smoothHips(goal: { x: number; y: number }, dt: number): { x: number; y: number } {
+    const h = this.hip;
+    if (!h || Math.hypot(goal.x - h.x, goal.y - h.y) > 500) {
+      this.hip = { ...goal, vx: 0, vy: 0 };
+      return { ...goal };
+    }
+    const w = 24;
+    for (let left = dt; left > 1e-6; left -= 1 / 120) {
+      const k = Math.min(left, 1 / 120);
+      h.vx += (w * w * (goal.x - h.x) - 2 * w * h.vx) * k;
+      h.vy += (w * w * (goal.y - h.y) - 2 * w * h.vy) * k;
+      h.x += h.vx * k;
+      h.y += h.vy * k;
+    }
+    return { x: h.x, y: h.y };
+  }
+
   /** A shove to the body's swing (sideways speed, in the old swing units). */
   private push(v: number): void {
     this.pend.kick(v * (this.legsFree() ? 0.24 : 0.11)); // with nothing under the boots, a shove swings him much further
@@ -1146,7 +1173,7 @@ class Stretch implements Level {
       const stand = rowY(this.top) + 40 - legLen * 0.95;
       pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
       pose.lean = 0;
-      pose.pelvis = { x: this.x, y: lerp(mid.y + reach * 0.3 + torso, stand, k) };
+      pose.pelvis = this.smoothHips({ x: this.x, y: lerp(mid.y + reach * 0.3 + torso, stand, k) }, dt);
       pose.feet = [{ x: this.x - 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }, { x: this.x + 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }];
       return;
     }
@@ -1163,7 +1190,7 @@ class Stretch implements Level {
     const theta = clamp(this.pend.x, -0.6, 0.6);
     const rootY = this.y - 4 + lerp(drop, crouch, this.brace) - Math.abs(L.y - R.y) * 0.25 + this.sag.x;
     const arm = Math.max(60, drop);
-    pose.lean = this.tilt - theta * 0.7;
+    pose.lean = this.tilt.x - theta * 0.7;
     pose.pelvis = { x: this.x + Math.sin(theta) * arm, y: rootY - (1 - Math.cos(theta)) * arm };
 
     if (this.mode === "leap") {
@@ -1190,7 +1217,6 @@ class Stretch implements Level {
       let over = 0;
       for (const i of [0, 1]) {
         const f = this.feet[i];
-        if (f.t > 0 && f.t < 1) continue; // a boot in the air doesn't hold him down
         const dx = f.x - hips[i].x, dy = f.y - hips[i].y, max = legLen * 0.97;
         if (dx * dx + dy * dy > max * max) over = Math.max(over, dy - Math.sqrt(Math.max(0, max * max - dx * dx)));
       }
@@ -1211,7 +1237,10 @@ class Stretch implements Level {
       }
     }
 
-    // LEGS: braced on the hold two rows below, or dangling below the hips, trailing the swing.
+    // The solve above can change its mind from one frame to the next; the hips follow it smoothly.
+    pose.pelvis = this.smoothHips(pose.pelvis, dt);
+
+    // LEGS: braced on the hold below, or dangling below the hips, trailing the swing.
     const free = this.legsFree();
     if (free && !this.feet[0].free) this.legSwing.kick(-this.pend.v * 0.8 + rand(-0.6, 0.6));
     const hips = rig.hipJoints;
