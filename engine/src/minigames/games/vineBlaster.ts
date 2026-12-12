@@ -1,47 +1,59 @@
 // Vine Blaster (Region 2, top of the Ironwood canopy). The Beacon stands caged in black metal vines, and more creep in
-// from the edges of the sky. Move the aiming ring with the stick and hold R2: the Sparkfire Cutter fires orbs of light
-// that make a vine recoil, then wither and shrink back where it came from. Hold A to charge a big shot, the only thing
-// that stops the thick old vines. A vine that reaches the Beacon drains its light. Five waves; the brothers take turns.
+// from the edges of the sky. We stand behind the brothers on a great bough: the stick moves the aiming ring and the
+// boy's arms follow it. R2 fires (Tristan's Sparkfire Cutter, Henry's lantern); holding A charges a big shot, the
+// only thing that stops the thick old vines. Spitting vines lob slow spores at the Beacon, to be shot down. Hits fill
+// the Beacon's flare: L1 lets it go, a ring of light that drives every vine back. A vine that reaches the Beacon
+// drains its light. The last wave is the Bramble Heart: three great vines that can only be hurt while their pods are
+// open. Five waves; the brothers take turns.
 
 import { VineRig, type VineArt } from "../rig/vine";
 import { vineDef } from "../rig/vineDef";
+import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
+import { loadBoy } from "../rig/boyDef";
 import { canvas, clamp, damp, drawCover, H, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 
-type Kind = "vine" | "tendril" | "old";
+type Kind = "vine" | "tendril" | "spitter" | "old" | "heart";
 
-/** Each wave: how many of each vine, how fast they creep (px/s) and how often a new one comes. */
+/** Each wave: how many of each vine, how fast they creep (px/s), how often a new one comes and how many at once. */
 const WAVES = [
-  { vine: 6, tendril: 0, old: 0, creep: 26, every: 3.4, at: 2 },
-  { vine: 8, tendril: 0, old: 0, creep: 32, every: 2.8, at: 3 },
-  { vine: 7, tendril: 5, old: 0, creep: 36, every: 2.4, at: 3 },
-  { vine: 7, tendril: 5, old: 1, creep: 38, every: 2.3, at: 4 },
-  { vine: 8, tendril: 6, old: 2, creep: 42, every: 2.1, at: 4 },
+  { vine: 6, tendril: 0, spitter: 0, old: 0, heart: 0, creep: 26, every: 3.4, at: 2 },
+  { vine: 6, tendril: 0, spitter: 3, old: 0, heart: 0, creep: 30, every: 3, at: 3 },
+  { vine: 5, tendril: 5, spitter: 3, old: 0, heart: 0, creep: 34, every: 2.5, at: 3 },
+  { vine: 6, tendril: 4, spitter: 2, old: 2, heart: 0, creep: 38, every: 2.3, at: 4 },
+  { vine: 0, tendril: 7, spitter: 0, old: 0, heart: 3, creep: 40, every: 3.2, at: 5 },
 ];
 
 const KINDS: Record<Kind, { scale: number; hp: number; speed: number }> = {
   vine: { scale: 0.78, hp: 3, speed: 1 },
   tendril: { scale: 0.55, hp: 1, speed: 1.9 },
+  spitter: { scale: 0.7, hp: 2, speed: 0.9 },
   old: { scale: 1.08, hp: 2, speed: 0.6 }, // hp in charged shots: plain orbs only make it flinch
+  heart: { scale: 1.2, hp: 6, speed: 0.8 }, // only hurt while its pod is open
 };
 
 const BEACON = { x: 960, y: 470, r: 150 };
 const CHARGE_S = 0.75;
+/** The top of the bough the boys stand on. */
+const GROUND = 1002;
+/** Where each boy stands, and how tall he is (Henry is only a little shorter). */
+const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 560, height: 420 }, henry: { x: 1360, height: 395 } };
+/** Spitters stop this far from the Beacon's middle and lob spores from there. */
+const SPIT_AT = BEACON.r + 420;
 
 interface Art {
   backdrop: Img;
   crown: HTMLCanvasElement;
+  bough: HTMLCanvasElement;
   beacon: [Img, Img, Img]; // caged, half free, free
-  aim: Record<Player, Img>;
-  /** The same, in shadow, for the brother waiting his turn. */
-  aimDim: Record<Player, Img>;
-  muzzle: Record<Player, number>; // height of the Cutter's tip, as a fraction of the picture
+  boys: Record<Player, { art: BoyArt; def: BoyDef }>;
   vine: VineArt;
-  orb: HTMLCanvasElement;
-  orbBig: HTMLCanvasElement;
-  spark: HTMLCanvasElement;
+  orb: Record<Player, HTMLCanvasElement>;
+  orbBig: Record<Player, HTMLCanvasElement>;
+  spark: Record<Player, HTMLCanvasElement>;
   violet: HTMLCanvasElement;
+  spore: HTMLCanvasElement;
   warm: HTMLCanvasElement;
   shard: HTMLCanvasElement;
   shardGlow: HTMLCanvasElement;
@@ -50,43 +62,76 @@ interface Art {
 
 // --- pictures made in code -------------------------------------------------------------------------------------------
 
-/**
- * The top of the great tree: the Beacon stands on the crown of the climb's trunk picture, and the boys on a bough made
- * from the same picture turned on its side. Without it, plain painted boughs stand in.
- */
+/** The top of the great tree: the Beacon stands on the crown of the climb's trunk picture. */
 function paintCrown(trunk: Img | null): HTMLCanvasElement {
   const c = canvas(W, H);
   const g = c.getContext("2d")!;
-  g.save();
-  g.filter = "blur(18px)";
-  g.fillStyle = "rgba(0,0,0,0.6)";
-  g.fillRect(200, 1000, 1520, 120);
-  g.restore();
   if (trunk) {
-    // the crown, under the Beacon's foot
     const s = 0.95;
     const w = trunk.width * s;
     g.drawImage(trunk, 0, 0, trunk.width, (H - 700) / s, W / 2 - w / 2 + 8, 700, w, H - 700);
-    // the bough: a straight stretch of trunk, laid across the bottom
-    const sx = trunk.width * 0.3, sw = trunk.width * 0.42, sy = trunk.height * 0.55, sh = trunk.height * 0.33;
-    g.save();
-    g.translate(0, 1062);
-    g.rotate(-Math.PI / 2);
-    g.drawImage(trunk, sx, sy, sw, sh, -62, -20, 124, W + 40);
-    g.restore();
     return c;
   }
-  const bough = (pts: [number, number][], width: number) => {
-    g.strokeStyle = "#3d3a3a";
-    g.lineCap = "round";
-    g.lineWidth = width;
-    g.beginPath();
-    g.moveTo(pts[0][0], pts[0][1]);
-    for (const [x, y] of pts.slice(1)) g.lineTo(x, y);
-    g.stroke();
-  };
-  bough([[-60, 1060], [960, 1050], [1980, 1058]], 110);
-  bough([[960, 1100], [955, 735]], 150);
+  g.strokeStyle = "#3d3a3a";
+  g.lineCap = "round";
+  g.lineWidth = 150;
+  g.beginPath();
+  g.moveTo(960, 1100);
+  g.lineTo(955, 735);
+  g.stroke();
+  return c;
+}
+
+/**
+ * The bough in the foreground the boys stand on: a straight stretch of the trunk picture laid on its side, with a lit
+ * top edge and shade below, so their feet have something solid under them.
+ */
+function paintBough(trunk: Img | null): HTMLCanvasElement {
+  const c = canvas(W, H);
+  const g = c.getContext("2d")!;
+  const top = GROUND - 14, depth = H - top + 40;
+  g.save();
+  g.filter = "blur(14px)";
+  g.fillStyle = "rgba(0,0,0,0.7)";
+  g.fillRect(-40, top - 30, W + 80, 60);
+  g.restore();
+  if (trunk) {
+    const sx = trunk.width * 0.3, sw = trunk.width * 0.42, sy = trunk.height * 0.5, sh = trunk.height * 0.4;
+    g.save();
+    g.translate(0, top + depth);
+    g.rotate(-Math.PI / 2);
+    g.drawImage(trunk, sx, sy, sw, sh, 0, -20, depth + 10, W + 40);
+    g.restore();
+  } else {
+    g.fillStyle = "#3d3a3a";
+    g.fillRect(0, top, W, depth);
+  }
+  // the rounded top catches the Beacon's light; the front falls into shade
+  const grad = g.createLinearGradient(0, top, 0, H);
+  grad.addColorStop(0, "rgba(255,220,160,0.28)");
+  grad.addColorStop(0.12, "rgba(0,0,0,0)");
+  grad.addColorStop(1, "rgba(0,0,10,0.55)");
+  g.fillStyle = grad;
+  g.fillRect(0, top, W, H - top);
+  return c;
+}
+
+function sporeArt(): HTMLCanvasElement {
+  const c = canvas(96, 96);
+  const g = c.getContext("2d")!;
+  const glow = g.createRadialGradient(48, 48, 4, 48, 48, 46);
+  glow.addColorStop(0, "rgba(220,170,255,0.95)");
+  glow.addColorStop(0.35, "rgba(150,60,220,0.7)");
+  glow.addColorStop(1, "rgba(90,20,140,0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 96, 96);
+  g.fillStyle = "#26103a";
+  g.beginPath();
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * Math.PI * 2, r = i % 2 ? 13 : 20;
+    g.lineTo(48 + Math.cos(a) * r, 48 + Math.sin(a) * r);
+  }
+  g.fill();
   return c;
 }
 
@@ -137,6 +182,7 @@ function standInVine(): VineArt {
   };
 }
 
+
 // --- one wave --------------------------------------------------------------------------------------------------------
 
 interface Vine {
@@ -148,11 +194,17 @@ interface Vine {
   angle: number;
   advance: number;
   hp: number;
-  /** Seconds before it may reach for the Beacon again. */
+  /** Seconds before it may reach for the Beacon again (spitters: spit again). */
   rest: number;
   striking: boolean;
   gone: boolean;
   hitFlash: number;
+  /** Seconds since it withered, and how far it has faded away (0 to 1). */
+  limpT: number;
+  fade: number;
+  /** Bramble Heart vines: seconds left with the pod open (the only time they can be hurt), and until the next. */
+  openT: number;
+  nextOpen: number;
 }
 
 interface Orb {
@@ -160,6 +212,8 @@ interface Orb {
   big: boolean; t: number; life: number;
   hit: Set<Vine>;
 }
+
+interface Spore { x: number; y: number; vx: number; vy: number; t: number; popped: boolean }
 
 class Wave implements Level {
   state: Level["state"] = "playing";
@@ -170,6 +224,7 @@ class Wave implements Level {
   private queue: Kind[];
   private vines: Vine[] = [];
   private orbs: Orb[] = [];
+  private spores: Spore[] = [];
   private fx = new Particles();
   private aim = { x: BEACON.x + 320, y: BEACON.y - 80 };
   private fireIn = 0;
@@ -184,29 +239,50 @@ class Wave implements Level {
   private beaconGlow = 0;
   private light = 0;
   private recoil = 0;
-  private faceLeft: boolean;
   private wisp: { x: number; y: number; t: number; vx: number; caught: boolean } | null = null;
   private wispAt: number;
-  private oldHint = 0;
+  /** The Beacon's flare: filled by hits, let go with L1. */
+  private flare = 0;
+  private flareRing = -1;
+  private boys: Record<Player, BoyRig>;
+  private sway = { t: 0, v: 0 };
 
   constructor(private c: LevelContext<Art>) {
     this.cfg = WAVES[Math.min(c.level, WAVES.length - 1)];
     const kinds: Kind[] = [];
-    for (let i = 0; i < this.cfg.vine; i++) kinds.push("vine");
-    for (let i = 0; i < this.cfg.tendril; i++) kinds.push("tendril");
-    // the old vines come in the second half of the wave
+    const add = (k: Kind, n: number) => { for (let i = 0; i < n; i++) kinds.push(k); };
+    add("vine", this.cfg.vine);
+    add("tendril", this.cfg.tendril);
+    add("spitter", this.cfg.spitter);
     this.queue = shuffle(kinds);
+    // the old vines come in the second half of the wave; the Bramble Heart's three come first
     for (let i = 0; i < this.cfg.old; i++) this.queue.splice(Math.floor(this.queue.length * (0.5 + 0.4 * (i / Math.max(1, this.cfg.old)))), 0, "old");
+    for (let i = 0; i < this.cfg.heart; i++) this.queue.splice(i * 2, 0, "heart");
     this.total = this.queue.length;
     this.energy = c.easy ? 5 : 3;
-    this.faceLeft = c.player === "tristan";
     this.light = (c.cleared + 0) / c.levels;
     this.wispAt = rand(6, 14);
+    this.boys = {
+      tristan: this.makeBoy("tristan"),
+      henry: this.makeBoy("henry"),
+    };
     this.hud = { hearts: this.energy, heartsMax: this.energy, progress: 0, goal: this.total, icons: [], active: -1, note: "" };
   }
 
-  private get where(): number {
-    return this.c.player === "tristan" ? 690 : 1230;
+  private makeBoy(p: Player): BoyRig {
+    const { art, def } = this.c.art.boys[p];
+    const stand = STAND[p];
+    const rig = new BoyRig(art, def, { scale: scaleForHeight(def, stand.height), pelvis: { x: stand.x, y: GROUND - stand.height * 0.45 } });
+    const k = def.scale * rig.scale;
+    const leg = rig.leg;
+    const hipHalf = Math.abs(def.hips.hip.x - def.hips.waist.x) * k, stance = hipHalf + 34 * k;
+    const footY = GROUND - 16 * k;
+    const reach = (leg.thigh + leg.shin) * 0.94; // knees a little soft
+    const pelvisY = footY - Math.sqrt(reach * reach - (stance - hipHalf) ** 2) - (def.hips.hip.y - def.hips.waist.y) * k;
+    rig.pose.pelvis = { x: stand.x, y: pelvisY };
+    rig.pose.feet = [{ x: stand.x - stance, y: footY }, { x: stand.x + stance, y: footY }];
+    rig.rim = { at: { x: BEACON.x, y: BEACON.y }, colour: "rgba(255,214,140,0.9)", strength: 0.55 };
+    return rig;
   }
 
   // --- update --------------------------------------------------------------------------------------------------------
@@ -216,39 +292,39 @@ class Wave implements Level {
     const playing = this.state === "playing";
     const easy = this.c.easy;
 
-    // Aim: the stick moves the ring; easy mode pulls it gently onto the nearest vine.
+    // Aim: the stick moves the ring; easy mode pulls it gently onto the nearest vine or spore.
     if (playing) {
       const speed = 1250;
       this.aim.x = clamp(this.aim.x + input.x * speed * dt, 60, W - 60);
-      this.aim.y = clamp(this.aim.y + input.y * speed * dt, 120, 900);
+      this.aim.y = clamp(this.aim.y + input.y * speed * dt, 100, 820);
       if (easy && Math.hypot(input.x, input.y) < 0.2) {
-        const near = this.nearestPod(this.aim.x, this.aim.y, 220);
+        const near = this.nearestTarget(this.aim.x, this.aim.y, 220);
         if (near) {
           this.aim.x = damp(this.aim.x, near.x, 4, dt);
           this.aim.y = damp(this.aim.y, near.y, 4, dt);
         }
       }
-      const m = this.muzzle();
-      if (Math.abs(this.aim.x - m.x) > 40) this.faceLeft = this.aim.x < this.where;
 
-      // R2 (held): a stream of orbs. A (held): charge a big one, fired on release.
+      // R2 (held): a stream of orbs. A (held): charge a big one, fired on release. L1: the Beacon's flare.
       this.fireIn -= dt;
       if (input.held("r2") && this.fireIn <= 0 && this.charge === 0) {
         this.fire(false);
         this.fireIn = 0.15;
       }
+      const m = this.muzzle();
       if (input.held("a")) {
         const before = this.charge;
         this.charge = Math.min(CHARGE_S, this.charge + dt);
         if (before < CHARGE_S && this.charge >= CHARGE_S) this.c.sfx.chime(9, { gain: 0.18, length: 0.5 });
         if (Math.random() < dt * 30 * (this.charge / CHARGE_S)) {
-          const a = rand(0, Math.PI * 2), r = rand(60, 110);
-          this.fx.add({ x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, img: this.c.art.spark, size: rand(14, 26), life: 0.3, drag: 0.5 });
+          const a = rand(0, Math.PI * 2), r = rand(50, 90);
+          this.fx.add({ x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, img: this.c.art.spark[this.c.player], size: rand(14, 26), life: 0.3, drag: 0.5 });
         }
       } else if (this.charge > 0) {
         if (this.charge >= CHARGE_S) this.fire(true);
         this.charge = 0;
       }
+      if (input.pressed("l1") && this.flare >= 1) this.letFlare();
 
       this.spawnIn -= dt;
       const alive = this.vines.filter((v) => !v.gone && !v.rig.withered).length;
@@ -258,35 +334,93 @@ class Wave implements Level {
       }
       if (!this.wisp && this.time > this.wispAt && !this.shards) {
         const left = Math.random() < 0.5;
-        this.wisp = { x: left ? -60 : W + 60, y: rand(180, 420), t: 0, vx: left ? 170 : -170, caught: false };
+        this.wisp = { x: left ? -60 : W + 60, y: rand(160, 380), t: 0, vx: left ? 170 : -170, caught: false };
         this.c.sfx.chime(11, { gain: 0.1, length: 1.4 });
       }
     }
 
     this.stepOrbs(dt);
     this.stepVines(dt);
+    this.stepSpores(dt);
     this.stepWisp(dt);
+    this.poseBoys(dt);
     this.fx.update(dt);
     this.beaconShake = Math.max(0, this.beaconShake - dt * 2.5);
     this.beaconGlow = Math.max(0, this.beaconGlow - dt * 1.5);
     this.recoil = Math.max(0, this.recoil - dt * 6);
+    if (this.flareRing >= 0) this.flareRing += dt;
+    if (this.flareRing > 1.2) this.flareRing = -1;
     const goal = (this.c.cleared + this.cleared / this.total) / this.c.levels;
     this.light = damp(this.light, goal, 2.5, dt);
-    this.oldHint = Math.max(0, this.oldHint - dt);
 
     this.hud.hearts = this.energy;
     this.hud.progress = this.cleared;
-    this.hud.note = this.vines.some((v) => v.kind === "old" && !v.gone && !v.rig.withered) ? "Thick vine! Hold A to charge" : "Hold R2 to fire";
+    const live = this.vines.filter((v) => !v.gone && !v.rig.withered);
+    this.hud.note =
+      this.flare >= 1 ? "L1: Beacon Flare!" :
+      live.some((v) => v.kind === "heart") ? "Hit the hearts while they're open" :
+      live.some((v) => v.kind === "old") ? "Thick vine! Hold A to charge" :
+      this.spores.length ? "Shoot the spores!" : "Hold R2 to fire";
   }
 
-  /** The tip of the Cutter, in the hands of whoever's turn it is. */
+  /** Arms follow the ring: Tristan holds the Cutter out in both hands, Henry raises his lantern. The other waits. */
+  private poseBoys(dt: number): void {
+    for (const p of ["tristan", "henry"] as Player[]) {
+      const rig = this.boys[p];
+      const active = p === this.c.player;
+      const pose = rig.pose;
+      const [shL, shR] = rig.shoulders;
+      const arm = rig.arm, reach = arm.upper + arm.fore;
+      const breathe = Math.sin(this.time * 2 + (p === "henry" ? 1.3 : 0)) * 2;
+      rig.dim = damp(rig.dim, active ? 0 : 0.5, 6, dt);
+      if (active && this.state === "playing") {
+        const mid = { x: (shL.x + shR.x) / 2, y: (shL.y + shR.y) / 2 };
+        const dx = this.aim.x - mid.x, dy = this.aim.y - mid.y, d = Math.hypot(dx, dy) || 1;
+        const ux = dx / d, uy = dy / d;
+        pose.lean = damp(pose.lean, clamp(ux * 0.14, -0.14, 0.14), 8, dt);
+        pose.look = damp(pose.look, clamp(ux * 1.8, -1, 1), 8, dt);
+        const kick = this.recoil * 26;
+        if (p === "tristan") {
+          // both hands on the Cutter, held out toward the ring
+          const out = reach * 0.86 - kick;
+          const grip = { x: mid.x + ux * out, y: mid.y + uy * out + breathe };
+          pose.hands = [{ x: grip.x - ux * 22, y: grip.y - uy * 22 }, grip];
+          pose.toolHand = 1;
+          pose.toolAngle = Math.atan2(uy, ux) + Math.PI / 2;
+        } else {
+          // the lantern held up and out in his right hand, swinging a little; the left hand out for balance
+          // always out to his right side, never across behind his head, so the lantern stays in sight
+          const out = reach * 0.93 - kick;
+          const ax = this.aim.x - shR.x, ay = this.aim.y - shR.y, ad = Math.hypot(ax, ay) || 1;
+          let hx = ax / ad, hy = ay / ad;
+          if (hx < 0.72) { hx = 0.72; hy = -Math.sqrt(1 - hx * hx); }
+          const hand = { x: shR.x + hx * out, y: shR.y + hy * out + breathe };
+          const moved = hand.x - pose.hands[1].x;
+          pose.hands = [{ x: shL.x - reach * 0.45, y: shL.y + reach * 0.75 + breathe }, hand];
+          pose.toolHand = 1;
+          this.sway.v += (-moved * 0.004 - this.sway.t * 60 * dt - this.sway.v * 4 * dt);
+          this.sway.t = clamp(this.sway.t + this.sway.v * dt, -0.5, 0.5);
+          pose.toolAngle = this.sway.t;
+        }
+      } else {
+        // waiting: tool lowered, looking up at the Beacon
+        pose.lean = damp(pose.lean, 0, 4, dt);
+        pose.look = damp(pose.look, p === "tristan" ? 0.5 : -0.5, 4, dt);
+        pose.hands = [{ x: shL.x - reach * 0.25, y: shL.y + reach * 0.92 + breathe }, { x: shR.x + reach * 0.25, y: shR.y + reach * 0.92 + breathe }];
+        pose.toolHand = 1;
+        pose.toolAngle = p === "tristan" ? Math.PI * 0.85 : 0;
+      }
+      pose.grips = [false, false];
+    }
+  }
+
+  /** Where shots come from: the Cutter's lens or the lantern's flame. */
   private muzzle(): { x: number; y: number } {
-    const a = this.c.art;
-    const img = a.aim[this.c.player];
-    const h = this.c.player === "henry" ? 330 : 350;
-    const w = (h * img.width) / img.height;
-    const top = 1018 - h;
-    return { x: this.where + (this.faceLeft ? -1 : 1) * (w / 2 - 8), y: top + h * a.muzzle[this.c.player] };
+    const rig = this.boys[this.c.player];
+    const t = rig.tip;
+    if (t.x || t.y) return t;
+    const [, r] = rig.shoulders;
+    return r;
   }
 
   private fire(big: boolean): void {
@@ -298,26 +432,60 @@ class Wave implements Level {
     this.recoil = big ? 1 : 0.5;
     const sfx = this.c.sfx;
     if (big) sfx.whoosh({ gain: 0.35, length: 0.6, from: 300, to: 2200 });
-    else sfx.chime(rand(6, 9) | 0, { gain: 0.06, length: 0.18 });
-    this.fx.add({ x: m.x, y: m.y, img: this.c.art.spark, size: big ? 160 : 70, life: 0.15, grow: 1.6 });
+    else sfx.chime((rand(6, 9) | 0) + (this.c.player === "henry" ? -2 : 0), { gain: 0.06, length: 0.18 });
+    this.fx.add({ x: m.x, y: m.y, img: this.c.art.spark[this.c.player], size: big ? 160 : 70, life: 0.15, grow: 1.6 });
+  }
+
+  /** The Beacon flares: a ring of light that hurts and drives back every vine and pops every spore. */
+  private letFlare(): void {
+    this.flare = 0;
+    this.flareRing = 0;
+    this.beaconGlow = 1;
+    this.c.sfx.whoosh({ gain: 0.4, length: 1.1, from: 200, to: 2600 });
+    this.c.sfx.chime(12, { gain: 0.3, length: 1.4 });
+    for (const s of this.spores) this.popSpore(s);
+    for (const v of this.vines) {
+      if (v.gone || v.rig.withered) continue;
+      v.hitFlash = 1;
+      v.striking = false;
+      v.hp -= v.kind === "heart" ? 2 : 1;
+      if (v.hp <= 0) this.wither(v);
+      else {
+        const at = this.toRig(v, BEACON);
+        v.rig.recoil(at.x, at.y);
+        v.advance = Math.max(0, v.advance - 260);
+      }
+    }
+  }
+
+  private gainFlare(amount: number): void {
+    const before = this.flare;
+    this.flare = Math.min(1, this.flare + amount * (this.c.easy ? 1.4 : 1));
+    if (before < 1 && this.flare >= 1) this.c.sfx.chime(10, { gain: 0.25, length: 1 });
   }
 
   private spawn(kind: Kind): void {
-    // In from the left, the right or the sky. Every vine starts the same way out, so none arrives at once.
-    const side = pick(["left", "right", "top", "left", "right"] as const);
-    const angle = side === "left" ? rand(-0.75, 0.35) : side === "right" ? Math.PI - rand(-0.75, 0.35) : -Math.PI / 2 + rand(-0.6, 0.6);
+    // In from the left, the right or the sky, never from below the boys. Every vine starts the same way out.
+    const heartSides = ["left", "top", "right"] as const;
+    const side = kind === "heart" ? heartSides[this.vines.filter((v) => v.kind === "heart").length % 3] : pick(["left", "right", "top", "left", "right"] as const);
+    const angle = side === "left" ? rand(-0.8, 0.05) : side === "right" ? Math.PI - rand(-0.8, 0.05) : -Math.PI / 2 + rand(-0.6, 0.6);
     const from = { x: BEACON.x + Math.cos(angle) * 1050, y: BEACON.y + Math.sin(angle) * 1050 };
     const dir = { x: -Math.cos(angle), y: -Math.sin(angle) };
     const k = KINDS[kind];
     const rig = new VineRig(this.c.art.vine, vineDef, { x: from.x, y: from.y, scale: k.scale });
     rig.showRoot = false;
     rig.regrow();
-    const v: Vine = { kind, rig, from, dir, angle: Math.atan2(dir.y, dir.x) + Math.PI / 2, advance: 0, hp: k.hp, rest: 0, striking: false, gone: false, hitFlash: 0 };
-    rig.onEvent = (e) => {
-      if (e === "impact" && v.striking) this.bite(v);
+    const v: Vine = {
+      kind, rig, from, dir, angle: Math.atan2(dir.y, dir.x) + Math.PI / 2, advance: 0, hp: k.hp, rest: kind === "spitter" ? 1.5 : 0,
+      striking: false, gone: false, hitFlash: 0, limpT: 0, fade: 0, openT: 0, nextOpen: rand(3, 5),
+    };
+    rig.onEvent = (e, at) => {
+      if (e !== "impact") return;
+      if (v.striking) this.bite(v);
+      else if (v.kind === "spitter" && !v.rig.withered) this.spit(v, at);
     };
     this.vines.push(v);
-    this.c.sfx.whoosh({ gain: 0.08, length: 0.8, from: 200, to: 120 });
+    this.c.sfx.whoosh({ gain: kind === "heart" ? 0.2 : 0.08, length: 0.8, from: 200, to: 120 });
   }
 
   /** The vine's own up-the-page frame is turned to point at the Beacon: these move points in and out of it. */
@@ -341,16 +509,26 @@ class Wave implements Level {
       v.hitFlash = Math.max(0, v.hitFlash - dt * 4);
       v.rest = Math.max(0, v.rest - dt);
       if (v.rig.withered) {
-        // A withered vine shrinks back out the way it came.
-        v.advance = Math.max(-80, v.advance - dt * 420);
-        if (v.advance <= -80) v.gone = true;
-      } else if (this.state === "playing" && !v.rig.busy) {
+        // A withered vine hangs limp from where it got to, darkens, and fades away.
+        v.limpT += dt;
+        if (v.limpT > 1.8) v.fade = Math.min(1, v.fade + dt / 0.8);
+        if (v.fade >= 1) v.gone = true;
+      } else if (this.state === "playing") {
         const tip = this.toScreen(v, v.rig.center);
         const near = Math.hypot(tip.x - BEACON.x, tip.y - BEACON.y);
-        if (near < BEACON.r + 70 && v.rest <= 0) {
-          v.striking = true;
-          v.rig.strike(...xy(this.toRig(v, BEACON)));
-        } else if (near > BEACON.r + 30) v.advance += this.cfg.creep * k.speed * (easy ? 0.7 : 1) * dt;
+        if (v.kind === "heart") this.stepHeart(v, dt);
+        if (v.kind === "spitter" && near < SPIT_AT) {
+          // holds off and spits now and then
+          if (!v.rig.busy && v.rest <= 0) {
+            v.rig.strike(...xy(this.toRig(v, BEACON)));
+            v.rest = easy ? 4.6 : 3.6;
+          }
+        } else if (!v.rig.busy) {
+          if (near < BEACON.r + 70 && v.rest <= 0) {
+            v.striking = true;
+            v.rig.strike(...xy(this.toRig(v, BEACON)));
+          } else if (near > BEACON.r + 30) v.advance += this.cfg.creep * k.speed * (easy ? 0.7 : 1) * dt;
+        }
       }
       v.rig.base = { x: v.from.x + v.dir.x * v.advance, y: v.from.y + v.dir.y * v.advance };
       v.rig.look = this.toRig(v, BEACON);
@@ -361,7 +539,22 @@ class Wave implements Level {
       this.state = "won";
       this.c.sfx.fanfare();
       this.beaconGlow = 1;
-      this.fx.burst(BEACON.x, BEACON.y, this.c.art.spark, { count: 40, speed: 700, size: 44, life: 1.2, gravity: 60 });
+      this.fx.burst(BEACON.x, BEACON.y, this.c.art.spark.tristan, { count: 40, speed: 700, size: 44, life: 1.2, gravity: 60 });
+    }
+  }
+
+  /** The Bramble Heart's vines open their pods now and then: the only time a shot gets through. */
+  private stepHeart(v: Vine, dt: number): void {
+    if (v.openT > 0) {
+      v.openT -= dt;
+      return;
+    }
+    v.nextOpen -= dt;
+    if (v.nextOpen <= 0 && !v.rig.busy) {
+      v.rig.coil();
+      v.openT = this.c.easy ? 2.6 : 2;
+      v.nextOpen = rand(3.5, 5.5);
+      this.c.sfx.whoosh({ gain: 0.1, length: 0.5, from: 600, to: 300 });
     }
   }
 
@@ -369,6 +562,10 @@ class Wave implements Level {
     v.striking = false;
     v.rest = 4;
     v.advance = Math.max(0, v.advance - 240);
+    this.hurtBeacon();
+  }
+
+  private hurtBeacon(): void {
     if (this.state !== "playing") return;
     this.energy--;
     this.lostEnergy++;
@@ -379,22 +576,63 @@ class Wave implements Level {
     if (this.energy <= 0) this.state = "lost";
   }
 
+  /** A spitter's pod snaps and lets go a slow spore that drifts to the Beacon. */
+  private spit(v: Vine, at: { x: number; y: number }): void {
+    const p = this.toScreen(v, at);
+    const dx = BEACON.x - p.x, dy = BEACON.y - p.y, d = Math.hypot(dx, dy) || 1;
+    const speed = this.c.easy ? 120 : 160;
+    this.spores.push({ x: p.x, y: p.y, vx: (dx / d) * speed, vy: (dy / d) * speed, t: 0, popped: false });
+    this.c.sfx.pop(0.15);
+    this.fx.burst(p.x, p.y, this.c.art.violet, { count: 8, speed: 200, size: 24, life: 0.4, gravity: 0 });
+  }
+
+  private stepSpores(dt: number): void {
+    for (const s of this.spores) {
+      s.t += dt;
+      // a lazy wobble across its path
+      const wob = Math.sin(s.t * 3) * 40;
+      s.x += (s.vx + -s.vy / 160 * wob) * dt;
+      s.y += (s.vy + s.vx / 160 * wob) * dt;
+      if (Math.random() < dt * 14) this.fx.add({ x: s.x, y: s.y, vx: rand(-20, 20), vy: rand(-20, 20), img: this.c.art.violet, size: rand(10, 20), life: 0.5, drag: 0.3 });
+      if (Math.hypot(s.x - BEACON.x, s.y - BEACON.y) < BEACON.r * 0.6) {
+        s.popped = true;
+        this.hurtBeacon();
+      }
+    }
+    this.spores = this.spores.filter((s) => !s.popped);
+  }
+
+  private popSpore(s: Spore): void {
+    s.popped = true;
+    this.fx.burst(s.x, s.y, this.c.art.violet, { count: 12, speed: 260, size: 26, life: 0.45, gravity: 0 });
+    this.c.sfx.pop(0.18);
+  }
+
   private stepOrbs(dt: number): void {
+    const spark = this.c.art.spark[this.c.player];
     for (const o of this.orbs) {
       o.t += dt;
       o.x += o.vx * dt;
       o.y += o.vy * dt;
       // a trail
-      if (Math.random() < dt * (o.big ? 90 : 40)) this.fx.add({ x: o.x, y: o.y, vx: rand(-30, 30), vy: rand(-30, 30), img: this.c.art.spark, size: o.big ? rand(30, 50) : rand(12, 22), life: 0.3, drag: 0.2 });
-      // easy mode: orbs curve a little towards the nearest vine
+      if (Math.random() < dt * (o.big ? 90 : 40)) this.fx.add({ x: o.x, y: o.y, vx: rand(-30, 30), vy: rand(-30, 30), img: spark, size: o.big ? rand(30, 50) : rand(12, 22), life: 0.3, drag: 0.2 });
+      // easy mode: orbs curve a little towards the nearest target
       if (this.c.easy) {
-        const p = this.nearestPod(o.x, o.y, 200);
+        const p = this.nearestTarget(o.x, o.y, 200);
         if (p) {
           o.vx += (p.x - o.x) * 9 * dt;
           o.vy += (p.y - o.y) * 9 * dt;
         }
       }
+      for (const s of this.spores) {
+        if (!s.popped && Math.hypot(o.x - s.x, o.y - s.y) < (o.big ? 80 : 46)) {
+          this.popSpore(s);
+          this.gainFlare(0.06);
+          if (!o.big) o.t = o.life;
+        }
+      }
       for (const v of this.vines) {
+        if (o.t >= o.life) break;
         if (v.gone || v.rig.withered || o.hit.has(v)) continue;
         if (this.touches(v, o)) {
           o.hit.add(v);
@@ -408,7 +646,7 @@ class Wave implements Level {
         this.c.sfx.fanfare();
         this.fx.burst(this.wisp.x, this.wisp.y, this.c.art.shard, { count: 8, speed: 260, size: 40, life: 0.9, gravity: 100 });
       }
-      if (o.t >= o.life) this.fx.burst(o.x, o.y, this.c.art.spark, { count: o.big ? 18 : 6, speed: o.big ? 420 : 200, size: o.big ? 36 : 20, life: 0.4, gravity: 0 });
+      if (o.t >= o.life) this.fx.burst(o.x, o.y, spark, { count: o.big ? 18 : 6, speed: o.big ? 420 : 200, size: o.big ? 36 : 20, life: 0.4, gravity: 0 });
     }
     this.orbs = this.orbs.filter((o) => o.t < o.life);
   }
@@ -432,31 +670,43 @@ class Wave implements Level {
     const at = this.toRig(v, o);
     v.hitFlash = 1;
     v.striking = false;
-    if (v.kind === "old" && !o.big) {
-      // Plain light only stings the thick vines.
+    const armoured = (v.kind === "old" && !o.big) || (v.kind === "heart" && v.openT <= 0);
+    if (armoured) {
+      // Plain light only stings the thick vines; a closed heart shrugs off anything.
       v.rig.recoil(at.x, at.y);
       v.advance = Math.max(0, v.advance - 12);
       sfx.pop(0.12);
-      this.oldHint = 2;
-      this.fx.burst(o.x, o.y, this.c.art.spark, { count: 5, speed: 260, size: 18, life: 0.3, gravity: 0 });
+      this.fx.burst(o.x, o.y, this.c.art.spark[this.c.player], { count: 5, speed: 260, size: 18, life: 0.3, gravity: 0 });
       return;
     }
     v.hp -= o.big && v.kind !== "old" ? 3 : 1;
+    this.gainFlare(o.big ? 0.12 : 0.05);
     this.fx.burst(o.x, o.y, this.c.art.violet, { count: o.big ? 22 : 10, speed: o.big ? 520 : 300, size: o.big ? 40 : 26, life: 0.5, gravity: 200 });
-    if (v.hp <= 0) {
-      v.rig.defeat();
-      this.cleared++;
-      sfx.chime(2 + Math.min(this.cleared, 10), { gain: 0.3, length: 1 });
-      sfx.whoosh({ gain: 0.15, length: 0.9, from: 900, to: 150 });
-    } else {
-      v.rig.recoil(at.x, at.y);
-      v.advance = Math.max(0, v.advance - (o.big ? 160 : 70));
+    if (v.hp <= 0) this.wither(v);
+    else {
+      if (v.kind !== "heart") v.rig.recoil(at.x, at.y);
+      v.advance = Math.max(0, v.advance - (o.big ? 160 : 70) * (v.kind === "heart" ? 0.3 : 1));
       sfx.thud(0.25);
     }
   }
 
-  private nearestPod(x: number, y: number, within: number): { x: number; y: number } | null {
+  private wither(v: Vine): void {
+    // It goes limp under the screen's gravity (the rig's frame is turned), with no ground to land on.
+    v.rig.limp = { gravity: { x: Math.sin(v.angle), y: Math.cos(v.angle) }, ground: false, keep: 0.965, thrash: 0.35, stiffness: 0.05 };
+    v.rig.defeat();
+    this.cleared++;
+    this.gainFlare(v.kind === "heart" ? 0.3 : 0.12);
+    const sfx = this.c.sfx;
+    sfx.chime(2 + Math.min(this.cleared, 10), { gain: 0.3, length: 1 });
+    sfx.whoosh({ gain: 0.15, length: 0.9, from: 900, to: 150 });
+  }
+
+  private nearestTarget(x: number, y: number, within: number): { x: number; y: number } | null {
     let best: { x: number; y: number } | null = null, bd = within;
+    for (const s of this.spores) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bd) [best, bd] = [s, d];
+    }
     for (const v of this.vines) {
       if (v.gone || v.rig.withered) continue;
       const p = this.toScreen(v, v.rig.center);
@@ -501,7 +751,13 @@ class Wave implements Level {
     g.drawImage(a.crown, 0, 0);
     this.drawBeacon(g);
     for (const v of this.vines) this.drawVine(g, v, false);
-    this.drawBoys(g);
+
+    // the bough in front, and the boys on it
+    g.drawImage(a.bough, 0, 0);
+    for (const p of ["tristan", "henry"] as Player[]) {
+      this.boys[p].drawShadow(g, GROUND + 4);
+      this.boys[p].draw(g);
+    }
 
     // light
     g.save();
@@ -512,17 +768,41 @@ class Wave implements Level {
       this.vineFrame(g, v);
       v.rig.drawGlow(g);
       g.restore();
+      const p = this.toScreen(v, v.rig.center);
       if (v.hitFlash > 0) {
-        const p = this.toScreen(v, v.rig.center);
         g.globalAlpha = v.hitFlash * 0.8;
         g.drawImage(a.violet, p.x - 90, p.y - 90, 180, 180);
         g.globalAlpha = 1;
       }
+      if (v.kind === "heart" && v.openT > 0 && !v.rig.withered) {
+        // an open heart: a gold ring says "now!"
+        g.globalAlpha = 0.6 + 0.4 * Math.sin(this.time * 12);
+        g.strokeStyle = "rgba(255,214,120,1)";
+        g.lineWidth = 6;
+        g.beginPath();
+        g.arc(p.x, p.y, 95, 0, Math.PI * 2);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+    }
+    for (const s of this.spores) {
+      const r = 46 + 6 * Math.sin(s.t * 8);
+      g.drawImage(a.spore, s.x - r, s.y - r, r * 2, r * 2);
     }
     for (const o of this.orbs) {
-      const img = o.big ? a.orbBig : a.orb;
+      const img = o.big ? a.orbBig[this.c.player] : a.orb[this.c.player];
       const s = o.big ? 150 : 64;
       g.drawImage(img, o.x - s / 2, o.y - s / 2, s, s);
+    }
+    if (this.flareRing >= 0) {
+      const k = this.flareRing / 1.2;
+      g.globalAlpha = 1 - k;
+      g.strokeStyle = "rgba(255,226,160,1)";
+      g.lineWidth = 40 * (1 - k) + 6;
+      g.beginPath();
+      g.arc(BEACON.x, BEACON.y, 120 + k * 1400, 0, Math.PI * 2);
+      g.stroke();
+      g.globalAlpha = 1;
     }
     this.fx.draw(g, true);
     if (this.wisp && !this.wisp.caught) {
@@ -548,6 +828,8 @@ class Wave implements Level {
   private drawVine(g: CanvasRenderingContext2D, v: Vine, behind: boolean): void {
     if (v.gone || (v.from.y < 0) !== behind) return;
     const a = this.c.art;
+    g.save();
+    g.globalAlpha = 1 - v.fade;
     // The stem trails back off screen behind the moving part.
     const bone = vineDef.bones.thick;
     const segLen = 105 * v.rig.scale;
@@ -573,6 +855,7 @@ class Wave implements Level {
     g.save();
     this.vineFrame(g, v);
     v.rig.draw(g);
+    g.restore();
     g.restore();
   }
 
@@ -600,22 +883,18 @@ class Wave implements Level {
       g.drawImage(img, BEACON.x - w / 2 + sx, 760 - h, w, h);
     }
     g.globalAlpha = 1;
-  }
-
-  private drawBoys(g: CanvasRenderingContext2D): void {
-    const a = this.c.art;
-    for (const p of ["tristan", "henry"] as Player[]) {
-      const active = p === this.c.player;
-      const img = active ? a.aim[p] : a.aimDim[p];
-      const h = p === "henry" ? 330 : 350;
-      const w = (h * img.width) / img.height;
-      const x = p === "tristan" ? 690 : 1230;
-      const left = active ? this.faceLeft : p === "tristan";
-      const kick = active ? this.recoil * 8 : 0;
+    // The flare filling: a ring of gold around the Beacon's heart, pulsing once it is ready.
+    if (this.flare > 0.01) {
       g.save();
-      g.translate(x + (left ? kick : -kick), 1018);
-      if (left) g.scale(-1, 1);
-      g.drawImage(img, -w / 2, -h, w, h);
+      g.globalCompositeOperation = "lighter";
+      const ready = this.flare >= 1;
+      g.globalAlpha = ready ? 0.7 + 0.3 * Math.sin(this.time * 8) : 0.55;
+      g.strokeStyle = ready ? "rgba(255,236,170,1)" : "rgba(255,200,110,0.9)";
+      g.lineWidth = ready ? 10 : 7;
+      g.lineCap = "round";
+      g.beginPath();
+      g.arc(BEACON.x, BEACON.y, 190, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.flare);
+      g.stroke();
       g.restore();
     }
   }
@@ -640,7 +919,7 @@ class Wave implements Level {
     g.fill();
     if (this.charge > 0) {
       const k = this.charge / CHARGE_S;
-      g.strokeStyle = k >= 1 ? "rgba(255,255,255,1)" : "rgba(160,210,255,0.95)";
+      g.strokeStyle = k >= 1 ? "rgba(255,255,255,1)" : this.c.player === "henry" ? "rgba(255,210,120,0.95)" : "rgba(160,210,255,0.95)";
       g.lineWidth = 8;
       g.beginPath();
       g.arc(0, 0, r + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
@@ -669,63 +948,44 @@ function shuffle<T>(list: T[]): T[] {
   return list;
 }
 
-function dimmed(img: Img): HTMLCanvasElement {
-  const c = canvas(img.width, img.height);
-  const g = c.getContext("2d")!;
-  g.filter = "brightness(0.55)";
-  g.drawImage(img, 0, 0);
-  return c;
-}
-
-/** Height of the Cutter's tip in an aiming picture: the rightmost solid pixels. */
-function muzzleOf(img: Img): number {
-  const w = 120, h = Math.round((120 * img.height) / img.width);
-  const c = canvas(w, h);
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0, w, h);
-  const data = g.getImageData(0, 0, w, h).data;
-  for (let x = w - 1; x > w * 0.6; x--) {
-    const rows: number[] = [];
-    for (let y = 0; y < h * 0.6; y++) if (data[(y * w + x) * 4 + 3] > 100) rows.push(y);
-    if (rows.length) return (rows[0] + rows[rows.length - 1]) / 2 / h;
-  }
-  return 0.22;
-}
 
 export const vineBlaster: MinigameDef<Art> = {
   id: "vine_blaster",
   title: "Vine Blaster",
   place: "Ironwood Valley · Uncle Ryan",
   levels: WAVES.length,
-  levelName: (i) => `Wave ${i + 1}`,
+  levelName: (i) => (i === 4 ? "The Bramble Heart" : `Wave ${i + 1}`),
   goal: (i) =>
     [
       "Vines are creeping in! Keep them away from the Beacon.",
-      "More vines, from the sky too.",
-      "Quick little tendrils now. They're fast but weak.",
+      "Some vines spit spores at the Beacon. Shoot the spores down!",
+      "Quick little tendrils now, and more spitters.",
       "A thick old vine is coming. Hold A to charge a big shot!",
-      "The last wave. Free the Beacon!",
+      "The Bramble Heart! Hit its three great vines while their pods are open.",
     ][i] ?? "Keep the vines away from the Beacon.",
   hint: (i) =>
-    i >= 3
-      ? "Thick vines only feel a charged shot: hold A until the ring glows white, then let go."
-      : "Aim the ring at a vine's pod and hold R2. Each hit pushes it back.",
+    i >= 4
+      ? "A closed heart shrugs off every shot. Wait for the gold ring, then fire everything."
+      : i >= 3
+        ? "Thick vines only feel a charged shot: hold A until the ring glows white, then let go."
+        : i >= 1
+          ? "Every hit fills the gold ring around the Beacon. When it's full, press L1 for a Beacon Flare."
+          : "Aim the ring at a vine's pod and hold R2. Each hit pushes it back.",
   controls: (i) => [
     ["Stick", "aim"],
     ["R2", "hold to fire"],
+    ...((i >= 1 ? [["L1", "Beacon Flare, when the ring is full"]] : []) as [string, string][]),
     ...((i >= 3 ? [["A", "hold, then let go: big shot"]] : []) as [string, string][]),
   ],
   doneText: "The Ironwood Beacon is free!",
 
   async load(image) {
     const names = ["seg_thick", "seg_mid", "seg_thin", "pod", "pod_open", "pod_withered", "pod_glow_halo", "leaf", "thorn", "tendril", "root"];
-    const [backdrop, caged, half, free, tristan, henry, trunk, ...parts] = await Promise.all([
+    const [backdrop, caged, half, free, trunk, ...parts] = await Promise.all([
       image("minigames/vine_blaster/canopy_backdrop"),
       image("minigames/vine_blaster/beacon_caged"),
       image("minigames/vine_blaster/beacon_half"),
       image("minigames/vine_blaster/beacon_free"),
-      image("minigames/vine_blaster/tristan_aim"),
-      image("minigames/vine_blaster/henry_aim"),
       image("minigames/climb/trunk"),
       ...names.map((n) => image(`creatures/vine/${n}`)),
     ]);
@@ -736,22 +996,21 @@ export const vineBlaster: MinigameDef<Art> = {
         })()
       : standInVine();
     const beacon = (img: Img | null, colour: string): Img => (img ? trimmed(img) : standIn(240, 560, colour, "Beacon"));
-    const aim = {
-      tristan: tristan ? trimmed(tristan) : standIn(230, 350, "#7a1a1a", "Tristan"),
-      henry: henry ? trimmed(henry) : standIn(230, 330, "#1f4f8a", "Henry"),
-    };
+    const bark = trunk ? trimmed(trunk) : null;
+    const [tristan, henry] = await Promise.all([loadBoy(image, "tristan"), loadBoy(image, "henry")]);
     return {
       backdrop: backdrop ?? standIn(1920, 1080, "#0d1a2e"),
-      crown: paintCrown(trunk ? trimmed(trunk) : null),
+      crown: paintCrown(bark),
+      bough: paintBough(bark),
       beacon: [beacon(caged, "#3a3020"), beacon(half, "#8a6a30"), beacon(free, "#e0b040")],
-      aim,
-      aimDim: { tristan: dimmed(aim.tristan), henry: dimmed(aim.henry) },
-      muzzle: { tristan: tristan ? muzzleOf(aim.tristan) : 0.25, henry: henry ? muzzleOf(aim.henry) : 0.25 },
+      boys: { tristan, henry },
       vine,
-      orb: softLight("rgba(200,235,255,1)", 64),
-      orbBig: softLight("rgba(235,245,255,1)", 128),
-      spark: twinkle("200,230,255"),
+      // Tristan's Cutter shoots blue-white light, Henry's lantern warm gold
+      orb: { tristan: softLight("rgba(200,235,255,1)", 64), henry: softLight("rgba(255,214,130,1)", 64) },
+      orbBig: { tristan: softLight("rgba(235,245,255,1)", 128), henry: softLight("rgba(255,232,170,1)", 128) },
+      spark: { tristan: twinkle("200,230,255"), henry: twinkle("255,220,150") },
       violet: softLight("rgba(170,80,255,0.8)", 64),
+      spore: sporeArt(),
       warm: softLight("rgba(255,200,110,0.7)", 256),
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
@@ -761,4 +1020,3 @@ export const vineBlaster: MinigameDef<Art> = {
 
   level: (context) => new Wave(context),
 };
-

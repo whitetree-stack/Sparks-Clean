@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
-import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, glowLayer } from "./lib/creatures.mjs";
+import { checkCreatures, cleanSheet, crop, cutShape, despeckle, findBoxes, glowLayer } from "./lib/creatures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SPEC = join(import.meta.dirname, "creatures.json");
@@ -65,7 +65,14 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
       const boxes = spec.boxes ?? found;
       if (!spec.boxes) report.notes.push(`creatures/${name}: no boxes in tools/creatures.json, so the rig's measurements may not fit. Found: ${JSON.stringify(found)}`);
       const pieces = new Map();
-      spec.parts.forEach((part, i) => { if (part && boxes[i]) pieces.set(part, crop(sheet.rgba, sheet.width, boxes[i])); });
+      let specks = 0;
+      spec.parts.forEach((part, i) => {
+        if (!part || !boxes[i]) return;
+        const piece = crop(sheet.rgba, sheet.width, boxes[i]);
+        specks += despeckle(piece);
+        pieces.set(part, piece);
+      });
+      if (specks) report.notes.push(`creatures/${name}: cleared ${specks} stray pixels`);
       for (const { from, to, shape, keep } of spec.cuts ?? []) {
         const cut = cutShape(pieces.get(from), shape, keep ?? Infinity);
         if (to) pieces.set(to, cut.piece); // to: null just erases the shape

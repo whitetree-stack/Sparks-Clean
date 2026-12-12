@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Minigames: polish pass from Ryan's first play (2026-12-12)
+
+- Book Catch: one book instead of two to swap between (the L1/R1 swap was confusing). A claps it shut: both halves swing up and meet, spine down, into an end-on closed book with a puff of light. The next runes show in a queue beside the medallion. Later shelves drop ink blots that glue the book shut for a moment when caught.
+- The Climb: set pieces in the stretches (zigzags, a wave of sparks running up a column, a run of cracked holds beside a safe lane), cracked holds that crumble a moment after you grab them, scrap that rattles loose from above (dust, then a glint, then it falls), and a ring of moss halfway up the long stretches that stops a slide. The climber is a back-view rig (`rig/boy.ts`) whose hands reach hold to hold with an arc and whose boots stand on the holds below; he hangs from the higher hand. Reaching across at a spider makes it strike and then back off up its column, so a spider beside the only way up can no longer hold the climber forever.
+- Vine Blaster: the boys stand on a bough from behind as back-view rigs and their arms follow the aiming ring (Tristan holds the Cutter out in both hands; Henry holds his lantern up and out to his right). Shots come from the Cutter's lens or the lantern's flame, in each brother's colour. New: spore spitters that stop and spit slow spores at the Beacon (shoot them down), the Beacon Flare (L1 when its meter is full: clears spores, hurts and pushes back every vine), and a final wave with Bramble Hearts that only open now and then. Withered vines now hang limp under real gravity and fade out instead of thrashing and shrinking back (`VineRig.limp`).
+- Boy rigs: `rig/boy.ts` (two-bone arms and legs, elbows pick the down-and-out bend, own canvas for dimming and a rim light) and `rig/boyDef.ts` (measurements for Ryan's `tristan_back` and `henry_back` parts sheets, with a per-part resize because the sheet draws the head bigger and the limbs smaller than the torso; painted stand-ins if the pictures are missing). Both sheets are in `tools/creatures.json`.
+- Cutter (`tools/lib/creatures.mjs`): cells ignore blobs cut by the cell's border that spill in from the next cell (the whole figure's boots reached into the hips cell), and each cut part is despeckled: stray blobs under 2% of the part, and smudges at the crop's edge, are cleared, with a note saying how many pixels went.
+- Spider rig: an idle "tap" could pick no leg (the side was drawn again for every leg) and threw every frame, which froze the spiders and the Climb. Fixed.
+- Tests: `npm test` (story, sprite, sheet and creature tests with new cases for spill and despeckle, check, svelte-check), all passed. Played every Climb stretch with a bot in the browser, and Vine Blaster waves 2 and 5 for about a minute each, with no page errors.
+
 ### Minigames: The Climb and Vine Blaster (2026-12-12)
 
 The two Ironwood Valley games, in place of the picture stand-ins.

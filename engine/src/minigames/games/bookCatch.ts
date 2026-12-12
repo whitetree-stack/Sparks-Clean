@@ -1,9 +1,10 @@
 // Book Catch (Region 1, the Luminous Library). Glowing runes drift down between the shelves. Slide an open book
-// along the ledge and press A to snap it shut on the runes that match the one on its cover; wrong ones bounce off
-// harmlessly. Each shelf filled lights more of the Lantern of Knowledge. Later shelves change the rune as you go, add
-// a second book (L1 / R1 to swap which one you hold), more runes, faster, and finally gusts through the library.
+// along the ledge and press A to clap it shut on the runes that match the disc below it; wrong ones bounce off
+// harmlessly. Both halves swing up and meet, so the shut book stands on its spine. Each shelf filled lights more of
+// the Lantern of Knowledge. Later shelves change the rune as you go (the next ones wait beside the disc), drip ink
+// that glues the pages shut for a moment, speed up, and finally blow gusts through the library.
 
-import { canvas, clamp, damp, drawCover, easeBack, easeOut, glowOf, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
+import { canvas, clamp, damp, drawCover, easeOut, glowOf, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Sfx } from "../framework/sfx";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
@@ -20,6 +21,10 @@ interface Art {
   runes: Img[];
   runeGlow: Img[];
   runeUrls: string[];
+  /** The shut book seen end-on, standing on its spine (drawn once from the open and closed pictures). */
+  shut: HTMLCanvasElement;
+  ink: Img;
+  splat: Img;
   lanternDark: Img;
   lanternLit: Img;
   shard: Img;
@@ -32,12 +37,15 @@ interface Art {
 
 /** How each shelf plays. Easy mode slows it and widens the catch (see `level`). */
 const SHELVES = [
-  { kinds: 3, books: 1, fall: 140, every: 1.7, need: 6, retarget: 0, gusts: false },
-  { kinds: 4, books: 1, fall: 165, every: 1.45, need: 8, retarget: 4, gusts: false },
-  { kinds: 4, books: 2, fall: 160, every: 1.35, need: 10, retarget: 0, gusts: false },
-  { kinds: 6, books: 1, fall: 190, every: 1.15, need: 10, retarget: 3, gusts: false },
-  { kinds: 8, books: 2, fall: 180, every: 1.2, need: 12, retarget: 0, gusts: true },
+  { kinds: 3, fall: 140, every: 1.7, need: 6, retarget: 0, ink: 0, gusts: false },
+  { kinds: 4, fall: 160, every: 1.45, need: 8, retarget: 4, ink: 0, gusts: false },
+  { kinds: 4, fall: 165, every: 1.35, need: 10, retarget: 4, ink: 0.18, gusts: false },
+  { kinds: 6, fall: 190, every: 1.15, need: 10, retarget: 3, ink: 0.12, gusts: false },
+  { kinds: 8, fall: 180, every: 1.2, need: 12, retarget: 3, ink: 0.16, gusts: true },
 ];
+
+/** Rune kinds that are not runes. */
+const SHARD = -1, INK = -2;
 
 // --- stand-ins for missing pictures, so the game plays before the art is in ----------------------------------------
 
@@ -76,7 +84,7 @@ function solidFrom(img: Img): number {
 type RuneState = "fall" | "bounce" | "caught" | "fizzle";
 
 interface Rune {
-  kind: number; // -1: a light shard
+  kind: number; // SHARD or INK, or a rune
   x: number;
   y: number;
   /** The line it sways about. */
@@ -110,9 +118,15 @@ interface Book {
   /** The cover rune turning over to a new one: 1 to 0. */
   flip: number;
   catches: number;
+  /** The runes it will want next, shown beside its disc. */
+  upcoming: number[];
+  /** Seconds the pages stay glued shut by ink. */
+  inked: number;
 }
 
-const CLOSE_S = 0.09, SHUT_S = 0.2, OPEN_S = 0.16;
+const CLOSE_S = 0.11, SHUT_S = 0.22, OPEN_S = 0.18;
+/** The shut book's height (spine to fore-edge) and thickness, as fractions of the open book's width. */
+const SHUT_H = 0.5, SHUT_T = 0.24;
 
 class Shelf implements Level {
   state: Level["state"] = "playing";
@@ -126,8 +140,7 @@ class Shelf implements Level {
   private zoneUp: number;
   private ledgeTop: number;
   private seat: number;
-  private books: Book[] = [];
-  private held = 0;
+  private book: Book;
   private runes: Rune[] = [];
   private kinds: number[];
   private spawnIn = 0.6;
@@ -164,11 +177,8 @@ class Shelf implements Level {
     this.hearts = easy ? 5 : 3;
     // Which runes fall on this shelf: a different handful each time.
     this.kinds = shuffle([...Array(RUNES).keys()]).slice(0, this.cfg.kinds);
-    const targets = shuffle([...this.kinds]);
-    for (let i = 0; i < this.cfg.books; i++) {
-      const x = this.cfg.books === 1 ? W * 0.45 : W * (i === 0 ? 0.3 : 0.62);
-      this.books.push({ x, vx: 0, target: targets[i], state: "open", t: 0, glow: 0, shake: 0, flip: 0, catches: 0 });
-    }
+    const order = this.runeOrder();
+    this.book = { x: W * 0.45, vx: 0, target: order[0], state: "open", t: 0, glow: 0, shake: 0, flip: 0, catches: 0, upcoming: order.slice(1), inked: 0 };
     const expected = (this.cfg.need / 0.45) * this.cfg.every;
     this.shardAt = expected * rand(0.3, 0.6);
     for (let i = 0; i < 46; i++) this.dust.push({ x: rand(0, W), y: rand(0, H * 0.85), vx: rand(-8, 8), vy: rand(-6, 10), s: rand(6, 16), a: rand(0.15, 0.5) });
@@ -178,10 +188,19 @@ class Shelf implements Level {
       heartsMax: this.hearts,
       progress: 0,
       goal: this.cfg.need,
-      icons: this.books.map((b) => a.runeUrls[b.target]),
-      active: this.books.length > 1 ? 0 : -1,
-      note: this.books.length > 1 ? "L1 / R1: swap books" : this.cfg.retarget ? "The rune changes as you go" : "",
+      icons: [a.runeUrls[this.book.target]],
+      active: -1,
+      note: this.cfg.ink ? "Don't catch the ink!" : this.cfg.retarget ? "Next runes wait by the disc" : "",
     };
+  }
+
+  /** The runes the book will want, in turn: never the same twice in a row. */
+  private runeOrder(): number[] {
+    if (!this.cfg.retarget) return [pick(this.kinds)];
+    const turns = Math.ceil(this.cfg.need / this.cfg.retarget);
+    const out: number[] = [];
+    for (let i = 0; i < turns; i++) out.push(pick(this.kinds.filter((k) => k !== out[i - 1])));
+    return out;
   }
 
   private get speedScale(): number {
@@ -194,31 +213,15 @@ class Shelf implements Level {
     this.time += dt;
     const playing = this.state === "playing";
 
-    if (playing && this.books.length > 1 && (input.pressed("l1") || input.pressed("r1"))) {
-      this.held = input.pressed("l1") ? Math.max(0, this.held - 1) : Math.min(this.books.length - 1, this.held + 1);
-      if (input.pressed("l1") && input.pressed("r1")) this.held = 1 - this.held;
-      this.sfx.chime(1, { gain: 0.15, length: 0.3 });
-    }
+    const book = this.book;
+    book.vx = damp(book.vx, (playing ? input.x : 0) * (this.c.easy ? 820 : 900), 12, dt);
+    book.x += book.vx * dt;
+    const clamped = clamp(book.x, 230, 1580);
+    if (clamped !== book.x) book.vx = 0;
+    book.x = clamped;
+    this.stepBook(book, dt);
 
-    // The held book slides; the other one rests where it was left. Books never pass through each other.
-    this.books.forEach((book, i) => {
-      const steer = playing && i === this.held ? input.x : 0;
-      book.vx = damp(book.vx, steer * (this.c.easy ? 820 : 900), 12, dt);
-      book.x += book.vx * dt;
-      const min = 230 + (this.books.length > 1 && i === 1 ? this.bookW + 20 : 0);
-      const max = 1580 - (this.books.length > 1 && i === 0 ? this.bookW + 20 : 0);
-      if (this.books.length > 1) {
-        const other = this.books[1 - i];
-        if (i === 0) book.x = Math.min(book.x, other.x - this.bookW - 20);
-        else book.x = Math.max(book.x, other.x + this.bookW + 20);
-      }
-      const clamped = clamp(book.x, min, max);
-      if (clamped !== book.x) book.vx = 0;
-      book.x = clamped;
-      this.stepBook(book, dt);
-    });
-
-    if (playing && input.pressed("a")) this.snap(this.books[this.held]);
+    if (playing && input.pressed("a")) this.snap(book);
 
     // Runes
     if (playing) {
@@ -246,8 +249,7 @@ class Shelf implements Level {
 
     this.hud.hearts = this.hearts;
     this.hud.progress = this.caught;
-    this.hud.icons = this.books.map((b) => this.c.art.runeUrls[b.target]);
-    this.hud.active = this.books.length > 1 ? this.held : -1;
+    this.hud.icons = [this.c.art.runeUrls[book.target]];
   }
 
   private stepBook(book: Book, dt: number): void {
@@ -255,14 +257,15 @@ class Shelf implements Level {
     book.glow = Math.max(0, book.glow - dt * 2.2);
     book.shake = Math.max(0, book.shake - dt * 3);
     book.flip = Math.max(0, book.flip - dt * 2.5);
+    book.inked = Math.max(0, book.inked - dt);
     if (book.state === "closing" && book.t >= CLOSE_S) [book.state, book.t] = ["shut", 0];
-    else if (book.state === "shut" && book.t >= SHUT_S) [book.state, book.t] = ["opening", 0];
+    else if (book.state === "shut" && book.t >= SHUT_S && book.inked <= 0) [book.state, book.t] = ["opening", 0];
     else if (book.state === "opening" && book.t >= OPEN_S) [book.state, book.t] = ["open", 0];
   }
 
-  /** The pages' middle, where runes go in. */
+  /** Where runes go in: the seam at the top of the shut book. */
   private mouth(book: Book): { x: number; y: number } {
-    return { x: book.x, y: this.seat - this.openH() * 0.55 };
+    return { x: book.x, y: this.seat - this.bookW * SHUT_H * 0.92 };
   }
 
   private openH(): number {
@@ -271,6 +274,12 @@ class Shelf implements Level {
   }
 
   private snap(book: Book): void {
+    if (book.inked > 0) {
+      // Glued shut: it only rattles.
+      book.shake = 0.6;
+      this.sfx.pop(0.08);
+      return;
+    }
     if (book.state !== "open") return;
     book.state = "closing";
     book.t = 0;
@@ -281,10 +290,20 @@ class Shelf implements Level {
       if (r.state !== "fall" && r.state !== "bounce") continue;
       const inside = Math.abs(r.x - book.x) < this.zoneW && r.y > top - this.zoneUp && r.y < this.seat - 10;
       if (!inside) continue;
-      if (r.kind === -1 || r.kind === book.target) {
+      if (r.kind === INK) {
+        // Ink glues the pages shut for a moment. No harm done, just lost time.
+        r.state = "fizzle";
+        r.t = 10;
+        book.inked = this.c.easy ? 0.9 : 1.4;
+        book.shake = 1;
+        this.splat(r.x, this.mouth(book).y, 1);
+        this.sfx.oops();
+        continue;
+      }
+      if (r.kind === SHARD || r.kind === book.target) {
         r.state = "caught";
         r.t = 0;
-        r.into = this.books.indexOf(book);
+        r.into = 0;
         r.from = { x: r.x, y: r.y };
         good++;
       } else {
@@ -304,13 +323,14 @@ class Shelf implements Level {
   }
 
   private spawn(isShard = false): void {
-    const matchers = this.books.map((b) => b.target);
-    const onScreen = this.runes.some((r) => r.state === "fall" && matchers.includes(r.kind));
+    const want = this.book.target;
+    const onScreen = this.runes.some((r) => r.state === "fall" && r.kind === want);
     // About half the runes match; never too long without one.
     const match = !onScreen && this.sinceMatch >= 1 ? true : Math.random() < (this.cfg.kinds <= 3 ? 0.5 : 0.45);
-    const others = this.kinds.filter((k) => !matchers.includes(k));
-    const kind = isShard ? -1 : match || others.length === 0 ? pick(matchers) : pick(others);
-    this.sinceMatch = matchers.includes(kind) ? 0 : this.sinceMatch + 1;
+    const others = this.kinds.filter((k) => k !== want);
+    const ink = !isShard && !match && Math.random() < this.cfg.ink / 0.55;
+    const kind = isShard ? SHARD : ink ? INK : match || others.length === 0 ? want : pick(others);
+    this.sinceMatch = kind === want ? 0 : this.sinceMatch + 1;
     let x = rand(280, 1500);
     for (let i = 0; i < 6 && Math.abs(x - this.lastX) < 220; i++) x = rand(280, 1500);
     this.lastX = x;
@@ -352,7 +372,7 @@ class Shelf implements Level {
         break;
       }
       case "caught": {
-        const book = this.books[r.into];
+        const book = this.book;
         const m = this.mouth(book);
         const k = easeOut(Math.min(1, r.t / 0.22));
         r.x = lerp(r.from.x, m.x, k);
@@ -372,7 +392,7 @@ class Shelf implements Level {
     r.t = 10; // gone at once
     const a = this.c.art;
     this.fx.burst(r.x, r.y, a.spark, { count: 16, speed: 420, size: 34, life: 0.6, gravity: 380 });
-    if (r.kind === -1) {
+    if (r.kind === SHARD) {
       this.shards = 1;
       this.fx.burst(r.x, r.y, a.shard, { count: 8, speed: 260, size: 40, life: 0.9, gravity: 100 });
       this.sfx.fanfare();
@@ -383,13 +403,10 @@ class Shelf implements Level {
     this.sfx.chime(2 + Math.min(this.caught, 10), { gain: 0.3 });
     // A mote of light carries the rune to the Lantern.
     this.motes.push({ x: r.x, y: r.y, t: 0, cx: (r.x + 1790) / 2, cy: Math.min(r.y, 300) - 120 });
-    if (this.cfg.retarget && book.catches % this.cfg.retarget === 0 && this.caught < this.cfg.need) {
-      const choices = this.kinds.filter((k) => !this.books.some((b) => b.target === k));
-      if (choices.length) {
-        book.target = pick(choices);
-        book.flip = 1;
-        this.sfx.whoosh({ gain: 0.12, length: 0.4, from: 900, to: 2400 });
-      }
+    if (this.cfg.retarget && book.catches % this.cfg.retarget === 0 && this.caught < this.cfg.need && book.upcoming.length) {
+      book.target = book.upcoming.shift()!;
+      book.flip = 1;
+      this.sfx.whoosh({ gain: 0.12, length: 0.4, from: 900, to: 2400 });
     }
     if (this.caught >= this.cfg.need) this.win();
   }
@@ -400,14 +417,22 @@ class Shelf implements Level {
     r.t = 0;
     const a = this.c.art;
     for (let i = 0; i < 7; i++) this.fx.add({ x: r.x + rand(-30, 30), y: r.y + rand(-10, 20), vx: rand(-40, 40), vy: rand(-90, -40), img: a.mote, size: rand(20, 40), life: rand(0.5, 0.9), drag: 0.4, grow: 1.6 });
-    if (this.state !== "playing" || r.kind === -1) return;
-    if (this.books.some((b) => b.target === r.kind)) {
+    if (r.kind === INK) this.splat(r.x, this.seat - 6, 0.7);
+    if (this.state !== "playing" || r.kind < 0) return;
+    if (r.kind === this.book.target) {
       this.hearts--;
       this.lost++;
       this.heartShake = 1;
       this.sfx.oops();
       if (this.hearts <= 0) this.lose();
     }
+  }
+
+  /** A spatter of ink drops. */
+  private splat(x: number, y: number, size: number): void {
+    const a = this.c.art;
+    for (let i = 0; i < 9; i++) this.fx.add({ x, y, vx: rand(-260, 260) * size, vy: rand(-380, -80) * size, img: a.ink, size: rand(14, 30) * size, life: rand(0.4, 0.7), gravity: 1400, drag: 0.2, grow: 0.6, additive: false });
+    this.fx.add({ x, y, img: a.splat, size: 110 * size, life: 0.5, grow: 1.3, additive: false });
   }
 
   private win(): void {
@@ -498,8 +523,7 @@ class Shelf implements Level {
     drawCover(g, a.strip);
     this.drawLantern(g, t);
 
-    // The active book's place on the ledge glows softly when there are two.
-    this.books.forEach((book, i) => this.drawBook(g, book, i === this.held && this.books.length > 1, t));
+    this.drawBook(g, this.book, t);
 
     // Runes, glow first then the glyph
     for (const r of this.runes) this.drawRune(g, r, t);
@@ -550,26 +574,20 @@ class Shelf implements Level {
     }
   }
 
-  private drawBook(g: CanvasRenderingContext2D, book: Book, highlight: boolean, t: number): void {
+  private drawBook(g: CanvasRenderingContext2D, book: Book, t: number): void {
     const a = this.c.art;
     const w = this.bookW, h = this.openH();
     const shake = book.shake > 0 ? Math.sin(t * 60) * 8 * book.shake : 0;
     const x = book.x + shake;
     const lean = clamp(book.vx / 5000, -0.08, 0.08);
 
-    // Shadow on the ledge, and a gold pool under the book in hand
+    // Shadow on the ledge: narrower while the book stands shut.
+    const fold = book.state === "closing" ? book.t / CLOSE_S : book.state === "opening" ? 1 - book.t / OPEN_S : book.state === "shut" ? 1 : 0;
     g.save();
-    if (highlight) {
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = 0.85 + 0.15 * Math.sin(t * 4);
-      g.drawImage(a.warm, x - w * 0.85, this.seat - 90, w * 1.7, 150);
-      g.drawImage(a.warm, x - w * 0.85, this.seat - 90, w * 1.7, 150);
-      g.globalCompositeOperation = "source-over";
-    }
     g.globalAlpha = 0.5;
     g.fillStyle = "#1a0d03";
     g.beginPath();
-    g.ellipse(x, this.seat - 4, w * 0.48, 14, 0, 0, Math.PI * 2);
+    g.ellipse(x, this.seat - 4, w * lerp(0.48, SHUT_T * 0.75, fold), 14, 0, 0, Math.PI * 2);
     g.fill();
     g.restore();
 
@@ -579,7 +597,7 @@ class Shelf implements Level {
       g.globalCompositeOperation = "lighter";
       const top = this.seat - h - this.zoneUp;
       const grad = g.createLinearGradient(0, top, 0, this.seat - h * 0.4);
-      const strength = (this.c.easy ? 0.16 : 0.07) * (highlight || this.books.length === 1 ? 1 : 0.4);
+      const strength = this.c.easy ? 0.16 : 0.07;
       grad.addColorStop(0, "rgba(255,210,120,0)");
       grad.addColorStop(1, `rgba(255,210,120,${strength})`);
       g.fillStyle = grad;
@@ -593,36 +611,33 @@ class Shelf implements Level {
       g.restore();
     }
 
-    // The book: open, folding shut, shut (standing, cover out), or unfolding.
-    const fold = book.state === "closing" ? book.t / CLOSE_S : book.state === "opening" ? 1 - book.t / OPEN_S : book.state === "shut" ? 1 : 0;
+    // The book. Shutting, both halves swing up about the spine and clap together; shut, it stands on its spine and
+    // is seen end-on (boards, page edges, the spine's gold cap at the bottom).
     g.save();
     g.translate(x, this.seat);
     g.rotate(lean);
-    if (book.state === "shut") {
-      // Pops up standing with its cover to us, then settles.
-      const pop = easeBack(Math.min(1, book.t / 0.14));
-      const ch = h * 1.55 * lerp(0.75, 1, pop);
-      const cw = (ch * a.closed.width) / a.closed.height;
-      const squash = 1 + 0.08 * Math.sin(Math.min(1, book.t / SHUT_S) * Math.PI);
-      g.drawImage(a.closed, -cw / 2 * squash, -ch / squash, cw * squash, ch / squash);
-      // A warm shine on the cover as it claps shut
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = 0.6 * (1 - Math.min(1, book.t / SHUT_S));
-      g.drawImage(a.warm, -cw * 0.7, -ch * 0.95, cw * 1.4, cw * 1.4);
-    } else {
-      // Each half of the open book turns up about the spine.
-      const ang = easeOut(fold);
-      const lift = -h * 0.35 * Math.sin(ang * Math.PI);
-      const sx = Math.cos((ang * Math.PI) / 2);
-      const img = a.open;
-      const half = img.width / 2;
-      for (const side of [-1, 1]) {
-        g.save();
-        g.translate(0, lift * 0.3);
-        g.scale(side === -1 ? sx : sx, 1);
-        const srcX = side === -1 ? 0 : half;
-        g.drawImage(img, srcX, 0, half, img.height, side === -1 ? -w / 2 : 0, -h, w / 2, h);
-        g.restore();
+    const swing = book.state === "closing" ? Math.min(1, book.t / CLOSE_S) ** 2 : book.state === "opening" ? 1 - easeOut(Math.min(1, book.t / OPEN_S)) : book.state === "shut" ? 1 : 0;
+    if (swing < 1) this.drawHalves(g, swing);
+    // The standing book fades in over the last of the swing, then claps with a little squash.
+    const show = book.state === "shut" ? 1 : clamp((swing - 0.65) / 0.35, 0, 1);
+    if (show > 0) {
+      const sh = a.shut;
+      const ch = w * SHUT_H * 1.12;
+      const cw = (ch * sh.width) / sh.height;
+      const clap = book.state === "shut" ? Math.sin(Math.min(1, book.t / 0.16) * Math.PI) : 0;
+      const sx = 1 + 0.16 * clap, sy = 1 - 0.1 * clap;
+      g.globalAlpha = show;
+      g.drawImage(sh, (-cw / 2) * sx, -ch * 0.96 * sy, cw * sx, ch * sy);
+      if (book.inked > 0) {
+        // Ink running down the seam
+        g.globalAlpha = Math.min(1, book.inked * 2);
+        g.drawImage(a.splat, -cw * 0.42, -ch * 0.93, cw * 0.84, cw * 0.84);
+      }
+      // A puff of light from the seam as it claps shut
+      if (book.state === "shut" && book.inked <= 0) {
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = 0.7 * (1 - Math.min(1, book.t / SHUT_S));
+        g.drawImage(a.warm, -cw * 1.1, -ch * 1.25, cw * 2.2, cw * 2.2);
       }
     }
     g.restore();
@@ -633,31 +648,50 @@ class Shelf implements Level {
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = book.glow;
       const r = 220 + 120 * (1 - book.glow);
-      g.drawImage(a.warm, x - r, this.seat - h * 0.7 - r, r * 2, r * 2);
+      g.drawImage(a.warm, x - r, this.mouth(book).y - r, r * 2, r * 2);
       g.restore();
     }
 
-    this.drawMedallion(g, book, x, t, highlight || this.books.length === 1);
+    this.drawMedallion(g, book, x, t);
   }
 
-  /** The book's rune, on a gold-rimmed disc pinned to the ledge's front below it. */
-  private drawMedallion(g: CanvasRenderingContext2D, book: Book, x: number, t: number, held: boolean): void {
-    const a = this.c.art;
+  /**
+   * The open book's two halves, swung up about the spine by `swing` (0 open, 1 upright). Each half is drawn with an
+   * affine map: its width turns about the spine, its depth stays upright and shortens, so it reads as a cover lifting.
+   */
+  private drawHalves(g: CanvasRenderingContext2D, swing: number): void {
+    const img = this.c.art.open;
+    const s = this.bookW / img.width;
+    const half = img.width / 2;
+    const th = (swing * Math.PI) / 2;
+    const depth = s * lerp(1, 0.35, Math.sin(th));
+    const base = g.getTransform();
+    for (const side of [-1, 1]) {
+      // Image x (from the spine) runs along the turning direction; image y stays upright.
+      g.setTransform(base.multiply(new DOMMatrix([s * Math.cos(th), -side * s * Math.sin(th), 0, depth, 0, 0])));
+      g.drawImage(img, side < 0 ? 0 : half, 0, half, img.height, side < 0 ? -half : 0, -img.height, half, img.height);
+    }
+    g.setTransform(base);
+  }
+
+  /** The book's rune, on a gold-rimmed disc pinned to the ledge's front below it; the next ones wait to its right. */
+  private drawMedallion(g: CanvasRenderingContext2D, book: Book, x: number, t: number): void {
     const y = this.seat + 64;
-    const r = 46;
     const turn = book.flip > 0 ? Math.cos(book.flip * Math.PI) : 1; // spins over when the rune changes
+    // The queue first, so the main disc sits on top as it slides along.
+    book.upcoming.slice(0, 3).forEach((k, i) => {
+      const slide = book.flip * 70;
+      this.drawDisc(g, k, x + 96 + i * 66 + slide, y + 8, 26, 0.75 - i * 0.18, 1, t);
+    });
+    this.drawDisc(g, book.target, x, y, 46, 1, Math.abs(turn) * 0.98 + 0.02, t);
+  }
+
+  private drawDisc(g: CanvasRenderingContext2D, kind: number, x: number, y: number, r: number, alpha: number, squeeze: number, t: number): void {
+    const a = this.c.art;
     g.save();
     g.translate(x, y);
-    if (held && this.books.length > 1) {
-      // The book in hand: its disc shines.
-      g.save();
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = 0.8 + 0.2 * Math.sin(t * 5);
-      g.drawImage(a.warm, -r * 2.4, -r * 2.4, r * 4.8, r * 4.8);
-      g.restore();
-    }
-    if (!held) g.globalAlpha = 0.6;
-    g.scale(Math.abs(turn) * 0.98 + 0.02, 1);
+    g.globalAlpha = alpha;
+    g.scale(squeeze, 1);
     g.fillStyle = "#3b2613";
     g.beginPath();
     g.arc(0, 0, r + 7, 0, Math.PI * 2);
@@ -669,14 +703,14 @@ class Shelf implements Level {
     g.beginPath();
     g.arc(0, 0, r + 3, 0, Math.PI * 2);
     g.fill();
-    const face = g.createRadialGradient(-12, -14, 4, 0, 0, r);
+    const face = g.createRadialGradient(-r * 0.26, -r * 0.3, 4, 0, 0, r);
     face.addColorStop(0, "#fbf3dc");
     face.addColorStop(1, "#dcc391");
     g.fillStyle = face;
     g.beginPath();
     g.arc(0, 0, r - 2, 0, Math.PI * 2);
     g.fill();
-    const img = a.runes[book.target];
+    const img = a.runes[kind];
     const rh = r * 1.45;
     const rw = (rh * img.width) / img.height;
     g.globalAlpha *= 0.85 + 0.15 * Math.sin(t * 3);
@@ -684,9 +718,24 @@ class Shelf implements Level {
     g.restore();
   }
 
+  private drawInk(g: CanvasRenderingContext2D, r: Rune): void {
+    const a = this.c.art;
+    const size = this.runeH * 0.62;
+    const alpha = r.state === "fizzle" ? Math.max(0, 1 - r.t / 0.3) : 1;
+    // A drop stretches as it falls and wobbles a little.
+    const wob = 1 + 0.06 * Math.sin(r.t * 9 + r.phase);
+    g.save();
+    g.translate(r.x, r.y);
+    g.rotate(r.state === "bounce" ? r.rot : 0);
+    g.globalAlpha = alpha;
+    g.drawImage(a.ink, (-size / 2) * wob, (-size * 0.62) / wob, size * wob, (size * 1.1) / wob);
+    g.restore();
+  }
+
   private drawRune(g: CanvasRenderingContext2D, r: Rune, t: number): void {
     const a = this.c.art;
-    const isShard = r.kind === -1;
+    if (r.kind === INK) return this.drawInk(g, r);
+    const isShard = r.kind === SHARD;
     const img = isShard ? a.shard : a.runes[r.kind];
     const glow = isShard ? a.shardGlow : a.runeGlow[r.kind];
     let alpha = 1, size = this.runeH * (isShard ? 0.8 : 1);
@@ -696,7 +745,7 @@ class Shelf implements Level {
       size *= 1 + r.t * 0.6;
     }
     // In easy mode the runes to catch shine brighter.
-    const wanted = !isShard && this.books.some((b) => b.target === r.kind);
+    const wanted = r.kind === this.book.target;
     const boost = this.c.easy && wanted && r.state === "fall" ? 1.5 : 1;
     const pulse = 0.75 + 0.25 * Math.sin(t * 4 + r.phase);
     g.save();
@@ -712,6 +761,143 @@ class Shelf implements Level {
     g.drawImage(img, -w / 2, -size / 2, w, size);
     g.restore();
   }
+}
+
+// --- pictures made in code -------------------------------------------------------------------------------------------
+
+/**
+ * The shut book standing on its spine, seen end-on from a little above, as the open picture is: two leather boards
+ * with gold corners, the page edges between them, the gilded fore-edge on top and the spine's gold cap below.
+ * Leather is sampled from the closed book's spine; the cap is the spine end cut from the open book.
+ */
+function shutBook(open: Img, closed: Img): HTMLCanvasElement {
+  const Hh = 560, T = 250, pad = 16; // height to the fore-edge, thickness
+  const c = canvas(T + pad * 2, Hh + 60 + pad);
+  const g = c.getContext("2d")!;
+  const cx = c.width / 2, base = Hh + pad; // where the spine meets the ledge
+  const board = 46, top = pad + 22;
+  // Boards: a strip of the closed book's spine leather, darkened toward the outside edge
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? cx - T / 2 : cx + T / 2 - board;
+    g.drawImage(closed, closed.width * 0.05, closed.height * 0.2, closed.width * 0.05, closed.height * 0.5, x, top, board, base - top);
+    const edge = g.createLinearGradient(x, 0, x + board, 0);
+    edge.addColorStop(side < 0 ? 0 : 1, "rgba(20,6,0,0.55)");
+    edge.addColorStop(0.5, "rgba(20,6,0,0.1)");
+    edge.addColorStop(side < 0 ? 1 : 0, "rgba(255,200,140,0.12)");
+    g.fillStyle = edge;
+    g.fillRect(x, top, board, base - top);
+  }
+  // Page edges: warm parchment with fine vertical lines, shaded toward the boards
+  const px = cx - T / 2 + board, pw = T - board * 2;
+  const pg = g.createLinearGradient(px, 0, px + pw, 0);
+  pg.addColorStop(0, "#8d6534");
+  pg.addColorStop(0.2, "#d6b77c");
+  pg.addColorStop(0.5, "#e7cf9c");
+  pg.addColorStop(0.8, "#d6b77c");
+  pg.addColorStop(1, "#8d6534");
+  g.fillStyle = pg;
+  g.fillRect(px, top + 8, pw, base - top - 20);
+  for (let i = 0; i < pw; i += 2) {
+    g.fillStyle = `rgba(96,62,24,${0.1 + 0.14 * Math.abs(Math.sin(i * 2.3) * Math.cos(i * 0.7))})`;
+    g.fillRect(px + i, top + 8, 1, base - top - 20);
+  }
+  // The seam where the halves met
+  g.fillStyle = "rgba(70,40,12,0.7)";
+  g.fillRect(cx - 2, top + 8, 4, base - top - 20);
+  // Light from above, shade at the foot
+  const sh = g.createLinearGradient(0, top, 0, base);
+  sh.addColorStop(0, "rgba(255,226,170,0.22)");
+  sh.addColorStop(0.45, "rgba(0,0,0,0)");
+  sh.addColorStop(1, "rgba(40,16,4,0.5)");
+  g.fillStyle = sh;
+  g.fillRect(cx - T / 2, top, T, base - top);
+  // The gilded fore-edge on top, seen from a little above
+  g.fillStyle = "#b0802e";
+  g.beginPath();
+  g.ellipse(cx, top + 6, pw / 2 + 2, 15, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#ecc96e";
+  g.beginPath();
+  g.ellipse(cx, top + 4, pw / 2 - 4, 10, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(70,40,12,0.75)";
+  g.fillRect(cx - 2, top - 4, 4, 18);
+  // Gold corners at the top of both boards, with a rivet
+  for (const side of [-1, 1]) {
+    const bx = side < 0 ? cx - T / 2 - 4 : cx + T / 2 - board - 4;
+    const gold = g.createLinearGradient(bx, 0, bx + board + 8, 0);
+    gold.addColorStop(0, "#7a4f16");
+    gold.addColorStop(0.45, "#f0d488");
+    gold.addColorStop(1, "#8c5f1e");
+    g.fillStyle = gold;
+    g.beginPath();
+    g.moveTo(bx, top - 8);
+    g.lineTo(bx + board + 8, top - 8);
+    g.lineTo(bx + board + 8, top + (side < 0 ? 40 : 84));
+    g.lineTo(bx, top + (side < 0 ? 84 : 40));
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#fff0c0";
+    g.beginPath();
+    g.arc(bx + (board + 8) / 2, top + 26, 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  // The spine's rounded end at the foot, with its glowing emblem: cut from the open book and squashed a little
+  const cap = { x: open.width * 0.44, y: open.height * 0.74, w: open.width * 0.12, h: open.height * 0.24 };
+  const capW = T * 1.02, capH = ((capW * cap.h) / cap.w) * 0.62;
+  g.drawImage(open, cap.x, cap.y, cap.w, cap.h, cx - capW / 2, base - capH * 0.8, capW, capH);
+  // A dark outline to sit it on the ledge
+  g.globalCompositeOperation = "destination-over";
+  g.fillStyle = "rgba(30,12,4,0.9)";
+  g.beginPath();
+  g.roundRect(cx - T / 2 - 3, top - 11, T + 6, base - top + 12, 10);
+  g.fill();
+  return c;
+}
+
+/** A drop of shadowy ink with a highlight, and a splat. */
+function inkDrop(size = 96): HTMLCanvasElement {
+  const c = canvas(size, size);
+  const g = c.getContext("2d")!;
+  const s = size / 96;
+  g.scale(s, s);
+  const body = g.createRadialGradient(40, 58, 4, 48, 56, 36);
+  body.addColorStop(0, "#4a3a6a");
+  body.addColorStop(0.6, "#1c1430");
+  body.addColorStop(1, "#0b0814");
+  g.fillStyle = body;
+  g.beginPath();
+  g.moveTo(48, 6);
+  g.bezierCurveTo(56, 26, 80, 44, 80, 62);
+  g.arc(48, 62, 32, 0, Math.PI);
+  g.bezierCurveTo(16, 44, 40, 26, 48, 6);
+  g.fill();
+  g.fillStyle = "rgba(220,210,255,0.55)";
+  g.beginPath();
+  g.ellipse(37, 54, 6, 11, -0.4, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
+
+function inkSplat(size = 160): HTMLCanvasElement {
+  const c = canvas(size, size);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#140e22";
+  const m = size / 2;
+  g.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const r = m * (i % 2 ? 0.42 : 0.58) * rand(0.8, 1.1);
+    g.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+  }
+  g.fill();
+  for (let i = 0; i < 7; i++) {
+    const a = rand(0, 6.28), d = rand(0.6, 0.85) * m;
+    g.beginPath();
+    g.arc(m + Math.cos(a) * d, m + Math.sin(a) * d, rand(4, 9) * (size / 160), 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
 }
 
 function shuffle<T>(list: T[]): T[] {
@@ -730,20 +916,19 @@ export const bookCatch: MinigameDef<Art> = {
   levelName: (i) => `Shelf ${i + 1}`,
   goal: (i) =>
     [
-      "Snap the book shut on the runes that match its cover.",
-      "Watch closely: the book wants a new rune as you go.",
-      "Two books now! Each one catches its own rune.",
-      "More runes, and faster. Keep your eyes on the cover.",
-      "A wind is blowing through the library! Two books, every rune.",
+      "Clap the book shut on the runes that match the disc below it.",
+      "The book wants a new rune as you go. The small discs show what comes next.",
+      "Ink is dripping from the high shelves! Don't catch it, or the pages stick shut.",
+      "More runes, and faster. Keep an eye on the disc.",
+      "A wind is blowing through the library! Runes, ink and gusts.",
     ][i] ?? "Catch the matching runes.",
   hint: (i) =>
-    i === 2 || i === 4
-      ? "Swap books with L1 and R1 before a rune lands. The disc on the shelf shows each book's rune."
+    i >= 2
+      ? "Let the ink drops fall past. If you catch one, the book stays shut for a moment."
       : "Wait until the rune is just above the pages, then press A. Easy mode makes the book bigger.",
-  controls: (i) => [
+  controls: () => [
     ["◀ ▶", "slide the book"],
-    ["A", "snap it shut"],
-    ...((i === 2 || i === 4 ? [["L1 R1", "swap books"]] : []) as [string, string][]),
+    ["A", "clap it shut"],
   ],
   doneText: "The Lantern of Knowledge shines again!",
 
@@ -776,6 +961,9 @@ export const bookCatch: MinigameDef<Art> = {
       runes: runeArt,
       runeGlow: runeArt.map((r) => glowOf(r, { blur: 14, size: 200, boost: 1.4 })),
       runeUrls: runeArt.map((r) => r.toDataURL()),
+      shut: shutBook(open ? trimmed(open) : standIn(400, 190, "#c9a46a"), closed ? trimmed(closed) : standIn(240, 320, "#7a2a18")),
+      ink: inkDrop(),
+      splat: inkSplat(),
       lanternDark: dark ? trimmed(dark) : standIn(200, 380, "#4a3a22", "lantern"),
       lanternLit: lit ? trimmed(lit) : standIn(200, 380, "#e0a640", "lantern"),
       shard: shard(),

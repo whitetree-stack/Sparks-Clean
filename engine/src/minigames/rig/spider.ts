@@ -226,7 +226,7 @@ export class SpiderRig {
 
     switch (a.name) {
       case "tap": { // one front leg lifts, feels, taps
-        if (a.phase === 0) { a.leg = this.legs.findIndex((l) => l.front === 0 && l.side === (Math.random() < 0.5 ? -1 : 1)); next(1); }
+        if (a.phase === 0) { const side = Math.random() < 0.5 ? -1 : 1; a.leg = this.legs.findIndex((l) => l.front === 0 && l.side === side); next(1); }
         const l = this.legs[a.leg!]; const T = 0.7;
         const k = Math.sin(Math.min(a.t / T, 1) * Math.PI);
         l.hold = k; l.holdPos = add(mul(l.rest, 0.95), V(0, -12)); l.holdLift = 26 + 8 * Math.sin(a.t * 26);

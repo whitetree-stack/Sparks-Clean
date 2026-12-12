@@ -1,11 +1,15 @@
 // The Climb (Region 2, Ironwood Valley). The trees are electrified outside, so the boys climb up INSIDE a hollow
 // metal trunk. Press L1 and R1 in turn to pull up hand over hand; ◀ ▶ moves across to another column of handholds.
-// Some holds have broken off, some crackle with the current leaking through the bark, and metal spiders crawl out of
-// the crevices. A flashes your light (Henry's lantern, Tristan's Sparkfire Cutter) and sends them scuttling home.
-// Glowing moss on some holds refills the light. Each stretch ends at a ledge where the other brother takes over.
+// Some holds have broken off, some crackle with the current leaking through the bark, cracked ones give way if you
+// hang on them, loose scrap rattles down from above, and metal spiders crawl out of the crevices. A flashes your light
+// (Henry's lantern, Tristan's Sparkfire Cutter) and sends them scuttling home. Glowing moss on some holds refills the
+// light. Long stretches have a rest ring halfway that stops a fall. Each stretch ends at a ledge where the other
+// brother takes over. The climber is a cutout rig seen from behind (rig/boy.ts), hand over hand.
 
 import { SpiderRig, type SpiderArt } from "../rig/spider";
 import { spiderDef } from "../rig/spiderDef";
+import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
+import { loadBoy } from "../rig/boyDef";
 import { canvas, clamp, damp, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -14,20 +18,37 @@ const ROW = 150; // px between rows of holds
 const LANES = [700, 960, 1220];
 const HANDS_ON_SCREEN = 560; // where the climber's hands sit on screen, so there is room to see ahead
 
-/** How each stretch plays. Easy mode: no sparks, slower spiders, more hearts, and the light refills itself. */
-const STRETCHES = [
-  { rows: 18, gap: 0.3, double: 0, spark: 0, spiders: 1, creep: 0, period: 3 },
-  { rows: 22, gap: 0.32, double: 0, spark: 0.12, spiders: 2, creep: 0, period: 3 },
-  { rows: 26, gap: 0.34, double: 0.1, spark: 0.15, spiders: 2, creep: 2.6, period: 2.8 },
-  { rows: 28, gap: 0.36, double: 0.14, spark: 0.18, spiders: 3, creep: 2.3, period: 2.7 },
-  { rows: 32, gap: 0.38, double: 0.18, spark: 0.2, spiders: 4, creep: 2, period: 2.5 },
-  { rows: 36, gap: 0.4, double: 0.22, spark: 0.22, spiders: 5, creep: 1.7, period: 2.3 },
+/**
+ * How each stretch plays. `crumble`: share of cracked holds; `debris`: seconds between pieces of loose scrap falling
+ * (0: none); `patterns`: set pieces laid over the random rows. Easy mode: no sparks, slower spiders and scrap, more
+ * hearts, longer-lasting cracked holds, and the light refills itself.
+ */
+const STRETCHES: { rows: number; gap: number; double: number; spark: number; crumble: number; spiders: number; creep: number; period: number; debris: number; patterns: Pattern[] }[] = [
+  { rows: 18, gap: 0.28, double: 0, spark: 0, crumble: 0, spiders: 1, creep: 0, period: 3, debris: 0, patterns: ["zigzag"] },
+  { rows: 22, gap: 0.3, double: 0, spark: 0.1, crumble: 0.1, spiders: 2, creep: 0, period: 3, debris: 0, patterns: ["crumbleRun", "zigzag"] },
+  { rows: 26, gap: 0.3, double: 0.08, spark: 0.12, crumble: 0.1, spiders: 2, creep: 2.6, period: 2.8, debris: 0, patterns: ["sparkWave", "zigzag"] },
+  { rows: 28, gap: 0.32, double: 0.1, spark: 0.14, crumble: 0.12, spiders: 3, creep: 2.3, period: 2.7, debris: 7, patterns: ["crumbleRun", "sparkWave"] },
+  { rows: 32, gap: 0.34, double: 0.14, spark: 0.16, crumble: 0.14, spiders: 4, creep: 2, period: 2.5, debris: 5.5, patterns: ["zigzag", "sparkWave", "crumbleRun"] },
+  { rows: 36, gap: 0.36, double: 0.16, spark: 0.18, crumble: 0.16, spiders: 5, creep: 1.7, period: 2.3, debris: 4.5, patterns: ["sparkWave", "crumbleRun", "zigzag", "sparkWave"] },
 ];
 
-type Cell = "hold" | "gap" | "spark";
+/**
+ * Set pieces: a zigzag of broken holds that makes you cross back and forth; a wave of sparks running up one column that
+ * you climb just behind; a column of cracked holds to climb quickly.
+ */
+type Pattern = "zigzag" | "sparkWave" | "crumbleRun";
+
+type Cell = "hold" | "gap" | "spark" | "crumble";
+/** How long a cracked hold bears a climber's weight. */
+const CRUMBLE_S = 1.1, CRUMBLE_EASY_S = 1.9;
+/** A hand's reach out from the column's middle. */
+const HAND_X = 40;
 
 interface Art {
-  climber: Record<Player, Img>;
+  boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  cracked: HTMLCanvasElement[];
+  scrap: HTMLCanvasElement;
+  ring: HTMLCanvasElement;
   wall: HTMLCanvasElement;
   shade: HTMLCanvasElement;
   knots: HTMLCanvasElement[];
@@ -152,6 +173,85 @@ function paintKnot(seed: number): HTMLCanvasElement {
   g.beginPath();
   g.ellipse(85, 50, 50, 16, 0, Math.PI * 1.1, Math.PI * 1.9);
   g.stroke();
+  return c;
+}
+
+/** A hold with cracks through it: it will give way under a climber who stays. */
+function paintCracked(seed: number): HTMLCanvasElement {
+  const c = paintKnot(seed);
+  const g = c.getContext("2d")!;
+  g.lineCap = "round";
+  for (const [w, colour] of [[5, "rgba(0,0,0,0.85)"], [1.6, "rgba(240,190,130,0.7)"]] as const) {
+    g.strokeStyle = colour;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(58, 34);
+    g.lineTo(74, 52);
+    g.lineTo(68, 64);
+    g.lineTo(86, 80);
+    g.moveTo(74, 52);
+    g.lineTo(96, 46);
+    g.lineTo(112, 58);
+    g.moveTo(104, 40);
+    g.lineTo(110, 72);
+    g.stroke();
+  }
+  return c;
+}
+
+/** A jagged piece of loose scrap, falling from somewhere far above. */
+function paintScrap(): HTMLCanvasElement {
+  const c = canvas(120, 120);
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(20, 20, 100, 100);
+  grad.addColorStop(0, "#a9865a");
+  grad.addColorStop(0.4, "#5a4630");
+  grad.addColorStop(1, "#1c140c");
+  g.fillStyle = grad;
+  g.beginPath();
+  const pts = [[60, 8], [82, 26], [110, 34], [96, 62], [104, 96], [70, 86], [44, 110], [30, 80], [8, 64], [26, 40], [22, 14]];
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fill();
+  g.strokeStyle = "rgba(255,220,170,0.55)";
+  g.lineWidth = 2.5;
+  g.stroke();
+  g.fillStyle = "#2a1d12";
+  for (const [x, y] of [[48, 40], [74, 58], [52, 74]]) {
+    g.beginPath();
+    g.arc(x, y, 5, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+}
+
+/** The rest ring halfway up a long stretch: a band of riveted metal round the hollow with a little lamp. */
+function paintRing(): HTMLCanvasElement {
+  const c = canvas(1000, 120);
+  const g = c.getContext("2d")!;
+  g.save();
+  g.filter = "blur(10px)";
+  g.fillStyle = "rgba(0,0,0,0.7)";
+  g.fillRect(30, 60, 940, 40);
+  g.restore();
+  const grad = g.createLinearGradient(0, 30, 0, 80);
+  grad.addColorStop(0, "#b48a52");
+  grad.addColorStop(0.35, "#6a4c2c");
+  grad.addColorStop(1, "#21170d");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(10, 44);
+  g.quadraticCurveTo(500, 30, 990, 44);
+  g.lineTo(990, 78);
+  g.quadraticCurveTo(500, 64, 10, 78);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#e0b878";
+  for (let x = 40; x < 980; x += 60) {
+    g.beginPath();
+    g.arc(x, 52 - Math.sin((x / 1000) * Math.PI) * 10, 4, 0, Math.PI * 2);
+    g.fill();
+  }
   return c;
 }
 
@@ -281,20 +381,6 @@ function paintLedge(): HTMLCanvasElement {
   return c;
 }
 
-function standIn(w: number, h: number, colour: string, label: string): HTMLCanvasElement {
-  const c = canvas(w, h);
-  const g = c.getContext("2d")!;
-  g.fillStyle = colour;
-  g.beginPath();
-  g.roundRect(4, 4, w - 8, h - 8, 30);
-  g.fill();
-  g.fillStyle = "rgba(255,255,255,0.85)";
-  g.font = `bold ${Math.round(w / 6)}px Georgia`;
-  g.textAlign = "center";
-  g.fillText(label, w / 2, h / 2);
-  return c;
-}
-
 // --- one stretch -----------------------------------------------------------------------------------------------------
 
 type SpiderState = "lurk" | "out" | "flee" | "gone";
@@ -319,6 +405,8 @@ interface Spider {
 type Mode = "hang" | "climb" | "shift" | "slide" | "wobble" | "blocked" | "top";
 
 const rowY = (row: number) => -row * ROW;
+/** Seconds until the next piece of scrap (easy mode: less often). */
+const cfgDebris = (every: number, easy: boolean) => (every ? every * rand(0.75, 1.25) * (easy ? 1.5 : 1) : Infinity);
 
 class Stretch implements Level {
   state: Level["state"] = "playing";
@@ -365,6 +453,17 @@ class Stretch implements Level {
   private fx = new Particles();
   private arcs = new Map<string, { pts: [number, number][]; t: number }>();
   private dark = canvas(W / 2, H / 2);
+  /** Cracked holds being hung on: seconds of weight left before each gives way. */
+  private crumbling = new Map<string, number>();
+  /** Loose scrap: a warning trickle of dust in a column, then the piece itself. */
+  private scrap: { lane: number; y: number; vy: number; warn: number; rot: number; spin: number; done: boolean }[] = [];
+  private scrapIn: number;
+  /** The rest ring's row on long stretches (a fall stops there once reached), or -1. */
+  private restRow = -1;
+  private restReached = false;
+  private rig: BoyRig;
+  /** Where each hand is (left, right), tweening from one hold to the next. */
+  private hands = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2 }));
 
   constructor(private c: LevelContext<Art>) {
     this.cfg = STRETCHES[Math.min(c.level, STRETCHES.length - 1)];
@@ -375,6 +474,12 @@ class Stretch implements Level {
     this.y = rowY(0);
     this.from = this.to = { x: this.x, y: this.y };
     this.camY = this.y - HANDS_ON_SCREEN;
+    this.scrapIn = cfgDebris(this.cfg.debris, c.easy) + 3;
+    const boy = c.art.boys[c.player];
+    this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 320 : 340), pelvis: { x: this.x, y: this.y + 200 } });
+    this.placeHands(0.01);
+    for (const h of this.hands) [h.x, h.y] = [h.tx, h.ty];
+    this.poseClimber(1);
     this.hud = { hearts: this.hearts, heartsMax: this.hearts, progress: 0, goal: this.top, icons: [], active: -1, note: "" };
     this.updateHud();
   }
@@ -387,25 +492,76 @@ class Stretch implements Level {
 
   private build(): void {
     const cfg = this.cfg;
-    const sparks = this.c.easy ? 0 : cfg.spark;
-    let reach = new Set([0, 1, 2]);
+    const easy = this.c.easy;
+    const sparks = easy ? 0 : cfg.spark;
+    // Set pieces go at even spacing up the stretch; the random rows fill in around them.
+    const pieces = new Map<number, Cell[]>();
+    const wave = new Map<number, number>(); // spark-wave rows: their place in the wave
+    cfg.patterns.forEach((kind, i) => {
+      const start = Math.round(lerp(5, this.top - 9, cfg.patterns.length === 1 ? 0.5 : i / (cfg.patterns.length - 1)));
+      const flip = Math.random() < 0.5;
+      const L = (row: Cell[]) => (flip ? [...row].reverse() : row) as Cell[];
+      const H: Cell = "hold", G: Cell = "gap";
+      if (kind === "zigzag") [[H, H, H], [H, G, G], [H, H, H], [G, G, H], [H, H, H], [H, G, G], [H, H, H]].forEach((row, k) => pieces.set(start + k, L(row)));
+      else if (kind === "sparkWave") {
+        const lane = Math.floor(rand(0, 3));
+        pieces.set(start, [H, H, H]);
+        for (let k = 1; k <= 4; k++) {
+          const row: Cell[] = [G, G, G];
+          row[lane] = easy ? H : "spark";
+          pieces.set(start + k, row);
+          wave.set(start + k, k);
+        }
+        pieces.set(start + 5, [H, H, H]);
+      } else {
+        // a column of cracked holds straight up, beside a safe way round that takes crossing over
+        const lane = pick([0, 2]), safe = 2 - lane;
+        pieces.set(start, [H, H, H]);
+        for (let k = 1; k <= 4; k++) {
+          const row: Cell[] = [G, G, G];
+          row[lane] = "crumble";
+          row[safe] = H;
+          pieces.set(start + k, row);
+        }
+        pieces.set(start + 5, [H, H, H]);
+      }
+    });
+    if (this.top >= 26) {
+      this.restRow = Math.round(this.top / 2);
+      while (pieces.has(this.restRow)) this.restRow++;
+      pieces.set(this.restRow, ["hold", "hold", "hold"]);
+    }
+
+    // `reach` is where the climber can get to; `solid` is the same if every cracked hold has already given way.
+    let reach = new Set([0, 1, 2]), solid = new Set([0, 1, 2]);
     for (let r = 0; r < this.top; r++) {
       let row: Cell[] = ["hold", "hold", "hold"];
-      if (r >= 3) {
+      const piece = pieces.get(r);
+      if (piece) row = [...piece];
+      else if (r >= 3) {
         for (let tries = 0; tries < 30; tries++) {
           row = ["hold", "hold", "hold"];
           if (Math.random() < cfg.gap) row[Math.floor(rand(0, 3))] = "gap";
           if (Math.random() < cfg.double) row[Math.floor(rand(0, 3))] = "gap";
           for (let l = 0; l < 3; l++) if (row[l] === "hold" && Math.random() < sparks) row[l] = "spark";
-          // never a row the climber can't get through, and never only sparks to climb on
-          const next = this.reachable(reach, row);
+          for (let l = 0; l < 3; l++) if (row[l] === "hold" && Math.random() < cfg.crumble) row[l] = "crumble";
+          // never a row the climber can't get through (even once its cracked holds are gone), never only sparks
+          const next = this.reachable(solid, row.map((c) => (c === "crumble" ? "gap" : c)));
           if (next.size && [...next].some((l) => row[l] === "hold")) break;
           row = ["hold", "hold", "hold"];
         }
       }
       reach = r === 0 ? new Set([0, 1, 2]) : this.reachable(reach, row);
+      solid = r === 0 ? new Set([0, 1, 2]) : this.reachable(solid, row.map((c) => (c === "crumble" ? "gap" : c)));
+      if (!solid.size) {
+        // a set piece that doesn't join up with the rows below it: open it up
+        row = row.map((c) => (c === "gap" ? "hold" : c));
+        solid = this.reachable(new Set([0, 1, 2]), row);
+      }
       this.cells.push(row);
-      this.phase.push(row.map(() => rand(0, cfg.period)));
+      // a spark wave runs up its column: each row goes live a little after the one below
+      const w = wave.get(r);
+      this.phase.push(row.map(() => (w ? cfg.period - w * 0.45 : rand(0, cfg.period))));
       this.knot.push(row.map(() => Math.floor(rand(0, 3))));
     }
     // Spiders guard rows spread up the stretch, on a hold in a column the climber can reach.
@@ -423,6 +579,7 @@ class Stretch implements Level {
     }
     // Glowing moss refills the light; one light shard sits out on a side branch.
     const used = new Set(this.spiders.map((s) => `${s.lane},${s.row}`));
+    if (this.restRow >= 0) this.moss.add(`1,${this.restRow}`);
     const mossCount = 2 + (this.top > 26 ? 1 : 0);
     for (let tries = 0; this.moss.size < mossCount && tries < 200; tries++) {
       const r = Math.floor(rand(4, this.top - 1)), l = Math.floor(rand(0, 3));
@@ -484,8 +641,11 @@ class Stretch implements Level {
       }
     }
     this.stepClimber(dt, playing);
+    this.stepCrumbles(dt);
+    this.stepScrap(dt);
     this.stepSpiders(dt);
     this.stepSparks(dt);
+    this.poseClimber(dt);
 
     // The camera keeps the hands at the same height, easing so a slide reads as a fall.
     const goal = this.y - HANDS_ON_SCREEN;
@@ -575,6 +735,8 @@ class Stretch implements Level {
     const next = this.row + 1;
     if (next >= this.top) {
       this.go("top", this.x, rowY(this.top) - 280); // up and over: standing on the ledge
+      this.moveHand(0, LANES[this.lane] - HAND_X * 1.6, rowY(this.top) + 10, 0.35);
+      this.moveHand(1, LANES[this.lane] + HAND_X * 1.6, rowY(this.top) + 10, 0.3);
       this.best = this.top;
       sfx.chime(10, { gain: 0.3 });
       return;
@@ -588,6 +750,8 @@ class Stretch implements Level {
       return;
     }
     const kind = this.cell(this.lane, next);
+    const side = hand === "l1" ? 0 : 1;
+    this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, this.c.easy ? 0.2 : 0.17);
     if (kind === "gap") {
       // Nothing there: the hand closes on air.
       this.mistakes++;
@@ -614,13 +778,24 @@ class Stretch implements Level {
   /** ◀ ▶: move across to the hold beside, if there is one. */
   private shift(dir: number): void {
     const lane = this.lane + dir;
-    if (lane < 0 || lane > 2 || this.cell(lane, this.row) === "gap" || this.spiderAt(lane, this.row)) {
+    const spider = lane >= 0 && lane <= 2 ? this.spiderAt(lane, this.row) : undefined;
+    if (spider) {
+      // Reaching across at a spider makes it strike; after the bite it backs off up its column, so the way opens.
+      this.strike(spider);
+      this.swingV += dir * 2;
+      return;
+    }
+    if (lane < 0 || lane > 2 || this.cell(lane, this.row) === "gap") {
       this.swingV += dir * 2;
       this.c.sfx.pop(0.06);
       return;
     }
     this.lane = lane;
     this.go("shift", LANES[lane], this.y);
+    // the leading hand crosses first, the other follows
+    const lead = dir > 0 ? 1 : 0;
+    this.moveHand(lead, LANES[lane] + (lead ? HAND_X : -HAND_X), this.hands[lead].ty, 0.16);
+    this.moveHand(1 - lead, LANES[lane] + (lead ? -HAND_X : HAND_X), this.hands[1 - lead].ty, 0.24);
     this.tilt = dir * 0.14;
     this.swingV -= dir * 3;
     this.c.sfx.whoosh({ gain: 0.05, length: 0.2, from: 500, to: 900 });
@@ -639,6 +814,15 @@ class Stretch implements Level {
     this.modeT = 0;
     const key = `${this.lane},${this.row}`;
     const a = this.c.art;
+    if (this.cell(this.lane, this.row) === "crumble" && !this.crumbling.has(key)) {
+      this.crumbling.set(key, this.c.easy ? CRUMBLE_EASY_S : CRUMBLE_S);
+      this.c.sfx.crackle(0.12);
+    }
+    if (this.row === this.restRow && !this.restReached) {
+      this.restReached = true;
+      this.c.sfx.chime(8, { gain: 0.3, length: 1.2 });
+      this.fx.burst(W / 2, this.y + 70, a.emberWarm, { count: 24, speed: 420, size: 30, life: 0.9, gravity: 200 });
+    }
     if (this.moss.has(key)) {
       this.moss.delete(key);
       this.charges = Math.min(3, this.charges + 1);
@@ -658,14 +842,133 @@ class Stretch implements Level {
   }
 
   private slide(rows: number): void {
-    const to = Math.max(0, this.row - rows);
+    // the rest ring catches a fall once it has been reached
+    const floor = this.restReached ? this.restRow : 0;
+    const to = Math.max(Math.min(floor, this.row), this.row - rows);
     this.row = to;
     this.hand = null;
     this.go("slide", LANES[this.lane], rowY(to));
     this.shake = 0.6;
+    this.placeHands(0.5);
   }
 
-  private hit(what: "spark" | "spider"): void {
+  /** Both hands to the current column: one on this row, the other lower, ready to climb. */
+  private placeHands(dur: number): void {
+    const x = LANES[this.lane];
+    this.moveHand(1, x + HAND_X, rowY(this.row) - 4, dur);
+    this.moveHand(0, x - HAND_X, rowY(this.row) + ROW * 0.55, dur);
+  }
+
+  private moveHand(i: number, x: number, y: number, dur: number): void {
+    const h = this.hands[i];
+    [h.fx, h.fy, h.tx, h.ty, h.t, h.dur] = [h.x, h.y, x, y, 0, dur];
+  }
+
+  /** A cracked hold under the climber's weight gives way when its time runs out, and drops him two holds. */
+  private stepCrumbles(dt: number): void {
+    for (const [key, left] of this.crumbling) {
+      const [lane, row] = key.split(",").map(Number);
+      const on = lane === this.lane && row === this.row && (this.mode === "hang" || this.mode === "blocked");
+      if (!on) continue;
+      const now = left - dt;
+      if (Math.random() < dt * 20) this.fx.add({ x: LANES[lane] + rand(-50, 50), y: rowY(row) + 20, vx: rand(-40, 40), vy: rand(20, 120), img: this.c.art.rust, size: rand(6, 12), life: 0.8, gravity: 800, additive: false });
+      if (now > 0) {
+        this.crumbling.set(key, now);
+        continue;
+      }
+      this.crumbling.delete(key);
+      this.cells[row][lane] = "gap";
+      this.c.sfx.thud(0.5);
+      this.fx.burst(LANES[lane], rowY(row), this.c.art.rust, { count: 18, speed: 260, size: 18, life: 1, gravity: 900 });
+      if (this.state === "playing") {
+        this.mistakes++;
+        this.c.sfx.oops();
+        this.slide(this.c.easy ? 1 : 2);
+      }
+    }
+  }
+
+  /** Loose scrap rattles down a column now and then: dust trickles first, then the piece falls. Move aside! */
+  private stepScrap(dt: number): void {
+    if (this.cfg.debris && this.state === "playing" && this.mode !== "top") {
+      this.scrapIn -= dt;
+      if (this.scrapIn <= 0) {
+        this.scrapIn = cfgDebris(this.cfg.debris, this.c.easy);
+        const lane = Math.random() < 0.6 ? this.lane : Math.floor(rand(0, 3));
+        this.scrap.push({ lane, y: this.camY - 140, vy: 0, warn: this.c.easy ? 1.8 : 1.3, rot: rand(0, 6), spin: rand(-6, 6), done: false });
+        this.c.sfx.whoosh({ gain: 0.08, length: 1, from: 180, to: 140 });
+      }
+    }
+    const a = this.c.art;
+    for (const p of this.scrap) {
+      if (p.warn > 0) {
+        p.warn -= dt;
+        p.y = this.camY - 140;
+        if (Math.random() < dt * 40) this.fx.add({ x: LANES[p.lane] + rand(-40, 40), y: this.camY + rand(-20, 60), vx: rand(-10, 10), vy: rand(300, 600), img: a.rust, size: rand(5, 10), life: 1.2, gravity: 400, additive: false });
+        if (p.warn <= 0) this.c.sfx.whoosh({ gain: 0.18, length: 0.5, from: 1200, to: 300 });
+        continue;
+      }
+      p.vy = Math.min(1900, p.vy + 3600 * dt);
+      p.y += p.vy * dt;
+      p.rot += p.spin * dt;
+      const body = { top: this.y - 60, bottom: this.y + 320 };
+      if (!p.done && p.lane === this.lane && p.y > body.top && p.y < body.bottom && this.mode !== "top") {
+        p.done = true;
+        this.c.sfx.thud(0.5);
+        this.fx.burst(LANES[p.lane], p.y, a.rust, { count: 14, speed: 300, size: 16, life: 0.7, gravity: 900 });
+        this.hit("scrap");
+      }
+    }
+    this.scrap = this.scrap.filter((p) => p.y < this.camY + H + 200);
+  }
+
+  /** Hands follow their tweens with a little arc; the body hangs below them, swinging; the feet find the wall. */
+  private poseClimber(dt: number): void {
+    for (const [i, h] of this.hands.entries()) {
+      h.t = Math.min(1, h.t + dt / h.dur);
+      const k = easeOut(h.t);
+      h.x = lerp(h.fx, h.tx, k) + Math.sin(k * Math.PI) * (i ? 18 : -18);
+      h.y = lerp(h.fy, h.ty, k) - Math.sin(k * Math.PI) * 14;
+    }
+    const rig = this.rig, pose = rig.pose;
+    const [L, R] = this.hands;
+    const reach = rig.arm.upper + rig.arm.fore;
+    const torso = rig.torsoHeight * 0.55;
+    const mid = { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2 };
+    pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
+    pose.grips = [true, true];
+    pose.toolHand = -1;
+    pose.look = 0;
+    pose.lean = this.tilt + this.swing * 0.12;
+    const leg = rig.leg, legLen = leg.thigh + leg.shin;
+    if (this.mode === "top") {
+      // up and over the ledge: the body rises to stand on it, the hands push down beside him
+      const k = easeInOut(Math.min(1, this.modeT / 0.8));
+      const stand = rowY(this.top) + 40 - legLen * 0.95;
+      pose.pelvis = { x: this.x, y: lerp(mid.y + reach * 0.3 + torso, stand, k) };
+      pose.feet = [{ x: this.x - 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }, { x: this.x + 30, y: lerp(pose.pelvis.y + legLen * 0.8, rowY(this.top) + 40, k) }];
+      return;
+    }
+    // He hangs from the higher hand, arm nearly straight; the lower hand pulls in at chest height.
+    const shoulderDrop = pose.pelvis.y - (rig.shoulders[0].y + rig.shoulders[1].y) / 2;
+    const high = Math.min(L.y, R.y);
+    pose.pelvis = { x: mid.x + this.swing * 46, y: high + reach * 0.88 + shoulderDrop + this.stretchK * 10 };
+    // feet step up with the hands: the foot under the lower hand is higher
+    const lowLeft = L.y > R.y;
+    const sway = this.swing * 30;
+    // Boots stand on the holds below: the nearest row within reach for the high foot, the next one down if it reaches.
+    const rowsBelow = [1, 2, 3, 4].map((k) => rowY(this.row - k)).filter((y) => y >= pose.pelvis.y + legLen * 0.45);
+    const hi = Math.min(rowsBelow[0] ?? pose.pelvis.y + legLen * 0.72, pose.pelvis.y + legLen * 0.9);
+    const lo = rowsBelow[1] !== undefined && rowsBelow[1] <= pose.pelvis.y + legLen * 0.97 ? rowsBelow[1] : Math.min(hi + 20, pose.pelvis.y + legLen * 0.95);
+    const footX = LANES[this.lane] + this.swing * 20;
+    const target = [
+      { x: footX - 38 + sway, y: (lowLeft ? hi : lo) - 6 },
+      { x: footX + 38 + sway, y: (lowLeft ? lo : hi) - 6 },
+    ];
+    pose.feet = pose.feet.map((f, i) => ({ x: damp(f.x, target[i].x, 10, dt), y: damp(f.y, target[i].y, 10, dt) })) as [typeof target[0], typeof target[1]];
+  }
+
+  private hit(what: "spark" | "spider" | "scrap"): void {
     if (this.safe > 0 || this.state !== "playing") return;
     this.hearts--;
     this.mistakes++;
@@ -772,8 +1075,8 @@ class Stretch implements Level {
       if (s.bit) {
         s.bit = false;
         s.striking = false;
-        const sameLane = s.lane === this.lane && s.row - this.row <= 1;
-        if (sameLane) this.hit("spider");
+        const reached = (s.lane === this.lane && s.row - this.row <= 1) || (s.row === this.row && Math.abs(s.lane - this.lane) === 1);
+        if (reached) this.hit("spider");
         if (this.mode === "blocked") [this.mode, this.modeT] = ["hang", 0];
         // Back off up the column after a bite.
         s.row = Math.min(this.top - 1, s.row + 1);
@@ -882,8 +1185,25 @@ class Stretch implements Level {
           g.beginPath();
           g.ellipse(x, y - 2, 62, 26, 0, 0, Math.PI * 2);
           g.fill();
+        } else if (kind === "crumble") {
+          // shakes harder the less time it has left
+          const left = this.crumbling.get(`${l},${r}`);
+          const k = left === undefined ? 0 : 1 - left / (this.c.easy ? CRUMBLE_EASY_S : CRUMBLE_S);
+          const j = k * 6;
+          g.drawImage(a.cracked[this.knot[r][l]], x - 85 + rand(-j, j), y - 60 + rand(-j, j) * 0.5);
         } else g.drawImage(a.knots[this.knot[r][l]], x - 85, y - 60);
       }
+    }
+    // the rest ring halfway up
+    if (this.restRow >= 0 && rowY(this.restRow) > cam - 200 && rowY(this.restRow) < cam + H + 200) g.drawImage(a.ring, W / 2 - 500, rowY(this.restRow) + 40);
+    // falling scrap
+    for (const p of this.scrap) {
+      if (p.warn > 0) continue;
+      g.save();
+      g.translate(LANES[p.lane], p.y);
+      g.rotate(p.rot);
+      g.drawImage(a.scrap, -60, -60);
+      g.restore();
     }
     // the side branch with the shard
     if (this.shardCell && !this.shards) {
@@ -959,6 +1279,12 @@ class Stretch implements Level {
         }
       } else s.rig?.drawGlow(g);
     }
+    // scrap about to fall: a glint at the top of its column
+    for (const p of this.scrap) {
+      if (p.warn <= 0) continue;
+      g.globalAlpha = 0.5 + 0.5 * Math.sin(this.time * 18);
+      g.drawImage(a.warm, LANES[p.lane] - 70, cam + 10, 140, 140);
+    }
     g.globalAlpha = 1;
     this.drawFlash(g);
     this.fx.draw(g, true);
@@ -984,27 +1310,10 @@ class Stretch implements Level {
     g.restore();
   }
 
-  /** The climber hangs from the hands: the picture is drawn in bands that swing more the lower they are. */
+  /** The climber, from behind, on the rig; blinks while he can't be hurt again. */
   private drawClimber(g: CanvasRenderingContext2D): void {
-    const img = this.c.art.climber[this.c.player];
-    const h = this.c.player === "henry" ? 300 : 320;
-    const w = (h * img.width) / img.height;
-    const reachUp = this.mode === "climb" ? 1 - easeOut(Math.min(1, this.modeT / 0.17)) : 0;
-    const stretch = 1 + this.stretchK * 0.06 + reachUp * 0.04;
-    const top = this.y - 34;
     if (this.safe > 0 && Math.floor(this.safe * 10) % 2 === 0) g.globalAlpha = 0.55;
-    g.save();
-    g.translate(this.x, top);
-    g.rotate(this.tilt);
-    const bands = 14;
-    const bh = img.height / bands;
-    for (let i = 0; i < bands; i++) {
-      const t0 = i / bands;
-      const sway = this.swing * 46 * t0 ** 1.4;
-      const sy = t0 * h * stretch;
-      g.drawImage(img, 0, i * bh, img.width, bh + 1, -w / 2 + sway, sy, w, (h / bands) * stretch + 1);
-    }
-    g.restore();
+    this.rig.draw(g);
     g.globalAlpha = 1;
   }
 
@@ -1099,14 +1408,19 @@ export const climb: MinigameDef<Art> = {
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) =>
     [
-      "Climb up inside the hollow tree. Watch for broken holds.",
-      "Some holds crackle with lightning. Wait for them to go quiet.",
-      "The spiders are creeping down now. Flash your light at them!",
-      "Higher and higher. Glowing moss fills up your light.",
-      "Nearly at the canopy. Lots of spiders up here.",
+      "Climb up inside the hollow tree. Cross over when a hold is broken.",
+      "Cracked holds give way if you hang on them. Keep moving!",
+      "A wave of lightning runs up one column. Climb just behind it. The spiders creep now, too.",
+      "Loose scrap falls from above! When dust trickles down your column, move across.",
+      "Nearly at the canopy. Reach the rest ring halfway and a fall stops there.",
       "The last stretch to the top of the tree!",
     ][i] ?? "Climb to the ledge.",
-  hint: () => "Press L1, then R1, then L1, one hand after the other. Move across before a broken hold, and flash your light (A) when a spider gets close.",
+  hint: (i) =>
+    i >= 3
+      ? "Dust trickling down and a glint above mean scrap is coming down that column: move across with ◀ ▶."
+      : i === 1
+        ? "A cracked hold shakes more and more while you hang on it. Climb on before it breaks."
+        : "Press L1, then R1, then L1, one hand after the other. Move across before a broken hold, and flash your light (A) when a spider gets close.",
   controls: () => [
     ["L1 R1", "climb, one hand then the other"],
     ["◀ ▶", "move across"],
@@ -1117,8 +1431,8 @@ export const climb: MinigameDef<Art> = {
   async load(image) {
     const parts = ["head", "fang_l", "fang_r", "abdomen", "abdomen_glow", "upper", "lower", "curled"] as const;
     const [tristan, henry, still, ...spiderParts] = await Promise.all([
-      image("minigames/climb/tristan_climb"),
-      image("minigames/climb/henry_climb"),
+      loadBoy(image, "tristan"),
+      loadBoy(image, "henry"),
       image("minigames/shared/spider_front"),
       ...parts.map((p) => image(`creatures/spider/${p}`)),
     ]);
@@ -1148,10 +1462,10 @@ export const climb: MinigameDef<Art> = {
       g.fill();
     }
     return {
-      climber: {
-        tristan: tristan ? trimmed(tristan) : standIn(220, 340, "#7a1a1a", "Tristan"),
-        henry: henry ? trimmed(henry) : standIn(220, 340, "#1f4f8a", "Henry"),
-      },
+      boys: { tristan, henry },
+      cracked: [paintCracked(0), paintCracked(1), paintCracked(2)],
+      scrap: paintScrap(),
+      ring: paintRing(),
       wall: paintWall(),
       shade: paintShade(),
       knots: [paintKnot(0), paintKnot(1), paintKnot(2)],

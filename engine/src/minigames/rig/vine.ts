@@ -58,6 +58,12 @@ export class VineRig {
   withered = false;
   /** Off when the stem carries on past the root (a vine creeping in from off screen). */
   showRoot = true;
+  /**
+   * How the stem goes limp when it withers: gravity's direction in the rig's frame (a turned rig passes the screen's
+   * down, turned back), whether it lands on the ground at the root's height, how much of each step's swing it keeps,
+   * and how hard it thrashes first (1 = full).
+   */
+  limp = { gravity: V(0, 1), ground: true, keep: 0.992, thrash: 1, stiffness: 0.006 };
 
   private n: number;
   private bend: number[]; private bendV: number[]; // joint angles (relative) and their spring speeds
@@ -200,8 +206,9 @@ export class VineRig {
       }
       case "wither": {
         if (a.phase === 0) { // last thrash
-          this.withered = true; this.tremble = 4; this.openTarget = 1; this.glowTarget = 1.2; this.wave = 2; this.stiff = 3;
-          if (a.t > 0.35) next(1);
+          const th = this.limp.thrash;
+          this.withered = true; this.tremble = 4 * th; this.openTarget = 1; this.glowTarget = 1.2; this.wave = 2 * th; this.stiff = lerp(1, 3, th);
+          if (a.t > 0.35 * Math.max(0.4, th)) next(1);
         } else if (a.phase === 1) { // goes limp: the whole stem collapses to the ground and shrivels
           if (!this.slack) {
             this.grow = this.n + 1; this.solve(); // fully grown before it goes limp
@@ -209,7 +216,7 @@ export class VineRig {
             const lean = Math.sign(this.tipPos.x - this.base.x) || side;
             const p = this.joints.map((j) => ({ ...j }));
             // a small last push the way it leans, so it topples rather than folding straight down
-            const q = p.map((j, i) => V(j.x - lean * 3 * this.scale * (i / this.n), j.y));
+            const q = p.map((j, i) => V(j.x - lean * 3 * this.scale * (i / this.n) * (this.limp.ground ? 1 : 0), j.y));
             this.slack = { p, q, landed: false, lean };
           }
           const k = smooth(Math.min(a.t / 1.4, 1));
@@ -284,15 +291,20 @@ export class VineRig {
   /** Limp stem: verlet rope with the root pinned, a little stiffness near the root, landing on the ground. */
   private fall(dt: number) {
     const sl = this.slack!; const { p, q } = sl; const n = this.n, s = this.scale;
-    const ground = this.base.y - 12 * s;
+    const { gravity: down, ground: lands, keep } = this.limp;
+    const ground = lands ? this.base.y - 12 * s : Infinity;
+    const push = lands ? sl.lean * 0.18 : 0;
     const lens = this.def.segments.map((g) => g.length * s);
     const steps = 3, h = dt / steps, g = 2600 * s;
     for (let st = 0; st < steps; st++) {
       for (let i = 1; i <= n; i++) {
-        const vx = (p[i].x - q[i].x) * 0.992, vy = (p[i].y - q[i].y) * 0.992;
+        const vx = (p[i].x - q[i].x) * keep, vy = (p[i].y - q[i].y) * keep;
         q[i] = { ...p[i] };
-        p[i] = V(p[i].x + vx + sl.lean * g * 0.18 * h * h * (i / n), p[i].y + vy + g * h * h); // tips over the way it leans
+        // falls the way gravity pulls, and on the ground tips over the way it leans
+        p[i] = V(p[i].x + vx + (down.x + push * (i / n)) * g * h * h, p[i].y + vy + down.y * g * h * h);
       }
+      // the first segment leans back toward the way the stem grew out of the root, so the root doesn't kink
+      p[1] = lerpV(p[1], add(this.base, V(0, -lens[0])), this.limp.stiffness * 0.12);
       for (let it = 0; it < 10; it++) {
         p[0] = { ...this.base };
         for (let i = 0; i < n; i++) {
@@ -304,7 +316,7 @@ export class VineRig {
         for (let i = 1; i < n; i++) {
           const straight = add(p[i], sub(p[i], p[i - 1]));
           const want = add(p[i], mul(sub(straight, p[i]), lens[i] / (len(sub(straight, p[i])) || 1)));
-          const w = 0.006;
+          const w = this.limp.stiffness * (1 - i / n) * 2; // stiffer near the root, so it arcs over
           p[i + 1] = lerpV(p[i + 1], want, w);
         }
         for (let i = 1; i <= n; i++) {

@@ -58,7 +58,9 @@ export function findBoxes(rgba, width, height, rows, cols, pad = 6) {
         blobs.push(blob);
       }
       const biggest = Math.max(0, ...blobs.map((b) => b.n));
-      const keep = blobs.filter((b) => b.n >= biggest * 0.02 && b.n > 0);
+      // A blob cut by the cell's border (other than the part itself) spills in from the next cell: boots, a tail.
+      const spill = (b) => b.n < biggest && (b.left === 0 || b.top === 0 || b.right === w - 1 || b.bottom === h - 1);
+      const keep = blobs.filter((b) => b.n >= biggest * 0.02 && b.n > 0 && !spill(b));
       if (!keep.length) { boxes.push(null); continue; }
       const left = Math.min(...keep.map((b) => b.left)), right = Math.max(...keep.map((b) => b.right));
       const top = Math.min(...keep.map((b) => b.top)), bottom = Math.max(...keep.map((b) => b.bottom));
@@ -78,6 +80,45 @@ export function crop(rgba, width, [bx, by, bw, bh]) {
   }
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] <= 8) pixels[i - 3] = pixels[i - 2] = pixels[i - 1] = pixels[i] = 0;
   return { width: bw, height: bh, pixels };
+}
+
+/**
+ * Clears stray pixels from a cropped part in place: every blob (alpha above 8, touching sideways or corner to corner)
+ * under `share` of the biggest one's size, and every blob but the biggest that the crop's edge cuts. Generated sheets
+ * leave specks and smudges in the "clear" background; this keeps only the part. Returns how many pixels it cleared.
+ */
+export function despeckle(part, share = 0.02) {
+  const { width: w, height: h, pixels } = part;
+  const label = new Int32Array(w * h).fill(-1);
+  const blobs = [];
+  for (let start = 0; start < w * h; start++) {
+    if (label[start] !== -1) continue;
+    if (pixels[start * 4 + 3] <= 8) { label[start] = -2; continue; }
+    const blob = { n: 0, edge: false, members: [] };
+    const stack = [start]; label[start] = blobs.length;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i / w) | 0;
+      blob.n++; blob.members.push(i);
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) blob.edge = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (label[j] !== -1) continue;
+        if (pixels[j * 4 + 3] <= 8) { label[j] = -2; continue; }
+        label[j] = blobs.length; stack.push(j);
+      }
+    }
+    blobs.push(blob);
+  }
+  const biggest = Math.max(0, ...blobs.map((b) => b.n));
+  let cleared = 0;
+  for (const b of blobs) {
+    if (b.n === biggest || (b.n >= biggest * share && !b.edge)) continue;
+    for (const i of b.members) pixels.fill(0, i * 4, i * 4 + 4);
+    cleared += b.n;
+  }
+  return cleared;
 }
 
 /** Is (x, y) inside the polygon? Even-odd rule. */
