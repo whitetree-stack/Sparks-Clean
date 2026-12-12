@@ -2,7 +2,8 @@ import { EMOTIONS, STANCES, type FigureArt, type FigureDef, type Stance } from "
 import type { Img } from "./spider";
 
 /**
- * Measurements for the story figures' sheets (drops/creatures/<who>_heads.png and <who>_<outfit>_stances_1/_2.png,
+ * Measurements for the story figures' sheets (drops/creatures/<who>_heads.png, <who>_heads_down.png (the same heads
+ * with lowered eyes, optional) and <who>_<outfit>_stances_1/_2.png,
  * cut by `npm run creatures`). Points are in each cut picture's own pixels. A regenerated sheet needs measuring again.
  */
 export const figureDefs: Record<string, FigureDef> = {
@@ -44,13 +45,16 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
   const def = figureDefs[`${who}_${outfit}`];
   if (!def) return null;
   const faces = [...EMOTIONS, "blink"] as const;
-  const [heads, bodies] = await Promise.all([
+  const [heads, down, bodies] = await Promise.all([
     Promise.all(faces.map((f) => image(`creatures/${who}_heads/${f}`))),
+    Promise.all(faces.map((f) => image(`creatures/${who}_heads_down/${f}`))),
     Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
   ]);
   if (heads.some((h) => !h)) return null;
+  const set = (pics: (Img | null)[]) => Object.fromEntries(faces.map((f, i) => [f, feathered(pics[i]!, def.head.neck.y)])) as FigureArt["heads"];
   const art: FigureArt = {
-    heads: Object.fromEntries(faces.map((f, i) => [f, feathered(heads[i]!, def.head.neck.y)])) as FigureArt["heads"],
+    heads: set(heads),
+    headsDown: down.every(Boolean) ? set(down) : null,
     bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
   };
   if (!art.bodies[def.fallback]) return null;

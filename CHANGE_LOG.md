@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Story figures on the stage, lowered-eyes heads, looking at the listener (2026-12-12)
+
+- The story stage draws a figure in place of the still sprites wherever one is ready: same box, tint and mirroring, on a canvas (`src/ui/figures.ts`, `use:figure` in `App.svelte`). The canvas stays across changes of face, so feelings flow from one to the next. The director now passes each sprite's outfit and face (`SpriteCue`). Faces a figure can't show (sleepy, waving, presenting...) and characters without figure art keep their stills, and cast shadows aren't drawn on figures. Story faces with no head of their own show as the nearest feeling (proud → determined, annoyed/offended/angry → frustrated, sad → worried, thinking/arms-crossed → skeptical, shrug → unsure).
+- Looking: a speaker looks at the nearest other character, and everyone else looks at the speaker. Someone clearly shorter brings in the lowered-eyes heads (`<who>_heads_down`, optional, Ryan's sheet for Tristan), which tip only a little more. Anyone level or taller gets the level heads, tipped (capped).
+- Tests: `npm test` passed. In the browser, the game was played from the start to the realm, where Tristan appears as a figure among the placeholder sprites and looks at Pipwick while he speaks. The preview page was checked.
+
 ### Story figures: stances instead of a limb rig (2026-12-12)
 
 The limb rig "still doesn't look right" (Ryan). So each outfit now gets six whole headless bodies (stances), and a head per feeling goes on top.

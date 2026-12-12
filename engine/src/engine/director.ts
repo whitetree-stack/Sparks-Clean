@@ -128,6 +128,11 @@ export interface CastEntry {
   apart?: boolean;
 }
 
+/** One character on screen: their sprite picture, where they stand, and the outfit and face it shows. */
+export interface SpriteCue {
+  who: string; outfit: string; face: string; path: string; x: number; flip: boolean; top: number; height: number;
+}
+
 /** What the director needs from the screen. */
 export interface DirectorUI {
   subtitle(text: string, id?: string): void;
@@ -146,7 +151,7 @@ export interface DirectorUI {
    */
   image(path: string | null, fadeMs?: number, dipMs?: number): void;
   /** The characters over the picture, left to right; [] for none. top and height are fractions of the picture's height. */
-  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void;
+  sprites(list: SpriteCue[]): void;
   /** Load these sprite pictures ahead of need. */
   warmSprites(paths: string[]): void;
   /** Push slowly in on the picture now showing, over this many seconds. */
@@ -802,7 +807,7 @@ export class Director {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));

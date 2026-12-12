@@ -41,8 +41,21 @@ export const FEELING: Record<Emotion, { stance: Stance; tilt: number }> = {
   frustrated: { stance: "crossed", tilt: 3 },
 };
 
+/** Story faces with no head of their own that read as one of the feelings; any other face keeps its still sprite. */
+const ALIASES: Record<string, Emotion> = {
+  proud: "determined", annoyed: "frustrated", offended: "frustrated", angry: "frustrated", sad: "worried",
+  thinking: "skeptical", shrug: "unsure", "arms-crossed": "skeptical",
+};
+
+/** The feeling a story face (`# face:`) shows as, or null when the figure has no way to show it. */
+export function emotionFor(face: string): Emotion | null {
+  return (EMOTIONS as readonly string[]).includes(face) ? (face as Emotion) : ALIASES[face] ?? null;
+}
+
 export interface FigureArt {
   heads: Record<Emotion | "blink", Img>;
+  /** The same heads with the eyes lowered, for talking to someone shorter; null when there are none. */
+  headsDown: Record<Emotion | "blink", Img> | null;
   bodies: Partial<Record<Stance, Img>>;
 }
 
@@ -126,6 +139,8 @@ export class FigureRig {
   private squash = new Spring(0, 220, 0.45);
   private blinkAt = 2;
   private blinking = 0;
+  /** Showing the lowered-eyes heads. */
+  private down = false;
 
   constructor(private art: FigureArt, private def: FigureDef) {
     const s = this.stanceFor("neutral");
@@ -146,18 +161,50 @@ export class FigureRig {
     return { x: (b.neck.x - b.foot.x) * k, y: (b.neck.y - b.foot.y) * k, lean: b.lean ?? 0 };
   }
 
+  /** From the feet to the top of the head in the first stance, in rig units. */
+  get tall(): number {
+    const b = this.def.bodies[this.def.fallback]!;
+    return (b.foot.y - b.neck.y) * (b.scale ?? 1) + this.def.head.neck.y * this.def.head.scale;
+  }
+
   /** Where his eyes are now, in screen pixels. */
   get eyes(): Vec {
     const h = this.def.head, n = this.neckOf(this.body.now), k = this.scale;
     return { x: this.at.x + (n.x + (h.eyes.x - h.neck.x) * h.scale) * k * (this.flip ? -1 : 1), y: this.at.y + (n.y + (h.eyes.y - h.neck.y) * h.scale) * k };
   }
 
-  /** Chin-down degrees to look at `lookAt`; capped, because the eyes are drawn level and a bigger tip reads as a bent neck. */
+  private headOf(e: Emotion | "blink"): Img {
+    return (this.down && this.art.headsDown ? this.art.headsDown : this.art.heads)[e];
+  }
+
+  /**
+   * Chin-down degrees to look at `lookAt`. Someone clearly shorter brings in the lowered-eyes heads, which already look
+   * down, so the head tips only a little more; otherwise the level heads tip, capped, since a bigger tip reads as a
+   * bent neck. The lowered eyes are never tipped back up.
+   */
   private gaze(): number {
-    if (!this.lookAt) return 0;
-    const e = this.eyes, dx = Math.abs(this.lookAt.x - e.x), dy = this.lookAt.y - e.y;
-    const deg = (Math.atan2(dy, Math.max(dx, 1)) * 180) / Math.PI;
-    return Math.max(-8, Math.min(12, deg * 0.8));
+    const deg = this.lookAt ? (() => {
+      const e = this.eyes, dx = Math.abs(this.lookAt!.x - e.x), dy = this.lookAt!.y - e.y;
+      return (Math.atan2(dy, Math.max(dx, 1)) * 180) / Math.PI;
+    })() : 0;
+    const down = !!this.art.headsDown && (this.down ? deg > 3 : deg > 6);
+    if (down !== this.down) {
+      this.down = down;
+      this.head = { now: this.headOf(this.emotion), was: this.head.now, fade: 0 };
+    }
+    return down ? Math.min(6, Math.max(0, deg - 9)) : Math.max(-8, Math.min(12, deg * 0.8));
+  }
+
+  /** Stands in a feeling at once, with nothing to flow from (a character arriving). */
+  set(emotion: Emotion): void {
+    this.emotion = emotion;
+    this.since = 0;
+    const s = this.stanceFor(emotion);
+    this.body = { now: s, was: null, fade: 1 };
+    this.head = { now: this.headOf(emotion), was: null, fade: 1 };
+    const n = this.neckOf(s);
+    this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
+    this.tilt.x = FEELING[emotion].tilt;
   }
 
   /** Change of feeling: the head swaps at once (a quick crossfade); the body crossfades if the stance changes. */
@@ -165,7 +212,7 @@ export class FigureRig {
     if (emotion === this.emotion) return;
     this.emotion = emotion;
     this.since = 0;
-    this.head = { now: this.art.heads[emotion], was: this.head.now, fade: 0 };
+    this.head = { now: this.headOf(emotion), was: this.head.now, fade: 0 };
     const s = this.stanceFor(emotion);
     if (s !== this.body.now) {
       this.body = { now: s, was: this.body.now, fade: 0 };
@@ -235,7 +282,7 @@ export class FigureRig {
       g.globalAlpha = alpha;
       g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
     };
-    const face = this.blinking > 0 ? a.heads.blink : this.head.now;
+    const face = this.blinking > 0 ? this.headOf("blink") : this.head.now;
     if (this.head.was && this.head.fade < 1) drawHead(this.head.was, 1);
     drawHead(face, this.head.was ? this.head.fade : 1);
     g.globalAlpha = 1;

@@ -116,9 +116,7 @@ loadFigure(image, "tristan", "armor").then((made) => {
   if (!made) { loading.textContent = "Tristan's parts are missing: the stance sheets are not in yet."; return; }
   rig = new FigureRig(made.art, made.def);
   // As tall as a story sprite: spriteSize 0.68 of the screen, feet near the bottom.
-  const b = made.def.bodies[made.def.fallback]!;
-  const tall = (b.foot.y - b.neck.y) * (b.scale ?? 1) + made.def.head.neck.y * made.def.head.scale;
-  rig.scale = (H * 0.66) / tall;
+  rig.scale = (H * 0.66) / rig.tall;
   rig.at = { x: W * 0.46, y: H * 0.8 };
   document.body.classList.add("ready");
   feel("neutral"); sync();
