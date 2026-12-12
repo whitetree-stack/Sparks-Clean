@@ -153,10 +153,13 @@ export class BoyRig {
       this.limb(g, grip ? a.forearmGrip : a.forearmOpen, grip ? d.forearmGrip : d.forearmOpen, elbow, hand, side < 0, k);
       this.limb(g, a.upperArm, d.upperArm, sh, elbow, side < 0, k);
     }
-    // Legs: knees out
+    // Legs: knees out. When the foot comes up close to the hip (a crouch on a wall), the knee goes forward toward the
+    // wall instead of only out to the side: the thigh, and a little the shin, are seen end-on and drawn shorter.
     for (const side of [0, 1] as const) {
       const hip = side ? hipR : hipL, sign = side ? 1 : -1;
-      const r = twoBone(hip, p.feet[side], leg.thigh, leg.shin, sign);
+      const reachTo = len(sub(p.feet[side], hip)), splay = 0.8;
+      const f = clamp((reachTo / splay - leg.shin / 2) / (leg.thigh + leg.shin / 2), 0.35, 1);
+      const r = twoBone(hip, p.feet[side], leg.thigh * f, leg.shin * (1 + f) / 2, sign);
       this.limb(g, a.shin, d.shin, r.mid, r.end, side === 0, k);
       this.limb(g, a.thigh, d.thigh, hip, r.mid, side === 0, k);
     }
@@ -223,18 +226,16 @@ export class BoyRig {
   }
 
   /** Draws a limb picture so its joints land on A and B (turned, never stretched). */
+  /** Draws a limb picture from joint A to joint B. A limb shorter than its picture is foreshortened (seen end-on), so
+   * the picture is squeezed along its length only; mirrored limbs flip across their own length. */
   private limb(g: CanvasRenderingContext2D, img: Img, j: Joints, A: Vec, B: Vec, flip: boolean, k: number) {
     const iv = sub(j.b, j.a), wv = sub(B, A);
+    const along = Math.min(1, len(wv) / (len(iv) * k || 1));
     g.save();
     g.translate(A.x, A.y);
-    g.rotate(Math.atan2(wv.y, wv.x) - Math.atan2(iv.y, iv.x));
-    // mirrored limbs flip across their own length
-    if (flip) {
-      const ia = Math.atan2(iv.y, iv.x);
-      g.rotate(ia);
-      g.scale(k, -k);
-      g.rotate(-ia);
-    } else g.scale(k, k);
+    g.rotate(Math.atan2(wv.y, wv.x));
+    g.scale(k * along, flip ? -k : k);
+    g.rotate(-Math.atan2(iv.y, iv.x));
     g.drawImage(img, -j.a.x, -j.a.y);
     g.restore();
   }

@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The Climb: crouched on the wall (2026-12-12)
+
+From Ryan's note that the climber looked like he was standing upright.
+- His boots now rest on the hold right below the one his hands grip, so he hangs in a crouch with his hips low over his boots. This replaces the two-rows-below rule. To leave room for the crouch, rows are 180 px apart (was 150) and the boys are a little smaller (272 / 262 px, was 316 / 305).
+- During a climb the boots step up right behind the hands. While they are planted, his hips can rise only until his legs are straight, and then his arms pull. With no hold under his boots he still hangs free on straight arms, and he eases between the two poses.
+- `rig/boy.ts`: when a foot comes close to the hip, the knee goes forward toward the wall instead of only out to the side. The thigh, and a little the shin, are drawn shorter, as if seen end-on, so a crouch reads as a crouch from behind. Any limb shorter than its picture is now squeezed along its length. Legs that are nearly straight, as in Vine Blaster, look the same as before.
+- Tests: `npm test` passed (svelte-check 0 errors). The leaping climb bot won stretches 1, 3, 4 and 6 as Tristan and stretch 2 as Henry, with no page errors. Frame captures were checked for both boys: crouch, reach, leap and free hang.
+
 ### The Climb: procedural climbing (2026-12-12)
 
 From Uproom Games' procedural climbing dev log, which Ryan sent. Their system has hands, feet and root as separate effectors, a pendulum and springs for sway and impacts, braced and free-hanging poses, and jumps. What fits our 2D back-view rig is now in `games/climb.ts`:

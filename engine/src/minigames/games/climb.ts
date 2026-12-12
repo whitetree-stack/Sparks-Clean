@@ -16,7 +16,7 @@ import { canvas, clamp, damp, easeBack, easeInOut, easeOut, H, lerp, Particles, 
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 
-const ROW = 150; // px between rows of holds
+const ROW = 180; // px between rows of holds: the climber crouches with his boots one row below his hands
 const LANES = [700, 960, 1220];
 const HANDS_ON_SCREEN = 560; // where the climber's hands sit on screen, so there is room to see ahead
 
@@ -473,6 +473,8 @@ class Stretch implements Level {
   private sag = new Spring(140, 10);
   private tilt = 0;
   private dangle = 0;
+  /** 1 with the boots braced on the wall (crouched), 0 hanging free; eased between. */
+  private brace = 1;
   /** Where the hands catch at the end of a leap. */
   private leapTo = 0;
   private hurt = 0;
@@ -516,7 +518,7 @@ class Stretch implements Level {
     this.camY = this.y - HANDS_ON_SCREEN;
     this.scrapIn = cfgDebris(this.cfg.debris, c.easy) + 3;
     const boy = c.art.boys[c.player];
-    this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 305 : 316), pelvis: { x: this.x, y: this.y + 200 } });
+    this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 262 : 272), pelvis: { x: this.x, y: this.y + 200 } });
     this.placeHands(0.01);
     this.placeFeet(0.01, 0);
     for (const h of [...this.hands, ...this.feet]) [h.x, h.y] = [h.tx, h.ty];
@@ -873,7 +875,7 @@ class Stretch implements Level {
     // boots step up one after the other.
     this.moveHand(side, LANES[this.lane] + (side ? HAND_X : -HAND_X), rowY(next) - 4, reachS, reachS * 0.25);
     this.moveHand(1 - side, LANES[this.lane] + (side ? -HAND_X : HAND_X), rowY(next) - 4, reachS, reachS * 0.25 + 0.1);
-    this.placeFeet(0.16, 0.3, 1 - side);
+    this.placeFeet(0.16, 0.25, 1 - side, reachS * 0.55);
     this.best = Math.max(this.best, this.row);
     this.tilt = hand === "l1" ? -0.07 : 0.07;
     this.push((hand === "l1" ? 1 : -1) * 1.4);
@@ -1011,12 +1013,12 @@ class Stretch implements Level {
     this.moveHand(0, x - HAND_X, rowY(this.row) - 4, dur);
   }
 
-  /** Both boots on the hold two rows below the hands; `stagger` steps one foot after the other. */
-  private placeFeet(dur: number, stagger: number, lead = 0): void {
-    const x = LANES[this.lane], y = rowY(this.row - 2) - 8;
+  /** Both boots on the hold right below the hands (a crouch); `stagger` steps one foot after the other. */
+  private placeFeet(dur: number, stagger: number, lead = 0, wait = 0): void {
+    const x = LANES[this.lane], y = rowY(this.row - 1) - 8;
     this.footHold = `${this.lane},${this.row}`;
-    this.moveFoot(lead, x + (lead ? FOOT_X : -FOOT_X), y, dur, stagger * 0.4);
-    this.moveFoot(1 - lead, x + (lead ? -FOOT_X : FOOT_X), y, dur, stagger);
+    this.moveFoot(lead, x + (lead ? FOOT_X : -FOOT_X), y, dur, wait + stagger * 0.4);
+    this.moveFoot(1 - lead, x + (lead ? -FOOT_X : FOOT_X), y, dur, wait + stagger);
   }
 
   /** A tween that waits `delay` seconds before it starts. */
@@ -1077,7 +1079,7 @@ class Stretch implements Level {
       p.vy = Math.min(1900, p.vy + 3600 * dt);
       p.y += p.vy * dt;
       p.rot += p.spin * dt;
-      const body = { top: this.y - 60, bottom: this.y + 320 };
+      const body = { top: this.y - 60, bottom: this.y + ROW + 20 };
       if (!p.done && p.lane === this.lane && p.y > body.top && p.y < body.bottom && this.mode !== "top") {
         p.done = true;
         this.c.sfx.thud(0.5);
@@ -1093,7 +1095,7 @@ class Stretch implements Level {
     if (this.mode === "top") return false;
     if (this.mode === "slide" || this.dangle > 0) return true;
     if (this.mode === "leap") return this.modeT > this.handTime(LEAP_WIND) * 0.7;
-    return this.row >= 2 && this.cell(this.lane, this.row - 2) === "gap";
+    return this.row >= 1 && this.cell(this.lane, this.row - 1) === "gap";
   }
 
   /** A shove to the body's swing (sideways speed, in the old swing units). */
@@ -1152,10 +1154,14 @@ class Stretch implements Level {
     // ROOT: hanging below the hold with arms nearly straight. Hands at different heights lift him a quarter of the
     // difference. The pendulum swings him about the hands (rising a little at the ends of the swing); the spine
     // follows the swing most of the way, and the sag spring dips him when he catches.
+    // Braced, he crouches with his hips low over his boots; hanging free, he drops to nearly straight arms.
     const shoulderDrop = pose.pelvis.y - (rig.shoulders[0].y + rig.shoulders[1].y) / 2;
+    const hipDrop = (rig.hipJoints[0].y + rig.hipJoints[1].y) / 2 - pose.pelvis.y;
     const drop = reach * 0.93 + shoulderDrop;
+    const crouch = ROW - 8 + 4 - legLen * 0.5 - hipDrop;
+    this.brace = damp(this.brace, this.legsFree() ? 0 : 1, 9, dt);
     const theta = clamp(this.pend.x, -0.6, 0.6);
-    const rootY = this.y - 4 + drop - Math.abs(L.y - R.y) * 0.25 + this.sag.x;
+    const rootY = this.y - 4 + lerp(drop, crouch, this.brace) - Math.abs(L.y - R.y) * 0.25 + this.sag.x;
     const arm = Math.max(60, drop);
     pose.lean = this.tilt - theta * 0.7;
     pose.pelvis = { x: this.x + Math.sin(theta) * arm, y: rootY - (1 - Math.cos(theta)) * arm };
@@ -1178,6 +1184,18 @@ class Stretch implements Level {
     }
     pose.hands = [{ x: L.x, y: L.y }, { x: R.x, y: R.y }];
 
+    // Planted boots: the hips can rise only until the legs are straight; then the arms have to pull.
+    if (!this.legsFree()) {
+      const hips = rig.hipJoints;
+      let over = 0;
+      for (const i of [0, 1]) {
+        const f = this.feet[i];
+        if (f.t > 0 && f.t < 1) continue; // a boot in the air doesn't hold him down
+        const dx = f.x - hips[i].x, dy = f.y - hips[i].y, max = legLen * 0.97;
+        if (dx * dx + dy * dy > max * max) over = Math.max(over, dy - Math.sqrt(Math.max(0, max * max - dx * dx)));
+      }
+      if (over > 0) pose.pelvis = { x: pose.pelvis.x, y: pose.pelvis.y + over };
+    }
     // A pull-up stops at lock-off: no hand drops below his chest, so the body waits for the hands to come up.
     {
       const sh = rig.shoulders;
