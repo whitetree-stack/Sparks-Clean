@@ -564,9 +564,10 @@ export class SpiderRig {
       const folded = this.curlAmt > 0.5; // curling legs fold over the body
       // lit from above: high knees catch the light, feet down on the floor sit in shade
       if (!folded) {
-        ctx.filter = "brightness(0.8)"; for (const l of order) this.drawLeg(l, put, { only: "lower" });
-        ctx.filter = "brightness(1.18)"; for (const l of order) this.drawLeg(l, put, { only: "upper" });
-        ctx.filter = "none";
+        // pre-shaded copies: a canvas filter every frame is slow on a handheld
+        const lit = (k: number) => (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, th: number, flip: number) => this.bone(ctx, this.shaded(img, k), A, B, ia, ib, th, flip);
+        for (const l of order) this.drawLeg(l, lit(0.8), { only: "lower" });
+        for (const l of order) this.drawLeg(l, lit(1.18), { only: "upper" });
       }
       this.drawBodyParts(ctx, false);
       if (folded) for (const l of order) this.drawLeg(l, put);
@@ -702,6 +703,18 @@ export class SpiderRig {
     ctx.strokeStyle = "#f0f"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
     ctx.strokeStyle = "#fff8"; ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, 6, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
+  }
+
+  private shades = new Map<Img, Map<number, Img>>();
+  /** A copy of a part made lighter or darker, made once. */
+  private shaded(img: Img, k: number): Img {
+    let byK = this.shades.get(img);
+    if (!byK) this.shades.set(img, (byK = new Map()));
+    const have = byK.get(k); if (have) return have;
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.filter = `brightness(${k})`; g.drawImage(img, 0, 0);
+    byK.set(k, c); return c;
   }
 
   private shadowOf(img: Img): Shadow {

@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Minigames: The Climb and Vine Blaster (2026-12-12)
+
+The two Ironwood Valley games, in place of the picture stand-ins.
+
+- The Climb (`games/climb.ts`): the trees are electrified outside, so the boys climb up inside the hollow trunk. L1 and R1 in turn pull up hand over hand, and ◀ ▶ moves across to another column of holds. Some holds have snapped off, some crackle with current (wait for them to go quiet), and metal spiders (the rigged spider) crawl out of crevices. A flashes the climber's light and sends them home: Henry's lantern lights all around him, Tristan's Sparkfire Cutter throws a beam further up. Glowing moss refills the light, and a light shard sits on a side branch. Six stretches, each ending at a ledge where the other brother takes over. Easy mode: no sparks, a missed hold only wobbles, slower spiders, and the light refills itself. The inside of the trunk is painted in code.
+- Vine Blaster (`games/vineBlaster.ts`): the Beacon stands caged on the crown of the tree (the climb's trunk picture) and the rigged vines creep in from the sky. The stick moves the aiming ring, R2 fires the Cutter, and holding A charges a big shot, the only thing that stops the thick old vines. Hit vines recoil, then wither and shrink back. A vine that reaches the Beacon drains its light. Five waves, with tendrils and old vines added as they go; the Beacon frees itself across the game. A light shard drifts across the sky now and then.
+- Story: `region2_valley.ink` plays `# game: climb` as the boys step into the trunk and `# game: vine_blaster vines_cleared` when Henry fires.
+- Rigs: the spider's lit and shaded legs are pre-shaded copies instead of a canvas filter every frame (about 6 to 40 frames a second in the software-rendered test browser). The vine rig can hide its root clump and lists its joints for hit tests.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, creature-test, check, svelte-check) passed. Played in the dev build with Playwright: climbing, gaps, sparks, a spider bite and slide, the lantern and Cutter flashes, the ledge and stars card; all five vine waves with an auto-aimer, the charged shot, and losing a wave; and the story hand-off into The Climb.
+
 ### Minigames: the framework and Book Catch (2026-12-11)
 
 Ryan: "let's start minigames". First the shared framework, then the first game, played in the story and from a new Minigames page.

@@ -56,6 +56,8 @@ export class VineRig {
   shadowOffset = V(14, 18);
   onEvent: ((e: VineEvent, at: Vec) => void) | null = null;
   withered = false;
+  /** Off when the stem carries on past the root (a vine creeping in from off screen). */
+  showRoot = true;
 
   private n: number;
   private bend: number[]; private bendV: number[]; // joint angles (relative) and their spring speeds
@@ -105,6 +107,8 @@ export class VineRig {
   defeat() { this.start("wither", this.tipPos); }
 
   get busy() { return this.action !== null; }
+  /** Joint positions, root first, for hit tests. */
+  get points(): readonly Vec[] { return this.joints; }
   get tipPos() { return this.joints[this.n] ?? this.base; }
   /** Centre of the pod, for hits. */
   get center() { const a = this.angles[this.n - 1] ?? -Math.PI / 2; return add(this.tipPos, mul(V(Math.cos(a), Math.sin(a)), 60 * this.scale)); }
@@ -377,6 +381,7 @@ export class VineRig {
     sprouts(true);
     if (this.grow > this.n) this.drawPod(ctx, off, shadow);
     // root clump
+    if (!this.showRoot) return;
     const r = d.root; const rb = add(this.base, off);
     ctx.save(); ctx.translate(rb.x, rb.y); ctx.scale(r.scale * s, r.scale * s);
     this.blit(ctx, this.art.root, -r.socket.x, -r.socket.y, pic(this.art.root));
