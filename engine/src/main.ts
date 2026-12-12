@@ -34,5 +34,5 @@ fitStage();
 window.addEventListener("resize", fitStage);
 
 const game = createGame();
-mount(App, { target: document.getElementById("ui")!, props: { actions: game.actions } });
+mount(App, { target: document.getElementById("ui")!, props: { actions: game.actions, games: game.minigameHost } });
 game.boot().catch(fail);

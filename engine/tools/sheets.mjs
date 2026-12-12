@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
-import { checkSheets, cutCells, findCells, solidMask } from "./lib/sheets.mjs";
+import { checkSheets, clearSpecks, cutCells, findCells, solidMask } from "./lib/sheets.mjs";
 
 const SHEETS = resolve(import.meta.dirname, "sheets.json");
 
@@ -61,11 +61,14 @@ export function sliceSheets(drops, { dry = false } = {}) {
       if (keyed) report.notes.push(`sheets/${sheet}: no see-through background, so the flat background colour was cut away; check the edges`);
       if (!found) report.notes.push(`sheets/${sheet}: the images touch or are missing, so it was split evenly; check the cuts`);
       const cells = cutCells(rgba, solid, width, boxes, { align: spec.align ?? "center", owner, soft: keyed ? 0 : 6 });
+      let specks = 0;
       cells.forEach((cell, i) => {
         if (!outs[i]) return;
         if (!cell) { report.notes.push(`sheets/${sheet}: cell ${i + 1} (${spec.files[i]}) is empty`); return; }
+        specks += clearSpecks(cell);
         writePicture(outs[i], cell);
       });
+      if (specks) report.notes.push(`sheets/${sheet}: cleared ${specks} stray pixels`);
       report.done.push(`sheets/${sheet} -> ${spec.files.filter(Boolean).length} pictures`);
     } catch (error) {
       report.failed.push(`sheets/${sheet}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);

@@ -1,7 +1,7 @@
 // Checks the creature parts cutter (tools/lib/creatures.mjs) on small made-up sheets, and tools/creatures.json.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkCreatures, cleanSheet, crop, cutShape, findBoxes, glowLayer } from "./lib/creatures.mjs";
+import { checkCreatures, cleanSheet, crop, cutShape, despeckle, findBoxes, glowLayer } from "./lib/creatures.mjs";
 
 let failures = 0;
 const check = (ok, what) => { if (!ok) { failures++; console.log(`FAIL ${what}`); } };
@@ -36,6 +36,30 @@ const fill = (rgba, w, [x0, y0, x1, y1], px) => { for (let y = y0; y < y1; y++) 
   const part = crop(rgba, w, boxes[0]);
   check(part.width === 59 && part.height === 44, "crop has the box's size");
   check(part.pixels[3] === 0, "clear corner stays clear");
+}
+
+// Boots hanging down from the cell above are not part of this cell's box.
+{
+  const w = 100, h = 200, rgba = hazy(w, h);
+  fill(rgba, w, [30, 10, 70, 110], [30, 30, 30, 255]); // the figure in cell 0 (y 0..100), its boots cross into cell 1
+  fill(rgba, w, [20, 140, 80, 190], [30, 30, 30, 255]); // the part in cell 1
+  cleanSheet(rgba);
+  const boxes = findBoxes(rgba, w, h, 2, 1, 2);
+  check(boxes[1] && boxes[1][1] === 138, `cell 1 box leaves out the boots from above: ${JSON.stringify(boxes[1])}`);
+}
+
+// Despeckle: specks and edge smudges go, the part and a big separate piece stay.
+{
+  const w = 60, h = 60, part = { width: w, height: h, pixels: new Uint8Array(w * h * 4) };
+  fill(part.pixels, w, [10, 10, 40, 40], [30, 30, 30, 255]); // the part (900 px)
+  fill(part.pixels, w, [45, 10, 55, 20], [30, 30, 30, 255]); // a separate piece of it (100 px, over 2%)
+  fill(part.pixels, w, [50, 50, 52, 52], [30, 30, 30, 255]); // a speck
+  fill(part.pixels, w, [0, 55, 15, 60], [30, 30, 30, 255]); // a smudge cut by the edge
+  const cleared = despeckle(part);
+  const a = (x, y) => part.pixels[(y * w + x) * 4 + 3];
+  check(a(20, 20) === 255 && a(50, 15) === 255, "part and its separate piece stay");
+  check(a(50, 50) === 0 && a(5, 57) === 0, "speck and edge smudge are cleared");
+  check(cleared === 4 + 75, `cleared ${cleared} pixels`);
 }
 
 // Cutting a piece out: it leaves the part, except the rows kept as an overlap.

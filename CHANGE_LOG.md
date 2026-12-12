@@ -2,6 +2,110 @@
 
 Newest first.
 
+### Vine Blaster: smaller boys (2026-12-12)
+
+- From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.
+- Tests: `npm test` passed. Wave 2 was checked in the browser as both boys, with no page errors.
+
+### The Climb: pixel tileset interior (2026-12-12)
+
+Ryan sent two pixel tile sheets (16 px grid) for the inside of the trunk.
+- New `games/climbTiles.ts` builds the interior from the sheets, cut in art pixels and blown up 3x with no smoothing:
+  - The wall is cobble panels framed in iron, with the odd red sigil or cross-brace, between rough rock sides. It has old vines, girders and a chain on it, and repeats every 1152 px.
+  - Holds are a small rock shelf, the same shelf flipped, or a plank on a wooden bracket. Cracked holds get one-pixel cracks. A broken hold is a bracket whose plank has snapped off.
+  - The rest ring is a scaffold plank on three brackets, and the top is a long rock shelf. The light shard sits on a bracket.
+- If the sheets aren't there, the painted interior is used as before.
+- Drops: the sheets go in `drops/minigames/climb/` as `tiles_back.png` (the background set) and `tiles_main.png` (the main set). `npm run drops` keeps `tiles_*` sheets pixel-exact: lossless webp, never resized.
+- Tests: `npm test` passed. The climb bot won stretch 2 with no page errors. Screenshots were checked of the climb, the rest ring, the cracked, broken and sparking holds, and the top shelf.
+
+### The Climb: smoother torso (2026-12-12)
+
+From Ryan's note that the motion was herky-jerky and the torso jumped around.
+- The cause: the pose solve has hard limits (straight legs, lock-off, arm reach) that switch on and off as hands and boots let go and land. Those limits made the hips jump by up to about 50 px in a single frame.
+- The hips now follow the solved pose with a critically damped spring, so they never jump or overshoot. The boots hold the hips steadily, including while they are stepping, so the limits no longer switch on and off.
+- The lean into each reach is a spring kick instead of an instant tilt.
+- Moves are a little slower. A reach takes 0.22 s (0.25 s in easy), up from 0.17 s (0.2 s). Moving across takes 0.28 s, up from 0.2 s. On a move across, the boots follow the hands sooner, so the legs no longer stretch into a split.
+- Measured with a frame-by-frame trace (`/tmp/pw/track.cjs`): the biggest per-frame change in hip speed fell from about 90 px to under 10 px.
+- Tests: `npm test` passed. The climb bot won stretch 3 as Tristan and stretch 1 as Henry with no page errors.
+
+### The Climb: full-length legs in the crouch (2026-12-12)
+
+From Ryan's note that the legs looked scaled down.
+- `rig/boy.ts` is back to drawing every limb at its full length. The shortened "end-on" thighs are gone, so in a crouch the knees bend out to the sides instead.
+- The crouch is a little higher: hips 0.6 of a leg above the boots, up from 0.5. This keeps the knees from splaying too wide.
+- Tests: `npm test` passed. The climb bot won stretch 2 as Tristan and stretch 4 as Henry with no page errors. Frame captures of both boys were checked.
+
+### The Climb: crouched on the wall (2026-12-12)
+
+From Ryan's note that the climber looked like he was standing upright.
+- His boots now rest on the hold right below the one his hands grip, so he hangs in a crouch with his hips low over his boots. This replaces the two-rows-below rule. To leave room for the crouch, rows are 180 px apart (was 150) and the boys are a little smaller (272 / 262 px, was 316 / 305).
+- During a climb the boots step up right behind the hands. While they are planted, his hips can rise only until his legs are straight, and then his arms pull. With no hold under his boots he still hangs free on straight arms, and he eases between the two poses.
+- `rig/boy.ts`: when a foot comes close to the hip, the knee goes forward toward the wall instead of only out to the side. The thigh, and a little the shin, are drawn shorter, as if seen end-on, so a crouch reads as a crouch from behind. Any limb shorter than its picture is now squeezed along its length. Legs that are nearly straight, as in Vine Blaster, look the same as before.
+- Tests: `npm test` passed (svelte-check 0 errors). The leaping climb bot won stretches 1, 3, 4 and 6 as Tristan and stretch 2 as Henry, with no page errors. Frame captures were checked for both boys: crouch, reach, leap and free hang.
+
+### The Climb: procedural climbing (2026-12-12)
+
+From Uproom Games' procedural climbing dev log, which Ryan sent. Their system has hands, feet and root as separate effectors, a pendulum and springs for sway and impacts, braced and free-hanging poses, and jumps. What fits our 2D back-view rig is now in `games/climb.ts`:
+- Limb timing: every hand and foot tweens from its last hold to the next, eased at both ends, with a mid-path arc (out from the body, then down onto the hold) and its own delay. A hand is open while it travels and closes on the hold.
+- The root has its own tween, so a climb is a pull-up first, then the hand lets go and reaches. A lock-off limit keeps the lower hand at chest height or above, and arms can't over-stretch, so the body follows the hands.
+- A pendulum hung from the hands swings the body: it rises a little at the ends of the swing, and the spine follows the swing. A sag spring dips him when a hand catches or a boot plants (with a puff of grit).
+- Braced or free: with no hold under the boots (a broken hold two rows down, a fall, or just after a leap), the legs dangle on a second, lagging pendulum. The swing loosens until the boots find the wall again.
+- New move: ▲ leaps past a broken hold to the good one above it. He crouches and pulls, flies with his arms overhead and legs trailing, then catches with a drop and a swing. Gold chevrons rising through the gap show when a leap is possible. It is in the controls list and the third stretch's hint.
+- Tests: `npm test` passed (story, sprite, sheet and creature tests, plus svelte-check with 0 errors). A climb bot that leaps won all six stretches as Tristan and stretch 1 as Henry, with no page errors. Frame-by-frame captures were checked for the reach, the leap and the free hang.
+
+### Minigames: pickup art from Ryan's sheet (2026-12-12)
+
+- The pickups use Ryan's `minigame_pickups` sheet when it is cut, each trimmed to its item on load, and draw a little bigger (84 px on the climb's holds, 90 px in Vine Blaster's sky).
+- Sheet cutter (`tools/lib/sheets.mjs`): every cut picture loses specks, blobs of fewer than 40 pixels, with a note saying how many pixels went. The pickup sheet had 22 (a few dots around Twin Spark and one by the Beacon Ward); Featherleaf's motes of light are bigger and stay.
+- Tests: `npm test`, with a new speck test in `sheet-test.mjs`, all passed. Both games checked in the browser with the new art.
+
+### Minigames: power-ups and nerfs (2026-12-12)
+
+- `games/pickups.ts`: eight pickups shared by The Climb and Vine Blaster, with timed effects, badges under the hearts that drain as time runs out, and a call-out of the name when one is taken. Pictures come from the new `minigame_pickups` sheet (`tools/sheets.json`, prompt in the art doc) and are painted stand-ins until it is cut.
+- The Climb: a Warding Rune (takes the next hurt, a missed hold included) or Featherleaf (quick hands for 9 s, and cracked holds don't crumble) sits on a hold in every stretch, two from the third. From the second stretch, Sticky Sap (slow hands for 5 s) and Gloom (the light shrinks for 6 s) sit on holds in rows with another way past. ▼ climbs down a hold: a column could lead into a dead end with no way back.
+- Vine Blaster: a withered pod sometimes lets go a power-up (a Bramble Heart always does) that sinks slowly; shoot it to take it. Twin Spark (two shots at once), Quickfire (twice the fire rate), Beacon Ward (the next vine or spore that reaches the Beacon does no harm) and Flare Shard (half a Beacon Flare). From the second wave, Gloom Motes float across: shoot one and the aiming ring goes heavy and wanders for 5 s.
+- Tests: `npm test`, all passed. Bot runs of Climb stretches 2, 4, 5 and 6 (with path planning, using ▼) and Vine Blaster waves 2 and 5 with no page errors; each pickup taken by hand in the browser.
+
+### Minigames: calmer boy rigs, spiders that come back (2026-12-12)
+
+From Ryan's look at the rigged boys.
+
+- The Climb: the climber hangs with both hands on one hold and both boots on the hold two below. A climb step sends one hand up, the other follows onto the same hold, then the boots step up one after the other. The boys are a little smaller (316 and 305 px tall), which keeps the legs from folding.
+- The Climb: a spider that lunged stayed where the lunge left it, often on top of the climber, while the game still thought it was on its hold further up, so touching it did nothing. Spiders now walk back to their hold after a lunge.
+- Vine Blaster: the boys stand upright with straight legs and do not lean or turn their heads; only the arms move, held straight toward the aim (Tristan's two arms meet at the Cutter's grip). Arms hang straight at their sides while waiting. The boys are smaller (370 and 350 px).
+- Tests: `npm test`, all passed. Bot runs of Climb stretch 3 and Vine Blaster waves 2 and 5 with no page errors; a scripted spider-above test bites and the spider returns home.
+
+### Minigames: polish pass from Ryan's first play (2026-12-12)
+
+- Book Catch: one book instead of two to swap between (the L1/R1 swap was confusing). A claps it shut: both halves swing up and meet, spine down, into an end-on closed book with a puff of light. The next runes show in a queue beside the medallion. Later shelves drop ink blots that glue the book shut for a moment when caught.
+- The Climb: set pieces in the stretches (zigzags, a wave of sparks running up a column, a run of cracked holds beside a safe lane), cracked holds that crumble a moment after you grab them, scrap that rattles loose from above (dust, then a glint, then it falls), and a ring of moss halfway up the long stretches that stops a slide. The climber is a back-view rig (`rig/boy.ts`) whose hands reach hold to hold with an arc and whose boots stand on the holds below; he hangs from the higher hand. Reaching across at a spider makes it strike and then back off up its column, so a spider beside the only way up can no longer hold the climber forever.
+- Vine Blaster: the boys stand on a bough from behind as back-view rigs and their arms follow the aiming ring (Tristan holds the Cutter out in both hands; Henry holds his lantern up and out to his right). Shots come from the Cutter's lens or the lantern's flame, in each brother's colour. New: spore spitters that stop and spit slow spores at the Beacon (shoot them down), the Beacon Flare (L1 when its meter is full: clears spores, hurts and pushes back every vine), and a final wave with Bramble Hearts that only open now and then. Withered vines now hang limp under real gravity and fade out instead of thrashing and shrinking back (`VineRig.limp`).
+- Boy rigs: `rig/boy.ts` (two-bone arms and legs, elbows pick the down-and-out bend, own canvas for dimming and a rim light) and `rig/boyDef.ts` (measurements for Ryan's `tristan_back` and `henry_back` parts sheets, with a per-part resize because the sheet draws the head bigger and the limbs smaller than the torso; painted stand-ins if the pictures are missing). Both sheets are in `tools/creatures.json`.
+- Cutter (`tools/lib/creatures.mjs`): cells ignore blobs cut by the cell's border that spill in from the next cell (the whole figure's boots reached into the hips cell), and each cut part is despeckled: stray blobs under 2% of the part, and smudges at the crop's edge, are cleared, with a note saying how many pixels went.
+- Spider rig: an idle "tap" could pick no leg (the side was drawn again for every leg) and threw every frame, which froze the spiders and the Climb. Fixed.
+- Tests: `npm test` (story, sprite, sheet and creature tests with new cases for spill and despeckle, check, svelte-check), all passed. Played every Climb stretch with a bot in the browser, and Vine Blaster waves 2 and 5 for about a minute each, with no page errors.
+
+### Minigames: The Climb and Vine Blaster (2026-12-12)
+
+The two Ironwood Valley games, in place of the picture stand-ins.
+
+- The Climb (`games/climb.ts`): the trees are electrified outside, so the boys climb up inside the hollow trunk. L1 and R1 in turn pull up hand over hand, and ◀ ▶ moves across to another column of holds. Some holds have snapped off, some crackle with current (wait for them to go quiet), and metal spiders (the rigged spider) crawl out of crevices. A flashes the climber's light and sends them home: Henry's lantern lights all around him, Tristan's Sparkfire Cutter throws a beam further up. Glowing moss refills the light, and a light shard sits on a side branch. Six stretches, each ending at a ledge where the other brother takes over. Easy mode: no sparks, a missed hold only wobbles, slower spiders, and the light refills itself. The inside of the trunk is painted in code.
+- Vine Blaster (`games/vineBlaster.ts`): the Beacon stands caged on the crown of the tree (the climb's trunk picture) and the rigged vines creep in from the sky. The stick moves the aiming ring, R2 fires the Cutter, and holding A charges a big shot, the only thing that stops the thick old vines. Hit vines recoil, then wither and shrink back. A vine that reaches the Beacon drains its light. Five waves, with tendrils and old vines added as they go; the Beacon frees itself across the game. A light shard drifts across the sky now and then.
+- Story: `region2_valley.ink` plays `# game: climb` as the boys step into the trunk and `# game: vine_blaster vines_cleared` when Henry fires.
+- Rigs: the spider's lit and shaded legs are pre-shaded copies instead of a canvas filter every frame (about 6 to 40 frames a second in the software-rendered test browser). The vine rig can hide its root clump and lists its joints for hit tests.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, creature-test, check, svelte-check) passed. Played in the dev build with Playwright: climbing, gaps, sparks, a spider bite and slide, the lantern and Cutter flashes, the ledge and stars card; all five vine waves with an auto-aimer, the charged shot, and losing a wave; and the story hand-off into The Climb.
+
+### Minigames: the framework and Book Catch (2026-12-11)
+
+Ryan: "let's start minigames". First the shared framework, then the first game, played in the story and from a new Minigames page.
+
+- `# game: <id> [var]` pauses the story and plays a minigame once the line it is on has been read (put it at the END of the line; a tag on its own line attaches to the next line). A true/false variable gets `true` when the game ends, a number variable gets the stars won (0-3). Skipping from the pause menu still counts as cleared, so no one is ever stuck. `npm run check` reports an unknown game or an undeclared variable.
+- `src/minigames/framework/`: the host (turn card, play, stars card, pause menu), the Codex-style HUD, merged input (gamepad, keys, touch pad), synthesised chimes (no sound files), and records (best stars, light shards, each brother's easy mode) kept with the persistent data.
+- Every game has levels that alternate between Tristan and Henry on one handheld. On the turn card, Y toggles that brother's easy mode and X swaps who goes.
+- Book Catch (`games/bookCatch.ts`): runes fall from the dark; the player slides the right book under each rune and snaps it shut. Five shelves, from three runes and one book to eight runes, two books and gusts of wind. Wired into Region 1 after Aunt Kayla explains the runes.
+- The title menu has a Minigames page to replay any level. `npm run build:minigames` builds a standalone page for phone testing.
+- Tests: `npm test` (story-test, sprite-test, sheet-test, creature-test, check, svelte-check) passed. Played in the dev build with Playwright: all five shelves, turn, pause, won and lost cards, the story hand-off from Region 1 and back, and touch taps at phone size.
+
 ### All open pull requests landed on main (2026-12-11)
 
 GitHub tidy-up: every open pull request was still wanted, so all eleven are now on main. The story stack (#2, #3, #6 to #9) and the artwork (#10, which carried the art sheets of #4) merged as they were. The Codex look (#11), gamepad controls (#1) and the creature rigs (#5) were merged together here, because each clashed with main in this log and the README, and #5 also in `package.json` and `tools/drops.mjs`. Both `npm run sheets` and `npm run creatures` stay, `npm run drops` runs both cutters, and `npm test` now runs `sheet-test` and `creature-test`.

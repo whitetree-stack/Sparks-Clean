@@ -136,11 +136,9 @@ Uncle Ryan: Good luck, guys. And be careful! # face: neutral
 # face: tristan smiling # face: henry smiling
 Tristan and Henry turned to face the towering metallic trees.
 The largest trunk had a low opening, just big enough for them to squeeze through.
-Taking a deep breath, they stepped inside.
-// MINIGAME: the tree climb goes here. Until it is rebuilt, this picture stands in for it.
-# picture: minigame_valley_climb
-The boys climb up through the hollow trunk, past the metal spiders, branch by branch.
-# picture: none
+// The Climb plays once this line is read: six stretches up the hollow trunk, the brothers taking turns.
+Taking a deep breath, they stepped inside. # game: climb
+Hand over hand, the boys climbed up through the hollow trunk, past the metal spiders, all the way to the canopy.
 -> valley_vine_blaster_intro
 
 = valley_vine_blaster_intro
@@ -149,11 +147,9 @@ The vines attacked from all directions, their thorny tips reaching for the glowi
 Tristan and Henry stood back to back, the Sparkfire Cutter humming with power.
 Tristan: Here they come!
 // SOUND: fireball
-Henry: I see them! Firing!
-// MINIGAME: the vine blaster goes here. It should set vines_cleared. Until it is rebuilt, this picture stands in.
-# picture: minigame_vine_blaster
-The Sparkfire Cutter flashes again and again as the boys blast the vines away from the Beacon.
-# picture: none
+// Vine Blaster plays once this line is read: five waves, the brothers taking turns. It sets vines_cleared.
+Henry: I see them! Firing! # game: vine_blaster vines_cleared
+The Sparkfire Cutter flashed again and again as the boys drove the vines back from the Beacon.
 { vines_cleared: -> valley_victory | -> valley_retry }
 
 = valley_retry

@@ -48,6 +48,8 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# push: 10` | A slow push in on the picture, over 10 seconds. |
 | `# unlock: kite The red kite` | Adds something to the Extras page: an id, then its title. |
 | `# name: player What's your name?` | Asks the player for a name and keeps it in that ink variable (`VAR player = ""`). |
+| `# game: book_catch` | Plays a minigame (`engine/src/minigames/registry.ts`) once the line it is on has been read; put it at the end of that line. The story waits until the game is done. Nothing can block it, because a level that goes wrong is tried again. |
+| `# game: vine_blaster vines_cleared` | The same, and keeps the result in that ink variable: `true` once done for a true/false variable, or the stars won for a number. |
 | `# silent` | The line is a note in the script; the player never sees it. |
 
 Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:minigames": "MINIGAMES_PAGE=1 vite build --base ./ --outDir dist-minigames",
     "build": "svelte-check && vite build",
     "preview": "vite preview",
     "tauri": "tauri",

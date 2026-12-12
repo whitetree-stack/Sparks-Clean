@@ -226,7 +226,7 @@ export class SpiderRig {
 
     switch (a.name) {
       case "tap": { // one front leg lifts, feels, taps
-        if (a.phase === 0) { a.leg = this.legs.findIndex((l) => l.front === 0 && l.side === (Math.random() < 0.5 ? -1 : 1)); next(1); }
+        if (a.phase === 0) { const side = Math.random() < 0.5 ? -1 : 1; a.leg = this.legs.findIndex((l) => l.front === 0 && l.side === side); next(1); }
         const l = this.legs[a.leg!]; const T = 0.7;
         const k = Math.sin(Math.min(a.t / T, 1) * Math.PI);
         l.hold = k; l.holdPos = add(mul(l.rest, 0.95), V(0, -12)); l.holdLift = 26 + 8 * Math.sin(a.t * 26);
@@ -564,9 +564,10 @@ export class SpiderRig {
       const folded = this.curlAmt > 0.5; // curling legs fold over the body
       // lit from above: high knees catch the light, feet down on the floor sit in shade
       if (!folded) {
-        ctx.filter = "brightness(0.8)"; for (const l of order) this.drawLeg(l, put, { only: "lower" });
-        ctx.filter = "brightness(1.18)"; for (const l of order) this.drawLeg(l, put, { only: "upper" });
-        ctx.filter = "none";
+        // pre-shaded copies: a canvas filter every frame is slow on a handheld
+        const lit = (k: number) => (img: Img, A: Vec, B: Vec, ia: Vec, ib: Vec, th: number, flip: number) => this.bone(ctx, this.shaded(img, k), A, B, ia, ib, th, flip);
+        for (const l of order) this.drawLeg(l, lit(0.8), { only: "lower" });
+        for (const l of order) this.drawLeg(l, lit(1.18), { only: "upper" });
       }
       this.drawBodyParts(ctx, false);
       if (folded) for (const l of order) this.drawLeg(l, put);
@@ -702,6 +703,18 @@ export class SpiderRig {
     ctx.strokeStyle = "#f0f"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
     ctx.strokeStyle = "#fff8"; ctx.beginPath(); ctx.arc(this.pos.x, this.pos.y, 6, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
+  }
+
+  private shades = new Map<Img, Map<number, Img>>();
+  /** A copy of a part made lighter or darker, made once. */
+  private shaded(img: Img, k: number): Img {
+    let byK = this.shades.get(img);
+    if (!byK) this.shades.set(img, (byK = new Map()));
+    const have = byK.get(k); if (have) return have;
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d")!;
+    g.filter = `brightness(${k})`; g.drawImage(img, 0, 0);
+    byK.set(k, c); return c;
   }
 
   private shadowOf(img: Img): Shadow {
