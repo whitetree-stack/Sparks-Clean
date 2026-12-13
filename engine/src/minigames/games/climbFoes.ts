@@ -1,27 +1,29 @@
 // The Climb's critters beyond the spiders and the falling scrap. Each has its own way of getting in the way, and they
-// are meant to be put together so their ways add up (a gust bloom blowing you toward a bat's path, seed spitters
-// firing across a wall-kick shaft, a lurker dropping onto the ledge a hopper guards). None of them is ever hurt: the
-// Cutter or the lantern shoos them off for a few seconds, and a jump on a beetle's or a hopper's back sends it
-// scuttling and bounces the hero up higher than a jump.
+// are meant to be put together so their ways add up (a gust imp blowing you toward a bat's path, cobras spitting
+// across a wall-kick shaft, a lurker dropping onto the ledge a slime guards). None of them is ever hurt: the Cutter or
+// the lantern shoos them off for a few seconds, and a jump on a rat's or a slime's back sends it scuttling and bounces
+// the hero up higher than a jump.
 //
-// Map letters (games/climbLevels.ts):
-//   b  beetle   walks its ledge or plank end to end; stomp it for a high bounce
-//   a  soot bat flies across the shaft and back, bobbing; can't be stomped
-//   p  spitter  a seed pod on a wall: swells, then spits a seed straight out across the shaft
-//   h  hopper   sits on a ledge; when a boy comes near it crouches, then leaps at him
+// Map letters (games/climbLevels.ts); the code names are the first stand-ins', the pictures are Ryan's sprites:
+//   b  beetle   a rat: runs its ledge or plank end to end; stomp it for a high bounce
+//   a  bat      flies across the shaft and back, bobbing; can't be stomped
+//   p  spitter  a cobra coiled on a ledge: turns to the boy, rears, then spits a glob straight along its row
+//   h  hopper   a spiked slime on a ledge: when a boy comes near it crouches, then leaps at him; squishy, so a
+//               stomp bounces
 //   l  lurker   hides under rock; drops on its thread when a boy passes below, then slowly reels back up
-//   g  gust     a bloom on a wall: puffs warn, then it blows along its row, pushing (never hurting)
+//   g  gust     an imp hovering by a wall: puffs up, then blows along its row, pushing (never hurting)
 //
-// The pictures are drawn in code as stand-ins (`foeFrames`); Ryan's sprites can replace them one kind at a time.
+// Ryan's pixel sheets (drops/minigames/climb/pixel_foe_*.png, see SHEETS) are cut by `loadFoeSprites`; any kind
+// whose sheet is missing falls back to the stand-in drawn in code (`foeFrames`). The lurker is code-drawn only.
 
-import { canvas } from "../framework/draw.ts";
+import { canvas, type Img } from "../framework/draw.ts";
 import { Cell, cellAt, P, TILE, type Body, type Grid } from "../platformer/physics.ts";
 import type { FoeKind, FoeSpot } from "./climbLevels.ts";
 
 
 interface Foe {
   kind: FoeKind;
-  /** Middle of the critter (bat, lurker, wall pods) or its feet (beetle, hopper). */
+  /** Middle of the critter (bat, lurker, gust) or its feet (rat, cobra, slime). */
   x: number;
   y: number;
   hx: number;
@@ -35,7 +37,7 @@ interface Foe {
   timer: number;
   /** Shooed: gone this many seconds more. */
   away: number;
-  /** The lurker's lowest point; the wall pods' reach. */
+  /** The lurker's lowest point; the gust's reach. */
   reach: number;
 }
 
@@ -60,10 +62,13 @@ export interface FoeHost {
 
 const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
 const floorCell = (c: Cell) => c === Cell.Rock || c === Cell.Crumble || c === Cell.Plank;
+/** Critters whose point is their feet (the rest are placed by their middle). */
+const onFeet = (f: Foe) => f.kind === "beetle" || f.kind === "hopper" || f.kind === "spitter";
 
-export const BEETLE = { speed: 24, w: 22, h: 11, bounce: 335 };
+export const BEETLE = { speed: 28, w: 16, h: 10, bounce: 335 };
 export const BAT = { speed: 40, bob: 6, r: 8 };
-export const SPITTER = { wait: 2.2, warn: 0.55, seed: 82 };
+/** `mouth`: how far above its feet the glob flies. */
+export const SPITTER = { wait: 2.2, warn: 0.55, seed: 82, mouth: 10, w: 14, h: 13 };
 export const HOPPER = { see: 96, crouch: 0.45, leapX: 72, leapY: 255, rest: 1.3 };
 export const LURKER = { drop: 280, hold: 0.8, reel: 55, twitch: 0.3 };
 export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72 };
@@ -81,22 +86,23 @@ export class Foes {
   private make(s: FoeSpot, i: number): Foe {
     const g = this.grid, mid = s.cx * TILE + TILE / 2;
     const f: Foe = { kind: s.kind, x: mid, y: 0, hx: mid, hy: 0, dir: i % 2 ? -1 : 1, vx: 0, vy: 0, t: i * 0.7, phase: 0, timer: 0, away: 0, reach: 0 };
-    if (s.kind === "beetle" || s.kind === "hopper") f.y = (s.cy + 1) * TILE;
+    if (s.kind === "beetle" || s.kind === "hopper" || s.kind === "spitter") f.y = (s.cy + 1) * TILE;
     else if (s.kind === "lurker") {
       f.y = s.cy * TILE + 5;
       let cy = s.cy;
       while (cy < g.h - 1 && !floorCell(cellAt(g, s.cx, cy + 1))) cy++;
       f.reach = (cy + 1) * TILE - 8;
     } else f.y = s.cy * TILE + TILE / 2;
-    if (s.kind === "spitter" || s.kind === "gust") {
-      // face away from the wall it grows on, and reach to the first rock across
+    if (s.kind === "gust") {
+      // face away from the wall it hovers by, and reach to the first rock across
       f.dir = solid(cellAt(g, s.cx - 1, s.cy)) ? 1 : -1;
       f.x = s.cx * TILE + (f.dir > 0 ? 3 : TILE - 3);
       let cx = s.cx + f.dir;
       while (cx > 0 && cx < g.w - 1 && !solid(cellAt(g, cx, s.cy))) cx += f.dir;
       f.reach = f.dir > 0 ? cx * TILE : (cx + 1) * TILE;
-      f.timer = (SPITTER.wait * (i % 3)) / 3;
     }
+    if (s.kind === "spitter" || s.kind === "gust") f.timer = (SPITTER.wait * (i % 3)) / 3;
+    if (s.kind === "spitter") f.dir = solid(cellAt(g, s.cx - 1, s.cy)) ? 1 : solid(cellAt(g, s.cx + 1, s.cy)) ? -1 : f.dir;
     if (s.kind === "hopper") f.timer = 0.5;
     f.hx = f.x;
     f.hy = f.y;
@@ -107,7 +113,7 @@ export class Foes {
   shoo(reaches: (x: number, y: number) => boolean, host: FoeHost): void {
     for (const f of this.list) {
       if (f.away > 0) continue;
-      const cy = f.kind === "beetle" || f.kind === "hopper" ? f.y - 6 : f.y;
+      const cy = onFeet(f) ? f.y - 6 : f.y;
       if (!reaches(f.x, cy)) continue;
       this.sendAway(f, host);
     }
@@ -116,11 +122,11 @@ export class Foes {
   }
 
   private sendAway(f: Foe, host: FoeHost): void {
-    f.away = f.kind === "spitter" || f.kind === "gust" ? 5 : 6;
+    f.away = f.kind === "gust" ? 5 : 6;
     f.phase = 0;
     f.timer = 0;
     host.sound("shoo");
-    host.burst(f.x, f.kind === "beetle" || f.kind === "hopper" ? f.y - 6 : f.y, 12, "255,235,190", 70, 0.5);
+    host.burst(f.x, onFeet(f) ? f.y - 6 : f.y, 12, "255,235,190", 70, 0.5);
   }
 
   update(dt: number, host: FoeHost): void {
@@ -202,14 +208,18 @@ export class Foes {
 
   private spitter(f: Foe, dt: number, host: FoeHost): void {
     f.timer += dt * host.speed;
-    // 0 waiting, 1 swelling (the warning), then it spits and waits again
-    if (f.phase === 0 && f.timer >= SPITTER.wait) { f.phase = 1; f.timer = 0; }
-    else if (f.phase === 1 && f.timer >= SPITTER.warn) {
+    // 0 waiting, 1 rearing (the warning: it turns to the boy first), then it spits along its row and waits again
+    if (f.phase === 0 && f.timer >= SPITTER.wait) {
+      f.phase = 1;
+      f.timer = 0;
+      f.dir = host.body.x >= f.x ? 1 : -1;
+    } else if (f.phase === 1 && f.timer >= SPITTER.warn) {
       f.phase = 0;
       f.timer = 0;
-      this.seeds.push({ x: f.x + f.dir * 12, y: f.y, vx: f.dir * SPITTER.seed * host.speed, life: 6 });
+      this.seeds.push({ x: f.x + f.dir * 9, y: f.y - SPITTER.mouth, vx: f.dir * SPITTER.seed * host.speed, life: 6 });
       host.sound("spit");
     }
+    if (this.touch(f, host, SPITTER.w / 2, f.y - SPITTER.h, f.y)) host.hurt(f.x);
   }
 
   private hopper(f: Foe, dt: number, host: FoeHost): void {
@@ -233,8 +243,8 @@ export class Foes {
       } else f.y = ny;
       if (f.y > g.h * TILE) { f.x = f.hx; f.y = f.hy; f.phase = 0; f.vy = 0; }
     }
-    if (this.stomped(f, host, 8)) return;
-    if (this.touch(f, host, 7, f.y - 12, f.y)) host.hurt(f.x);
+    if (this.stomped(f, host, 9)) return;
+    if (this.touch(f, host, 8, f.y - 13, f.y)) host.hurt(f.x);
   }
 
   private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
@@ -274,8 +284,11 @@ export class Foes {
   }
 
   draw(g: CanvasRenderingContext2D, art: FoeArt, time: number): void {
+    const sp = art.sprites ?? {};
     for (const f of this.list) {
       if (f.away > 0) continue;
+      const own = sp[f.kind];
+      if (own) { this.drawSprite(g, f, own, time); continue; }
       const frames = art[f.kind];
       if (f.kind === "beetle") {
         const fr = frames[Math.floor(time * 8 + f.hx) % 2];
@@ -286,7 +299,7 @@ export class Foes {
       } else if (f.kind === "spitter") {
         const fr = frames[f.phase === 1 ? 1 : 0];
         const swell = f.phase === 1 ? Math.round(Math.sin(f.timer * 40)) : 0;
-        flipDraw(g, fr, f.x + f.dir * (fr.width / 2 - 3) + swell, f.y - fr.height / 2, f.dir < 0);
+        flipDraw(g, fr, f.x + swell, f.y - fr.height + 1, f.dir < 0);
       } else if (f.kind === "hopper") {
         const fr = frames[f.phase === 1 ? 1 : f.phase === 2 ? 2 : 0];
         flipDraw(g, fr, f.x, f.y - fr.height + 1, f.dir < 0);
@@ -306,6 +319,42 @@ export class Foes {
       g.drawImage(fr, Math.round(s.x - fr.width / 2), Math.round(s.y - fr.height / 2));
     }
   }
+
+  /** One critter from Ryan's sheets: picks the animation and frame for what it's doing now. */
+  private drawSprite(g: CanvasRenderingContext2D, f: Foe, set: Record<string, Anim>, time: number): void {
+    const loop = (a: Anim, t = time + f.hx * 0.013) => drawAnim(g, a, Math.floor(t * a.fps), f.x, f.y, f.dir < 0);
+    const step = (a: Anim, from: number, to: number, k: number) => drawAnim(g, a, from + Math.min(to - from, Math.floor(Math.max(0, k) * (to - from + 1))), f.x, f.y, f.dir < 0);
+    if (f.kind === "beetle") loop(set.run);
+    else if (f.kind === "bat") loop(set.fly);
+    else if (f.kind === "spitter") {
+      // rears up through the warning, spits, then settles back
+      if (f.phase === 1) step(set.spit, 0, 2, f.timer / SPITTER.warn);
+      else if (f.timer < 0.3 && f.t > 0.3) step(set.spit, 3, 5, f.timer / 0.3);
+      else loop(set.idle);
+    } else if (f.kind === "hopper") {
+      if (f.phase === 1) step(set.jump, 0, 1, 1 - f.timer / HOPPER.crouch);
+      else if (f.phase === 2) drawAnim(g, set.jump, f.vy < -80 ? 2 : f.vy < 40 ? 3 : f.vy < 140 ? 4 : 5, f.x, f.y, f.dir < 0);
+      else if (f.timer > HOPPER.rest - 0.16) step(set.jump, 6, 7, (HOPPER.rest - f.timer) / 0.16);
+      else loop(set.idle);
+    } else if (f.kind === "gust") {
+      // it hovers off its wall, puffs up for the warning, then blows with its mouth wide
+      const bob = Math.round(Math.sin(f.t * 2.4) * 2);
+      const a = f.phase === 2 ? set.blow : f.phase === 1 ? set.puff : set.idle;
+      drawAnim(g, a, Math.floor((time + f.hx * 0.013) * a.fps), f.x, f.y + bob, f.dir < 0);
+    }
+  }
+}
+
+/** Draws frame `i` (wrapping) of an animation with its anchor on (x, y), mirrored when `flip` (sheets face right). */
+function drawAnim(g: CanvasRenderingContext2D, a: Anim, i: number, x: number, y: number, flip: boolean): void {
+  const n = a.frames.length, img = a.frames[((i % n) + n) % n];
+  const top = Math.round(y - a.ay);
+  if (!flip) { g.drawImage(img, Math.round(x - a.ax), top); return; }
+  g.save();
+  g.translate(Math.round(x + a.ax), top);
+  g.scale(-1, 1);
+  g.drawImage(img, 0, 0);
+  g.restore();
 }
 
 function flipDraw(g: CanvasRenderingContext2D, img: HTMLCanvasElement, cx: number, top: number, flip: boolean): void {
@@ -320,7 +369,77 @@ function flipDraw(g: CanvasRenderingContext2D, img: HTMLCanvasElement, cx: numbe
 
 // --- stand-in pictures, drawn pixel by pixel, all facing right ----------------------------------------------------------
 
-export type FoeArt = Record<FoeKind | "seed", HTMLCanvasElement[]>;
+export type FoeArt = Record<FoeKind | "seed", HTMLCanvasElement[]> & { sprites?: FoeSprites };
+
+// --- Ryan's sprite sheets ----------------------------------------------------------------------------------------------
+
+/** One animation cut from a sheet: same-size frames, and the anchor in a frame that sits on the critter's point. */
+export interface Anim {
+  frames: HTMLCanvasElement[];
+  ax: number;
+  ay: number;
+  fps: number;
+}
+export type FoeSprites = Partial<Record<FoeKind, Record<string, Anim>>>;
+
+type Anchor = "feet" | "middle" | "back";
+/**
+ * Where each kind's frames are on its sheet: square cells of `cell` px, frames as [column, row]. The anchor is found
+ * from the drawn pixels of all an animation's frames together, so it doesn't jitter: the feet (bottom middle), the
+ * middle, or the back of the head (left middle, for the imp hovering off its wall). All sheets face right.
+ */
+export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; anchor: Anchor; anims: Record<string, { at: [number, number][]; fps: number }> }>> = {
+  beetle: { file: "pixel_foe_rat", cell: 64, anchor: "feet", anims: { run: { at: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1]], fps: 12 } } },
+  bat: { file: "pixel_foe_bat", cell: 64, anchor: "middle", anims: { fly: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 10 } } },
+  spitter: {
+    file: "pixel_foe_cobra", cell: 32, anchor: "feet",
+    anims: { idle: { at: [0, 1, 2, 3, 4, 5, 6, 7].map((c) => [c, 0]), fps: 8 }, spit: { at: [0, 1, 2, 3, 4, 5].map((c) => [c, 2]), fps: 10 } },
+  },
+  hopper: {
+    file: "pixel_foe_slime", cell: 64, anchor: "feet",
+    anims: { idle: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 6 }, jump: { at: [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], fps: 10 } },
+  },
+  gust: {
+    file: "pixel_foe_gust", cell: 64, anchor: "back",
+    anims: {
+      idle: { at: [0, 1, 2, 3, 4, 5].map((c) => [c, 0]), fps: 8 },
+      puff: { at: [0, 1, 2, 3].map((c) => [c, 2]), fps: 8 },
+      blow: { at: [0, 1, 2, 3, 4, 5].map((c) => [c, 1]), fps: 12 },
+    },
+  },
+};
+
+/** Cuts every sheet that's there; kinds without one keep their stand-ins. */
+export async function loadFoeSprites(image: (name: string) => Promise<Img | null>): Promise<FoeSprites> {
+  const out: FoeSprites = {};
+  await Promise.all(
+    (Object.keys(SHEETS) as FoeKind[]).map(async (kind) => {
+      const sheet = SHEETS[kind]!;
+      const img = await image(`minigames/climb/${sheet.file}`);
+      if (!img) return;
+      const set: Record<string, Anim> = {};
+      for (const [name, a] of Object.entries(sheet.anims)) set[name] = cutAnim(img, sheet.cell, a.at, a.fps, sheet.anchor);
+      out[kind] = set;
+    }),
+  );
+  return out;
+}
+
+function cutAnim(img: Img, cell: number, at: [number, number][], fps: number, anchor: Anchor): Anim {
+  let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
+  const frames = at.map(([c, r]) => {
+    const fr = canvas(cell, cell), g = fr.getContext("2d")!;
+    g.drawImage(img as CanvasImageSource, c * cell, r * cell, cell, cell, 0, 0, cell, cell);
+    const px = g.getImageData(0, 0, cell, cell).data;
+    for (let y = 0; y < cell; y++)
+      for (let x = 0; x < cell; x++)
+        if (px[(y * cell + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return fr;
+  });
+  if (x1 < 0) return { frames, ax: cell / 2, ay: cell / 2, fps };
+  const midX = Math.round((x0 + x1 + 1) / 2), midY = Math.round((y0 + y1 + 1) / 2);
+  return { frames, fps, ax: anchor === "back" ? x0 : midX, ay: anchor === "feet" ? y1 + 1 : midY };
+}
 
 /** A tiny pixel painter: shapes are filled pixel by pixel (no smoothing), so they stay crisp at 4x. */
 class Pix {

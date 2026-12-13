@@ -1,6 +1,6 @@
 // Checks the Climb's critters (src/minigames/games/climbFoes.ts) do what they're meant to, on small test maps with a
-// stand-in hero: beetles keep to their ledge and bounce a stomping hero, bats stay out of the rock, spitters spit seeds
-// that stop at rock, hoppers leap and land, lurkers drop and reel back, gust blooms push only along their row, and the
+// stand-in hero: beetles keep to their ledge and bounce a stomping hero, bats stay out of the rock, cobras turn to the boy and spit
+// globs that stop at rock, hoppers leap and land, lurkers drop and reel back, gust blooms push only along their row, and the
 // B tool shoos. Run from engine/.
 import { newBody, TILE } from "../src/minigames/platformer/physics.ts";
 import { parse } from "../src/minigames/games/climbLevels.ts";
@@ -60,14 +60,24 @@ function setup(rows, heroAt = [0, 0]) {
     if (c === 1) fail("bat flew into rock");
   });
 }
-// spitter: seed flies away from the wall and stops at the far rock
+// spitter (cobra on a ledge): turns to the boy, spits along its row, and the glob stops at the far rock
 {
-  const { foes, run } = setup(["##########", "#........#", "#p.......#", "#........#", "##########"], [500, 500]);
+  const { foes, run } = setup(["##########", "#........#", "#p.......#", "##########"], [8 * TILE, 3 * TILE]);
   let first = null, maxX = 0;
   run(SPITTER.wait + SPITTER.warn + 2, () => { first ??= foes.seeds[0] ?? null; for (const s of foes.seeds) maxX = Math.max(maxX, s.x); });
   if (!first) fail("spitter never spat");
-  else if (first.life > 0) fail("seed didn't stop at the rock");
+  else {
+    if (first.life > 0) fail("seed didn't stop at the rock");
+    if (first.vx <= 0) fail("spitter didn't spit toward the boy");
+    if (Math.floor(first.y / TILE) !== 2) fail("seed isn't flying along the spitter's row");
+  }
   if (maxX > 9 * TILE + 4) fail("seed went through the rock");
+}
+{
+  const { foes, run } = setup(["##########", "#........#", "#.......p#", "##########"], [6 * TILE, 3 * TILE]);
+  foes.list[0].x = 3 * TILE; // faces away from its wall at first; the boy is to its right, so it must turn
+  run(SPITTER.wait + SPITTER.warn + 0.1);
+  if (foes.list[0].dir !== 1) fail("spitter didn't turn to face the boy");
 }
 // hopper: leaps at a nearby hero and lands on the floor again
 {

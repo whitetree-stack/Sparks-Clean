@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The Climb: Ryan's critter sprites (2026-12-13)
+
+Ryan picked from his enemy sheets: the rat replaces the beetle, the bat, the cobra for the spitter, the spiked slime for the hopper (still bounces you: it's squishy), and a red floating imp (sent in chat) as the gust. The lurker keeps its code-drawn grub.
+- `games/climbFoes.ts`: `SHEETS` says where each kind's frames are; `loadFoeSprites` cuts them and anchors each animation on the feet, middle or back of the head from all its frames together (no jitter). Rat runs, bat flaps, cobra idles then rears and spits, slime idles, crouches, rises, falls and lands, the imp hovers off its wall, puffs up for the warning and blows with its mouth wide. A kind with no sheet still uses its stand-in.
+- Cobras sit on ledges now (they were wall pods): they turn to the boy as they rear, spit a glob along their row, and hurt to touch. The lint rule, the generator and the 44 generated stretches were changed to match (40 cobras moved onto the nearest ledge, 2 with no room left out). Hitboxes now fit the sprites (rat 16x10, slime a little wider). Goal texts and the hint name the new critters.
+- Art (not in git): `drops/minigames/climb/pixel_foe_{rat,bat,cobra,slime,gust}.png`, pixel-exact like the other `pixel_` sheets. The slime sheet is the idle row with the jump rows under it.
+- Tests: `npm test` (all of it; climb-foes-test now checks the cobra turns to the boy and spits along its row), screenshots of each critter in the game.
+
 ### The Climb: tidy maps, 50 stretches, six new critters (2026-12-13)
 
 Ryan: some spots were too narrow and some hazards hung from nothing; then make about 50 levels ramping up, with placeholder enemies of different kinds that work together.

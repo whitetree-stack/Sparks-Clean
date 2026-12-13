@@ -7,7 +7,7 @@
 //   K  moss ring: a checkpoint                   *  light shard
 //   S  spider: hangs from the rock above on a thread and bobs up and down, down to this cell
 //   F  falling scrap: drops from here every so often (hangs under rock or a beam)
-//   b a p h l g  critters: beetle, soot bat, seed spitter, hopper, lurker, gust bloom (see climbFoes.ts)
+//   b a p h l g  critters: rat, bat, cobra (on a ledge), spiked slime, lurker, gust imp (see climbFoes.ts)
 
 import { Cell, TILE, type Grid } from "../platformer/physics.ts";
 import type { TerrainLook } from "../platformer/terrain.ts";

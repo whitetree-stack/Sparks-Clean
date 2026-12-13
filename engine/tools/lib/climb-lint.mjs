@@ -24,8 +24,8 @@ export function lint(rows) {
         while (t > 0 && at(x, t - 1) !== "#") t--;
         if (t === 0) bad(y, x, "spider thread tied to nothing");
       }
-      if ((ch === "b" || ch === "h" || ch === "K" || ch === "P") && !floor(at(x, y + 1))) bad(y, x, `'${ch}' with nothing under it`);
-      if ((ch === "p" || ch === "g") && at(x - 1, y) !== "#" && at(x + 1, y) !== "#") bad(y, x, `'${ch}' not on a wall`);
+      if ((ch === "b" || ch === "h" || ch === "p" || ch === "K" || ch === "P") && !floor(at(x, y + 1))) bad(y, x, `'${ch}' with nothing under it`);
+      if (ch === "g" && at(x - 1, y) !== "#" && at(x + 1, y) !== "#") bad(y, x, `'${ch}' not by a wall`);
     }
   // gaps between rock along each row, below the way out
   for (let y = firstE + 1; y < H; y++) {

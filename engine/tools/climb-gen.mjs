@@ -32,22 +32,22 @@ const LETTER = { beetle: "b", bat: "a", spitter: "p", hopper: "h", lurker: "l", 
 const known = (n) => ["spider", "scrap", ...INTRO.slice(0, Math.min(INTRO.length, Math.floor(n / 4) + 1))];
 
 const NEW_GOAL = {
-  beetle: "Iron beetles walk their ledges. Jump on a beetle's back to bounce up high!",
+  beetle: "Rats scurry along their ledges. Jump on a rat's back to bounce up high!",
   bat: "Soot bats flit back and forth across the trunk. Time your jumps, or shoo them with B.",
   lurker: "Lurkers hide under the rock and drop when you pass below. Watch for the twitch, then dash.",
-  spitter: "Seed pods on the walls swell up, then spit seeds across. Duck under or jump over.",
-  hopper: "Gloom hoppers crouch, then leap at you. Bounce on their backs, or shoo them away.",
-  gust: "Gust blooms puff a warning, then blow you sideways. Mind the edges and the thorns!",
+  spitter: "Cobras coil on the ledges. When one rears up, it spits a glob along the row: jump over it.",
+  hopper: "Spiked slimes crouch, then leap at you. They're squishy: bounce on top, or shoo them away.",
+  gust: "Gust imps puff up, then blow you sideways. Mind the edges and the thorns!",
 };
 const COMBO_GOAL = {
-  crossfire: "Spitters on both walls take turns. Find the gap between the seeds.",
-  gustThorns: "A gust bloom blows toward the thorns. Wait for it to stop, or jump into the wind.",
-  gustBat: "The wind pushes you into a soot bat's path. Shoo the bat or the bloom first.",
-  lurkHop: "A hopper guards the ledge under a lurker. One bounce, then go!",
-  beetleScrap: "Scrap falls on the beetles' ledge. Bounce off a beetle to get clear.",
+  crossfire: "Cobras on both sides take turns. Find the gap between the globs.",
+  gustThorns: "A gust imp blows toward the thorns. Wait for it to stop, or jump into the wind.",
+  gustBat: "The wind pushes you into a soot bat's path. Shoo the bat or the imp first.",
+  lurkHop: "A slime guards the ledge under a lurker. One bounce, then go!",
+  beetleScrap: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
   batPair: "Two soot bats cross the same gap at different heights.",
-  spiderSpit: "Seeds fly across a spider's thread. Wait for both to clear.",
-  hopCrumble: "Hoppers on crumbling rock: they'll wait for it to break under you.",
+  spiderSpit: "Globs fly across a spider's thread. Wait for both to clear.",
+  hopCrumble: "Slimes on crumbling rock: they'll wait for it to break under you.",
 };
 const PLACE = ["Rusted", "Mossy", "Whistling", "Tangled", "Hollow", "Creaking", "Gloomy", "Twisting", "Copper", "Dripping", "Glimmering", "Rattling", "Knotted", "Echoing", "Ironbark", "Shadowed"];
 const THING = ["Rafters", "Ledges", "Galleries", "Burrows", "Shafts", "Steps", "Hollows", "Roots", "Scaffolds", "Nooks", "Spires", "Chimneys"];
@@ -339,9 +339,12 @@ function place(g, kind, surfs, near) {
     const s = pool[ri(0, pool.length - 1)];
     if (!s) return null;
     let x, y;
-    if (kind === "beetle" || kind === "hopper") {
+    if (kind === "beetle" || kind === "hopper" || kind === "spitter") {
       if (s.x1 - s.x0 < (kind === "beetle" ? 3 : 2)) continue;
-      x = kind === "beetle" ? ri(s.x0 + 1, s.x1 - 1) : chance(0.5) ? s.x0 : s.x1; y = s.y - 1;
+      // rats run the middle; slimes sit at an end; cobras coil at the end nearer a wall, to spit across the gap
+      const nearL = s.x0 - L < R - s.x1;
+      x = kind === "beetle" ? ri(s.x0 + 1, s.x1 - 1) : kind === "spitter" ? (chance(0.75) === nearL ? s.x0 : s.x1) : chance(0.5) ? s.x0 : s.x1;
+      y = s.y - 1;
     } else if (kind === "bat") {
       x = ri(Math.max(L + 3, s.x0 - 4), Math.min(R - 3, s.x1 + 4)); y = s.y - ri(3, 5);
       let room = 0;
@@ -356,7 +359,7 @@ function place(g, kind, surfs, near) {
       if (kind === "scrap" && !"#=".includes(g[y - 1][x])) continue;
       if (kind !== "scrap" && g[up - 1][x] !== "#") continue;
     } else {
-      // spitter / gust: on the side wall (or a pillar) a row or two above the surface, facing across
+      // gust: by the side wall (or a pillar) a row or two above the surface, facing across
       y = s.y - ri(1, 2);
       const wallL = (() => { let c = s.x0; while (c > L && free(g, c - 1, y)) c--; return free(g, c, y) && g[y][c - 1] === "#" ? c : null; })();
       const wallR = (() => { let c = s.x1; while (c < R && free(g, c + 1, y)) c++; return free(g, c, y) && g[y][c + 1] === "#" ? c : null; })();
@@ -365,6 +368,7 @@ function place(g, kind, surfs, near) {
       if (Math.abs(x - (s.x0 + s.x1) / 2) > 12) continue;
     }
     if (!free(g, x, y) || nearSpecial(g, x, y, kind === "spitter" || kind === "gust" ? 2 : 3)) continue;
+    if (kind === "spitter" && s.kind === "crumble") continue;
     g[y][x] = LETTER[kind];
     if (lint(g.map((r) => r.join(""))).length) { g[y][x] = "."; continue; }
     return { x, y, s };

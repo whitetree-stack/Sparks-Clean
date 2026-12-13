@@ -13,7 +13,7 @@ import { loadHeroes, type HeroArt } from "../platformer/hero";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
 import { Runner, S, VIEW } from "../platformer/runner";
 import { crumbleTile, drawBackWall, drawTerrain, mossTile, type TerrainArt } from "../platformer/terrain";
-import { foeFrames, Foes, type FoeArt, type FoeHost } from "./climbFoes";
+import { foeFrames, Foes, loadFoeSprites, type FoeArt, type FoeHost } from "./climbFoes";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
 
 const CRUMBLE = { shake: 0.5, gone: 3.5 };
@@ -472,7 +472,7 @@ export const climb: MinigameDef<Art> = {
   hint: (i) =>
     i < STORY_STRETCHES
       ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
-      : "Jump on a beetle's or a hopper's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a swell, a puff.",
+      : "Jump on a rat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for higher), kick off walls"],
@@ -482,7 +482,7 @@ export const climb: MinigameDef<Art> = {
   doneText: "You made it to the top of the tree!",
 
   async load(image) {
-    const [main, back, heroes] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image)]);
+    const [main, back, heroes, foeSprites] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image), loadFoeSprites(image)]);
     const terrain = main && back ? { main, back } : null;
     const icon = canvas(80, 80);
     {
@@ -498,7 +498,7 @@ export const climb: MinigameDef<Art> = {
       moss: terrain ? mossTile(terrain) : null,
       spider: spiderFrames(),
       scrap: scrapArt(),
-      foes: foeFrames(),
+      foes: { ...foeFrames(), sprites: foeSprites },
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       warm: softLight("rgba(255,200,120,0.85)", 128),
