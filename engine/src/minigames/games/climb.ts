@@ -12,6 +12,7 @@ import { spiderDef } from "../rig/spiderDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { loadBoy } from "../rig/boyDef";
+import { FrameClimber, loadClimbFrames, type ClimbFrame, type ClimbFrameArt } from "../rig/climbFrames";
 import { buildTiles, type TileArt } from "./climbTiles";
 import { canvas, clamp, damp, easeBack, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
@@ -50,6 +51,8 @@ const FOOT_X = 22;
 
 interface Art {
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  /** Painted climb poses per boy; a boy without them climbs as the cutout rig. */
+  frames: Record<Player, ClimbFrameArt | null>;
   pickups: PickupArt;
   cracked: HTMLCanvasElement[];
   scrap: HTMLCanvasElement;
@@ -508,6 +511,9 @@ class Stretch implements Level {
   private restRow = -1;
   private restReached = false;
   private rig: BoyRig;
+  private frames: FrameClimber | null = null;
+  /** Which way the last move across went (-1 left, 1 right, 0 down). */
+  private shiftDir = 0;
   /** Where each hand is (left, right), tweening from one hold to the next. */
   private hands = [0, 1].map(() => ({ x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 1, dur: 0.2, side: 0 }));
   /** Boots, tweened like the hands: both stand on one hold two rows below the hands. */
@@ -526,10 +532,13 @@ class Stretch implements Level {
     this.scrapIn = cfgDebris(this.cfg.debris, c.easy) + 3;
     const boy = c.art.boys[c.player];
     this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 262 : 272), pelvis: { x: this.x, y: this.y + 200 } });
+    const frames = c.art.frames[c.player];
+    if (frames) this.frames = new FrameClimber(frames, c.player === "henry" ? 0.64 : 0.66);
     this.placeHands(0.01);
     this.placeFeet(0.01, 0);
     for (const h of [...this.hands, ...this.feet]) [h.x, h.y] = [h.tx, h.ty];
     this.poseClimber(1);
+    this.poseFrames(1);
     this.hud = { hearts: this.hearts, heartsMax: this.hearts, progress: 0, goal: this.top, icons: [], active: -1, note: "" };
     this.updateHud();
   }
@@ -722,6 +731,7 @@ class Stretch implements Level {
     this.stepSpiders(dt);
     this.stepSparks(dt);
     this.poseClimber(dt);
+    this.poseFrames(dt);
 
     // The camera keeps the hands at the same height, easing so a slide reads as a fall.
     const goal = this.y - HANDS_ON_SCREEN;
@@ -929,6 +939,7 @@ class Stretch implements Level {
     }
     this.row = below;
     this.hand = null;
+    this.shiftDir = 0;
     this.go("shift", LANES[this.lane], rowY(below));
     this.placeHands(this.handTime(0.22));
     this.placeFeet(0.2, 0.1);
@@ -950,6 +961,7 @@ class Stretch implements Level {
       return;
     }
     this.lane = lane;
+    this.shiftDir = dir;
     this.go("shift", LANES[lane], this.y);
     // the leading hand crosses first, the other follows
     const lead = dir > 0 ? 1 : 0;
@@ -1267,6 +1279,44 @@ class Stretch implements Level {
     }
     if (!free && (this.mode === "hang" || this.mode === "blocked") && this.footHold !== `${this.lane},${this.row}`) this.placeFeet(0.18, 0.2);
     pose.feet = [{ x: this.feet[0].x, y: this.feet[0].y }, { x: this.feet[1].x, y: this.feet[1].y }];
+  }
+
+  /** The painted poses: pick the one for the moment and pin its hands where the climbing hands are. */
+  private poseFrames(dt: number): void {
+    const fr = this.frames;
+    if (!fr) return;
+    const [L, R] = this.hands;
+    const hands = { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2 + this.sag.x * 0.35 };
+    const swing = clamp(this.pend.x, -0.6, 0.6) * -0.55;
+    const reach: ClimbFrame = this.hand === "l1" ? "reach_left" : "reach_right";
+    let frame: ClimbFrame = this.legsFree() ? "dead_hang" : "rest";
+    switch (this.mode) {
+      case "climb": {
+        const k = this.modeT / (this.reachTime() * 1.3);
+        frame = k < 0.4 ? reach : k < 0.75 ? "pull_up" : "high_step";
+        break;
+      }
+      case "shift":
+        if (this.modeT < this.handTime(0.28) * 0.85) frame = this.shiftDir > 0 ? "shuffle_right" : this.shiftDir < 0 ? "shuffle_left" : "dead_hang";
+        break;
+      case "leap":
+        frame = this.modeT < this.handTime(LEAP_WIND) ? "rest" : "dead_hang";
+        break;
+      case "wobble":
+      case "blocked":
+        frame = reach;
+        break;
+      case "slide":
+        frame = "dead_hang";
+        break;
+      case "top": {
+        // up and over: the hands push down on the ledge while he rises until his boots stand on it
+        const k = easeInOut(Math.min(1, this.modeT / 0.8));
+        fr.update(dt, "mantle", { x: this.x, y: lerp(hands.y, rowY(this.top) + 40 - 150, k) }, 0);
+        return;
+      }
+    }
+    fr.update(dt, frame, hands, frame === "rest" || frame === "dead_hang" ? swing : swing * 0.5);
   }
 
   /** Takes a pickup off the hold the climber just reached. */
@@ -1699,7 +1749,8 @@ class Stretch implements Level {
   /** The climber, from behind, on the rig; blinks while he can't be hurt again. */
   private drawClimber(g: CanvasRenderingContext2D): void {
     if (this.safe > 0 && Math.floor(this.safe * 10) % 2 === 0) g.globalAlpha = 0.55;
-    this.rig.draw(g);
+    if (this.frames) this.frames.draw(g);
+    else this.rig.draw(g);
     g.globalAlpha = 1;
   }
 
@@ -1821,9 +1872,11 @@ export const climb: MinigameDef<Art> = {
 
   async load(image) {
     const parts = ["head", "fang_l", "fang_r", "abdomen", "abdomen_glow", "upper", "lower", "curled"] as const;
-    const [tristan, henry, still, tilesBack, tilesMain, ...spiderParts] = await Promise.all([
+    const [tristan, henry, tristanFrames, henryFrames, still, tilesBack, tilesMain, ...spiderParts] = await Promise.all([
       loadBoy(image, "tristan"),
       loadBoy(image, "henry"),
+      loadClimbFrames(image, "tristan"),
+      loadClimbFrames(image, "henry"),
       image("minigames/shared/spider_front"),
       image("minigames/climb/tiles_back"),
       image("minigames/climb/tiles_main"),
@@ -1856,6 +1909,7 @@ export const climb: MinigameDef<Art> = {
     }
     return {
       boys: { tristan, henry },
+      frames: { tristan: tristanFrames, henry: henryFrames },
       pickups: await loadPickups(image),
       cracked: [paintCracked(0), paintCracked(1), paintCracked(2)],
       scrap: paintScrap(),

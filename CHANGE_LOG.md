@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Climb: Tristan as painted key frames (2026-12-13)
+
+Ryan wanted to try frame-by-frame climbing instead of the cutout rig. Nine poses were picked from his mocap reference videos, and he made Tristan's sheet from them.
+- New sheet `drops/creatures/tristan_climb.png` (3×3) in `tools/creatures.json`: rest, reach right/left, pull up, high step, shuffle right/left, dead hang, mantle.
+- `rig/climbFrames.ts`: the game still works out the hands (the procedural effectors). FrameClimber picks the pose for the moment, pins its hands' midpoint there, swings it with the pendulum, crossfades poses over 0.09 s, and the belt follows a critically damped spring so a swap never jerks the body.
+- A boy without a climb sheet (Henry, for now) still climbs as the cutout rig.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots and a recorded climb/shuffle run, preview page check at phone size.
+
 ### Gear Fit: show the sizes without words, new drive gear (2026-12-13)
 
 Ryan said it wasn't obvious how the gear sizes fit together, didn't want a text readout (it's for kids), and found the hand crank ugly.
