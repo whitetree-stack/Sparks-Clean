@@ -16,6 +16,8 @@
     saveMemory,
     imageUrl,
     volume,
+    soundUrl = () => null,
+    music = () => {},
     backdrop = null,
     onClose = null,
   }: {
@@ -24,6 +26,10 @@
     saveMemory: () => void;
     imageUrl: (name: string) => string | null;
     volume: () => number;
+    /** A recorded sound by name, as a URL, or null. */
+    soundUrl?: (name: string) => string | null;
+    /** Hand the music to a game's own track; null gives it back. */
+    music?: (name: string | null) => void;
     /** A picture behind the list. */
     backdrop?: string | null;
     /** Shows a "Back" line and B closes the page. */
@@ -81,7 +87,7 @@
 </script>
 
 {#if playing}
-  <Minigame def={playing.def} mode="arcade" from={playing.from} {imageUrl} {records} {volume} onDone={() => (playing = null)} />
+  <Minigame def={playing.def} mode="arcade" from={playing.from} {imageUrl} {records} {volume} {soundUrl} {music} onDone={() => (playing = null)} />
 {:else}
   <div class="arcade" style:background-image={backdrop ? `url('${backdrop}')` : null} in:fade={{ duration: 200 }}>
     <div class="card page">

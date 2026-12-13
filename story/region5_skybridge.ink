@@ -6,8 +6,8 @@ VAR bedimurk_reached = true
 
 === region_5_skybridge ===
 // --- EXTERIOR: Arrival at the approach to the Skybridge ---
-// SOUND: portal_exit
-// SOUND: magic_shimmer
+# sound: portal_exit
+# sound: magic_shimmer
 # music: skybridge 2 # ambience: wind_high 2 # room: skybridge_outside # time: day # with: tristan, henry, pipwick # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves at the edge of the sky itself.
 Before them stretched a magnificent bridge of shimmering light and ancient stone.
@@ -36,11 +36,11 @@ Pipwick: That's the spirit! But first—there's someone who wants to see you. # 
 Tristan: Someone else? Who's left? # face: confused
 Pipwick: The Keeper of Light herself. She's been waiting for you. # face: happy
 Pipwick: And she brought... company. # face: nervous
-// SOUND: lantern_glow
+# sound: lantern_glow
 # face: tristan neutral # face: henry neutral
 Pipwick hurried ahead as the brothers stepped onto the ancient bridge.
 // --- On the Skybridge platform ---
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: skybridge # with: tristan, henry, pipwick # face: pipwick neutral
 As they approached the glow, they saw a familiar figure sitting peacefully on a floating platform.
 She was humming a gentle lullaby, rocking something small in her arms.
@@ -110,16 +110,16 @@ The brothers stepped forward onto the first bridge fragment, ready for their gre
 
 // --- BEACON SHARD QUEST ---
 = skybridge_quest
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: skybridge # with: tristan, henry, pipwick # face: henry determined
 The bridge fragment floated in an ocean of clouds and stars.
-// SOUND: enemy_hit
+# sound: boss_hit
 Shadow creatures lurked at the edges, their eyes glowing with malevolent light.
 Tristan: I see shadow creatures everywhere... # face: determined
 Henry: And those glowing things must be the beacon shards! # face: smiling
 Pipwick: Collect all three beacon shards! # face: happy
 Pipwick: Be careful—the shadow creatures will try to stop you! # face: worried
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the beacon shard quest goes here. It should set shards_collected. Until it is rebuilt, this picture stands in.
 # with: nobody # picture: minigame_shard_quest
 The boys leap from fragment to fragment, chasing off the shadows and gathering the shards of light.
@@ -140,25 +140,25 @@ Pipwick: Remember—don't let them surround you! Keep moving! # face: nervous
         -> skybridge_quest
 
 = skybridge_quest_victory
-// SOUND: shard_collect
+# sound: shard_collect
 # room: skybridge # with: tristan, henry, pipwick, gmom
 The final beacon shard clicked into place!
-// SOUND: beacon_activate
-// SOUND: magic_shimmer
+# sound: beacon_activate
+# sound: magic_shimmer
 A bridge of pure light materialized before them, stretching toward a dark platform in the distance.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # music: tension 2
 Upon it stood a hunched figure in an oversized robe—a raccoon with a dark mask across his face, shielding his eyes.
 # face: henry surprised
 Tristan: There he is... # face: surprised
 Henry: He's... smaller than I expected.
-// SOUND: boss_roar
+# sound: boss_roar # music: bedimurk 1
 Bedimurk winced in their direction, pulling his robe over his eyes.
 Bedimurk: Who's there?! I can hear footsteps! Is that the Luminari? # face: angry
 Bedimurk: Ugh, this light is BLINDING! You've restored the beacons, haven't you?!
 Bedimurk: Why can't you just leave things DARK like they're supposed to be?! # face: pointing
 Tristan: We've come this far! We're not backing down now! # face: determined
 Henry: Everyone's counting on us! We're going to stop you! # face: determined
-// SOUND: boss_attack
+# sound: boss_attack
 Bedimurk: Stop ME?! I'm trying to make things FAIR! # face: angry
 Bedimurk: You don't know what it's like! Everyone else loves the daylight!
 Bedimurk: Picnics in the sun! Playing outside! Staying awake when everyone else is!
@@ -182,7 +182,7 @@ Behind them, the restored beacons blazed with power, lending them strength.
 Tristan: Ready, Henry? # face: determined
 Henry: Ready, Tristan! # face: determined
 Tristan: Let's do this—TOGETHER!
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the push through Bedimurk's darkness goes here. It should set bedimurk_reached. Until it is rebuilt, this picture stands in.
 # with: nobody # picture: minigame_bedimurk_showdown
 Side by side, the brothers push their light through Bedimurk's darkness, step by step.
@@ -205,11 +205,11 @@ Pipwick: Bedimurk's darkness has weak points! Push through when there's an openi
 
 // --- FINAL VICTORY ---
 = skybridge_victory
-// SOUND: magic_whoosh
+# sound: magic_whoosh
 # room: skybridge # with: tristan, henry, bedimurk
 With one final combined effort, light EXPLODED from the brothers!
-// SOUND: beacon_activate
-// SOUND: boss_hit
+# sound: beacon_activate
+# sound: boss_hit
 # face: bedimurk surprised
 The brilliant light swept across the platform, and Bedimurk stumbled backward with a shriek.
 Bedimurk: AAAAGH! Too bright! TOO BRIGHT!
@@ -223,7 +223,7 @@ Bedimurk covered his eyes with his paws, tears streaming down his masked face.
 Bedimurk: Please... it's too bright... it's always too bright...
 Henry: Tristan... he looks really scared. # face: unsure
 Tristan: Yeah... # face: neutral
-Henry walked over slowly and knelt beside the trembling raccoon.
+Henry walked over slowly and knelt beside the trembling raccoon. # music: heartfelt 3
 Henry: Hey. We're not going to hurt you. You can open your eyes. # face: determined
 Bedimurk: You... you're not attacking? But I tried to destroy everything you love! # face: surprised
 Tristan: You're not a bad raccoon, Bedimurk. You're just... really lonely. # face: smiling
@@ -238,7 +238,7 @@ Pipwick: Light infused with the power of knowledge, harmony, nature, and time!
 Pipwick: Perhaps... we could use that gentle light to soothe Bedimurk's eyes? # face: proud
 G-Mom: What a wonderful idea. Sometimes the best way to defeat darkness... # face: presenting
 G-Mom: ...is with kindness.
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 The light from all five beacons swirled together, forming a gentle golden glow.
 It gathered into a pair of softly glowing glasses, warm as a sunrise.
 Bedimurk: What's happening? Everything's getting... clearer? # face: surprised
@@ -264,16 +264,16 @@ Bedimurk: And I'll never, EVER try to dim the lights again!
 Bedimurk stood up straight, his masked face beaming with new determination.
 Bedimurk: Thank you, Luminari. You've given me something I never had before.
 Bedimurk: Hope. And friends who are awake when I am.
-// SOUND: beacon_activate
+# sound: beacon_activate
 The Skybridge Beacon blazed to life—brighter than ever before.
-// SOUND: victory
+# sound: victory # music: finale 1
 All five beacons connected, their light streaming together across the sky.
 The realm ERUPTED with color and warmth as darkness fled from every corner.
 -> skybridge_finale
 
 // --- FINALE ---
 = skybridge_finale
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # with: tristan, henry, gmom, pipwick
 The bridge solidified beneath their feet as light returned to the realm.
 G-Mom hurried over, Logan giggling and clapping in her arms.
@@ -298,16 +298,16 @@ G-Mom: But even if you don't return here... you'll see all of us at home. # face
 G-Mom: Aunt Kayla, Uncle Ryan, your mom, your dad... they're all there, waiting.
 G-Mom: They may not remember being guardians, but they'll always love you just the same.
 Pipwick: It's time, Luminari. Place your hands on the lantern one last time. # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, now blazing with the combined light of all five beacons.
 Henry: Bye, Pipwick. Thanks for choosing us. # face: smiling
 Pipwick: Thank you for answering the call. I couldn't have asked for better heroes. # face: sad
 Tristan: Bye, G-Mom. See you at the next family dinner. # face: smiling
 G-Mom: I'll be there. With cookies. Now go on—your adventure is complete. # face: waving
 Logan waved a tiny hand, babbling a cheerful goodbye.
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 The brothers looked at each other one last time, then placed their hands on the lantern together.
-// SOUND: portal_enter
+# sound: portal_enter
 # with: nobody # picture: lantern_light
 Light surrounded them, warm and welcoming.
 They felt themselves lifting, floating, rising through clouds and stars.
@@ -354,7 +354,7 @@ She caught the boys' eyes and gave them a tiny, knowing wink.
 G-Mom: Let them rest, Lauren. They've had quite the adventure. # face: neutral
 Mom: Adventure? They've been asleep on the couch. # face: skeptical
 G-Mom: The best adventures happen in our dreams, dear. # face: shrug
-// SOUND: lantern_glow
+# sound: lantern_glow
 G-Mom smiled at the boys, and for just a moment, they saw a flicker of light in her eyes.
 G-Mom: Now come on, both of you. Your father made his famous tacos. # face: neutral
 G-Mom: And I believe I owe you some chocolate chip cookies.

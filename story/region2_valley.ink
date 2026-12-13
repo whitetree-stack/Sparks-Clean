@@ -5,7 +5,7 @@ VAR vines_cleared = true
 === region_2_valley ===
 // Valley region music and ambient
 // --- EXTERIOR: Arrival at the Valley entrance ---
-// SOUND: portal_exit
+# sound: portal_exit
 # music: valley 2 # ambience: forest 2 # room: valley_edge # with: tristan, henry, pipwick # wait: 3.0 # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves at the edge of a forest unlike anything they'd ever seen.
 Towering trees of gleaming metal stretched toward a dark sky, their branches humming with faint electrical pulses.
@@ -67,7 +67,7 @@ Uncle Ryan: She was a good blade. Served me well for twenty years.
 Pipwick: The vines are draining the Beacon's energy! If we don't act soon, the entire valley will go dark! # face: offended
 Pipwick: And when that happens, the creatures here will become... aggressive. # face: frustrated
 Henry: Creatures? What creatures? # face: unsure
-// SOUND: spider_roar
+# sound: spider_roar # music: tension 1
 # face: tristan surprised # face: henry surprised # face: ryan skeptical
 As if on cue, a chilling, inhuman sound echoed from somewhere in the forest.
 Uncle Ryan: Spiders. Giant metal spiders.
@@ -76,7 +76,7 @@ Tristan: Is there anything in this realm that ISN'T out to get us? # face: neutr
 Pipwick: The butterflies are quite friendly! # face: nervous
 Pipwick: When they're not on fire, anyway. # face: happy
 ...
-Uncle Ryan: So here's the situation. The Beacon is way up there, tangled in those vines. # face: neutral
+Uncle Ryan: So here's the situation. The Beacon is way up there, tangled in those vines. # face: neutral # music: valley 3
 Uncle Ryan: I just can't get up there. I'm not exactly built for climbing metal trees.
 Tristan: We could make it up there! # face: smiling
 Henry: Yeah! We climb stuff all the time! # face: determined
@@ -146,7 +146,7 @@ Hand over hand, the boys climbed up through the hollow trunk, past the metal spi
 The vines attacked from all directions, their thorny tips reaching for the glowing Beacon.
 Tristan and Henry stood back to back, the Sparkfire Cutter humming with power.
 Tristan: Here they come!
-// SOUND: fireball
+# sound: fireball
 // Vine Blaster plays once this line is read: five waves, the brothers taking turns. It sets vines_cleared.
 Henry: I see them! Firing! # game: vine_blaster vines_cleared
 The Sparkfire Cutter flashed again and again as the boys drove the vines back from the Beacon.
@@ -164,12 +164,12 @@ Pipwick: We can try again if you're ready!
         -> valley_vine_blaster_intro
 
 = valley_victory
-// SOUND: magic_whoosh
+# sound: magic_whoosh
 With one final burst of energy, the Sparkfire Cutter sliced through the last of the vines.
-// SOUND: vine_destroy
+# sound: vine_destroy
 The dark tendrils withered and fell away, dissolving into ash before they hit the ground.
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 The Ironwood Beacon blazed to life, its brilliant light flooding the valley below.
 # face: henry cheering
 Tristan: YES! WE DID IT! # face: cheering
@@ -199,16 +199,16 @@ Uncle Ryan: You faced something scary and you didn't back down. That takes real 
 Tristan: Thanks, Uncle Ryan. Will we see you again? # face: smiling
 Uncle Ryan: In this realm? Maybe. But definitely back home.
 Pipwick: Time to move on, Luminari! Touch the lantern when you're ready! # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, its light now burning stronger than before.
 Tristan: Ready? # face: determined
 Henry: Ready. # face: determined
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 Together, the brothers placed their hands on the lantern.
-// SOUND: portal_enter
+# sound: portal_enter
 The light enveloped them, warm and welcoming, as the Ironwood Valley faded from view.
 Uncle Ryan: Good luck, boys! Make the family proud! # face: waving
-// SOUND: beacon_activate
+# sound: beacon_activate
 // Mark Valley as complete
 # with: nobody # picture: lantern_light
 ~ valley_complete = true

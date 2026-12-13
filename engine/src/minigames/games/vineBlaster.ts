@@ -459,7 +459,10 @@ class Wave implements Level {
     if (this.effects.has("twin")) { shot(-0.07); shot(0.07); } else shot(0);
     this.recoil = big ? 1 : 0.5;
     const sfx = this.c.sfx;
-    if (big) sfx.whoosh({ gain: 0.35, length: 0.6, from: 300, to: 2200 });
+    if (big) {
+      sfx.whoosh({ gain: 0.35, length: 0.6, from: 300, to: 2200 });
+      sfx.sample("fire_weapon_shoot", 0.45);
+    }
     else sfx.chime((rand(6, 9) | 0) + (this.c.player === "henry" ? -2 : 0), { gain: 0.06, length: 0.18 });
     this.fx.add({ x: m.x, y: m.y, img: this.c.art.spark[this.c.player], size: big ? 160 : 70, life: 0.15, grow: 1.6 });
   }
@@ -748,6 +751,7 @@ class Wave implements Level {
     const sfx = this.c.sfx;
     sfx.chime(2 + Math.min(this.cleared, 10), { gain: 0.3, length: 1 });
     sfx.whoosh({ gain: 0.15, length: 0.9, from: 900, to: 150 });
+    sfx.sample("vine_destroy", 0.5);
   }
 
   private stepDrops(dt: number): void {
@@ -1066,6 +1070,8 @@ export const vineBlaster: MinigameDef<Art> = {
     ...((i >= 3 ? [["A", "hold, then let go: big shot"]] : []) as [string, string][]),
   ],
   doneText: "The Ironwood Beacon is free!",
+  music: "game_vine_blaster",
+  sounds: ["fire_weapon_shoot", "vine_destroy"],
 
   async load(image) {
     const names = ["seg_thick", "seg_mid", "seg_thin", "pod", "pod_open", "pod_withered", "pod_glow_halo", "leaf", "thorn", "tendril", "root"];

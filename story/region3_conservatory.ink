@@ -5,7 +5,7 @@ VAR song_remembered = true
 
 === region_3_conservatory ===
 // --- EXTERIOR: Arrival outside the Conservatory ---
-// SOUND: portal_exit
+# sound: portal_exit
 # music: conservatory 2 # ambience: crystals 2 # room: conservatory_outside_dark # time: day # with: tristan, henry, pipwick # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves before a magnificent glass dome.
 Towering crystalline spires stretched toward the sky, catching and refracting what little light remained.
@@ -21,7 +21,7 @@ Pipwick: I'm afraid so. The Crystal Beacon has been corrupted. # face: offended
 Pipwick: This place was once filled with beautiful music. The crystals would sing in perfect harmony. # face: frustrated
 Henry: The crystals can sing? # face: unsure
 Pipwick: They used to. Now they're completely silent. The conservatory has lost its voice. # face: sad
-// SOUND: lantern_glow
+# sound: lantern_glow
 # face: tristan surprised # face: henry surprised
 A faint, discordant hum echoed from within the dome, like an instrument badly out of tune.
 Tristan: What was THAT?
@@ -35,14 +35,14 @@ Pipwick: But fear not! The Guardian of Harmony is inside. Let's find her! # face
 // --- INTERIOR: Inside the Crystal Conservatory ---
 # room: conservatory_inside_dark # with: tristan, henry, pipwick # face: henry neutral # face: pipwick neutral
 As they ventured deeper into the conservatory, they heard a familiar voice.
-// SOUND: humming
+# sound: humming
 # music: stop 1 # wait: 1.0
 Someone was humming a gentle melody, trying to coax life from a cluster of gray crystals.
 Henry: Wait... that sounds like...
 # enter: mom # face: mom surprised
 Henry: MOM! # face: cheering
-// SOUND: portal_exit
-# music: lauren 2
+# sound: portal_exit
+# music: heartfelt 2
 A woman appeared before them, her eyes widening in disbelief.
 Mom: Henry! Tristan!
 Mom: I was hoping you'd be here soon! # face: neutral
@@ -111,7 +111,7 @@ The brothers approached the crystal pedestal, ready for their first challenge.
 
 // --- CRYSTAL MATCH ---
 = conservatory_match
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the crystal match goes here. It should set crystals_matched. Until it is rebuilt, this picture stands in.
 # picture: minigame_crystal_match
 The boys swap crystal after crystal, lining up colors until the pedestals hum.
@@ -130,14 +130,14 @@ Mom: Take a breath and try again. You can do this! # face: neutral
         -> conservatory_match
 
 = conservatory_match_victory
-// SOUND: gem_match
+# sound: gem_match
 # room: conservatory_inside_dark # with: tristan, henry, mom
 The final crystals clicked into place, and suddenly—
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 # room: conservatory_outside # with: nobody
 A wave of color swept through the conservatory!
-// SOUND: beacon_activate
+# sound: beacon_activate
 # room: conservatory_inside # with: tristan, henry, mom # face: henry cheering
 The crystals blazed to life, each one glowing with its true vibrant hue.
 Tristan: YES! # face: cheering
@@ -164,7 +164,7 @@ Tristan: Let's wake these crystals up. # face: determined
 
 // --- CRYSTAL MEMORY ---
 = conservatory_memory
-// SOUND: game_start
+# sound: game_start
 // The Ren'Py version asked for a difficulty here; the new minigame will handle that itself.
 # room: conservatory_inside # with: nobody
 The crystals began to glow softly, humming a forgotten melody...
@@ -187,11 +187,11 @@ Mom: Don't worry — the song is still there, waiting. Try again!
 
 // --- REGION VICTORY ---
 = conservatory_victory
-// SOUND: rhythm_perfect
+# sound: rhythm_perfect
 # room: conservatory_inside # with: tristan, henry, mom
 The final note rang out, perfect and clear —
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 And suddenly, the entire conservatory EXPLODED with sound!
 Every crystal sang in perfect harmony, their voices weaving together into a magnificent chorus.
 Colors danced through the air as the music swelled and filled every corner of the chamber.
@@ -229,16 +229,16 @@ Tristan: We can handle anything. We've got this, Mom. # face: smiling
 Mom: I know you do.
 After one last hug, the boys turned their attention to Pipwick.
 Pipwick: Time to move on, Luminari! Touch the lantern when you're ready.
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, its light burning brighter with the Crystal Conservatory's light restored.
 Tristan: Ready? # face: determined
 Henry: Ready! # face: determined
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 Together, the brothers placed their hands on the lantern.
-// SOUND: portal_enter
+# sound: portal_enter
 The beautiful crystal song swelled around them as light filled the conservatory.
 Mom: I love you both! Be safe!
-// SOUND: beacon_activate
+# sound: beacon_activate
 # with: nobody # picture: lantern_light
 ~ conservatory_complete = true
 // EFFECT: beacon celebration.

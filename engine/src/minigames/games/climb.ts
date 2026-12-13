@@ -918,6 +918,7 @@ class Stretch implements Level {
     this.sag.kick(-60);
     this.best = Math.max(this.best, this.row);
     this.c.sfx.whoosh({ gain: 0.12, length: 0.4, from: 300, to: 1100 });
+    this.c.sfx.sample("jump", 0.4);
   }
 
   /** ▼: back down one hold, out of a dead end. */
@@ -1274,8 +1275,10 @@ class Stretch implements Level {
     const info = PICKUPS[id], sfx = this.c.sfx;
     this.effects.add(id, id === "ward" ? Infinity : id === "featherleaf" ? 9 : id === "sap" ? 5 : 6);
     this.callouts.add(info.name, this.x, this.y - 60, info.good);
-    if (info.good) sfx.chime(9, { gain: 0.3, length: 0.9 });
-    else { sfx.oops(); sfx.pop(0.2); }
+    if (info.good) {
+      sfx.chime(9, { gain: 0.3, length: 0.9 });
+      sfx.sample("item_pickup", 0.4);
+    } else { sfx.oops(); sfx.pop(0.2); }
     this.fx.burst(this.x, this.y, this.c.art.pickups.halo[id], { count: 14, speed: 300, size: 40, life: 0.7, gravity: info.good ? -80 : 200 });
   }
 
@@ -1355,6 +1358,7 @@ class Stretch implements Level {
     s.lunge = 0;
     if (s.rig) s.rig.lunge(this.x, this.y + 40);
     this.c.sfx.whoosh({ gain: 0.12, length: 0.5, from: 1400, to: 300 });
+    this.c.sfx.sample("spider_attack", 0.45);
   }
 
   // --- spiders -------------------------------------------------------------------------------------------------------
@@ -1818,6 +1822,8 @@ export const climb: MinigameDef<Art> = {
     ["A", "flash your light"],
   ],
   doneText: "You made it to the top of the tree!",
+  music: "game_climb",
+  sounds: ["jump", "item_pickup", "spider_attack"],
 
   async load(image) {
     const parts = ["head", "fang_l", "fang_r", "abdomen", "abdomen_glow", "upper", "lower", "curled"] as const;

@@ -5,8 +5,8 @@ VAR steam_flowing = true
 
 === region_4_clocktower ===
 // --- EXTERIOR: Arrival at the base of the Clocktower ---
-// SOUND: portal_exit
-// SOUND: magic_shimmer
+# sound: portal_exit
+# sound: magic_shimmer
 # music: clocktower 2 # ambience: clockwork 2 # room: clocktower_outside # time: day # with: tristan, henry, pipwick # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves standing at a dark, looming structure.
 An enormous clock face glowed at the top of the building, though they couldn't tell what time it showed.
@@ -26,7 +26,7 @@ Pipwick: If the Beacon isn't restored soon, the entire realm could become trappe
 Tristan: That sounds like a bad dream I had once.
 Henry: I hate time stuff. It always gives me a headache to think about. # face: skeptical
 Pipwick: Luckily for us, The Guardian of Time is inside. He is a true expert in temporal mechanics! # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 # face: henry neutral
 Pipwick stepped ahead as the boys pushed open the heavy brass doors.
 // --- INTERIOR: Inside the Clocktower ---
@@ -45,7 +45,7 @@ Dad: Almost there... just need to get this calibrated... # face: neutral
 # face: tristan confused
 Henry: Wait... is that...? # face: surprised
 Henry: DAD! # face: cheering
-// SOUND: tetris_drop
+# sound: tetris_drop
 # face: dad surprised
 The man set down his wrench with a careful CLINK, then turned around.
 Dad: No way...
@@ -124,14 +124,14 @@ The brothers took their positions at the control panel, ready for the challenge.
 
 // --- FALLING GEARS ---
 = clocktower_gears
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad
 The mechanism hummed to life as Dad pulled the main lever.
 Above, a chute opened and the first gear piece began to descend.
 Tristan: Here it comes! Get ready! # face: smiling
 Dad: Clear complete rows to make room for more pieces.
 Dad: You've got this.
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the falling gears go here. It should set gears_aligned. Until it is rebuilt, this picture stands in.
 # with: nobody # picture: minigame_falling_gears
 Gear pieces tumble down the chute, and the boys turn and fit them into place, row after row.
@@ -152,11 +152,11 @@ Pipwick: Remember — don't let the pieces stack too high! Clear rows to make ro
         -> clocktower_gears
 
 = clocktower_gears_victory
-// SOUND: tetris_line
+# sound: tetris_line
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
 The final row cleared and the mechanism clicked into place!
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 The gears above began to turn in perfect synchronization!
 The erratic ticking smoothed into a steady, rhythmic beat.
 # face: henry cheering
@@ -187,7 +187,7 @@ Pipwick: The timing crystals are numbered. Activate them in order, as quickly as
 // The Ren'Py text above describes a numbered-gear speed challenge, but the minigame it ran is this pipe puzzle.
 // Kept as written; the new minigame design decides which one this becomes.
 = clocktower_pipes
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad # face: henry determined
 The tower shifted around them, revealing a massive steam distribution system.
 Pipes were missing from the network. A rack of spare parts sat nearby.
@@ -195,7 +195,7 @@ Tristan: It's like a puzzle! The pipes need to connect. # face: determined
 Henry: If we place the right pipes in the right spots, the steam should flow through! # face: smiling
 Dad: Build a path from the steam source to the target. Use the parts wisely!
 Dad: Think it through. The pipes will glow when steam flows through them.
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the steam pipes go here. It should set steam_flowing. Until it is rebuilt, this picture stands in.
 # with: nobody # picture: minigame_steam_pipes
 The boys fit pipe after pipe, building a path from the steam source to the clockwork.
@@ -217,11 +217,11 @@ Pipwick: The grid is cleared. Take your time planning the path! # face: worried
 
 // --- REGION VICTORY ---
 = clocktower_victory
-// SOUND: lantern_glow
+# sound: lantern_glow
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
 Steam rushed through the connected pipes, powering the clockwork!
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 The entire clocktower chimed as the Clockwork Beacon roared back to life!
 Gears spun in perfect harmony, their ticking forming a beautiful, steady rhythm.
 Time itself seemed to sigh with relief as the chaos settled into order.
@@ -256,16 +256,16 @@ Tristan: We're going to finish this. # face: determined
 Dad: I know you will. # face: laughing
 Dad: Go on. You've got a realm to save. # face: neutral
 Pipwick: Time to move on, Luminari! # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, burning brighter with the Clocktower's Beacon restored.
 Tristan: Ready?
 Henry: Ready.
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 Together, the brothers placed their hands on the lantern.
-// SOUND: portal_enter
+# sound: portal_enter
 The steady ticking of the restored clocktower accompanied them as light filled the chamber.
 Dad: Good luck, boys.
-// SOUND: beacon_activate
+# sound: beacon_activate
 # with: nobody # picture: lantern_light
 ~ clocktower_complete = true
 // EFFECT: beacon celebration.

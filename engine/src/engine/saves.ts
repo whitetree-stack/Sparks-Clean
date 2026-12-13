@@ -61,6 +61,8 @@ export interface Settings {
   clipVolume: number;
   musicVolume: number;
   ambienceVolume: number;
+  /** Sound effects: the story's "# sound:" and the minigames' sounds. */
+  effectsVolume: number;
   /** 1 is normal size. */
   subtitleScale: number;
   fullscreen: boolean;
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clipVolume: 1,
   musicVolume: 0.7,
   ambienceVolume: 0.7,
+  effectsVolume: 0.8,
   subtitleScale: 1,
   fullscreen: false,
   debug: import.meta.env.DEV,

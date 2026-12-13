@@ -69,6 +69,10 @@ export interface MinigameDef<Art = unknown> {
   controls(level: number): [button: string, does: string][];
   /** Said when every level is done. */
   doneText: string;
+  /** The game's own music, by its name under assets/audio/music. Without one, what was playing carries on. */
+  music?: string;
+  /** Recorded sounds the game plays (assets/audio/sfx), loaded before the first level. */
+  sounds?: string[];
   /** Load the pictures; `image(name)` gives a picture under assets/images, or null if it is missing. */
   load(image: (name: string) => Promise<Img | null>): Promise<Art>;
   level(context: LevelContext<Art>): Level;

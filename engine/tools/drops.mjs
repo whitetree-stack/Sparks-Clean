@@ -7,8 +7,9 @@
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png pixel tile sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
-//   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg
+//   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg, levelled (see SOUND below)
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
+//   drops/sfx/<name>.mp3|wav|ogg                   ->  assets/audio/sfx/<name>.ogg, mono, silence trimmed
 //   drops/creatures/<name>.png                     ->  assets/images/creatures/<name>/<part>.png (tools/creatures.json)
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
@@ -20,7 +21,7 @@
 //
 // Needs ffmpeg and ffprobe on the PATH.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { join, parse, relative, resolve, sep } from "node:path";
 import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
@@ -170,12 +171,94 @@ for (const drop of files("videos", VIDEO)) {
   run(`videos/${drop.name}`, dest, ["-i", drop.path, "-c:v", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-g", "30", "-pix_fmt", "yuv420p",
     ...(sound ? ["-af", "loudnorm", "-c:a", "libopus", "-b:a", "128k"] : ["-an"]), "-map_metadata", "-1"]);
 }
-for (const kind of ["music", "ambience"]) {
+
+// Every sound is levelled to one loudness for its kind, so the volume holds steady from scene to scene. LUFS is how
+// loud a sound seems; -18 is usual for game music. The game decodes a whole track into memory while it plays (about
+// 23 MB a minute), so a track longer than `longest` seconds is flagged: cut it with "to" in src/sound-tracks.json.
+const SOUND_KINDS = {
+  music: { lufs: -18, channels: 2, bitrate: "96k", longest: 150 },
+  ambience: { lufs: -26, channels: 2, bitrate: "64k", longest: 60 },
+  sfx: { lufs: -18, channels: 1, bitrate: "64k", longest: 8, trim: true },
+};
+const TRACKS_FILE = new URL("../src/sound-tracks.json", import.meta.url);
+const TRACKS = JSON.parse(readFileSync(TRACKS_FILE, "utf8"));
+const TRACKS_TIME = statSync(TRACKS_FILE).mtimeMs;
+/** Silence cut from both ends of a sound effect, so it plays the instant it is asked for. */
+const TRIM = "silenceremove=start_periods=1:start_threshold=-55dB,areverse,silenceremove=start_periods=1:start_threshold=-55dB,areverse";
+
+function seconds(path) {
+  try {
+    return Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }).trim()) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** How long the end of a loop blends into the music just before its start, so the jump back is never heard. */
+const LOOP_BLEND = 0.75;
+
+/**
+ * The part of a sound the game keeps, as an ffmpeg filter graph from [0:a] to [cut]: from "from" to "to". A track
+ * that loops after an intro has its last moments blended into the moments before "loop", so when playback jumps from
+ * the end back to "loop" it carries straight on.
+ */
+function cutGraph(track, length) {
+  const from = Number(track?.from) || 0, to = Number(track?.to) || length, loop = Number(track?.loop) || 0;
+  const blend = Math.min(LOOP_BLEND, loop - from, (to - loop) / 4);
+  if (!track?.once && loop > from && blend > 0.05) {
+    const at = (t) => t.toFixed(4);
+    return `[0:a]asplit=3[a][b][c];`
+      + `[a]atrim=start=${at(from)}:end=${at(to - blend)},asetpts=PTS-STARTPTS[head];`
+      + `[b]atrim=start=${at(to - blend)}:end=${at(to)},asetpts=PTS-STARTPTS,afade=t=out:d=${blend}:curve=qsin[out];`
+      + `[c]atrim=start=${at(loop - blend)}:end=${at(loop)},asetpts=PTS-STARTPTS,afade=t=in:d=${blend}:curve=qsin[in];`
+      + `[out][in]amix=inputs=2:normalize=0[blend];[head][blend]concat=n=2:v=0:a=1[cut]`;
+  }
+  if (to >= length) return `[0:a]atrim=start=${from.toFixed(4)},asetpts=PTS-STARTPTS[cut]`;
+  // Cut short: a quick fade, so it never stops with a click.
+  const fade = Math.min(0.5, (to - from) / 10);
+  return `[0:a]atrim=start=${from.toFixed(4)}:end=${to.toFixed(4)},asetpts=PTS-STARTPTS,afade=t=out:st=${(to - from - fade).toFixed(4)}:d=${fade.toFixed(4)}[cut]`;
+}
+
+/** ffmpeg's measure of a sound's loudness (loudnorm's first pass), or null if it could not be read. */
+function measureLoudness(graph, path, filters) {
+  const chain = [...filters, "loudnorm=print_format=json"].join(",");
+  const result = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", path, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 1 << 24 });
+  const found = (result.stderr ?? "").match(/\{[^{}]*"input_i"[^{}]*\}/);
+  if (!found) return null;
+  try { return JSON.parse(found[0]); } catch { return null; }
+}
+
+for (const [kind, rules] of Object.entries(SOUND_KINDS)) {
   for (const drop of files(kind, SOUND)) {
     if (!NAME.test(drop.name)) { notes.push(`${kind}/${drop.name}: use lower-case letters, digits, "-" and "_" in the name; left alone`); continue; }
     const dest = join(ASSETS, "audio", kind, `${drop.name}.ogg`);
-    if (!stale(drop, dest)) { same.push(drop.name); continue; }
-    run(`${kind}/${drop.name}`, dest, ["-i", drop.path, "-vn", "-c:a", "libopus", "-b:a", "128k", "-map_metadata", "-1"]);
+    const track = TRACKS[`${kind}/${drop.name}`];
+    const changed = track && existsSync(dest) && TRACKS_TIME > statSync(dest).mtimeMs;
+    if (!stale(drop, dest) && !changed) { same.push(`${kind}/${drop.name}`); continue; }
+
+    const full = seconds(drop.path);
+    const graph = cutGraph(track, full);
+    const length = (Number(track?.to) || full) - (Number(track?.from) || 0);
+    if (length > rules.longest && !track?.once) {
+      notes.push(`${kind}/${drop.name}: ${Math.round(length)} s long; over ${rules.longest} s it takes a lot of memory while it plays. Cut it with "to" in src/sound-tracks.json`);
+    }
+    if (DRY) { done.push(`${kind}/${drop.name}`); continue; }
+
+    const filters = rules.trim ? [TRIM] : [];
+    const m = measureLoudness(graph, drop.path, filters);
+    const target = `I=${rules.lufs}:TP=-1:LRA=11`;
+    if (m && Number.isFinite(Number(m.input_i)) && Number(m.input_i) > -70) {
+      // Second pass with the measured values: one steady change of level, so the music keeps its own ups and downs.
+      filters.push(`loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`);
+    } else if (m && Number.isFinite(Number(m.input_tp))) {
+      // Too short or too quiet to measure loudness: bring its peak up to -3 dB instead.
+      filters.push(`volume=${(-3 - Number(m.input_tp)).toFixed(1)}dB`);
+    } else {
+      notes.push(`${kind}/${drop.name}: its loudness could not be measured, so it was brought in at its own level`);
+    }
+    const chain = filters.length ? filters.join(",") : "anull";
+    run(`${kind}/${drop.name}`, dest, ["-i", drop.path, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-ac", String(rules.channels), "-ar", "48000",
+      "-c:a", "libopus", "-b:a", rules.bitrate, "-map_metadata", "-1"]);
   }
 }
 

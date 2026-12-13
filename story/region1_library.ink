@@ -3,7 +3,7 @@
 
 === region_1_library ===
 // EFFECT: light burst as they arrive.
-# room: library_outside # time: day # with: tristan, henry, pipwick # music: stop
+# room: library_outside # time: day # with: tristan, henry, pipwick # music: library 2 # ambience: library 2
 # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The brothers arrived at the grand entrance of the Luminous Library.
 Tristan: Wow... This place is gigantic. # face: surprised

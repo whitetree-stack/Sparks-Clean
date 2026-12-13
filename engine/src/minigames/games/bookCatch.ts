@@ -931,6 +931,7 @@ export const bookCatch: MinigameDef<Art> = {
     ["A", "clap it shut"],
   ],
   doneText: "The Lantern of Knowledge shines again!",
+  music: "game_book_catch",
 
   async load(image) {
     const [backdrop, strip, open, closed, dark, lit, ...runes] = await Promise.all([

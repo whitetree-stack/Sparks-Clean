@@ -7,8 +7,8 @@
 // unsure, skeptical, determined, frustrated, proud, excited, nervous, offended, annoyed, waving, presenting, shrug.
 // A sprite that isn't made yet falls back to <who>_<outfit>_neutral, then <who>_everyday_neutral.
 //
-// Lines starting with "// SOUND:" or "// EFFECT:" are cues from the Ren'Py version that the engine
-// can't do yet (one-shot sound effects, screen shakes, magic overlays). "// MINIGAME:" marks where a minigame goes;
+// Lines starting with "// EFFECT:" are cues from the Ren'Py version that the engine can't do yet (screen shakes,
+// magic overlays). Its sound cues are now "# sound:" tags. "// MINIGAME:" marks where a minigame goes;
 // until it is rebuilt, a placeholder picture named minigame_<name> stands in for it.
 
 INCLUDE act1.ink

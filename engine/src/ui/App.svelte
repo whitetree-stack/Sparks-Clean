@@ -118,6 +118,7 @@
 {#if view.screen === "game" && playing}
   {#key view.minigame}
     <Minigame def={playing} mode="story" imageUrl={games.imageUrl} records={games.records()} volume={games.volume}
+      soundUrl={games.soundUrl} music={games.music}
       onDone={(result) => actions.gameDone({ cleared: result.cleared, stars: result.stars })} />
   {/key}
 {/if}
@@ -126,7 +127,7 @@
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
-    backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
+    soundUrl={games.soundUrl} music={games.music} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
 {/if}
 
 {#if view.toast}

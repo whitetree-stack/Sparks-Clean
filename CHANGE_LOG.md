@@ -2,6 +2,20 @@
 
 Newest first.
 
+### Game sound and music (2026-12-13)
+
+From Ryan's audio library and his music picks. Approved as one change: the sound tag, loop points, levelling, the Effects slider, minigame music, one shared audio output, and pause and sleep handling.
+- New `# sound: name [volume]` tag plays an effect from `audio/sfx/` as the line shows. All 72 `// SOUND:` notes in the story are now tags (`whoosh` is `magic_whoosh`; the skybridge `enemy_hit` is `boss_hit`, because `enemy_hit` was only in the survival pack Ryan left out). The check lists missing effects.
+- Music and ambience tags for Ryan's picks: storm night, Pipwick's arrival, the realm reveal, the Crossroads, the library, the valley (with the spider tension), Bedimurk's entrance and fight, the reunion with Henry, and the finale.
+- `src/sound-tracks.json` holds loop points found by a loop finder (spectral match plus a sample-level refine), so tracks skip their intros when they repeat. `once` tracks (prologue, realm reveal, finale) play once. Effects can be cut short with `from`/`to`.
+- `npm run drops` brings in `drops/sfx/` too, and now levels everything with two-pass loudnorm (music and effects -18 LUFS, ambience -26), trims silence off effects, bakes a 0.75 s crossfade into each loop seam, and encodes Ogg Opus (music 96k, ambience 64k, effects 64k mono). A changed entry in sound-tracks.json brings that track in again.
+- One shared AudioContext (`engine/audioOut.ts`) for the story and the minigames, with a soft limiter on effects. It suspends while the game is hidden (the handheld sleeps or the app is switched) and resumes on the next press.
+- The story opens the menu when the game goes to the background; music dims under the menu. Minigames pause when hidden.
+- Settings has a new Effects level (default 0.8). Minigames use it instead of the Ambience level.
+- Minigames play their own music and give the story's music back afterwards: Book Catch, The Climb and Vine Blaster each have a track, and the arcade menu has one (`arcadeMusic` in config). The Climb and Vine Blaster also play sampled jump, pickup, spider, shot and vine sounds, falling back to silence if a file is missing.
+- Effects are cached (up to 20 MB) and preloaded per stretch of story; an effect that takes over a second to load is skipped rather than played late. Effects are silent while skipping.
+- Tests: `npm test` passed (story-test, sprite, sheet, creature, check, svelte-check: 0 errors). Ran `npm run drops` on all 55 picked files (31 MB out, no notes). A browser run of the opening had no page errors and loaded the title, bedroom, rain, thunder and storm sounds.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

@@ -14,7 +14,7 @@ VAR clocktower_complete = false
 { beacons_lit() >= 4: -> finale | -> choose }
 
 = choose
-# room: crossroads # time: day # with: pipwick # face: pipwick happy
+# room: crossroads # time: day # with: pipwick # face: pipwick happy # music: hub 2 # ambience: forest 2
 { beacons_lit():
 - 1:
     Pipwick: Wonderful work restoring the Library's beacon, Luminari!
@@ -38,7 +38,7 @@ Pipwick: Where should we go next? # face: proud
     -> travel(-> region_4_clocktower)
 
 = finale
-# room: crossroads # time: day # with: pipwick # face: pipwick happy
+# room: crossroads # time: day # with: pipwick # face: pipwick happy # music: hub 2 # ambience: forest 2
 Pipwick: Luminari! You've done it!
 Pipwick: All four regional beacons have been restored! # face: proud
 Pipwick: But our work isn't finished. Bedimurk still lurks at the Eternal Skybridge. # face: worried
