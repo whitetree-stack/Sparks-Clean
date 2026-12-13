@@ -41,6 +41,14 @@ interface Foe {
   reach: number;
 }
 
+/** A box in art px. */
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 interface Seed {
   x: number;
   y: number;
@@ -65,13 +73,15 @@ const floorCell = (c: Cell) => c === Cell.Rock || c === Cell.Crumble || c === Ce
 /** Critters whose point is their feet (the rest are placed by their middle). */
 const onFeet = (f: Foe) => f.kind === "beetle" || f.kind === "hopper" || f.kind === "spitter";
 
+// sizes are the sprites' drawn bodies: rat 15x10, bat 17 wide and 11 tall (wings 15-19), cobra 16x14, slime 20x14,
+// imp 48x40 (the box leaves out its horns and tail)
 export const BEETLE = { speed: 28, w: 16, h: 10, bounce: 335 };
-export const BAT = { speed: 40, bob: 6, r: 8 };
+export const BAT = { speed: 40, bob: 6, r: 8, h: 14 };
 /** `mouth`: how far above its feet the glob flies. */
-export const SPITTER = { wait: 2.2, warn: 0.55, seed: 82, mouth: 10, w: 14, h: 13 };
-export const HOPPER = { see: 96, crouch: 0.45, leapX: 72, leapY: 255, rest: 1.3 };
+export const SPITTER = { wait: 2.2, warn: 0.55, seed: 82, mouth: 10, w: 15, h: 14 };
+export const HOPPER = { see: 96, crouch: 0.45, leapX: 72, leapY: 255, rest: 1.3, w: 19, h: 14 };
 export const LURKER = { drop: 280, hold: 0.8, reel: 55, twitch: 0.3 };
-export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72 };
+export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72, w: 44, h: 30 };
 
 export class Foes {
   list: Foe[];
@@ -109,16 +119,28 @@ export class Foes {
     return f;
   }
 
-  /** The B tool: shoos every critter it reaches. */
-  shoo(reaches: (x: number, y: number) => boolean, host: FoeHost): void {
-    for (const f of this.list) {
-      if (f.away > 0) continue;
-      const cy = onFeet(f) ? f.y - 6 : f.y;
-      if (!reaches(f.x, cy)) continue;
-      this.sendAway(f, host);
+  /** The B tool: shoos every critter whose body it touches (called each frame of the swing or flash). */
+  shoo(hits: (box: Box) => boolean, host: FoeHost): void {
+    for (const f of this.list) if (f.away <= 0 && hits(this.box(f))) this.sendAway(f, host);
+    // a slash or a flash knocks globs out of the air
+    this.seeds = this.seeds.filter((s) => !hits({ x0: s.x - 3, y0: s.y - 3, x1: s.x + 3, y1: s.y + 3 }));
+  }
+
+  /**
+   * The critter's body, in art px, measured from its sprite (the drawn pixels of its frames): what hurts the boy, and
+   * what the Cutter or the lantern has to touch.
+   */
+  box(f: Foe): Box {
+    const at = (l: number, r: number, t: number, b: number): Box => ({ x0: f.x - l, x1: f.x + r, y0: f.y - t, y1: f.y + b });
+    switch (f.kind) {
+      case "beetle": return at(BEETLE.w / 2, BEETLE.w / 2, BEETLE.h, 0);
+      case "bat": return at(BAT.r, BAT.r, BAT.h / 2, BAT.h / 2);
+      case "spitter": return at(SPITTER.w / 2, SPITTER.w / 2, SPITTER.h, 0);
+      case "hopper": return at(HOPPER.w / 2, HOPPER.w / 2, HOPPER.h, 0);
+      case "lurker": return at(6, 6, 6, 7);
+      // the imp hovers off its wall: its back at f.x, its face toward dir
+      case "gust": return f.dir > 0 ? at(0, GUST.w, GUST.h / 2, GUST.h / 2) : at(GUST.w, 0, GUST.h / 2, GUST.h / 2);
     }
-    // a slash or a flash knocks seeds out of the air
-    this.seeds = this.seeds.filter((s) => !reaches(s.x, s.y));
   }
 
   private sendAway(f: Foe, host: FoeHost): void {
@@ -172,9 +194,10 @@ export class Foes {
     return p;
   }
 
-  private touch(f: Foe, host: FoeHost, halfW: number, top: number, bottom: number): boolean {
-    const b = host.body;
-    return host.canHurt() && Math.abs(f.x - b.x) < halfW + P.w / 2 && b.y > top && b.y - P.h < bottom;
+  /** The boy's box overlaps the critter's body (a pixel in from each side, so a graze that looks like a miss is one). */
+  private touch(f: Foe, host: FoeHost): boolean {
+    const b = host.body, k = this.box(f);
+    return host.canHurt() && b.x + P.w / 2 > k.x0 + 1 && b.x - P.w / 2 < k.x1 - 1 && b.y > k.y0 + 1 && b.y - P.h < k.y1 - 1;
   }
 
   /** Stomped from above: true if the hero came down on its back. */
@@ -194,7 +217,7 @@ export class Foes {
     if (solid(cellAt(g, cx, feet - 1)) || !floorCell(cellAt(g, cx, feet))) f.dir = (-f.dir) as 1 | -1;
     f.x += f.dir * BEETLE.speed * host.speed * dt;
     if (this.stomped(f, host, BEETLE.w / 2)) return;
-    if (this.touch(f, host, BEETLE.w / 2 - 2, f.y - BEETLE.h, f.y)) host.hurt(f.x);
+    if (this.touch(f, host)) host.hurt(f.x);
   }
 
   private bat(f: Foe, dt: number, host: FoeHost): void {
@@ -203,7 +226,7 @@ export class Foes {
     if (solid(cellAt(g, Math.floor(next / TILE), Math.floor(f.y / TILE))) || Math.abs(next - f.hx) > 7 * TILE) f.dir = (-f.dir) as 1 | -1;
     f.x += f.dir * BAT.speed * host.speed * dt;
     f.y = f.hy + Math.sin(f.t * 3.1) * BAT.bob;
-    if (this.touch(f, host, BAT.r, f.y - BAT.r, f.y + BAT.r)) host.hurt(f.x);
+    if (this.touch(f, host)) host.hurt(f.x);
   }
 
   private spitter(f: Foe, dt: number, host: FoeHost): void {
@@ -219,7 +242,7 @@ export class Foes {
       this.seeds.push({ x: f.x + f.dir * 9, y: f.y - SPITTER.mouth, vx: f.dir * SPITTER.seed * host.speed, life: 6 });
       host.sound("spit");
     }
-    if (this.touch(f, host, SPITTER.w / 2, f.y - SPITTER.h, f.y)) host.hurt(f.x);
+    if (this.touch(f, host)) host.hurt(f.x);
   }
 
   private hopper(f: Foe, dt: number, host: FoeHost): void {
@@ -243,8 +266,8 @@ export class Foes {
       } else f.y = ny;
       if (f.y > g.h * TILE) { f.x = f.hx; f.y = f.hy; f.phase = 0; f.vy = 0; }
     }
-    if (this.stomped(f, host, 9)) return;
-    if (this.touch(f, host, 8, f.y - 13, f.y)) host.hurt(f.x);
+    if (this.stomped(f, host, HOPPER.w / 2)) return;
+    if (this.touch(f, host)) host.hurt(f.x);
   }
 
   private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
@@ -264,7 +287,7 @@ export class Foes {
       f.y = Math.max(f.hy, f.y - LURKER.reel * host.speed * dt);
       if (f.y <= f.hy) { f.phase = 0; }
     }
-    if (f.phase >= 2 && this.touch(f, host, 6, f.y - 6, f.y + 7)) host.hurt(f.x);
+    if (f.phase >= 2 && this.touch(f, host)) host.hurt(f.x);
   }
 
   private gust(f: Foe, dt: number, host: FoeHost): void {

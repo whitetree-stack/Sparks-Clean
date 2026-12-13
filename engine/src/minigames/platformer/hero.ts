@@ -6,7 +6,7 @@
 import { canvas, type Img } from "../framework/draw";
 import type { Player } from "../framework/types";
 
-export type Anim = "idle" | "run" | "rise" | "apex" | "fall" | "land" | "wall" | "kick" | "grab" | "climb" | "hurt" | "slash" | "shine";
+export type Anim = "idle" | "run" | "rise" | "apex" | "fall" | "land" | "wall" | "kick" | "grab" | "climb" | "hurt" | "slash";
 
 const CELL = 128;
 /** The cell point that sits on the hero's feet (bottom middle of his box) in most rows. */
@@ -28,7 +28,6 @@ const ROWS: Record<Anim, { row: number; frames: number[] }> = {
   hurt: { row: 23, frames: [0, 1, 4, 5] },
   slash: { row: 17, frames: [0, 1, 2] },
   // Henry holds the lantern up: the arm-out frames of the throw row, with the light drawn by the game
-  shine: { row: 20, frames: [3, 3, 3] },
 };
 
 /** Exact colour swaps, from the sheet to the boy's scheme. Skin and hair stay as drawn. */
@@ -148,6 +147,29 @@ export function cutHero(sheet: Img, who: Player, cape?: Uint8Array | null): Hero
     });
   });
   return out;
+}
+
+const mids = new WeakMap<HTMLCanvasElement[], number>();
+/**
+ * The middle of the boy's body in an animation (torso and hips over all its frames, cell px), which is where his box
+ * is. The sheet draws some rows off-centre (running about 7 px forward of standing), so the figure is flipped about
+ * this point: turning round, he stays in place instead of jumping across. The slash takes the standing middle, as its
+ * blade would pull the middle forward.
+ */
+export function heroMid(art: HeroArt, anim: Anim): number {
+  const frames = art[anim === "slash" ? "idle" : anim];
+  let mid = mids.get(frames);
+  if (mid !== undefined) return mid;
+  let sum = 0, n = 0;
+  for (const f of frames) {
+    const px = f.getContext("2d")!.getImageData(0, FEET.y - 24, CELL, 16).data;
+    let lo = CELL, hi = -1;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { const x = (i / 4) % CELL; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    if (hi >= 0) { sum += (lo + hi + 1) / 2; n++; }
+  }
+  mid = n ? Math.round(sum / n) : FEET.x;
+  mids.set(frames, mid);
+  return mid;
 }
 
 /**

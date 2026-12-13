@@ -2,9 +2,11 @@
 // problems, each with its row and column. Used by climb-test.mjs and the level generator.
 //  - nothing hangs from nothing: hanging thorns, falling scrap, lurkers and spider threads need rock above; thorns
 //    and walking enemies need something under them; wall enemies need a wall beside them.
-//  - no cramped gaps: the boys are drawn about two and a half tiles tall and more than a tile wide, so every gap
-//    between rock is at least 3 tiles across and every place to stand has 3 clear tiles above it.
+//  - no cramped gaps: the boys are drawn about two and a half tiles tall and two tiles wide, and a full jump rises
+//    about three and a half tiles, so every gap between rock is at least GAP tiles across and every place to stand
+//    has HEAD clear tiles above it (Ryan found 3 and 3 possible but fiddly: "more annoying than challenging").
 
+export const GAP = 4, HEAD = 4;
 const solid = (ch) => ch === "#" || ch === "C";
 const floor = (ch) => ch === "#" || ch === "C" || ch === "=";
 
@@ -34,15 +36,15 @@ export function lint(rows) {
       if (solid(at(x, y))) { x++; continue; }
       let e = x;
       while (e < W && !solid(at(e, y))) e++;
-      if (x > 0 && e < W && e - x < 3) bad(y, x, `gap only ${e - x} wide`);
+      if (x > 0 && e < W && e - x < GAP) bad(y, x, `gap only ${e - x} wide`);
       x = e;
     }
   }
   // headroom over every place to stand
-  for (let y = firstE + 3; y < H; y++)
+  for (let y = firstE + HEAD; y < H; y++)
     for (let x = 0; x < W; x++) {
       if (!floor(at(x, y)) || solid(at(x, y - 1)) || at(x, y - 1) === "=" || at(x, y - 1) === "^") continue;
-      for (let k = 1; k <= 3; k++) if (solid(at(x, y - k))) { bad(y - 1, x, `only ${k - 1} clear above a place to stand`); break; }
+      for (let k = 1; k <= HEAD; k++) if (solid(at(x, y - k))) { bad(y - 1, x, `only ${k - 1} clear above a place to stand`); break; }
     }
   return out;
 }

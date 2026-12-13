@@ -123,7 +123,8 @@ class Climb extends Runner<Art> {
 
     if (playing) {
       if (thorns && this.invuln <= 0) this.hurt(true);
-      if (this.startTool(input)) this.useTool();
+      this.startTool(input);
+      if (this.toolOn) this.useTool();
       this.crumbles(dt);
       this.updateSpiders(dt);
       this.updateDroppers(dt);
@@ -188,10 +189,11 @@ class Climb extends Runner<Art> {
   }
 
   private useTool(): void {
-    this.foes.shoo((x, y) => this.toolReaches(x, y), this.foeHost);
+    this.foes.shoo((box) => this.toolHits(box), this.foeHost);
     for (const s of this.spiders) {
       if (s.away > 0) continue;
-      if (this.toolReaches(s.x, s.y)) {
+      // legs and all (its frame is 21 x 15)
+      if (this.toolHits({ x0: s.x - 10, y0: s.y - 7, x1: s.x + 10, y1: s.y + 7 })) {
         s.away = 5;
         // sparks off the iron, and he shoots back up his thread
         this.burst(s.x, s.y, 14, "255,230,170", 110, 0.45, 120);

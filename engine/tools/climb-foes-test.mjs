@@ -115,8 +115,11 @@ function setup(rows, heroAt = [0, 0]) {
 // shoo: the B tool sends critters away
 {
   const { foes, host } = setup(["#######", "#.....#", "#..b..#", "#######"]);
-  foes.shoo(() => true, host);
-  if (foes.list[0].away <= 0) fail("B didn't shoo the beetle");
+  const k = foes.box(foes.list[0]);
+  foes.shoo((q) => q.x0 > k.x1 + 1, host);
+  if (foes.list[0].away > 0) fail("B shooed a beetle it didn't touch");
+  foes.shoo((q) => q.x1 >= k.x1 && q.x0 <= k.x1, host);
+  if (foes.list[0].away <= 0) fail("B didn't shoo the beetle when the blade touched its edge");
 }
 
 if (problems) { console.error(`climb-foes-test: ${problems} problem(s)`); process.exit(1); }

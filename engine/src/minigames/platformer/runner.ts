@@ -6,7 +6,7 @@
 import { clamp, damp, rand } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext } from "../framework/types";
-import { drawHero, FEET, type Anim, type HeroArt } from "./hero";
+import { drawHero, FEET, heroMid, type Anim, type HeroArt } from "./hero";
 import { newBody, P, step, type Body, type Grid, type Pad } from "./physics";
 
 /** Screen pixels per art pixel, and the view in art pixels. */
@@ -58,6 +58,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected doubleT = -1;
   protected settle = 0;
   protected runPhase = 0;
+  /** Left/right held this update: while turning round he keeps running instead of flashing a standing frame. */
+  protected steer = 0;
   protected wonT = -1;
   protected lostT = -1;
   /** Hazards move this much slower in easy mode. */
@@ -116,6 +118,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected physics(dt: number, pad: Pad, before?: (h: number) => void, push: () => number = () => 0): boolean {
     const b = this.body, was = b.mode;
     let thorns = false;
+    this.steer = pad.x;
     for (let left = dt; left > 1e-6; ) {
       const h = Math.min(left, 1 / 60);
       before?.(h);
@@ -220,12 +223,30 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     return true;
   }
 
-  /** Does the tool just started reach a thing at (x, y)? */
-  protected toolReaches(x: number, y: number): boolean {
+  /**
+   * Does the tool touch this box (art px) on this frame? Call it every frame while `toolOn`. The Cutter's reach is the
+   * blade in Tristan's slash frames: from just behind him to 56 px in front, head height down to his feet (Ryan: a
+   * critter the blade visibly touches is hit), live through the swing. The lantern lights all round Henry at first.
+   */
+  protected toolHits(box: { x0: number; y0: number; x1: number; y1: number }): boolean {
+    if (!this.toolOn) return false;
     const b = this.body;
-    const dx = x - b.x, dy = y - (b.y - 16);
-    // the Cutter sweeps an arc from over his head to his feet; the lantern lights all round him
-    return this.tool.kind === "shine" ? Math.hypot(dx, dy) < 62 : dx * b.facing > -10 && dx * b.facing < 48 && dy > -46 && dy < 26;
+    if (this.tool.kind === "shine") {
+      const cx = b.x + b.facing * 8, cy = b.y - 20;
+      return Math.hypot(clamp(cx, box.x0, box.x1) - cx, clamp(cy, box.y0, box.y1) - cy) < 62;
+    }
+    const front = b.x + b.facing * 60, back = b.x - b.facing * 8;
+    return box.x1 > Math.min(front, back) && box.x0 < Math.max(front, back) && box.y1 > b.y - 46 && box.y0 < b.y + 4;
+  }
+
+  /** The point form of toolHits. */
+  protected toolReaches(x: number, y: number): boolean {
+    return this.toolHits({ x0: x, y0: y, x1: x, y1: y });
+  }
+
+  /** The tool can hit things now: the slash frames' swing, or the lantern's first bright moment. */
+  protected get toolOn(): boolean {
+    return this.tool.t >= 0 && this.tool.t <= (this.tool.kind === "slash" ? 0.27 : 0.2);
   }
 
   protected win(): void {
@@ -252,13 +273,11 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (b.mode === "climb") return { anim: "climb", frame: at("climb", (b.t / P.climbTime) * 11), anchor: { x: 75, y: 48 }, x: b.corner.x, y: b.corner.y, facing: b.wallSide };
     // the slide frames are drawn facing the wall; Ryan wants them turned away from it, with the back to the wall
     if (b.mode === "wall") return { ...base, anim: "wall", frame: Math.floor(this.time * 8) % 4, anchor: { x: 64, y: 80 }, facing: (-b.wallSide) as 1 | -1 };
-    if (this.tool.t >= 0) {
-      const anim = this.tool.kind === "slash" ? "slash" : "shine";
-      return { ...base, anim, frame: at(anim, (this.tool.t / 0.3) * art[anim].length) };
-    }
+    // Tristan swings the Cutter; Henry's flare is light only (Ryan): he keeps doing whatever he was doing
+    if (this.tool.t >= 0 && this.tool.kind === "slash") return { ...base, anim: "slash", frame: at("slash", (this.tool.t / 0.3) * art.slash.length) };
     if (b.mode === "ground") {
       if (this.landT >= 0) return { ...base, anim: "land", frame: at("land", this.landT * 28) };
-      if (Math.abs(b.vx) > 8) return { ...base, anim: "run", frame: Math.floor(this.runPhase) % art.run.length };
+      if (Math.abs(b.vx) > 8 || (this.steer && b.vx)) return { ...base, anim: "run", frame: Math.floor(this.runPhase) % art.run.length };
       return { ...base, anim: "idle", frame: Math.floor(this.time * 8) % art.idle.length };
     }
     if (this.kickT >= 0) return { ...base, anim: "kick", frame: at("kick", this.kickT * 14) };
@@ -270,29 +289,17 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
 
   protected drawHero(g: CanvasRenderingContext2D): void {
     const h = this.heroAnim();
+    const art = this.c.art.heroes[this.c.player];
+    // flip about the middle of his body, not a fixed cell point (see heroMid)
+    if (h.anchor === FEET) h.anchor = { x: heroMid(art, h.anim), y: FEET.y };
     const blink = this.invuln > 0 && this.hurtT < 0 && Math.floor(this.time * 14) % 2 === 0;
     const frame = this.c.art.heroes[this.c.player][h.anim][h.frame];
     drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1);
   }
 
-  /** Tristan's Cutter: a bright crescent sweeping down in front. Henry's lantern flare: a soft burst of light. */
+  /** Henry's lantern flare: a soft burst of light. (Tristan's slash frames draw their own blade arc.) */
   protected drawToolFx(g: CanvasRenderingContext2D): void {
-    if (this.tool.t < 0) return;
-    if (this.tool.kind === "slash") {
-      const b = this.body, k = this.tool.t / 0.22;
-      if (k > 1) return;
-      const cx = b.x + b.facing * 6, cy = b.y - 18, from = -1.9, to = 1.2, head = from + (to - from) * Math.min(1, k * 1.4);
-      for (let i = 0; i < 18; i++) {
-        const a = head - i * 0.07;
-        if (a < from) break;
-        const fade = (1 - i / 18) * (1 - k * 0.6);
-        for (const [r, col] of [[34, "255,255,255"], [31, "255,200,190"], [28, "220,60,50"]] as const) {
-          g.fillStyle = `rgba(${col},${fade})`;
-          g.fillRect(Math.round(cx + b.facing * Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2);
-        }
-      }
-      return;
-    }
+    if (this.tool.t < 0 || this.tool.kind === "slash") return;
     const b = this.body, k = this.tool.t / 0.32;
     g.save();
     g.globalCompositeOperation = "lighter";

@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Platformers: roomier Climb, sword reach, hitboxes, smooth turns (2026-12-13)
+
+Ryan: Henry's flare should only give off light; some gaps are possible but more annoying than challenging; Tristan's swing is already animated, so drop the extra swipe, and let the blade hit what it visibly touches; check critter hitboxes; the frames jitter when switching run direction.
+- Henry's lantern flare no longer changes his frames: he keeps doing what he was doing, and the light bursts (the unused `shine` rows are gone from `platformer/hero.ts`).
+- Tristan's drawn crescent is gone; the sheet's slash frames carry the arc. The Cutter now hits for the whole swing (not one frame), anything whose body overlaps the blade's reach as drawn (just behind him to 60 px in front, head height to his feet). Henry's flare also tests bodies, not centre points. Both games: `Runner.toolHits(box)`, `toolOn`; Skybridge's wisps and crawlers use the same boxes that hurt.
+- `games/climbFoes.ts`: `Foes.box(f)` gives each critter's body measured from its sprite (rat 16x10, bat 16x14, cobra 15x14, slime 19x14, imp 44x30 off its wall, lurker grub 12x13); the same box hurts the boy (a pixel in from each edge) and takes the blade. Spiders take the blade over their legs too (20x14).
+- Turning round: the sheet draws the running rows about 7 px forward of standing, and the figure was flipped about a fixed point, so it jumped across on every turn. Now each animation flips about the middle of the body (`heroMid`, torso and hips), and while left or right is held he keeps running through the turn instead of flashing a standing frame.
+- Tidiness rules (`tools/lib/climb-lint.mjs`): gaps between rock at least 4 tiles (was 3), 4 clear tiles over every place to stand (was 3; a full jump is about 3.5). The generator follows them, with wall-kick shafts 4-5 wide (was 3-4), and stretches 7-50 were made again. The six story stretches were widened by taking out the rock that pinched (a cell at a time, kept only if the top, shard and every moss ring stayed reachable); in Twisting Roots the planks under the thorn slab moved down a row, in The Canopy a crumble stone moved up a row.
+- Tests: `npm test` (all of it; climb-foes-test also checks the blade must touch a critter's box), random play on 5 stretches with every critter kind (no errors), a swing at 10-70 px from a rat in the game (hits to 62), a frame-by-frame run reversal (run frames all the way through).
+
 ### The Climb: Ryan's critter sprites (2026-12-13)
 
 Ryan picked from his enemy sheets: the rat replaces the beetle, the bat, the cobra for the spitter, the spiked slime for the hopper (still bounces you: it's squishy), and a red floating imp (sent in chat) as the gust. The lurker keeps its code-drawn grub.

@@ -175,7 +175,8 @@ class Skybridge extends Runner<Art> {
 
     if (playing) {
       if (thorns && this.invuln <= 0) this.hurt(true);
-      if (this.startTool(input)) this.useTool();
+      this.startTool(input);
+      if (this.toolOn) this.useTool();
       this.cracks(dt);
       this.updateWisps(dt);
       this.updateCrawlers(dt);
@@ -286,8 +287,9 @@ class Skybridge extends Runner<Art> {
   }
 
   private useTool(): void {
-    for (const w of this.wisps) if (w.away <= 0 && this.toolReaches(w.x, w.y)) this.shoo(w, w.x, w.y);
-    for (const k of this.crawlers) if (k.away <= 0 && this.toolReaches(k.x, k.y - 8)) this.shoo(k, k.x, k.y - 8);
+    // their bodies, the same boxes that hurt him
+    for (const w of this.wisps) if (w.away <= 0 && this.toolHits({ x0: w.x - 10, y0: w.y - 9, x1: w.x + 10, y1: w.y + 9 })) this.shoo(w, w.x, w.y);
+    for (const k of this.crawlers) if (k.away <= 0 && this.toolHits({ x0: k.x - 11, y0: k.y - 16, x1: k.x + 11, y1: k.y })) this.shoo(k, k.x, k.y - 8);
   }
 
   private shoo(thing: { away: number }, x: number, y: number): void {

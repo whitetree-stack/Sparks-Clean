@@ -11,7 +11,7 @@ import fs from "fs";
 import { TILE } from "../src/minigames/platformer/physics.ts";
 import { parse } from "../src/minigames/games/climbLevels.ts";
 import { search } from "./lib/platform-search.mjs";
-import { lint } from "./lib/climb-lint.mjs";
+import { lint, GAP, HEAD } from "./lib/climb-lint.mjs";
 
 const COUNT = +(process.env.CLIMB_GEN_COUNT ?? 44), W = 30, L = 2, R = 27;
 const OUT = "src/minigames/games/climbMoreLevels.ts";
@@ -105,18 +105,20 @@ function build(n, D) {
     plats.push(p);
     return p;
   };
-  // room for a platform: 3 clear rows over it, no footing 1-3 rows under it, no 1-2 wide slots beside it
+  // room for a platform: HEAD clear rows over it, no footing 1-HEAD rows under it, no slot under GAP wide beside it
   const hard = (c) => c === "#" || c === "C";
   const fits = (y, x0, x1, thick, kind = "rock") => {
     if (y < 5) return false;
     for (let x = x0; x <= x1; x++) {
-      for (let k = 1; k <= 3; k++) if (y - k > 3 && hard(g[y - k][x])) return false;
-      if (kind !== "plank") for (let k = 0; k < 3; k++) if (g[y + thick + k] && "#C=^".includes(g[y + thick + k][x])) return false;
+      for (let k = 1; k <= HEAD; k++) if (y - k > 3 && hard(g[y - k][x])) return false;
+      if (kind !== "plank") for (let k = 0; k < HEAD; k++) if (g[y + thick + k] && "#C=^".includes(g[y + thick + k][x])) return false;
     }
     for (let t = 0; t < thick; t++) {
       const row = g[y + t];
-      if (x0 > L && !hard(row[x0 - 1]) && (hard(row[x0 - 2]) || hard(row[x0 - 3]))) return false;
-      if (x1 < R && !hard(row[x1 + 1]) && (hard(row[x1 + 2]) || hard(row[x1 + 3]))) return false;
+      for (let k = 2; k <= GAP; k++) {
+        if (x0 > L && !hard(row[x0 - 1]) && hard(row[x0 - k])) return false;
+        if (x1 < R && !hard(row[x1 + 1]) && hard(row[x1 + k])) return false;
+      }
     }
     return true;
   };
@@ -173,7 +175,7 @@ function build(n, D) {
       side = -side;
     } else if (beat === "shaft") {
       // a wall-kick shaft between a side wall and a rock pillar; the pillar's top is the next ledge
-      const left = (cur.x0 + cur.x1) / 2 < W / 2, sw = ri(3, 4), pw = ri(2, 3), tall = ri(7, 10 + Math.round(D.d * 4));
+      const left = (cur.x0 + cur.x1) / 2 < W / 2, sw = ri(4, 5), pw = ri(2, 3), tall = ri(7, 10 + Math.round(D.d * 4));
       const px0 = left ? L + sw : R - sw - pw + 1, px1 = px0 + pw - 1;
       const top = cur.y - tall;
       if (top < 10) { if (!step(3, "rock", w())) stuck++; continue; }
