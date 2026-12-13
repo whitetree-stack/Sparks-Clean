@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Climb: key poses with motion, old hold spacing (2026-12-13)
+
+Ryan: every frame played back looked uneven, so use a few positions and let motion carry the move.
+- Rows are back to 180 px apart. The painted boy is drawn at a fixed scale (0.6) and rests with both hands on one hold, as before.
+- A climb shows 3 key poses from the cycle sheet (the reaching hand passing, opening at the next hold, closing on it) over 0.36 s. A leap across shows 2 from the jump sheet over 0.4 s with a small arc. The body glides on an eased path between resting poses, and the keys crossfade over it (0.05 s).
+- ClimbPlayer is now a key-pose player (`move`, `rest`, `pose`).
+- Tests: `npm test` (all of it, including svelte-check), a recorded run of climbs and leaps both ways, preview page check at phone size.
+
 ### Climb: continuous painted climbing for Tristan (2026-12-13)
 
 Ryan said the 9 separate poses looked like "random frames" and wanted mocap continuity, with planted feet staying put until they lift.

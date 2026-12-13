@@ -2,9 +2,9 @@
 // sequence (drops/creatures/<who>_cycle.png and <who>_jump.png, cut by `npm run creatures`), mirrored in code for the
 // other hand or the other direction.
 //
-// Every frame records where his hands and feet are and which of them are planted. While a hand or foot stays
-// planted it is locked to its spot on the wall, and the picture is placed from those locks, so the body moves the way
-// the reference moves and nothing planted slides. A reaching hand lands on the hold it was sent to.
+// A move shows only a few key poses from a sequence (Ryan, 2026-12-13: every frame played back was too uneven to look
+// smooth); code glides the body between resting poses and crossfades the keys over the glide. Each frame records its
+// hands and feet, so a resting pose can be placed with both hands on the hold.
 
 import type { Img } from "./spider";
 
@@ -12,7 +12,6 @@ type Pt = [number, number];
 type XY = { x: number; y: number };
 /** Limbs in screen terms: left hand, right hand, left foot, right foot (seen from behind: his left is screen left). */
 export const LH = 0, RH = 1, LF = 2, RF = 3;
-const HAND = 2, FOOT = 1; // how hard a planted hand or foot holds the picture in place
 
 interface FrameDef {
   /** Hands and feet (centre of the fist or palm; the boot's sole), in the cut picture's pixels. */
@@ -75,8 +74,6 @@ export interface ClimbArt {
   jump: Seq;
   hang: Seq;
   mantle: Seq;
-  /** Picture pixels to screen pixels at a row height of 1 (multiply by the row height). */
-  perRow: number;
 }
 
 function frame(pic: Img, d: FrameDef, mirror: boolean): Frame {
@@ -98,116 +95,86 @@ export async function loadClimbArt(image: (name: string) => Promise<Img | null>,
     Promise.all(["dead_hang", "mantle"].map((n) => image(`creatures/${who}_climb/${n}`))),
   ]);
   if (![...cycle, ...jump, ...single].every(Boolean)) return null;
-  // the reaching hand ends up one row above the holding one
-  const c = def.cycle, first = c[0].pts, last = c[c.length - 1].pts;
-  const rise = (first[LH][1] - first[RH][1] + last[RH][1] - last[LH][1]) / 2;
   return {
-    cycle: seq(cycle as Img[], c),
+    cycle: seq(cycle as Img[], def.cycle),
     jump: seq(jump as Img[], def.jump),
     hang: seq([single[0] as Img], [def.hang]),
     mantle: seq([single[1] as Img], [def.mantle]),
-    perRow: 1 / rise,
   };
 }
 
-type Where = Partial<Record<number, XY>>;
-const BLEND = 0.07;
+/** Which frames a move shows, in order: a few key poses, with code carrying the motion between them. */
+export const CLIMB_KEYS = [5, 8, 9]; // the reaching hand passes, opens at the next hold, closes on it
+export const LEAP_KEYS = [3, 6]; // swinging off the far hand, reaching for the next hold
+const BLEND = 0.05;
+const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 
-/** Plays the climb sequences: each frame placed so planted hands and feet stay locked where they were planted. */
+/**
+ * Plays the climb as key poses: the body glides from one resting pose to the next on an eased path, and the key
+ * frames crossfade over it. Resting poses are placed with both hands on their hold.
+ */
 export class ClimbPlayer {
-  private frames: Frame[] = [];
-  /** Where each frame's picture goes (its top left corner, before mirroring). */
-  private at: XY[] = [];
-  private i = 0;
-  private t = 0;
-  private step = 0.055;
-  private prev: { f: Frame; at: XY; fade: number } | null = null;
+  private frame: Frame | null = null;
+  private c: XY = { x: 0, y: 0 };
+  private prev: { f: Frame; fade: number } | null = null;
+  private path: { keys: Frame[]; end: Frame; from: XY; to: XY; dur: number; t: number; arc: number } | null = null;
   /** Sideways shake, in pixels (a hand closing on nothing). */
   shake = 0;
   private time = 0;
 
   constructor(readonly art: ClimbArt, readonly scale: number) {}
 
-  get playing(): boolean {
-    return this.i < this.frames.length - 1;
+  get moving(): boolean {
+    return !!this.path;
   }
 
-  /** Seconds a sequence from `from` to the end lasts at `step` a frame. */
-  static length(s: Seq, from: number, step: number): number {
-    return (s.plain.length - 1 - from) * step;
+  /** The middle of a frame's hands and feet, in its own pixels. */
+  private static mid(f: Frame): XY {
+    const p = f.pts;
+    return { x: (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, y: (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4 };
+  }
+
+  /** Where a frame's middle goes so that its two hands sit on these holds. */
+  private placeOn(f: Frame, l: XY, r: XY): XY {
+    const k = this.scale, m = ClimbPlayer.mid(f);
+    const ax = (l.x - f.pts[LH][0] * k + r.x - f.pts[RH][0] * k) / 2, ay = (l.y - f.pts[LH][1] * k + r.y - f.pts[RH][1] * k) / 2;
+    return { x: ax + m.x * k, y: ay + m.y * k };
+  }
+
+  private show(f: Frame): void {
+    if (f === this.frame) return;
+    if (this.frame) this.prev = { f: this.frame, fade: 0 };
+    this.frame = f;
+  }
+
+  private restFrame(mirror: boolean): Frame {
+    const j = this.art.jump;
+    return (mirror ? j.mirrored : j.plain)[j.plain.length - 1];
+  }
+
+  /** At rest: both hands on their hold. */
+  rest(l: XY, r: XY, mirror = false): void {
+    const f = this.restFrame(mirror);
+    this.path = null;
+    this.show(f);
+    this.c = this.placeOn(f, l, r);
   }
 
   /**
-   * Play `s` from frame `from`, one frame every `step` seconds. `holds` are where the hands planted in the first frame
-   * hold on; `lands` are the holds the other hands reach for. Feet lock wherever they first plant.
+   * Glide to rest with both hands on new holds over `dur` seconds, showing `keys` (frame numbers of `s`) on the way.
+   * `arc` lifts the middle of the path (a leap).
    */
-  play(s: Seq, mirror: boolean, from: number, holds: Where, lands: Where, step: number): void {
-    const frames = (mirror ? s.mirrored : s.plain).slice(from);
-    const k = this.scale;
-    const at: (XY | null)[] = [];
-    const lock: Where = {};
-    frames.forEach((f, n) => {
-      let sx = 0, sy = 0, sw = 0;
-      const add = (limb: number, w: XY) => {
-        const wt = limb <= RH ? HAND : FOOT;
-        sx += (w.x - f.pts[limb][0] * k) * wt;
-        sy += (w.y - f.pts[limb][1] * k) * wt;
-        sw += wt;
-      };
-      const was = n > 0 ? frames[n - 1].plant : null;
-      for (const limb of f.plant) {
-        if (was?.has(limb) && lock[limb]) add(limb, lock[limb]!);
-        else if (limb <= RH) {
-          const w = n === 0 ? holds[limb] : lands[limb];
-          if (w) add(limb, (lock[limb] = w));
-        }
-      }
-      const here = sw ? { x: sx / sw, y: sy / sw } : null;
-      at.push(here);
-      // released limbs unlock; newly planted feet lock where the picture puts them
-      for (const limb of [LH, RH, LF, RF]) if (!f.plant.has(limb)) delete lock[limb];
-      if (here) for (const limb of f.plant) if (!lock[limb]) lock[limb] = { x: here.x + f.pts[limb][0] * k, y: here.y + f.pts[limb][1] * k };
-    });
-    // frames in the air: on an arc between the frames either side
-    for (let n = 0; n < at.length; n++) {
-      if (at[n]) continue;
-      const a = n - 1;
-      let b = n + 1;
-      while (b < at.length && !at[b]) b++;
-      const A = a >= 0 ? at[a] : null, B = b < at.length ? at[b] : null;
-      const u = (n - a) / (b - a);
-      at[n] = A && B ? { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u - Math.sin(u * Math.PI) * 24 } : (A ?? B ?? { x: 0, y: 0 });
-    }
-    this.cut();
-    this.frames = frames;
-    this.at = at as XY[];
-    this.i = 0;
-    this.t = 0;
-    this.step = step;
+  move(s: Seq, mirror: boolean, keys: number[], l: XY, r: XY, restMirror: boolean, dur: number, arc = 0): void {
+    const frames = mirror ? s.mirrored : s.plain, end = this.restFrame(restMirror);
+    this.path = { keys: keys.map((i) => frames[i]), end, from: { ...this.c }, to: this.placeOn(end, l, r), dur, t: 0, arc };
   }
 
   /** Hold one pose with its hands' midpoint at `hands` (falls, leaps, the ledge). */
   pose(s: Seq, mirror: boolean, hands: XY): void {
-    const f = (mirror ? s.mirrored : s.plain)[0], k = this.scale;
-    const at = { x: hands.x - ((f.pts[LH][0] + f.pts[RH][0]) / 2) * k, y: hands.y - ((f.pts[LH][1] + f.pts[RH][1]) / 2) * k };
-    if (this.frames.length !== 1 || this.frames[0] !== f) {
-      this.cut();
-      this.frames = [f];
-      this.i = 0;
-    }
-    this.at = [at];
-  }
-
-  /** Both hands on holds, no sequence: the pose a jump ends in. */
-  rest(holdL: XY, holdR: XY, mirror = false): void {
-    const s = this.art.jump;
-    this.play(s, mirror, s.plain.length - 1, { [LH]: holdL, [RH]: holdR }, {}, 1);
-  }
-
-  /** Start a crossfade from whatever is showing now. */
-  private cut(): void {
-    const f = this.frames[this.i];
-    if (f) this.prev = { f, at: this.at[this.i], fade: 0 };
+    const f = (mirror ? s.mirrored : s.plain)[0], k = this.scale, m = ClimbPlayer.mid(f);
+    this.path = null;
+    this.show(f);
+    this.c = { x: hands.x + (m.x - (f.pts[LH][0] + f.pts[RH][0]) / 2) * k, y: hands.y + (m.y - (f.pts[LH][1] + f.pts[RH][1]) / 2) * k };
   }
 
   update(dt: number): void {
@@ -216,40 +183,39 @@ export class ClimbPlayer {
       this.prev.fade += dt / BLEND;
       if (this.prev.fade >= 1) this.prev = null;
     }
-    if (!this.playing) return;
-    this.t += dt;
-    while (this.t >= this.step && this.playing) {
-      this.t -= this.step;
-      this.i++;
-    }
+    const p = this.path;
+    if (!p) return;
+    p.t += dt;
+    const u = Math.min(1, p.t / p.dur), e = ease(u);
+    this.c = { x: p.from.x + (p.to.x - p.from.x) * e, y: p.from.y + (p.to.y - p.from.y) * e - Math.sin(u * Math.PI) * p.arc };
+    // the key poses share the move evenly; the resting pose comes back for the last stretch
+    const n = Math.floor(u * (p.keys.length + 1));
+    this.show(n < p.keys.length ? p.keys[n] : p.end);
+    if (u >= 1) this.path = null;
   }
 
   /** Where the body is now (the middle of the hands and feet). */
   get pos(): XY {
-    const f = this.frames[this.i], a = this.at[this.i], k = this.scale;
-    if (!f) return { x: 0, y: 0 };
-    const p = f.pts;
-    return { x: a.x + ((p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4) * k, y: a.y + ((p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4) * k };
+    return { ...this.c };
   }
 
   draw(g: CanvasRenderingContext2D): void {
     const base = g.globalAlpha;
-    if (this.prev) this.drawFrame(g, this.prev.f, this.prev.at, base);
-    const f = this.frames[this.i];
-    if (f) this.drawFrame(g, f, this.at[this.i], base * (this.prev ? Math.min(1, this.prev.fade) : 1));
+    if (this.prev) this.drawFrame(g, this.prev.f, base);
+    if (this.frame) this.drawFrame(g, this.frame, base * (this.prev ? Math.min(1, this.prev.fade) : 1));
     g.globalAlpha = base;
   }
 
-  private drawFrame(g: CanvasRenderingContext2D, f: Frame, at: XY, alpha: number): void {
-    const k = this.scale, w = f.pic.width * k, h = f.pic.height * k;
-    const sx = this.shake ? Math.sin(this.time * 40) * this.shake : 0;
+  private drawFrame(g: CanvasRenderingContext2D, f: Frame, alpha: number): void {
+    const k = this.scale, w = f.pic.width * k, h = f.pic.height * k, m = ClimbPlayer.mid(f);
+    const x = this.c.x - m.x * k + (this.shake ? Math.sin(this.time * 40) * this.shake : 0), y = this.c.y - m.y * k;
     g.save();
     g.globalAlpha = alpha;
     if (f.mirror) {
-      g.translate(at.x + w + sx, at.y);
+      g.translate(x + w, y);
       g.scale(-1, 1);
       g.drawImage(f.pic, 0, 0, w, h);
-    } else g.drawImage(f.pic, at.x + sx, at.y, w, h);
+    } else g.drawImage(f.pic, x, y, w, h);
     g.restore();
   }
 }

@@ -12,18 +12,16 @@ import { spiderDef } from "../rig/spiderDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { loadBoy } from "../rig/boyDef";
-import { ClimbPlayer, LH, loadClimbArt, RH, type ClimbArt } from "../rig/climbFrames";
+import { CLIMB_KEYS, ClimbPlayer, LEAP_KEYS, LH, loadClimbArt, RH, type ClimbArt } from "../rig/climbFrames";
 import { buildTiles, type TileArt } from "./climbTiles";
 import { canvas, clamp, damp, easeBack, easeInOut, easeOut, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 
-/** px between rows of holds. The cutout rig crouches with his boots one row below his hands (180); the painted
- * climb goes hand over hand, one row per move, so its rows are as far apart as one move lifts him. */
-let ROW = 180;
-const ROW_PAINTED = 125;
-/** Seconds per painted frame, and how far either side of a hold's middle each hand grips it. */
-const FRAME_S = 0.055, GRIP_X = 50;
+const ROW = 180; // px between rows of holds: the climber crouches with his boots one row below his hands
+/** The painted climber: picture scale, seconds a climb or a leap across takes, and how far either side of a hold's
+ * middle each hand grips it. */
+const PAINTED_SCALE = 0.6, PAINTED_CLIMB_S = 0.36, PAINTED_LEAP_S = 0.4, GRIP_X = 40;
 const LANES = [700, 960, 1220];
 const HANDS_ON_SCREEN = 560; // where the climber's hands sit on screen, so there is room to see ahead
 
@@ -534,7 +532,6 @@ class Stretch implements Level {
     this.hearts = c.easy ? 5 : 3;
     this.charges = c.easy ? 3 : 2;
     const painted = c.art.frames[c.player];
-    ROW = painted ? ROW_PAINTED : 180;
     this.build();
     this.y = rowY(0);
     this.from = this.to = { x: this.x, y: this.y };
@@ -543,7 +540,7 @@ class Stretch implements Level {
     const boy = c.art.boys[c.player];
     this.rig = new BoyRig(boy.art, boy.def, { scale: scaleForHeight(boy.def, c.player === "henry" ? 262 : 272), pelvis: { x: this.x, y: this.y + 200 } });
     if (painted) {
-      this.player = new ClimbPlayer(painted, painted.perRow * ROW);
+      this.player = new ClimbPlayer(painted, PAINTED_SCALE);
       this.player.rest(this.grip(1, 0, LH), this.grip(1, 0, RH));
     }
     this.placeHands(0.01);
@@ -863,7 +860,6 @@ class Stretch implements Level {
 
   private reach(hand: "l1" | "r1"): void {
     const sfx = this.c.sfx;
-    const before = this.hand;
     if (this.hand === hand) {
       // Same hand twice: it just re-grips. The body sways to show it.
       this.push((hand === "l1" ? -1 : 1) * 2.2);
@@ -906,11 +902,10 @@ class Stretch implements Level {
     }
     this.go("climb", LANES[this.lane], rowY(next));
     if (this.player) {
-      // hand over hand: the other hand holds on while this one reaches past it to the next hold
-      const reach = hand === "l1" ? LH : RH, hold = reach === LH ? RH : LH;
-      const from = before === null ? 5 : 0, step = this.handTime(FRAME_S), s = this.player.art.cycle;
-      this.player.play(s, reach === RH, from, { [hold]: this.grip(this.lane, this.row, hold) }, { [reach]: this.grip(this.lane, next, reach) }, step);
-      this.modeDur = ClimbPlayer.length(s, from, step);
+      // the reaching hand passes the holding one, opens at the next hold and closes on it; the body glides up after
+      const mirror = hand === "r1", dur = this.handTime(PAINTED_CLIMB_S);
+      this.player.move(this.player.art.cycle, mirror, CLIMB_KEYS, this.grip(this.lane, next, LH), this.grip(this.lane, next, RH), mirror, dur);
+      this.modeDur = dur;
     }
     this.row = next;
     // The pull starts first and the hand lets go a moment later; the other hand joins it on the hold, then the
@@ -979,17 +974,13 @@ class Stretch implements Level {
       this.c.sfx.pop(0.06);
       return;
     }
-    const was = this.lane;
     this.lane = lane;
     this.go("shift", LANES[lane], this.y);
     if (this.player) {
-      // a leap across: the hand on the far side holds on while he swings, then both hands catch the next hold
-      const push = dir < 0 ? RH : LH, high = this.hand === "l1" ? LH : this.hand === "r1" ? RH : null;
-      const from = high === push ? 0 : 3, row = high !== null && high !== push ? this.row - 1 : this.row;
-      const step = this.handTime(FRAME_S), s = this.player.art.jump;
-      this.player.play(s, dir > 0, from, { [push]: this.grip(was, row, push) }, { [LH]: this.grip(lane, this.row, LH), [RH]: this.grip(lane, this.row, RH) }, step);
-      this.modeDur = ClimbPlayer.length(s, from, step);
-      this.hand = null;
+      // a leap across: he swings off the far hand, reaches out with the near one and catches the next hold
+      const dur = this.handTime(PAINTED_LEAP_S);
+      this.player.move(this.player.art.jump, dir > 0, LEAP_KEYS, this.grip(lane, this.row, LH), this.grip(lane, this.row, RH), dir > 0, dur, 26);
+      this.modeDur = dur;
     }
     // the leading hand crosses first, the other follows
     const lead = dir > 0 ? 1 : 0;
