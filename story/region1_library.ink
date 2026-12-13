@@ -169,7 +169,7 @@ Aunt Kayla: Ha! Look at you two. Goodbye, boys! Be careful out there. # face: wa
 # exit: kayla
 Pipwick held out his lantern, its light pulsing warmly.
 Pipwick: Okay, Luminari, time to move on. # face: proud # face: henry unsure # face: tristan unsure
-Pipwick: The next stop is the Ironwood Valley.
+Pipwick: Next stop, the Crossroads. Every road in the realm starts there.
 Pipwick: And Henry, *now* you can touch the lantern. # face: offended
 Henry: Are you sure? # face: skeptical
 Pipwick: Absolutely. Go ahead. # face: nervous
