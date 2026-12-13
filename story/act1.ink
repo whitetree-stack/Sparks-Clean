@@ -9,34 +9,34 @@ The hum of a faraway thunderstorm filled the quiet little room.
 # with: tristan, henry # face: tristan sleepy # face: henry sleepy
 Two brothers lay in their beds, drifting off to sleep.
 They listened to the wind blow through the trees outside.
-Tristan: Hey, Henry... you asleep? # wait: 1
-Henry: I was. Now I'm not.
-Tristan: Henry. Five hippogriffs against one dragon. Who wins?
-Henry: Hippogriffs! Easy! # face: happy
-Tristan: No way. Dragons breathe fire. FWOOSH! Five roasted hippogriffs.
-Henry: But there's FIVE of them! They'd go peck, peck, peck!
-Tristan: Dragon scales are like armor. Their beaks would just bounce off. # face: happy
-Henry: Then they'd bite its wings! Then it can't fly! Hippogriffs win!
-Tristan: Dragons are super smart, though. I read it in a book.
-Henry: Hippogriffs are smart too. And they never, ever give up. # face: happy
-Tristan: That's not even a real reason!
+Tristan: Hey, Henry... are you asleep? # wait: 1
+Henry: I was, until you woke me up.
+Tristan: Okay, but I have to know. If five hippogriffs fought one dragon, who would win?
+Henry: The hippogriffs, duh. That's easy. # face: happy
+Tristan: No way! The dragon would just breathe fire on them, FWOOSH, and then they'd be five roasted hippogriffs.
+Henry: But there's FIVE of them, and they'd all go peck, peck, peck at it!
+Tristan: Dragons have scales like armor, though, so their beaks would just bounce right off. # face: happy
+Henry: Then they'd bite its wings so it can't fly anymore, and then the hippogriffs win!
+Tristan: Yeah, but dragons are super smart. I read about it in a book.
+Henry: Well, hippogriffs are smart too, and they never, ever give up. # face: happy
+Tristan: That's not even a real reason, Henry!
 # face: tristan laughing # face: henry laughing
 They laughed softly, the kind of sleepy laughter that only happens right before drifting off.
-Henry: Hippogriffs forever. # face: sleepy
-Tristan: Dragon forever. # face: sleepy
+Henry: Hippogriffs forever and ever. # face: sleepy
+Tristan: Dragon forever and ever. # face: sleepy
 -> thunder
 
 = thunder
 // SOUND: thunder (close). EFFECT: white flash and screen shake.
 # wait: 0.5 # face: tristan surprised # face: henry surprised
-Henry: Whoa! That was a big one!
-Tristan: That sounded like it hit the house!
+Henry: Whoa, did you hear that one?
+Tristan: It sounded like it hit the house!
 G-Mom's crystal flashed on the windowsill, bright blue, though the lightning had already gone.
 // EFFECT: a swirling blue magic orb appears by the window.
 # face: tristan scared # face: henry scared
 A swirling blue light materialized just inside their window.
 Henry: Tristan, what is that?!
-Tristan: I... I don't know!
+Tristan: I don't know! I've never seen anything like it!
 // EFFECT: white flash, then blue smoke.
 # enter: pipwick # face: pipwick frustrated # face: henry worried
 A burst of blue smoke and the smell of cinnamon filled the room — followed by a squeaky voice in distress.
@@ -45,16 +45,16 @@ A burst of blue smoke and the smell of cinnamon filled the room — followed by 
 = pipwick_arrives
 Pipwick: Oh dear heavens and half-lit lanterns! Wrong coordinates again!
 Pipwick: Terribly sorry, young citizens! I appear to have... ah... misfired my landing spell! # face: nervous
-Tristan: Wh-what?!
+Tristan: Wait, what?!
 Henry: It's a goblin! # face: worried
 Pipwick: Goblin? GOBLIN!? # face: offended
 Pipwick: I'll have you know, I am *Pipwick Lanternfirth*, certified Messenger of the Lantern Realm, eighth rank, silver class, and— # face: frustrated
-Tristan: What are you TALKING about?!
+Tristan: What are you even TALKING about?!
 Pipwick: Ah, yes, there it is, your faces! The resemblance is undeniable. # face: excited
 Pipwick: Two boys. One with red-blonde hair, the other brown. Each with courageous, intelligent eyes!
 Pipwick: Yes, yes, the *Luminari!*
-Tristan: The Lu-mi-what? # face: confused
-Henry: Did he just call me eyes smart? # face: confused
+Tristan: The Lumi-what? # face: confused
+Henry: Did he just say my eyes look smart? # face: confused
 Pipwick: Indeed! You are prophesied saviors of my world. The Great Beacon has almost been extinguished, and our realm will perish if it's not restored. # face: proud
 Pipwick: You were meant to receive this message through the proper channels, but time, alas, is not on our side. # face: sad
 -> questions
@@ -62,29 +62,29 @@ Pipwick: You were meant to receive this message through the proper channels, but
 // Ask Pipwick anything; once every question is asked, the story moves on.
 = questions
 * [Wait, this is a dream, right?]
-    Tristan: This is a dream, right? It has to be a dream.
+    Tristan: This has to be a dream, right? Talking goblins aren't even real.
     Pipwick: Gremlin. # face: frustrated
     Pipwick: And absolutely not. You're perfectly conscious. Well, moderately. # face: proud
     -> questions
 * [What's a Great Beacon?]
-    Tristan: What's a Great Beacon? Is it like a lighthouse?
+    Tristan: What's a Great Beacon? Is it like a lighthouse or something?
     Pipwick: The most important! It's the heart of our realm — a light that keeps shadows from devouring the skies! # face: proud
     -> questions
 * [You sure you got the right kids?]
-    Tristan: Are you sure you've got the right kids? We're not even allowed to use matches!
+    Tristan: Are you sure you've got the right kids? We're not even allowed to use matches.
     Pipwick: Quite sure! I triple-checked the constellation coordinates. And the freckles! # face: proud
     -> questions
 * -> the_lantern
 
 = the_lantern
 Pipwick: Now, I mustn't waste any more time — darkness is already on my trail. # face: worried
-Henry: What darkness? # face: unsure
+Henry: Wait, what darkness? # face: unsure
 Pipwick: Bedimurk! A raccoon in a robe who hates the light more than anything. He's been snuffing out lanterns all over the realm. # face: frustrated
 Pipwick: And he would very much like to snuff out mine. So I must— # face: nervous
 // EFFECT: the lantern swells with golden light.
 The lantern in Pipwick's hand flickered, swelling with a warm gold light.
-Henry: Whoa... it's glowing! # face: surprised
-Tristan: What's it doing? # face: surprised
+Henry: Whoa, it's glowing! # face: surprised
+Tristan: What's it doing? Is it supposed to do that? # face: surprised
 Pipwick: Oh, it's perfectly safe! # face: proud
 # face: henry reaching
 Pipwick: This is really a very harmless tool.
@@ -114,54 +114,54 @@ Pipwick: Without them, the Beacon cannot hold against the dark that creeps from 
 
 = armor
 # room: realm_closeup # with: henry, tristan, pipwick # face: tristan confused # face: henry neutral # face: pipwick neutral
-Tristan: Um... why am I wearing armor?
-Henry: I have armor too! Look at me! # face: excited
+Tristan: Um, why am I wearing armor?
+Henry: Me too! Look, I have armor too! # face: excited
 Pipwick: Ah, yes! The outfits! A necessary precaution. You see, in this realm, danger lurks around every corner. # face: excited
 -> attire_questions
 
 = attire_questions
 * [Where did these outfits come from?]
-    Henry: Where did it come from? # face: confused
+    Henry: But where did all this armor come from? # face: confused
     Pipwick: This is the manifestation of your heroic destinies! The realm has... equipped you accordingly. # face: proud
     -> attire_questions
 * [How do we get back home?]
-    Henry: How do we get back home? # face: unsure
+    Henry: So how do we get back home? # face: unsure
     Pipwick: Oh, you can't. Not yet, at least. # face: nervous
-    Tristan: You mean we're *stuck here?!* # face: surprised
+    Tristan: Wait, you mean we're *stuck here?!* # face: surprised
     Pipwick: Temporarily. Until we save the world, yes. # face: worried
     -> attire_questions
 * [Do we really have to save the world?]
-    Henry: We have to save the WHOLE world? # face: unsure
+    Henry: We have to save the whole entire world? # face: unsure
     Pipwick: Yes, yes! No time to waste! The Great Beacon must be restored, and you two are the only ones who can do it! # face: frustrated
-    Tristan: That's a lot. # face: unsure
+    Tristan: That's a really big job. # face: unsure
     -> attire_questions
 * -> the_plan
 
 = the_plan
-Tristan: So, what do we do? # face: unsure
+Tristan: Okay, so what do we do first? # face: unsure
 Pipwick: You must find each lantern, mend what's broken, and rekindle its flame. # face: proud
 Pipwick: Only then will the Beacon's heart burn bright enough to restore balance.
-Henry: Five?! My legs are gonna get so tired. # face: unsure
-Tristan: We can do it, Henry. We walk all the time.
+Henry: Five whole lanterns? My legs are gonna get so tired. # face: unsure
+Tristan: It's okay, Henry. We walk all the time.
 Pipwick: Oh, thankfully the walking will be kept to a minimum. # face: nervous
 Pipwick: Each lantern possesses the ability to teleport you to the next region!
 Pipwick: So you won't have to trek across the entire realm. # face: happy
-Tristan: But... how will we know where to go? # face: surprised
+Tristan: But how will we know where to go? # face: surprised
 Pipwick: You will not be alone! Each lantern is watched over by a guardian, and you'll know every one of them. # face: proud
 Pipwick: The realm borrows its guardians from the people who love you most. Their light shines here while they sleep.
-Tristan: So our family's out there too? # face: surprised
+Tristan: Wait, so our family's here too? # face: surprised
 Pipwick: In a manner of speaking. They'll know you the moment they see you. But when they wake up at home, they won't remember a thing. # face: nervous
-Henry: That's kinda creepy.
+Henry: That's kind of creepy.
 Pipwick: Touching and ethereal, my boy, not creepy! Language matters! # face: excited
 The group paused, taking in the gravity of the situation.
-Henry: I'm gonna save the world! # face: determined
-Tristan: Me too. We'll do it together. # face: determined
+Henry: Okay! I'm gonna save the world! # face: determined
+Tristan: Me too. We'll do it together, like always. # face: determined
 Pipwick: Splendid! # face: excited
 Pipwick: Now, first things first—
 // EFFECT: magic spiral and light burst, screen shake.
 # face: tristan surprised # face: henry surprised # picture: lantern_light
 The lantern flickered again, pulling them into the void.
-Tristan: Whoaaa! # face: unsure
+Tristan: Whoa, here we go! # face: unsure
 And so, their adventure began.
 # picture: none
 -> region_1_library

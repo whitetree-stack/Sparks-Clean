@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Story rewrite: naturalization pass (2026-12-13)
+
+From Ryan: the kids' lines read choppy and abrupt. Every speaker in Act 1, the library and the valley now talks like real spoken dialogue: contractions, lines that answer the one before ("Wait, so...", "Yeah, but..."), joined clauses instead of strings of short fragments.
+- Henry's hippogriff argument flows as one back-and-forth; Tristan's dream question now sets up Pipwick's "Gremlin." again.
+- Aunt Kayla's and Uncle Ryan's explanations are warmer and plainer ("books here aren't like the books back home", "a fun fact for you"); Pipwick keeps his formal fussiness.
+- After the clocktower, Henry says Dad *fixed* the giant clock (it was still "fixing").
+- Tests: `npm test` passed.
+
 ### Story rewrite: kids' voices and French (2026-12-13)
 
 From Ryan: the boys sounded like witty sitcom characters, and Aunt Kayla should speak French only.
