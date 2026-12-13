@@ -474,7 +474,7 @@ export const climb: MinigameDef<Art> = {
   hint: (i) =>
     i < STORY_STRETCHES
       ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
-      : "Jump on a rat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
+      : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for higher), kick off walls"],

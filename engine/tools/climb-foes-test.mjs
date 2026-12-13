@@ -4,7 +4,7 @@
 // B tool shoos. Run from engine/.
 import { newBody, TILE } from "../src/minigames/platformer/physics.ts";
 import { parse } from "../src/minigames/games/climbLevels.ts";
-import { Foes, BEETLE, SPITTER, GUST, HOPPER } from "../src/minigames/games/climbFoes.ts";
+import { Foes, BEETLE, BAT, SPITTER, GUST, HOPPER } from "../src/minigames/games/climbFoes.ts";
 
 let problems = 0;
 const fail = (why) => { problems++; console.error("  " + why); };
@@ -111,6 +111,16 @@ function setup(rows, heroAt = [0, 0]) {
   if (foes.push(body) <= 0) fail("gust doesn't push along its row");
   body.y = 6 * TILE;
   if (foes.push(body) !== 0) fail("gust pushes outside its row");
+}
+// bat stomp: landing on a bat bounces the boy and shoos it, no hurt
+{
+  const { foes, body, log, run } = setup(["##########", "#........#", "#........#", "#...a....#", "#........#", "##########"]);
+  const a = foes.list[0];
+  run(DT);
+  body.x = a.x; body.y = a.y - BAT.h / 2 - 2; body.vy = 120; body.mode = "air";
+  run(DT);
+  if (!log.bounce || a.away <= 0) fail("landing on a bat didn't bounce");
+  if (log.hurt) fail("landing on a bat hurt");
 }
 // shoo: the B tool sends critters away
 {

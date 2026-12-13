@@ -209,7 +209,7 @@ export const MORE_STRETCHES: Stretch[] = [
   },
   {
     name: "Twisting Steps",
-    goal: "Soot bats flit back and forth across the trunk. Time your jumps, or shoo them with B.",
+    goal: "Soot bats flit back and forth across the trunk. Bounce off their backs, or shoo them with B.",
     look: { moss: 0.16 },
     rows: [
       "##############################",

@@ -1,12 +1,12 @@
 // The Climb's critters beyond the spiders and the falling scrap. Each has its own way of getting in the way, and they
 // are meant to be put together so their ways add up (a gust imp blowing you toward a bat's path, cobras spitting
 // across a wall-kick shaft, a lurker dropping onto the ledge a slime guards). None of them is ever hurt: the Cutter or
-// the lantern shoos them off for a few seconds, and a jump on a rat's or a slime's back sends it scuttling and bounces
+// the lantern shoos them off for a few seconds, and a jump on a rat's, a bat's or a slime's back sends it scuttling and bounces
 // the hero up higher than a jump.
 //
 // Map letters (games/climbLevels.ts); the code names are the first stand-ins', the pictures are Ryan's sprites:
 //   b  beetle   a rat: runs its ledge or plank end to end; stomp it for a high bounce
-//   a  bat      flies across the shaft and back, bobbing; can't be stomped
+//   a  bat      flies across the shaft and back, bobbing; a jump on its back bounces
 //   p  spitter  a cobra coiled on a ledge: turns to the boy, rears, then spits a glob straight along its row
 //   h  hopper   a spiked slime on a ledge: when a boy comes near it crouches, then leaps at him; squishy, so a
 //               stomp bounces
@@ -200,13 +200,13 @@ export class Foes {
     return host.canHurt() && b.x + P.w / 2 > k.x0 + 1 && b.x - P.w / 2 < k.x1 - 1 && b.y > k.y0 + 1 && b.y - P.h < k.y1 - 1;
   }
 
-  /** Stomped from above: true if the hero came down on its back. */
-  private stomped(f: Foe, host: FoeHost, halfW: number): boolean {
-    const b = host.body;
-    if (b.vy <= 30 || Math.abs(f.x - b.x) > halfW + P.w / 2) return false;
-    if (b.y < f.y - 20 || b.y > f.y - 5) return false;
+  /** Stomped from above: true if the hero came down on its back (his feet falling onto the top of its body). */
+  private stomped(f: Foe, host: FoeHost): boolean {
+    const b = host.body, k = this.box(f);
+    if (b.vy <= 30 || b.x + P.w / 2 <= k.x0 || b.x - P.w / 2 >= k.x1) return false;
+    if (b.y < k.y0 - 10 || b.y > k.y0 + Math.min(6, (k.y1 - k.y0) / 2)) return false;
     this.sendAway(f, host);
-    host.bounce(f.x, f.y - 8);
+    host.bounce(f.x, k.y0);
     return true;
   }
 
@@ -216,7 +216,7 @@ export class Foes {
     // turn at a wall or at the end of what it's walking on
     if (solid(cellAt(g, cx, feet - 1)) || !floorCell(cellAt(g, cx, feet))) f.dir = (-f.dir) as 1 | -1;
     f.x += f.dir * BEETLE.speed * host.speed * dt;
-    if (this.stomped(f, host, BEETLE.w / 2)) return;
+    if (this.stomped(f, host)) return;
     if (this.touch(f, host)) host.hurt(f.x);
   }
 
@@ -226,6 +226,8 @@ export class Foes {
     if (solid(cellAt(g, Math.floor(next / TILE), Math.floor(f.y / TILE))) || Math.abs(next - f.hx) > 7 * TILE) f.dir = (-f.dir) as 1 | -1;
     f.x += f.dir * BAT.speed * host.speed * dt;
     f.y = f.hy + Math.sin(f.t * 3.1) * BAT.bob;
+    // Ryan: bats can be jumped on too
+    if (this.stomped(f, host)) return;
     if (this.touch(f, host)) host.hurt(f.x);
   }
 
@@ -266,7 +268,7 @@ export class Foes {
       } else f.y = ny;
       if (f.y > g.h * TILE) { f.x = f.hx; f.y = f.hy; f.phase = 0; f.vy = 0; }
     }
-    if (this.stomped(f, host, HOPPER.w / 2)) return;
+    if (this.stomped(f, host)) return;
     if (this.touch(f, host)) host.hurt(f.x);
   }
 

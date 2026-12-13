@@ -33,7 +33,7 @@ const known = (n) => ["spider", "scrap", ...INTRO.slice(0, Math.min(INTRO.length
 
 const NEW_GOAL = {
   beetle: "Rats scurry along their ledges. Jump on a rat's back to bounce up high!",
-  bat: "Soot bats flit back and forth across the trunk. Time your jumps, or shoo them with B.",
+  bat: "Soot bats flit back and forth across the trunk. Bounce off their backs, or shoo them with B.",
   lurker: "Lurkers hide under the rock and drop when you pass below. Watch for the twitch, then dash.",
   spitter: "Cobras coil on the ledges. When one rears up, it spits a glob along the row: jump over it.",
   hopper: "Spiked slimes crouch, then leap at you. They're squishy: bounce on top, or shoo them away.",

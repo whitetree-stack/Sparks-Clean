@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The Climb: bats can be jumped on (2026-12-13)
+
+Ryan: bats should be jumpable, not hurt you when you land on them. A jump onto a bat's back now bounces the boy up and shoos the bat, like the rats and slimes; stomps for every kind test the feet against the top of the critter's sprite box. Goal text and hint updated.
+- Tests: `npm test` (all of it; climb-foes-test checks a landing on a bat bounces and doesn't hurt).
+
 ### Platformers: roomier Climb, sword reach, hitboxes, smooth turns (2026-12-13)
 
 Ryan: Henry's flare should only give off light; some gaps are possible but more annoying than challenging; Tristan's swing is already animated, so drop the extra swipe, and let the blade hit what it visibly touches; check critter hitboxes; the frames jitter when switching run direction.
