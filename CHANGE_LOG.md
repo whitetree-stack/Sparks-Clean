@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Climb: continuous painted climbing for Tristan (2026-12-13)
+
+Ryan said the 9 separate poses looked like "random frames" and wanted mocap continuity, with planted feet staying put until they lift.
+- Two new sheets from his mocap references: `tristan_cycle` (5×2, one hand-over-hand move, 10 fps) and `tristan_jump` (3×3, a leap to the left). Both are in `tools/creatures.json` and are mirrored in code for the other hand or direction.
+- `rig/climbFrames.ts` is now ClimbPlayer. Every frame lists hands and feet and which are planted. Planted ones lock to their spot on the wall, and each frame is placed from those locks (hands weigh more than feet), so the body moves as in the reference. Reaching hands land on their hold, and frames in the air follow an arc. Plays at 0.055 s a frame.
+- Climbing is now hand over hand: one row per press, with hands on consecutive holds. Rows are 125 px apart for the painted boy (180 for the cutout rig, which Henry keeps until his sheets exist). After a side leap both hands share one hold.
+- Falls, leaps up and climbing down still use the single hang pose from the first sheet; the ledge uses the mantle pose.
+- Tests: `npm test` (all of it, including svelte-check), a page script that checks planted hands land on their holds (within about 10 px), filmstrips of each sequence in world space, and a preview page check at phone size.
+
 ### Climb: Tristan as painted key frames (2026-12-13)
 
 Ryan wanted to try frame-by-frame climbing instead of the cutout rig. Nine poses were picked from his mocap reference videos, and he made Tristan's sheet from them.
