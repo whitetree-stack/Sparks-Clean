@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The Climb: stretches 4-6 (2026-12-13)
+
+- `games/climbLevels.ts`: Falling Scrap, Twisting Roots and The Canopy added (longer routes, more droppers and crumbling rock, wall-kick shafts under hanging spikes). The story now plays all 6 stretches; arcade Climb is levels 6-11 again.
+- Tests: `npm test` (all of it; climb-test proves the top and shard of all 6 reachable), in-browser smoke runs of stretches 4-6, preview page check at phone size.
+
 ### The Climb rebuilt as a side-view platformer (2026-12-13)
 
 Ryan: the hand-over-hand climb felt like a "ladder climbing simulator"; make it a vertical platformer (navigation first, hazards, enemies) with his pixel tile sheets at their own size and the boys' old-build side-view sheets.
