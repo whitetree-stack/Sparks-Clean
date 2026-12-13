@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Story rewrite: kids' voices and French (2026-12-13)
+
+From Ryan: the boys sounded like witty sitcom characters, and Aunt Kayla should speak French only.
+- Tristan (9) and Henry (6) now talk like kids in Act 1, the library and the valley: short sentences, excitement, wonder, no grown-up irony ("That's not a strategy, that's a personality", "RIP machete", "Oh boy" and the like are gone). Henry is the simplest and most excited; Tristan knows things from books.
+- Henry gets a new line when the armor appears, and loses "If that's even really going to happen". Kayla now answers Henry's worry about getting home with "You will, Henry. I promise.", and the quiz becomes a test.
+- Aunt Kayla's Spanish is gone: "Bonjour, mes chéris!", "Très bien! Magnifique!", and Henry says "Au revoir!".
+- Tests: `npm test` passed.
+
 ### Story rewrite, round 2: the Ironwood Valley (2026-12-13)
 
 - Uncle Ryan is a gentle giant: calm and warm, too tall for the trees' knotholes, with a nature fact about raccoons' eyes and a coach's pep talk before the climb. He jokes with Pipwick ("little buddy"), and Pipwick flares up about his title.

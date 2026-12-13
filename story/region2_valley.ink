@@ -19,7 +19,7 @@ Henry: They're buzzing. Why are they buzzing? # face: skeptical
 Pipwick: Welcome to the Ironwood Valley, Luminari! # face: happy
 Pipwick: The trees here are infused with a special kind of energy. They conduct light from the Ironwood Beacon throughout the entire forest. # face: proud
 Pipwick: And the Guardian of Nature watches over it all from deep within.
-Tristan: It's like the whole forest has a heartbeat. # face: neutral
+Tristan: Listen! The whole forest is humming. # face: neutral
 Henry: Can we touch one? # face: smiling
 Pipwick: Absolutely not! They're electrified! # face: frustrated
 Pipwick: And alive, in a manner of speaking. Living things don't like being poked. # face: nervous
@@ -34,15 +34,15 @@ The boys followed, stepping carefully over roots that sparked with each footfall
 As they ventured deeper into the valley, they heard thumping footsteps coming from down the trail.
 Through the underbrush, they saw a figure walking towards them. A very, very tall figure.
 # enter: ryan # face: ryan neutral
-Henry: There's only one person in any world who's that tall. # face: smiling
+Henry: Only one person is THAT tall! # face: smiling
 # wait: 1.0
 Henry: UNCLE RYAN! # face: cheering
 # face: ryan surprised
 The man ducked under a branch, stepped through the bushes, and grinned down at them.
 Uncle Ryan: Well, look at that.
 Uncle Ryan: Tristan. Henry. What are you two doing all the way out here? # face: happy
-Tristan: We could ask you the same thing! # face: smiling
-Henry: We're on a quest to save the realm! # face: determined
+Tristan: Uncle Ryan! You're here too! # face: smiling
+Henry: We're saving the world! # face: determined
 Uncle Ryan: How did you get here? This place isn't exactly on any tourist maps. # face: skeptical
 Pipwick: I brought them here, Guardian Ryan! # face: happy
 Pipwick: They are the Luminari, chosen to restore light to this realm! # face: proud
@@ -51,17 +51,17 @@ Pipwick: It is a TITLE. Earned through PAPERWORK. # face: frustrated
 Uncle Ryan: Sorry, little buddy. # face: laughing
 Pipwick: Don't you "little buddy" me. # face: offended
 Uncle Ryan: I'm more of an explorer, really. I just like it out here. Every day there's something new to learn. # face: neutral
-Henry: Aunt Kayla says to be careful. She says you think being big means nothing can hurt you. # face: smiling
+Henry: Aunt Kayla says be careful! She says you think you're too big to get hurt. # face: smiling
 Uncle Ryan: ...She's not wrong. Don't tell her I said that. # face: laughing
 { conservatory_complete:
-    Tristan: Mom's here too. She's the guardian of the Crystal Conservatory. # face: smiling
+    Tristan: Mom's here too! She's in the Crystal Conservatory. # face: smiling
     Uncle Ryan: Then whatever happens in this forest, we tell your mom it was very, very safe. # face: worried
 }
 { clocktower_complete:
-    Henry: And Dad's fixing a giant clocktower. He wouldn't let anyone else help. # face: smiling
+    Henry: And Dad's fixing a GIANT clock. He won't let anybody help. # face: smiling
     Uncle Ryan: Yep. That sounds like your dad. # face: laughing
 }
-Henry: Pipwick mentioned the Beacon was in danger... # face: unsure
+Henry: Pipwick says the Beacon is in trouble. # face: unsure
 Uncle Ryan: Danger doesn't even begin to cover it. Look up. # face: worried
 Uncle Ryan pointed toward the sky. High above the metallic canopy, something glowed faintly—
 —and it was wrapped in massive, thorny vines as black as night.
@@ -81,23 +81,23 @@ Henry lifted his lantern. The eyes squeezed shut, and a robed shape scrambled hi
 Henry: There! He was right there! # face: determined
 Uncle Ryan: Raccoons are nocturnal. Their eyes are made for the dark. # face: neutral
 Uncle Ryan: Bright light like that? For him, it's like staring straight at the sun.
-Tristan: So the light actually hurts him. # face: unsure
+Tristan: So the light really does hurt him. # face: unsure
 Uncle Ryan: Hurts him, maybe. Doesn't give him the right to strangle a whole forest, though. # face: shrug
-Henry: Can't you just... cut them down? # face: skeptical
+Henry: Can't you just chop them down? # face: skeptical
 Uncle Ryan: You think I haven't tried? Those vines are made of some kind of super-dense metal. # face: neutral
 Uncle Ryan: I broke three axes, two saws, and my favorite machete trying to get through. # face: sad
-Tristan: RIP machete. # face: neutral
+Tristan: Poor machete. # face: neutral
 Uncle Ryan: She was a good blade. Served me well for twenty years. # face: sad
 Pipwick: The vines are draining the Beacon's energy! If we don't act soon, the entire valley will go dark! # face: offended
 Pipwick: And when that happens, the creatures here will become... aggressive. # face: frustrated
-Henry: Creatures? What creatures? # face: unsure
+Henry: What kind of creatures? # face: unsure
 // SOUND: spider_roar
 # face: tristan surprised # face: henry surprised # face: ryan skeptical
 As if on cue, a chilling, inhuman sound echoed from somewhere in the forest.
 Uncle Ryan: Spiders. Giant metal spiders.
-Henry: Of course. Why wouldn't there be giant metal spiders? # face: skeptical
+Henry: GIANT metal spiders?! # face: skeptical
 Uncle Ryan: Back home, spiders mostly want to be left alone. These ones... less so. # face: worried
-Tristan: Is there anything in this realm that ISN'T out to get us? # face: neutral
+Tristan: Is EVERYTHING here trying to get us? # face: neutral
 Pipwick: The butterflies are quite friendly! # face: nervous
 Pipwick: When they're not on fire, anyway. # face: happy
 ...
@@ -113,7 +113,7 @@ Pipwick: That's right! And you'll be able to see so many exciting local species 
 Pipwick: Spiders, bats, rats, the occasional cobra...
 Pipwick: Just don't touch them, or go near them, or make eye contact...
 Tristan: We can do it, Uncle Ryan. Trust us.
-Henry: We've got this. We'll be up there before you know it. # face: smiling
+Henry: I'm a super good climber! # face: smiling
 Uncle Ryan: ...
 Uncle Ryan: You've got guts, I'll give you that.
 Uncle Ryan: Alright, but even if you get up there... how are you going to cut through those vines?
@@ -125,12 +125,12 @@ Uncle Ryan: Alright, but even if you get up there... how are you going to cut th
         Uncle Ryan: I love the enthusiasm, but those vines would break your hands before you'd make a dent. # face: neutral
         -> valley_choice_loop
     * [What if we used some tools? Like a laser saw?]
-        Henry: What if we used some kind of super-powered tool? Like a laser saw? # face: unsure
+        Henry: What about a laser saw? A super laser saw! # face: excited
         Uncle Ryan: A laser saw? I don't think I've ever even heard of such a thing.
         Pipwick: Actually... # face: proud
         -> valley_choice_loop
     * [Pipwick, do you have anything that could help?]
-        Tristan: Hey Pipwick, you've got all kinds of gadgets. Got anything that could cut through metal vines? # face: confused
+        Tristan: Pipwick, do you have a gadget that can cut metal? # face: confused
         Pipwick: I thought you'd never ask! # face: happy
         Pipwick: I happen to have a portable energy cutter! It can slice through almost any material. # face: proud
         Uncle Ryan: You've had that this WHOLE TIME?! # face: frustrated
@@ -145,18 +145,18 @@ Uncle Ryan: Alright, but even if you get up there... how are you going to cut th
 = valley_after_choices
 Pipwick: Here you are! The Sparkfire Cutter! # face: proud
 Pipwick produced a strange device that hummed softly.
-Henry: It's... kind of small. # face: skeptical
+Henry: It's kinda tiny. # face: skeptical
 Pipwick: Don't let it fool you! This little device packs quite a punch. # face: offended
 Pipwick: Simply point it at the target and press the button. It will fire concentrated energy orbs. # face: happy
 Pipwick: Oh, and one more thing—try not to look directly at the beam. It's rather... bright. # face: nervous
 Pipwick: Tristan, you carry it. Steady hands. # face: proud
 Henry: Hey! What about me? # face: skeptical
 Pipwick: You already have a lantern. You light the way, he cuts it clear. # face: happy
-Henry: ...Okay, that's actually pretty cool. # face: smiling
+Henry: Okay. That's really cool. # face: smiling
 Uncle Ryan: Alright. If you're really doing this, here's what you need to know. # face: neutral
 Uncle Ryan: The climb is dangerous. Those spiders I mentioned? They burrow in the trunk's crevices.
 Uncle Ryan: They're not aggressive unless threatened, but... you're going to be climbing through their home.
-Tristan: So they'll definitely be aggressive. # face: neutral
+Tristan: So they WILL be mad at us. # face: neutral
 Uncle Ryan: For sure.
 Pipwick: There will be things in the tree that may help you, Luminari. Be on the lookout for ways to boost your efficacy. # face: happy
 Uncle Ryan knelt down, which put him almost at the boys' height.
@@ -222,8 +222,8 @@ The brothers laughed, exhausted but triumphant.
 # room: valley # with: tristan, ryan, henry, pipwick # face: tristan happy # face: henry happy # face: pipwick proud
 Uncle Ryan: That was INCREDIBLE! I've never seen anyone climb that fast! # face: laughing
 Uncle Ryan: And the way you handled those vines — like a couple of pros! # face: neutral
-Tristan: I thought we were gonna get crushed at least three times. # face: neutral
-Henry: Only three? I counted five. # face: skeptical
+Tristan: I almost fell like three times! # face: neutral
+Henry: I almost fell FIVE times! # face: skeptical
 Pipwick: You've done wonderfully, Luminari! The Ironwood Beacon shines brighter than ever! # face: happy
 The metallic trees around them hummed with renewed energy, their surfaces glowing with soft golden light.
 Pipwick: But I'm afraid our work is not yet done. There are still more regions in need of your help. # face: offended
