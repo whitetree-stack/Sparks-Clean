@@ -57,6 +57,50 @@ export class Sfx {
     }
   }
 
+  /**
+   * A held note that rings until it is let go: a soft swell with a slow shimmer, on the same scale as `chime`.
+   * Returns the call that lets it go (it fades over a moment rather than stopping dead).
+   */
+  sustain(step = 0, { gain = 0.22 } = {}): () => void {
+    const ctx = this.ready();
+    if (!ctx) return () => {};
+    const octave = Math.floor(step / SCALE.length);
+    const semis = SCALE[((step % SCALE.length) + SCALE.length) % SCALE.length] + 12 * octave;
+    const f = 523.25 * 2 ** (semis / 12);
+    const t = ctx.currentTime;
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(gain, t + 0.05);
+    amp.gain.linearRampToValueAtTime(gain * 0.7, t + 0.6);
+    amp.connect(this.out!);
+    // a gentle vibrato, like a finger on a glass rim
+    const lfo = ctx.createOscillator(), depth = ctx.createGain();
+    lfo.frequency.value = 5.2;
+    depth.gain.value = f * 0.004;
+    lfo.connect(depth);
+    const oscs = ([[1, 1], [2, 0.25], [3.01, 0.08]] as const).map(([mult, g]) => {
+      const osc = ctx.createOscillator(), part = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = f * mult;
+      depth.connect(osc.frequency);
+      part.gain.value = g;
+      osc.connect(part).connect(amp);
+      osc.start(t);
+      return osc;
+    });
+    lfo.start(t);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const now = ctx.currentTime;
+      amp.gain.cancelScheduledValues(now);
+      amp.gain.setValueAtTime(amp.gain.value, now);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      for (const osc of [...oscs, lfo]) osc.stop(now + 0.4);
+    };
+  }
+
   /** A rising run of chimes: a win. */
   fanfare(): void {
     [0, 2, 4, 5, 7].forEach((s, i) => this.chime(s + 5, { gain: 0.3, length: 1.3, delay: i * 0.11 }));

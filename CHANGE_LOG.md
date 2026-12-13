@@ -34,6 +34,204 @@ From the story review with Ryan and his notes on the real family.
 - Library: Aunt Kayla speaks a little French and Spanish (she teaches both) and is the realm's version of the real Kayla, not "a memory". Bedimurk is glimpsed on a top shelf, flinching from the light, and leaves cracked smoky goggles behind. Kayla crochets Tristan a pouch for clues and gives Henry his own small lantern on a crocheted strap. The Book Catch lead-in now describes catching runes, not a word puzzle. Pipwick now says the next stop is the Crossroads (it said the Ironwood Valley, though the hub comes next). "Yes, Henry. If." is now "When, Henry. When."
 - Tests: `npm test` passed (story, sprite, sheet, creature tests, the story check and svelte-check).
 
+### The Climb: bats can be jumped on (2026-12-13)
+
+Ryan: bats should be jumpable, not hurt you when you land on them. A jump onto a bat's back now bounces the boy up and shoos the bat, like the rats and slimes; stomps for every kind test the feet against the top of the critter's sprite box. Goal text and hint updated.
+- Tests: `npm test` (all of it; climb-foes-test checks a landing on a bat bounces and doesn't hurt).
+
+### Platformers: roomier Climb, sword reach, hitboxes, smooth turns (2026-12-13)
+
+Ryan: Henry's flare should only give off light; some gaps are possible but more annoying than challenging; Tristan's swing is already animated, so drop the extra swipe, and let the blade hit what it visibly touches; check critter hitboxes; the frames jitter when switching run direction.
+- Henry's lantern flare no longer changes his frames: he keeps doing what he was doing, and the light bursts (the unused `shine` rows are gone from `platformer/hero.ts`).
+- Tristan's drawn crescent is gone; the sheet's slash frames carry the arc. The Cutter now hits for the whole swing (not one frame), anything whose body overlaps the blade's reach as drawn (just behind him to 60 px in front, head height to his feet). Henry's flare also tests bodies, not centre points. Both games: `Runner.toolHits(box)`, `toolOn`; Skybridge's wisps and crawlers use the same boxes that hurt.
+- `games/climbFoes.ts`: `Foes.box(f)` gives each critter's body measured from its sprite (rat 16x10, bat 16x14, cobra 15x14, slime 19x14, imp 44x30 off its wall, lurker grub 12x13); the same box hurts the boy (a pixel in from each edge) and takes the blade. Spiders take the blade over their legs too (20x14).
+- Turning round: the sheet draws the running rows about 7 px forward of standing, and the figure was flipped about a fixed point, so it jumped across on every turn. Now each animation flips about the middle of the body (`heroMid`, torso and hips), and while left or right is held he keeps running through the turn instead of flashing a standing frame.
+- Tidiness rules (`tools/lib/climb-lint.mjs`): gaps between rock at least 4 tiles (was 3), 4 clear tiles over every place to stand (was 3; a full jump is about 3.5). The generator follows them, with wall-kick shafts 4-5 wide (was 3-4), and stretches 7-50 were made again. The six story stretches were widened by taking out the rock that pinched (a cell at a time, kept only if the top, shard and every moss ring stayed reachable); in Twisting Roots the planks under the thorn slab moved down a row, in The Canopy a crumble stone moved up a row.
+- Tests: `npm test` (all of it; climb-foes-test also checks the blade must touch a critter's box), random play on 5 stretches with every critter kind (no errors), a swing at 10-70 px from a rat in the game (hits to 62), a frame-by-frame run reversal (run frames all the way through).
+
+### The Climb: Ryan's critter sprites (2026-12-13)
+
+Ryan picked from his enemy sheets: the rat replaces the beetle, the bat, the cobra for the spitter, the spiked slime for the hopper (still bounces you: it's squishy), and a red floating imp (sent in chat) as the gust. The lurker keeps its code-drawn grub.
+- `games/climbFoes.ts`: `SHEETS` says where each kind's frames are; `loadFoeSprites` cuts them and anchors each animation on the feet, middle or back of the head from all its frames together (no jitter). Rat runs, bat flaps, cobra idles then rears and spits, slime idles, crouches, rises, falls and lands, the imp hovers off its wall, puffs up for the warning and blows with its mouth wide. A kind with no sheet still uses its stand-in.
+- Cobras sit on ledges now (they were wall pods): they turn to the boy as they rear, spit a glob along their row, and hurt to touch. The lint rule, the generator and the 44 generated stretches were changed to match (40 cobras moved onto the nearest ledge, 2 with no room left out). Hitboxes now fit the sprites (rat 16x10, slime a little wider). Goal texts and the hint name the new critters.
+- Art (not in git): `drops/minigames/climb/pixel_foe_{rat,bat,cobra,slime,gust}.png`, pixel-exact like the other `pixel_` sheets. The slime sheet is the idle row with the jump rows under it.
+- Tests: `npm test` (all of it; climb-foes-test now checks the cobra turns to the boy and spits along its row), screenshots of each critter in the game.
+
+### The Climb: tidy maps, 50 stretches, six new critters (2026-12-13)
+
+Ryan: some spots were too narrow and some hazards hung from nothing; then make about 50 levels ramping up, with placeholder enemies of different kinds that work together.
+- `tools/lib/climb-lint.mjs` (run by climb-test): every gap between rock is at least 3 tiles across, every place to stand has 3 clear tiles above, hanging thorns, falling scrap, lurkers and spider threads hang from rock, thorns and walking critters stand on something, wall critters grow on a wall. The six story stretches were fixed by hand to pass (a rock slab over the floating thorns, scrap moved up under the rock, cramped blocks moved or trimmed) and reshaped again within the rules.
+- `games/climbFoes.ts`: copper beetles walk their ledge (stomp one to bounce higher than a jump), soot bats flit across and back, seed spitters swell and spit seeds across the shaft, gloom hoppers crouch and leap at you (stompable), lurkers drop from the rock when you pass under and reel back up, gust blooms puff a warning and then blow you sideways (no harm). B shoos any of them for a few seconds; none is ever hurt. Pictures are code-drawn stand-ins (`foeFrames`), meant to be swapped for Ryan's sprites. Scrap dropped from high above now trickles grit into view first.
+- `tools/climb-gen.mjs` makes `games/climbMoreLevels.ts`: levels 7-50 (arcade only; the story still plays the six), 41 to 96 rows tall, built from beats (zigzag ledges, wall-kick shafts, thorn runs, crumbling steps, plank ladders), shaped, with a shard shelf and moss rings. A new critter kind arrives every 4 stretches, then pairs meant to work together (spitters crossfiring, a gust blowing toward thorns or into a bat's path, a lurker over a hopper's ledge, scrap over beetles, two bats at two heights, seeds across a spider's thread, hoppers on crumbling rock). Each stretch is proven reachable and tidy before it's kept.
+- `tools/climb-foes-test.mjs` (in `npm test`) checks each critter's behaviour on small maps; climb-test now runs its 50 searches on worker threads (about 30 s).
+- Arcade numbering: Climb is now levels 6-55, so everything after it moves up by 44.
+- Tests: `npm test` (all of it), random play with teleports next to every critter kind on 5 stretches (no errors), preview page check at phone size.
+
+### The Climb: shaped rock and richer tile work (2026-12-13)
+
+Ryan: get more creative with the Climb's tiles, not just rectangles.
+- `platformer/terrain.ts`: rock near the air is broken lit stone, dark only deep inside; tops have rounded corners and turn grassy where a stretch is mossy (`look.moss`, more moss higher up the tree); undersides are the ragged ceiling edge with rounded ends; rock one tile thick is the floating ledge with its rounded ends; roots and loose chunks hang underneath. Planks are beams with proper ends, held up by wooden posts on T-brackets when rock is close below, otherwise by chains from above. The back wall gets faint scaffold frames.
+- `games/climbLevels.ts`: all 6 stretches reshaped: jagged side walls, one-tile shelves out of the walls, overhanging lips, tapered and chipped blocks with hanging teeth, ledge stubs out of tall pillars. Every change was kept only if the stretch's top, shard and moss rings could all still be reached with the real moves (shaper kept outside the repo); nothing near a spider thread, scrap drop, ring, shard, start or the way out was touched.
+- Tests: `npm test` (all of it; climb-test proves all 6), whole-map renders of every stretch, in-game screenshots.
+
+### Platformers: no capes, double jump, softer gravity, wall slide turned, clearer hits (2026-12-13)
+
+Ryan's notes after playing.
+- `platformer/hero.ts`: the boys' capes are taken off (`capeMask`). Both sheets are the same drawing pixel for pixel, and Henry's cape is the only thing in its two golds, so his colours find the cape for both boys; the cape's outline goes too, and a new outline is drawn where it met the body. The two red-flash hurt frames (cape and all) are left out. `loadHeroes` cuts both boys once for every platformer.
+- `platformer/physics.ts`: a double jump (one in the air, given back on the ground, a wall or a ledge); gravity 980 -> 880 with the jump trimmed 330 -> 315 so its height stays, for more time in the air.
+- `platformer/runner.ts`: the wall slide faces away from the wall (back to it). The Cutter's reach covers an arc from over his head to his feet (spiders hang above), with a visible crescent; the lantern reaches a little further. A struck spider sparks and shoots up its thread. A puff of light under the feet on the double jump.
+- Tests: `npm test` (climb-test and skybridge-test still pass without even using the double jump), in-browser: spider hit from below, single vs double jump height (54 vs 92 art px), wall slide frame, capes checked on every used frame of both boys.
+
+### Skybridge Crossing (2026-12-13)
+
+The Skybridge's minigame, built on the Climb's platformer core, replaces the stand-in picture.
+- `games/skybridge.ts` (`# game: skybridge shards_collected`): run left to right across bridge fragments over the clouds, find the three beacon shards, then light the beacon gate. Cracked planks fall, light planks fade in and out on a beat (blinking first), planks slide or rise along their tracks, wind gusts push sideways (streaks warn first; feet on a plank hold better than a body in the air), shadow wisps drift in loops and shadow crawlers pad along planks (B shoos both; a jump on a crawler's head pops it). Falling into the clouds costs a heart and puts you back on the last safe plank; G-Mom's lantern posts give a heart back. Sky, clouds and planks are Ryan's painted skybridge art (`drops/minigames/skybridge`); shadows, shards, gate and posts are drawn in code.
+- `games/skybridgeLevels.ts`: 4 stretches (First Fragments, Light Bridges, Windy Gaps, The Shadow Span), all played in the story. `tools/skybridge-test.mjs` (in `npm test`) proves every shard and the gate reachable; the search itself moved to `tools/lib/platform-search.mjs`, shared with `climb-test.mjs`.
+- `platformer/physics.ts`: open sky below a map, moving planks that carry the hero, light and cracked plank cells, a sideways push for wind. `platformer/runner.ts`: what both platformers share (pad, physics steps, hero animation, hurt and respawn, the B tool, dots); `games/climb.ts` now builds on it.
+- Story: the skybridge quest line now starts the game; Pipwick's retry tip matches it.
+- Tests: `npm test` (all of it, including the new skybridge-test), in-browser checks of each stretch (every shard and the gate by teleport, gate refuses until all three), riding both kinds of moving plank, story line starts the game, preview page check at phone size.
+
+### The Climb: stretches 4-6 (2026-12-13)
+
+- `games/climbLevels.ts`: Falling Scrap, Twisting Roots and The Canopy added (longer routes, more droppers and crumbling rock, wall-kick shafts under hanging spikes). The story now plays all 6 stretches; arcade Climb is levels 6-11 again.
+- Tests: `npm test` (all of it; climb-test proves the top and shard of all 6 reachable), in-browser smoke runs of stretches 4-6, preview page check at phone size.
+
+### The Climb rebuilt as a side-view platformer (2026-12-13)
+
+Ryan: the hand-over-hand climb felt like a "ladder climbing simulator"; make it a vertical platformer (navigation first, hazards, enemies) with his pixel tile sheets at their own size and the boys' old-build side-view sheets.
+- `src/minigames/platformer/`: `physics.ts` (pure rules in 16 px art pixels: run, jump held higher, coyote time and jump buffer, wall slide and wall kick, ledge grab and pull-up, one-way planks with down + A to drop, crystal spikes, crumbling rock), `hero.ts` (cuts the used rows of `pixel_<who>.png`, swaps colours exactly: Tristan black and red, Henry blue shirt with his gold scarf), `terrain.ts` (draws a map from `tiles_main`/`tiles_back`: lit rock lip, side edges, inner stone, planks, spikes, back wall). Everything is drawn 4x with no smoothing (480 x 270 art pixels).
+- `games/climb.ts` is new: one screen wide, scrolling up. Iron spiders bob on threads (B: Tristan's Cutter slash or Henry's lantern flare shoos them), scrap falls after a dust warning, crumbling rock falls a moment after it's stood on, moss rings give back a heart, spikes send you back to the last safe spot. Stars by hearts lost; one shard per stretch.
+- `games/climbLevels.ts`: 3 stretches so far (Into the Trunk, Thorn Shafts, Spider Hollow), all played in the story. `tools/climb-test.mjs` (in `npm test`) searches each map with the real moves to prove the top and the shard can be reached.
+- `drops.mjs`: `pixel_*.png` sheets stay lossless like `tiles_*.png`. Removed `climbTiles.ts` and `rig/climbFrames.ts` (the old climb's pieces).
+- Story: the line after the game now says "Leaping from ledge to ledge".
+- Tests: `npm test` (all of it, including svelte-check and the new climb-test), in-browser checks of running, wall slide and kick, ledge grab and pull-up frames, the slash, reaching the top, preview page check at phone size.
+
+### Cuckoo Chaos replaces Pendulum Timing (2026-12-13)
+
+Ryan found Pendulum Timing not fun, so the clocktower's second game is new.
+- `games/cuckooChaos.ts` (`# game: cuckoo_chaos clock_cleared`): cuckoo-clock doors laid out like the pad. A B X Y sit in a diamond on the right; from hour 4 the d-pad's four open on the left. Flash a squirrel with its door's button before he pushes his acorn into the gears; leave the clock's cuckoo bird alone. Later hours open two doors at once and add peekers that duck and pop up at another door. 8 hours (story plays 5); one squirrel carries a light shard. Touch pad: stick + faces.
+- Art is drawn in code for now; `minigames/cuckoo_chaos/{squirrel,squirrel_shard,squirrel_startled,cuckoo,acorn}` replace it when present.
+- `games/pendulum.ts` removed from the game and the registry. Story: Dad's lines, the game knot, retry and victory text now tell of Bedimurk's acorn squirrels; `pendulum_swinging` is now `clock_cleared`.
+- Tests: `npm test` (all of it, including svelte-check), a bot playing hours 1, 2, 4, 5 and 8 to a win, one flashing cuckoos (loses hearts) and one too slow (loses), preview page check at phone size.
+
+### Climb: key poses with motion, old hold spacing (2026-12-13)
+
+Ryan: every frame played back looked uneven, so use a few positions and let motion carry the move.
+- Rows are back to 180 px apart. The painted boy is drawn at a fixed scale (0.6) and rests with both hands on one hold, as before.
+- A climb shows 3 key poses from the cycle sheet (the reaching hand passing, opening at the next hold, closing on it) over 0.36 s. A leap across shows 2 from the jump sheet over 0.4 s with a small arc. The body glides on an eased path between resting poses, and the keys crossfade over it (0.05 s).
+- ClimbPlayer is now a key-pose player (`move`, `rest`, `pose`).
+- Tests: `npm test` (all of it, including svelte-check), a recorded run of climbs and leaps both ways, preview page check at phone size.
+
+### Climb: continuous painted climbing for Tristan (2026-12-13)
+
+Ryan said the 9 separate poses looked like "random frames" and wanted mocap continuity, with planted feet staying put until they lift.
+- Two new sheets from his mocap references: `tristan_cycle` (5×2, one hand-over-hand move, 10 fps) and `tristan_jump` (3×3, a leap to the left). Both are in `tools/creatures.json` and are mirrored in code for the other hand or direction.
+- `rig/climbFrames.ts` is now ClimbPlayer. Every frame lists hands and feet and which are planted. Planted ones lock to their spot on the wall, and each frame is placed from those locks (hands weigh more than feet), so the body moves as in the reference. Reaching hands land on their hold, and frames in the air follow an arc. Plays at 0.055 s a frame.
+- Climbing is now hand over hand: one row per press, with hands on consecutive holds. Rows are 125 px apart for the painted boy (180 for the cutout rig, which Henry keeps until his sheets exist). After a side leap both hands share one hold.
+- Falls, leaps up and climbing down still use the single hang pose from the first sheet; the ledge uses the mantle pose.
+- Tests: `npm test` (all of it, including svelte-check), a page script that checks planted hands land on their holds (within about 10 px), filmstrips of each sequence in world space, and a preview page check at phone size.
+
+### Climb: Tristan as painted key frames (2026-12-13)
+
+Ryan wanted to try frame-by-frame climbing instead of the cutout rig. Nine poses were picked from his mocap reference videos, and he made Tristan's sheet from them.
+- New sheet `drops/creatures/tristan_climb.png` (3×3) in `tools/creatures.json`: rest, reach right/left, pull up, high step, shuffle right/left, dead hang, mantle.
+- `rig/climbFrames.ts`: the game still works out the hands (the procedural effectors). FrameClimber picks the pose for the moment, pins its hands' midpoint there, swings it with the pendulum, crossfades poses over 0.09 s, and the belt follows a critically damped spring so a swap never jerks the body.
+- A boy without a climb sheet (Henry, for now) still climbs as the cutout rig.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots and a recorded climb/shuffle run, preview page check at phone size.
+
+### Gear Fit: show the sizes without words, new drive gear (2026-12-13)
+
+Ryan said it wasn't obvious how the gear sizes fit together, didn't want a text readout (it's for kids), and found the hand crank ugly.
+- Every peg where the gear in hand would mesh with the turning train shows a faint ghost of it, turning in step. Swapping sizes moves the spots.
+- The cursor's ghost turns when it would mesh; gears it would clash with (and acorns) flash red.
+- Tray sizes that fit somewhere right now glow.
+- The hand crank is gone: the drive is a copper-red tinted gear with a glowing ember hub.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots of wall 5 with each size held, preview page check at phone size.
+
+### Clocktower minigames: Gear Fit and Pendulum Timing (2026-12-12)
+
+Ryan picked Pendulum Timing for the second clocktower slot; Gear Fit is the design doc's main clocktower puzzle.
+- **Gear Fit** (`# game: gear_fit gears_aligned`) replaces the falling-gears stand-in. A row-clearing falling-piece game would copy a famous game too closely.
+  - Hang brass gears on Dad's 7×4 peg wall so the drive wheel's turn reaches the clock hands.
+  - Medium gears mesh side by side. A small gear meshes with a medium gear above or below it, or with a large one beside it. Two large gears mesh corner to corner. Pairs that are too big clash (they can't be hung); pairs that are too small spin past each other.
+  - Acorns block pegs, and an acorn-stuck gear jams any train that touches it.
+  - Later walls have two clocks, and some have a short tray.
+  - The rules are in `gearFitBoard.ts` (no drawing, so node runs them). The 32 walls are in `gearFitLevels.ts`. The story plays the first 8.
+  - Each wall stores its par (fewest gears) and one answer. Stars are for gears used against par.
+  - In easy mode, B points at the next gear of the answer, or at a hung gear that's in the way.
+  - The shard sits on a peg off the best answer, where one extra gear would still turn.
+  - Gears were going to have to turn the clock the right way, but on this wall every gear's direction is fixed by its column and size, so that rule was dropped.
+  - `tools/gear-fit-test.mjs` (in `npm test`) replays every answer. With `--full` it proves par is the fewest.
+- **Pendulum Timing** (`# game: pendulum pendulum_swinging`) replaces the steam pipes.
+  - Press A as the pendulum swings through the mark. A ring closing onto the disc shows the beat.
+  - Two count-in beats come first. A push off the beat or a missed beat costs a heart, and the swing sags.
+  - There are 8 swings: steady, quicker, a sliding weight (tempo changes), two pendulums (A left, B right), then harder mixes. The story plays the first 5.
+  - The active brother sends a pulse of light from his Cutter or lantern on each push.
+  - Easy mode has 5 hearts, slower swings and a wider window.
+- Story: Dad's lines in `region4_clocktower.ink` are rewritten for the peg wall, the acorns and the pendulum. `steam_flowing` is now `pendulum_swinging`.
+- Ryan's art is in: `sheets/gears`, `sheets/clock_parts`, `sheets/lantern_time`, `minigames/gear_fit/pegboard` and `minigames/clocktower/interior`.
+- Tests:
+  - `npm test` passed.
+  - `node tools/gear-fit-test.mjs --full` passed.
+  - A bot hung the stored answers on walls 1, 6 and 32 and won each at par.
+  - A timing bot won all 8 swings with no misses.
+  - Both games start from the story at the right lines.
+
+### Light Bounce: 44 gardens, Ryan's art (2026-12-12)
+
+Ryan asked for "a ton more levels with ramping complexity".
+- There are now 44 gardens. The eight hand-made ones come first, and the story plays only those (`storyLevels` in `MinigameDef`; the host stops there in story mode). The Minigames page has all 44, and it now scrolls to keep the picked level in view.
+- The 36 new gardens come in six steps of six:
+  1. Decoy prisms.
+  2. Ice and rose glass.
+  3. Two suns with both colours.
+  4. Bigger boards with more ice.
+  5. Five flowers.
+  6. 11×7 boards with par 9 to 10.
+- How they were made:
+  - A generator (kept outside the repo) lays the beam's path first: lamp, prisms, flower, the flower bending the beam on to the next. Then it adds ice, glass, decoys and planters, and scrambles the prisms.
+  - Only gardens the solver liked were kept: in par range, every ice block and glass pane in use, and nothing solved at the start.
+  - From each pool I picked the highest par, preferring gardens where a bloomed flower must be turned.
+- Each garden stores its par and one best solution (`solution`, cells in order). The game never searches on the handheld:
+  - The hint follows the stored solution from wherever the player has got to.
+  - The shard is placed from it.
+  - The "stuck" check is gone. It can't happen: a bloom or a melt only ever opens new ways.
+- `tools/light-bounce-test.mjs` replays every stored solution (fast, in `npm test`). With `--full` it also proves no shorter solution exists; that takes about a minute and was run.
+- Ryan's art is in: `sheets/flowers` (flower A, the rose, and flower B, the blue star) and `sheets/light_bounce_props` (prism, ice block). Rose flowers use A, bluebells use B, and plain flowers are B warmed to gold. Flowers are drawn a little bigger.
+- The turn card names each garden.
+- The easy hint waits until the light has fully settled, including blooms that send light on to further flowers, so it never points at a wasted turn.
+- Tests:
+  - `npm test` passed.
+  - `node tools/light-bounce-test.mjs --full` passed.
+  - A play-through bot that only follows the easy hint won all 44 gardens at exactly par, with no page errors.
+
+### Light Bounce, the conservatory's garden puzzle (2026-12-12)
+
+Ryan picked Light Bounce for the conservatory's crystal match slot.
+- New minigame `light_bounce` (`games/lightBounce.ts`), eight hand-made gardens, the brothers taking turns. A sunbeam crosses the frozen garden floor. Turn the glass prisms to bounce it onto every frozen flower. A flower blooms where the light reaches it, then becomes a prism that can be turned too.
+- Later gardens add planters in the way, ice that melts in the light, and rose and blue glass that tint the beam. Rose flowers and bluebells only wake to their own colour; a dashed ring shows which colour a flower wants. The last garden has two suns.
+- Controls: the d-pad picks a prism, A turns it a quarter turn, Y starts the garden over. In easy mode, B shows the next prism to turn. If the garden can no longer be solved, the bar says to press Y.
+- Stars come from turns against the fewest possible (par). The light shard sits on a stretch of floor the beam only crosses near the end, and is taken when the light runs over it.
+- The light grows out from where it changed, flowers bloom and ice melts when the light arrives, and the frozen conservatory behind the board thaws as flowers bloom.
+- The rules and a breadth-first solver are in `games/lightBounceBoard.ts`; the gardens are in `games/lightBounceLevels.ts`. `tools/light-bounce-test.mjs` (now first in `npm test`) checks that every garden can be solved, isn't solved at the start, and prints its par.
+- Ryan's prism, ice and flower pictures (`minigames/light_bounce/`) are used when present. They aren't brought in yet, so prisms, ice and flowers are drawn in code for now.
+- Touch: `touchPad: "stickFaces"` gives the stick plus the face-button diamond. On touch screens the board fits between them.
+- Story: `# game: light_bounce crystals_matched` replaces the crystal match stand-in. Mom's and Pipwick's setup lines, the retry lines and the victory line now describe bouncing sunlight onto frozen flowers instead of swapping crystals.
+- Tests: `npm test` passed. A bot using the hint won all eight gardens at par with no page errors. The phone viewport check of the published preview had no errors or missing files.
+
+### Crystal Song, the conservatory's memory song (2026-12-12)
+
+- New minigame `crystal_song` (`games/crystalSong.ts`), five verses, the brothers taking turns. It plays in the conservatory where the crystal memory song stand-in picture was (`# game: crystal_song song_remembered`).
+- Four crystals float in a diamond, each in the same spot as its button on the pad: Y gold (top), X blue (left), B red (right), A green (bottom). The crystals sing a tune and the player sings it back. Each round the tune grows by one note.
+- Verse 3 brings long notes (hold the button until the ring fills); verse 4 brings two-crystal chords (press both together); verse 5 has both and is faster. A strip of gems under the crystals shows the tune's length, which notes are long or chords, and how far it has got. R1 plays the tune again.
+- A slip costs a heart and the tune plays again. Stars: no slips 3, one or two 2. The light shard comes out of the gold crystal if the verse's last, longest tune is sung with no slip or replay.
+- Each tune sung right melts frost: Ryan's frozen conservatory fades into the thawed one, the frost on the crystals thins and the conservatory lantern lights. The active brother points his Cutter or lantern at each crystal he sings, with a streak of light in its colour.
+- Every crystal wears its button letter in a ring of its colour, lit as it sings (Ryan: the controller mapping wasn't obvious). On a PC with no controller, the keyboard key shows under it too.
+- Easy mode: five hearts, slower tunes played twice, and a glimmer on the next crystal after a wait.
+- `Sfx.sustain` is a held note that rings until let go. Games can ask for the face-button diamond on the touch pad (`touchPad: "faces"`).
+- Art: `drops/sheets/crystals.png`, `drops/sheets/lantern_conservatory.png`, `drops/minigames/conservatory/frozen.png` and `thawed.png`, all from Ryan's PC.
+- Tests: `npm test` passed. A bot won all five verses (and verse 1 in easy mode, and verse 5 after a slip) with no page errors. A phone viewport check of the published preview tapped the face pad, with no errors or missing files.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

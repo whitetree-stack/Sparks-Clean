@@ -74,6 +74,12 @@
     };
     raf = requestAnimationFrame(loop);
   });
+  // keep the picked level in view when a game has more levels than fit
+  $effect(() => {
+    void at;
+    void levelAt;
+    document.querySelector(".arcade .lv.on")?.scrollIntoView({ block: "nearest" });
+  });
   onDestroy(() => {
     cancelAnimationFrame(raf);
     input?.dispose();

@@ -1,7 +1,7 @@
 // REGION 4: THE CELESTIAL CLOCKTOWER (Dad, the Guardian of Time)
 
 VAR gears_aligned = true
-VAR steam_flowing = true
+VAR clock_cleared = true
 
 === region_4_clocktower ===
 // --- EXTERIOR: Arrival at the base of the Clocktower ---
@@ -102,124 +102,115 @@ Dad: Not much. But breaking time because you're in a bad mood is a bit extreme, 
 Dad: When these gears don't mesh right, time gets unstable. Moments loop. Hours skip.
 Tristan: How do we fix it? # face: unsure
 Dad: That's the interesting part.
-Dad: See those gear slots in the mechanism? We need to fit the right pieces into the right places. # face: presenting
-Dad: Like a giant puzzle.
+Dad: See that wall of pegs by the mechanism? # face: presenting
+Dad: The drive wheel turns on the left. The clock hands sit across the wall from it.
+Dad: Hang gears on the pegs so the turn carries all the way across. Like a giant puzzle.
 Henry: That doesn't sound too hard. # face: confused
-Dad: It wouldn't be, except the pieces fall from a chute in the ceiling. # face: neutral
-Dad: You have to rotate them as they drop and fit them together at the bottom.
-Dad: Stack them wrong and the whole mechanism jams.
+Dad: It wouldn't be, except gears only mesh at the right spacing. # face: neutral
+Dad: Too big and they bump. Too small and they spin past each other without touching.
+Dad: And watch for acorns. Bedimurk wedged them on pegs, and into some of the gears.
+Dad: A gear with an acorn stuck in it won't budge, and it stops any gear that touches it.
 Henry: That's not stressful at all. # face: skeptical
 Dad: You'll be fine. I've seen you two play video games. This is right up your alley.
-Dad: There is a control panel over there.
-Dad: I'll operate the main lever to control the drop speed. You guide the pieces into place.
-Dad: Work together, stack smart, and keep the pieces from piling up too high. # face: presenting
+Dad: The fewer gears you use, the smoother it runs. That's real engineering. # face: presenting
 Henry: Okay! # face: determined
 Tristan: Let's get these gears turning! # face: determined
 Dad: That's what I like to hear. # face: neutral
-Dad: One more thing — we're working against the clock. Literally.
+Dad: One more thing: we're working against the clock. Literally.
 Dad: The longer the beacon stays broken, the more unstable time gets.
 Pipwick: No pressure, Luminari! # face: nervous
-The brothers took their positions at the control panel, ready for the challenge.
+The brothers stepped up to the wall of pegs, a tray of brass gears between them.
 -> clocktower_gears
 
-// --- FALLING GEARS ---
+// --- GEAR FIT ---
 = clocktower_gears
 // SOUND: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad
-The mechanism hummed to life as Dad pulled the main lever.
-Above, a chute opened and the first gear piece began to descend.
-Tristan: Here it comes! Get ready! # face: smiling
-Dad: Clear complete rows to make room for more pieces.
-Dad: You've got this.
+Dad gave the drive wheel a turn, and it spun alone on its peg, waiting.
+Tristan: Medium gears side by side. Here goes! # face: smiling
+Dad: Watch which ones turn. A turning gear tells you you're on the right track.
 // SOUND: game_start
-// MINIGAME: the falling gears go here. It should set gears_aligned. Until it is rebuilt, this picture stands in.
-# with: nobody # picture: minigame_falling_gears
-Gear pieces tumble down the chute, and the boys turn and fit them into place, row after row.
-# picture: none
+// Gear Fit plays once this line is read: eight walls, Tristan and Henry taking turns. It sets gears_aligned.
+Dad: You've got this. # game: gear_fit gears_aligned
+The boys hang gear after gear, until the turn runs all the way to the clock hands.
 { gears_aligned: -> clocktower_gears_victory | -> clocktower_gears_retry }
 
 = clocktower_gears_retry
 # room: clocktower_inside # with: tristan, henry, dad # face: tristan frustrated # face: henry confused
-The pieces stacked too high and the mechanism jammed.
-Dad: That happens. The timing on this thing is tricky. # face: frustrated
-Dad: Take a breath, reset, and try again. You were close.
+The gears ground to a halt, and the clock hands stood still.
+Dad: That happens. Gearing is tricky. # face: frustrated
+Dad: Take a breath, take the gears down, and try again. You were close.
 # enter: pipwick
-Pipwick: Remember — don't let the pieces stack too high! Clear rows to make room!
+Pipwick: Remember: big gears bump, little ones miss. Find the spacing that meshes!
     + [Try again!]
         -> clocktower_gears
     + [Take a break first]
-        The brothers studied the mechanism more carefully, planning their strategy.
+        The brothers studied the pegs more carefully, planning their strategy.
         -> clocktower_gears
 
 = clocktower_gears_victory
-// SOUND: tetris_line
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
-The final row cleared and the mechanism clicked into place!
+The last gear dropped onto its peg and the whole wall began to turn!
 // SOUND: beacon_activate
 // SOUND: victory
 The gears above began to turn in perfect synchronization!
 The erratic ticking smoothed into a steady, rhythmic beat.
 # face: henry cheering
 Tristan: YES! The gears are turning! # face: cheering
-Henry: Listen — the ticking is normal now!
+Henry: Listen, the ticking is normal now!
 Dad: There it is! Nicely done. # face: laughing
 Pipwick: Wonderful! The primary mechanism is restored! # face: happy
 Pipwick: But... the Beacon itself is still out of sync. # face: worried
 # face: henry skeptical
 Tristan: There's more? # face: neutral
 Henry: Of course there's more.
-Dad: The main gears are fixed, but we're not done yet. The timing gears need calibration. # face: neutral
-Dad: They're scattered around the tower. Each one needs to be activated in a specific sequence.
-Henry: How does that work? # face: unsure
-Dad: The gears are numbered. You activate them in order — one, two, three, and so on. # face: presenting
-Dad: The catch is they only stay active for a few seconds before they reset. # face: neutral
-Dad: So you need to move fast and hit them in sequence before time runs out.
-Tristan: So it's a speed challenge? # face: confused
-Dad: Pretty much. A race against the clock, in a clocktower.
-Dad: Fun times. # face: laughing
-Dad: I've tried this myself, but my reaction time isn't what it used to be. # face: neutral
-Dad: You two are quicker. And you work well together.
+Dad: The gears are fixed, but listen. Hear that scrabbling in the walls? # face: neutral
+A row of little cuckoo-clock doors along the wall rattled. One flew open, and a bushy tail flicked inside.
+Dad: Squirrels. Bedimurk filled the clocks with acorns, and the squirrels moved in after them.
+Dad: Every time a door opens, one of them shoves another acorn into the works.
+Henry: So that's where the acorns keep coming from. # face: skeptical
+Dad: A quick flash of light startles them, and they tumble right back out the other side. No harm done. # face: presenting
+Dad: Each door has a button. Flash the door the squirrel pops out of, before he pushes his acorn in.
+Tristan: Easy. Flash every door, all the time. # face: confident
+Dad: Ah, but the clocks still have their own cuckoo birds. # face: laughing
+Dad: Those are just singing the hour. Flash one of those and you'll scare the poor thing silly.
+Henry: Squirrels, yes. Birds, no. Got it. # face: determined
 Pipwick: You can do this, Luminari! # face: proud
-Pipwick: The timing crystals are numbered. Activate them in order, as quickly as you can! # face: happy
--> clocktower_pipes
+Pipwick: Quick eyes, and leave the cuckoos be! # face: happy
+-> clocktower_cuckoos
 
-// --- STEAM PIPES ---
-// The Ren'Py text above describes a numbered-gear speed challenge, but the minigame it ran is this pipe puzzle.
-// Kept as written; the new minigame design decides which one this becomes.
-= clocktower_pipes
+// --- CUCKOO CHAOS ---
+= clocktower_cuckoos
 // SOUND: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad # face: henry determined
-The tower shifted around them, revealing a massive steam distribution system.
-Pipes were missing from the network. A rack of spare parts sat nearby.
-Tristan: It's like a puzzle! The pipes need to connect. # face: determined
-Henry: If we place the right pipes in the right spots, the steam should flow through! # face: smiling
-Dad: Build a path from the steam source to the target. Use the parts wisely!
-Dad: Think it through. The pipes will glow when steam flows through them.
+The cuckoo doors went still. Somewhere inside, something went chitter-chitter.
+Tristan: Lantern ready. # face: determined
+Henry: Watch for the tails! # face: smiling
+Dad: Squirrels out, birds in. Here they come!
 // SOUND: game_start
-// MINIGAME: the steam pipes go here. It should set steam_flowing. Until it is rebuilt, this picture stands in.
-# with: nobody # picture: minigame_steam_pipes
-The boys fit pipe after pipe, building a path from the steam source to the clockwork.
-# picture: none
-{ steam_flowing: -> clocktower_victory | -> clocktower_pipes_retry }
+// Cuckoo Chaos plays once this line is read, Tristan and Henry taking turns. It sets clock_cleared.
+The first little door flew open with a clack. # game: cuckoo_chaos clock_cleared
+The boys flash door after door until the last squirrel scampers off with his acorns.
+{ clock_cleared: -> clocktower_victory | -> clocktower_cuckoos_retry }
 
-= clocktower_pipes_retry
+= clocktower_cuckoos_retry
 # room: clocktower_inside # with: tristan, henry, dad # face: tristan frustrated # face: henry frustrated
-The puzzle remained unsolved. The pipes were cleared from the grid.
-Dad: These puzzles take patience. Don't rush. # face: frustrated
-Dad: Think about where each pipe needs to go. You'll figure it out.
+Too many acorns rattled into the works, and the clock hands stuck fast.
+Dad: They're quick little things. Don't chase them, just watch the doors. # face: frustrated
+Dad: When a tail pops out, press the button under that door. You'll get it.
 # enter: pipwick
-Pipwick: The grid is cleared. Take your time planning the path! # face: worried
+Pipwick: The squirrels are getting cheeky. Give it another go when you're ready! # face: worried
     + [Try again!]
-        -> clocktower_pipes
+        -> clocktower_cuckoos
     + [Take a break first]
-        The brothers studied the mechanism, visualizing the path from start to end.
-        -> clocktower_pipes
+        The brothers watched the doors for a while, learning which ones the squirrels liked best.
+        -> clocktower_cuckoos
 
 // --- REGION VICTORY ---
 = clocktower_victory
 // SOUND: lantern_glow
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
-Steam rushed through the connected pipes, powering the clockwork!
+The last squirrel scampered off, the acorns rattled free, and the clockwork took up its beat!
 // SOUND: beacon_activate
 // SOUND: victory
 The entire clocktower chimed as the Clockwork Beacon roared back to life!
@@ -242,8 +233,8 @@ Dad: Engines that wouldn't run. Buildings that shouldn't stand. Problems everyon
 Dad: But watching you two figure this out together? That was impressive.
 Tristan: We just played some puzzle games, Dad. # face: neutral
 Dad: You fixed a broken timeline. That's not nothing.
-Henry: The speed challenge was pretty fun, actually. # face: determined
-Dad: Right? The pressure makes it interesting. # face: laughing
+Henry: The squirrel part was pretty fun, actually. # face: determined
+Dad: Right? Nobody expects squirrels in a clocktower. # face: laughing
 Dad: When this is all over, I want to take a closer look at how this mechanism works. # face: neutral
 Tristan: You want to study a magical clocktower? # face: confused
 Dad: The engineering principles still apply. Gears are gears, even in a fantasy realm.

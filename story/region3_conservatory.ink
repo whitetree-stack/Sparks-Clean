@@ -89,50 +89,49 @@ Henry: And that broke the music? # face: unsure
 Mom: Think of it like... a puzzle that's been dumped on the floor. # face: neutral
 Mom: All the pieces are still here, but they're in the wrong places. # face: frustrated
 Mom: The crystals need to be re-tuned. Right now they are out of harmony.
-Tristan: So we need to tune them? Like a matching game? # face: smiling
-Mom: Exactly! I've been trying to do it myself, but... # face: neutral
-Mom: There are too many crystals and they keep shifting back to their original places. I need more hands. # face: frustrated
+Tristan: So how do we tune them? # face: smiling
+Mom: With light. Crystals sing when sunlight runs through them. I've been trying to do it myself, but... # face: neutral
+Mom: The whole garden froze, and the prisms that carried the sunlight were knocked every which way. I need more hands. # face: frustrated
 Henry: We've got hands! Four of them! # face: determined
-Tristan: We're great at matching games. Henry beats me at Sleeping Queens all the time.
+Tristan: We're great at puzzles. Henry beats me at Sleeping Queens all the time.
 Henry: It's because you flip the cards too fast and don't pay attention. # face: smiling
 Tristan: ...That's probably true. # face: neutral
 Mom: Alright, here's what we need to do. # face: presenting
-Mom: The crystal formations are controlled by these pedestals.
-Mom: When you swap two crystals and create a match of three or more, they'll be tuned correctly and harmonize.
-Mom: Tune enough crystals and we'll be able to create music again. # face: neutral
-Pipwick: I suggest looking for chain reactions!
-Pipwick: When crystals match and disappear, others will take their place. Sometimes they create new matches! # face: happy
+Mom: The sun-mirrors catch the light and send a beam across the garden floor.
+Mom: Turn the glass prisms to bounce that beam onto the frozen flowers. Every flower it touches will bloom.
+Mom: Wake the whole garden, and the crystals will have their colors back. # face: neutral
+Pipwick: And here's the clever bit!
+Pipwick: A flower in bloom bends the light too. One flower can lead you to the next! # face: happy
 Tristan: Okay, this one actually sounds pretty fun. # face: determined
 Mom: I'll be right here cheering you on. And please, PLEASE be careful.
 Henry: We're always careful, Mom!
 Henry: ...We're SOMETIMES careful. # face: skeptical
-The brothers approached the crystal pedestal, ready for their first challenge.
+The brothers stepped up to the first frozen flower bed, ready for their first challenge.
 -> conservatory_match
 
 // --- CRYSTAL MATCH ---
 = conservatory_match
 // SOUND: game_start
-// MINIGAME: the crystal match goes here. It should set crystals_matched. Until it is rebuilt, this picture stands in.
-# picture: minigame_crystal_match
-The boys swap crystal after crystal, lining up colors until the pedestals hum.
-# picture: none
+// Light Bounce plays once this line is read: eight gardens, Tristan and Henry taking turns. It sets crystals_matched.
+The first sunbeam slanted across the frozen floor. # game: light_bounce crystals_matched
+The boys turn prism after prism, and flower after flower opens in the light.
 { crystals_matched: -> conservatory_match_victory | -> conservatory_match_retry }
 
 = conservatory_match_retry
 # room: conservatory_inside_dark # with: tristan, henry, mom # face: tristan frustrated
-The crystals drifted apart again. The pattern wasn't quite right.
-Mom: So close! The crystals are stubborn, but don't give up! # face: frustrated
+The light flickered out, and the frost crept back over the flowers.
+Mom: So close! The frost is stubborn, but don't give up! # face: frustrated
 Mom: Take a breath and try again. You can do this! # face: neutral
     + [Try again!]
         -> conservatory_match
     + [Take a break first]
-        The brothers took a moment to study the crystal patterns more carefully.
+        The brothers took a moment to study the garden more carefully.
         -> conservatory_match
 
 = conservatory_match_victory
 // SOUND: gem_match
 # room: conservatory_inside_dark # with: tristan, henry, mom
-The final crystals clicked into place, and suddenly—
+The last flower opened, its petals catching the light, and suddenly—
 // SOUND: beacon_activate
 // SOUND: victory
 # room: conservatory_outside # with: nobody
@@ -167,11 +166,9 @@ Tristan: Let's wake these crystals up. # face: determined
 // SOUND: game_start
 // The Ren'Py version asked for a difficulty here; the new minigame will handle that itself.
 # room: conservatory_inside # with: nobody
-The crystals began to glow softly, humming a forgotten melody...
-// MINIGAME: the crystal memory song goes here. It should set song_remembered. Until it is rebuilt, this picture stands in.
-# picture: minigame_crystal_memory
-The crystals play their notes, and the boys play them back, one longer song at a time.
-# picture: none
+// Crystal Song plays once this line is read: five verses, Tristan and Henry taking turns. It sets song_remembered.
+The crystals began to glow softly, humming a forgotten melody... # game: crystal_song song_remembered
+The crystals play their notes, and the boys sing them back, one longer song at a time.
 { song_remembered: -> conservatory_victory | -> conservatory_memory_retry }
 
 = conservatory_memory_retry
