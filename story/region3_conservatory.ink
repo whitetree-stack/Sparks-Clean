@@ -253,7 +253,7 @@ Mom: I remember. And you proved it today. # face: neutral
 }
 Pipwick: Time to move on, Luminari! More beacons need your help! # face: happy
 Mom: Go save the rest of the realm, Sheehan boys. # face: presenting
-Mom: And whatever happens out there... try to be careful, okay?
+Mom: And whatever happens out there, look after each other, okay?
 Tristan: We will, Mom. We've got this. # face: smiling
 Mom: I know you do. # face: happy
 After one last hug, the boys turned to Pipwick.
