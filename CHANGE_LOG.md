@@ -2,6 +2,13 @@
 
 Newest first.
 
+### The Climb: shaped rock and richer tile work (2026-12-13)
+
+Ryan: get more creative with the Climb's tiles, not just rectangles.
+- `platformer/terrain.ts`: rock near the air is broken lit stone, dark only deep inside; tops have rounded corners and turn grassy where a stretch is mossy (`look.moss`, more moss higher up the tree); undersides are the ragged ceiling edge with rounded ends; rock one tile thick is the floating ledge with its rounded ends; roots and loose chunks hang underneath. Planks are beams with proper ends, held up by wooden posts on T-brackets when rock is close below, otherwise by chains from above. The back wall gets faint scaffold frames.
+- `games/climbLevels.ts`: all 6 stretches reshaped: jagged side walls, one-tile shelves out of the walls, overhanging lips, tapered and chipped blocks with hanging teeth, ledge stubs out of tall pillars. Every change was kept only if the stretch's top, shard and moss rings could all still be reached with the real moves (shaper kept outside the repo); nothing near a spider thread, scrap drop, ring, shard, start or the way out was touched.
+- Tests: `npm test` (all of it; climb-test proves all 6), whole-map renders of every stretch, in-game screenshots.
+
 ### Platformers: no capes, double jump, softer gravity, wall slide turned, clearer hits (2026-12-13)
 
 Ryan's notes after playing.

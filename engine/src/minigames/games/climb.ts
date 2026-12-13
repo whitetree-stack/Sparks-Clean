@@ -68,7 +68,7 @@ class Climb extends Runner<Art> {
     const L = parse(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].rows);
     super(c, L.grid, L.start);
     this.L = L;
-    this.terrain = c.art.terrain ? drawTerrain(this.L.grid, c.art.terrain) : null;
+    this.terrain = c.art.terrain ? drawTerrain(this.L.grid, c.art.terrain, STRETCHES[Math.min(c.level, STRETCHES.length - 1)].look) : null;
     this.cam = this.camTarget();
     this.spiders = this.L.spiders.map((s, i) => ({ ...s, y: s.top + 8, t: i * 1.3, away: 0 }));
     this.droppers = this.L.droppers.map((d, i) => ({ ...d, wait: 1.5 + i * 0.9, warn: 0, rock: null }));
