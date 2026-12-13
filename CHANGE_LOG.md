@@ -2,6 +2,16 @@
 
 Newest first.
 
+### The Climb: tidy maps, 50 stretches, six new critters (2026-12-13)
+
+Ryan: some spots were too narrow and some hazards hung from nothing; then make about 50 levels ramping up, with placeholder enemies of different kinds that work together.
+- `tools/lib/climb-lint.mjs` (run by climb-test): every gap between rock is at least 3 tiles across, every place to stand has 3 clear tiles above, hanging thorns, falling scrap, lurkers and spider threads hang from rock, thorns and walking critters stand on something, wall critters grow on a wall. The six story stretches were fixed by hand to pass (a rock slab over the floating thorns, scrap moved up under the rock, cramped blocks moved or trimmed) and reshaped again within the rules.
+- `games/climbFoes.ts`: copper beetles walk their ledge (stomp one to bounce higher than a jump), soot bats flit across and back, seed spitters swell and spit seeds across the shaft, gloom hoppers crouch and leap at you (stompable), lurkers drop from the rock when you pass under and reel back up, gust blooms puff a warning and then blow you sideways (no harm). B shoos any of them for a few seconds; none is ever hurt. Pictures are code-drawn stand-ins (`foeFrames`), meant to be swapped for Ryan's sprites. Scrap dropped from high above now trickles grit into view first.
+- `tools/climb-gen.mjs` makes `games/climbMoreLevels.ts`: levels 7-50 (arcade only; the story still plays the six), 41 to 96 rows tall, built from beats (zigzag ledges, wall-kick shafts, thorn runs, crumbling steps, plank ladders), shaped, with a shard shelf and moss rings. A new critter kind arrives every 4 stretches, then pairs meant to work together (spitters crossfiring, a gust blowing toward thorns or into a bat's path, a lurker over a hopper's ledge, scrap over beetles, two bats at two heights, seeds across a spider's thread, hoppers on crumbling rock). Each stretch is proven reachable and tidy before it's kept.
+- `tools/climb-foes-test.mjs` (in `npm test`) checks each critter's behaviour on small maps; climb-test now runs its 50 searches on worker threads (about 30 s).
+- Arcade numbering: Climb is now levels 6-55, so everything after it moves up by 44.
+- Tests: `npm test` (all of it), random play with teleports next to every critter kind on 5 stretches (no errors), preview page check at phone size.
+
 ### The Climb: shaped rock and richer tile work (2026-12-13)
 
 Ryan: get more creative with the Climb's tiles, not just rectangles.

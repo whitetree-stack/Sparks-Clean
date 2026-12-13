@@ -1,0 +1,452 @@
+// The Climb's critters beyond the spiders and the falling scrap. Each has its own way of getting in the way, and they
+// are meant to be put together so their ways add up (a gust bloom blowing you toward a bat's path, seed spitters
+// firing across a wall-kick shaft, a lurker dropping onto the ledge a hopper guards). None of them is ever hurt: the
+// Cutter or the lantern shoos them off for a few seconds, and a jump on a beetle's or a hopper's back sends it
+// scuttling and bounces the hero up higher than a jump.
+//
+// Map letters (games/climbLevels.ts):
+//   b  beetle   walks its ledge or plank end to end; stomp it for a high bounce
+//   a  soot bat flies across the shaft and back, bobbing; can't be stomped
+//   p  spitter  a seed pod on a wall: swells, then spits a seed straight out across the shaft
+//   h  hopper   sits on a ledge; when a boy comes near it crouches, then leaps at him
+//   l  lurker   hides under rock; drops on its thread when a boy passes below, then slowly reels back up
+//   g  gust     a bloom on a wall: puffs warn, then it blows along its row, pushing (never hurting)
+//
+// The pictures are drawn in code as stand-ins (`foeFrames`); Ryan's sprites can replace them one kind at a time.
+
+import { canvas } from "../framework/draw.ts";
+import { Cell, cellAt, P, TILE, type Body, type Grid } from "../platformer/physics.ts";
+import type { FoeKind, FoeSpot } from "./climbLevels.ts";
+
+
+interface Foe {
+  kind: FoeKind;
+  /** Middle of the critter (bat, lurker, wall pods) or its feet (beetle, hopper). */
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  dir: 1 | -1;
+  vx: number;
+  vy: number;
+  t: number;
+  /** What it's doing now and for how long: see each kind's update. */
+  phase: number;
+  timer: number;
+  /** Shooed: gone this many seconds more. */
+  away: number;
+  /** The lurker's lowest point; the wall pods' reach. */
+  reach: number;
+}
+
+interface Seed {
+  x: number;
+  y: number;
+  vx: number;
+  life: number;
+}
+
+/** What the foes need from the game they're in. */
+export interface FoeHost {
+  body: Body;
+  speed: number;
+  canHurt: () => boolean;
+  hurt: (from: number) => void;
+  /** A stomp: bounce the hero up. */
+  bounce: (x: number, y: number) => void;
+  burst: (x: number, y: number, n: number, colour: string, speed?: number, life?: number, grav?: number) => void;
+  sound: (what: "spit" | "shoo" | "drop" | "hop" | "gust") => void;
+}
+
+const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
+const floorCell = (c: Cell) => c === Cell.Rock || c === Cell.Crumble || c === Cell.Plank;
+
+export const BEETLE = { speed: 24, w: 22, h: 11, bounce: 335 };
+export const BAT = { speed: 40, bob: 6, r: 8 };
+export const SPITTER = { wait: 2.2, warn: 0.55, seed: 82 };
+export const HOPPER = { see: 96, crouch: 0.45, leapX: 72, leapY: 255, rest: 1.3 };
+export const LURKER = { drop: 280, hold: 0.8, reel: 55, twitch: 0.3 };
+export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72 };
+
+export class Foes {
+  list: Foe[];
+  seeds: Seed[] = [];
+  private grid: Grid;
+
+  constructor(grid: Grid, spots: FoeSpot[]) {
+    this.grid = grid;
+    this.list = spots.map((s, i) => this.make(s, i));
+  }
+
+  private make(s: FoeSpot, i: number): Foe {
+    const g = this.grid, mid = s.cx * TILE + TILE / 2;
+    const f: Foe = { kind: s.kind, x: mid, y: 0, hx: mid, hy: 0, dir: i % 2 ? -1 : 1, vx: 0, vy: 0, t: i * 0.7, phase: 0, timer: 0, away: 0, reach: 0 };
+    if (s.kind === "beetle" || s.kind === "hopper") f.y = (s.cy + 1) * TILE;
+    else if (s.kind === "lurker") {
+      f.y = s.cy * TILE + 5;
+      let cy = s.cy;
+      while (cy < g.h - 1 && !floorCell(cellAt(g, s.cx, cy + 1))) cy++;
+      f.reach = (cy + 1) * TILE - 8;
+    } else f.y = s.cy * TILE + TILE / 2;
+    if (s.kind === "spitter" || s.kind === "gust") {
+      // face away from the wall it grows on, and reach to the first rock across
+      f.dir = solid(cellAt(g, s.cx - 1, s.cy)) ? 1 : -1;
+      f.x = s.cx * TILE + (f.dir > 0 ? 3 : TILE - 3);
+      let cx = s.cx + f.dir;
+      while (cx > 0 && cx < g.w - 1 && !solid(cellAt(g, cx, s.cy))) cx += f.dir;
+      f.reach = f.dir > 0 ? cx * TILE : (cx + 1) * TILE;
+      f.timer = (SPITTER.wait * (i % 3)) / 3;
+    }
+    if (s.kind === "hopper") f.timer = 0.5;
+    f.hx = f.x;
+    f.hy = f.y;
+    return f;
+  }
+
+  /** The B tool: shoos every critter it reaches. */
+  shoo(reaches: (x: number, y: number) => boolean, host: FoeHost): void {
+    for (const f of this.list) {
+      if (f.away > 0) continue;
+      const cy = f.kind === "beetle" || f.kind === "hopper" ? f.y - 6 : f.y;
+      if (!reaches(f.x, cy)) continue;
+      this.sendAway(f, host);
+    }
+    // a slash or a flash knocks seeds out of the air
+    this.seeds = this.seeds.filter((s) => !reaches(s.x, s.y));
+  }
+
+  private sendAway(f: Foe, host: FoeHost): void {
+    f.away = f.kind === "spitter" || f.kind === "gust" ? 5 : 6;
+    f.phase = 0;
+    f.timer = 0;
+    host.sound("shoo");
+    host.burst(f.x, f.kind === "beetle" || f.kind === "hopper" ? f.y - 6 : f.y, 12, "255,235,190", 70, 0.5);
+  }
+
+  update(dt: number, host: FoeHost): void {
+    const b = host.body;
+    for (const f of this.list) {
+      if (f.away > 0) {
+        f.away -= dt;
+        if (f.away <= 0) {
+          // back home, with a puff so it isn't a surprise
+          f.x = f.hx; f.y = f.hy; f.vx = 0; f.vy = 0; f.phase = 0; f.timer = 0.6;
+          host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
+        }
+        continue;
+      }
+      f.t += dt * host.speed;
+      if (f.kind === "beetle") this.beetle(f, dt, host);
+      else if (f.kind === "bat") this.bat(f, dt, host);
+      else if (f.kind === "spitter") this.spitter(f, dt, host);
+      else if (f.kind === "hopper") this.hopper(f, dt, host);
+      else if (f.kind === "lurker") this.lurker(f, dt, host, b);
+      else this.gust(f, dt, host);
+    }
+    // seeds fly straight until they hit rock or a boy
+    for (const s of this.seeds) {
+      s.x += s.vx * dt;
+      s.life -= dt;
+      if (solid(cellAt(this.grid, Math.floor(s.x / TILE), Math.floor(s.y / TILE)))) { s.life = 0; host.burst(s.x, s.y, 4, "120,170,90", 40, 0.3); }
+      else if (host.canHurt() && Math.abs(s.x - b.x) < 3 + P.w / 2 && s.y > b.y - P.h && s.y < b.y) { s.life = 0; host.hurt(s.x - Math.sign(s.vx) * 10); }
+    }
+    this.seeds = this.seeds.filter((s) => s.life > 0);
+  }
+
+  /** The wind on the hero this step (art px/s, + is right), from every blowing gust bloom whose row he's in. */
+  push(b: Body): number {
+    let p = 0;
+    for (const f of this.list) {
+      if (f.kind !== "gust" || f.away > 0 || f.phase !== 2) continue;
+      if (b.y - P.h > f.y + TILE * 1.5 || b.y < f.y - TILE * 1.5) continue;
+      const lo = Math.min(f.x, f.reach), hi = Math.max(f.x, f.reach);
+      if (b.x < lo || b.x > hi) continue;
+      p += f.dir * GUST.push;
+    }
+    return p;
+  }
+
+  private touch(f: Foe, host: FoeHost, halfW: number, top: number, bottom: number): boolean {
+    const b = host.body;
+    return host.canHurt() && Math.abs(f.x - b.x) < halfW + P.w / 2 && b.y > top && b.y - P.h < bottom;
+  }
+
+  /** Stomped from above: true if the hero came down on its back. */
+  private stomped(f: Foe, host: FoeHost, halfW: number): boolean {
+    const b = host.body;
+    if (b.vy <= 30 || Math.abs(f.x - b.x) > halfW + P.w / 2) return false;
+    if (b.y < f.y - 20 || b.y > f.y - 5) return false;
+    this.sendAway(f, host);
+    host.bounce(f.x, f.y - 8);
+    return true;
+  }
+
+  private beetle(f: Foe, dt: number, host: FoeHost): void {
+    const g = this.grid;
+    const ahead = f.x + f.dir * (BEETLE.w / 2 + 1), cx = Math.floor(ahead / TILE), feet = Math.floor(f.y / TILE);
+    // turn at a wall or at the end of what it's walking on
+    if (solid(cellAt(g, cx, feet - 1)) || !floorCell(cellAt(g, cx, feet))) f.dir = (-f.dir) as 1 | -1;
+    f.x += f.dir * BEETLE.speed * host.speed * dt;
+    if (this.stomped(f, host, BEETLE.w / 2)) return;
+    if (this.touch(f, host, BEETLE.w / 2 - 2, f.y - BEETLE.h, f.y)) host.hurt(f.x);
+  }
+
+  private bat(f: Foe, dt: number, host: FoeHost): void {
+    const g = this.grid;
+    const next = f.x + f.dir * (BAT.r + 2);
+    if (solid(cellAt(g, Math.floor(next / TILE), Math.floor(f.y / TILE))) || Math.abs(next - f.hx) > 7 * TILE) f.dir = (-f.dir) as 1 | -1;
+    f.x += f.dir * BAT.speed * host.speed * dt;
+    f.y = f.hy + Math.sin(f.t * 3.1) * BAT.bob;
+    if (this.touch(f, host, BAT.r, f.y - BAT.r, f.y + BAT.r)) host.hurt(f.x);
+  }
+
+  private spitter(f: Foe, dt: number, host: FoeHost): void {
+    f.timer += dt * host.speed;
+    // 0 waiting, 1 swelling (the warning), then it spits and waits again
+    if (f.phase === 0 && f.timer >= SPITTER.wait) { f.phase = 1; f.timer = 0; }
+    else if (f.phase === 1 && f.timer >= SPITTER.warn) {
+      f.phase = 0;
+      f.timer = 0;
+      this.seeds.push({ x: f.x + f.dir * 12, y: f.y, vx: f.dir * SPITTER.seed * host.speed, life: 6 });
+      host.sound("spit");
+    }
+  }
+
+  private hopper(f: Foe, dt: number, host: FoeHost): void {
+    const g = this.grid, b = host.body;
+    f.timer -= dt * host.speed;
+    if (f.phase === 0) {
+      // sitting: watching for a boy close by
+      const near = Math.abs(b.x - f.x) < HOPPER.see && b.y > f.y - 64 && b.y < f.y + 24;
+      if (near && f.timer <= 0) { f.phase = 1; f.timer = HOPPER.crouch; f.dir = b.x > f.x ? 1 : -1; }
+    } else if (f.phase === 1) {
+      if (f.timer <= 0) { f.phase = 2; f.vx = f.dir * HOPPER.leapX; f.vy = -HOPPER.leapY; host.sound("hop"); }
+    } else {
+      // in the air: simple falling body, stopped by walls and landing on anything to stand on
+      f.vy = Math.min(260, f.vy + 880 * dt);
+      const nx = f.x + f.vx * dt;
+      if (solid(cellAt(g, Math.floor((nx + f.dir * 6) / TILE), Math.floor((f.y - 4) / TILE)))) f.vx = 0;
+      else f.x = nx;
+      const ny = f.y + f.vy * dt, cy = Math.floor(ny / TILE);
+      if (f.vy > 0 && Math.floor(f.y / TILE) < cy + 1 && floorCell(cellAt(g, Math.floor(f.x / TILE), cy)) && f.y <= cy * TILE + 1) {
+        f.y = cy * TILE; f.vx = 0; f.vy = 0; f.phase = 0; f.timer = HOPPER.rest;
+      } else f.y = ny;
+      if (f.y > g.h * TILE) { f.x = f.hx; f.y = f.hy; f.phase = 0; f.vy = 0; }
+    }
+    if (this.stomped(f, host, 8)) return;
+    if (this.touch(f, host, 7, f.y - 12, f.y)) host.hurt(f.x);
+  }
+
+  private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
+    // 0 hiding, 1 twitching (the warning), 2 dropping, 3 hanging at the bottom, 4 reeling back up
+    if (f.phase === 0) {
+      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; }
+    } else if (f.phase === 1) {
+      f.timer -= dt * host.speed;
+      if (f.timer <= 0) { f.phase = 2; host.sound("drop"); }
+    } else if (f.phase === 2) {
+      f.y = Math.min(f.reach, f.y + LURKER.drop * host.speed * dt);
+      if (f.y >= f.reach) { f.phase = 3; f.timer = LURKER.hold; }
+    } else if (f.phase === 3) {
+      f.timer -= dt * host.speed;
+      if (f.timer <= 0) f.phase = 4;
+    } else {
+      f.y = Math.max(f.hy, f.y - LURKER.reel * host.speed * dt);
+      if (f.y <= f.hy) { f.phase = 0; }
+    }
+    if (f.phase >= 2 && this.touch(f, host, 6, f.y - 6, f.y + 7)) host.hurt(f.x);
+  }
+
+  private gust(f: Foe, dt: number, host: FoeHost): void {
+    f.timer += dt * host.speed;
+    // 0 calm, 1 warning puffs, 2 blowing
+    const len = [GUST.calm, GUST.warn, GUST.blow][f.phase];
+    if (f.timer >= len) {
+      f.phase = (f.phase + 1) % 3;
+      f.timer = 0;
+      if (f.phase === 2) host.sound("gust");
+    }
+    if (f.phase >= 1 && Math.random() < dt * (f.phase === 2 ? 40 : 10)) {
+      // wind streaks along the row: thin at first, thick while blowing
+      const d = Math.random() * Math.abs(f.reach - f.x);
+      host.burst(f.x + f.dir * d, f.y + (Math.random() - 0.5) * TILE * 2.4, 1, "220,230,255", 0, f.phase === 2 ? 0.35 : 0.2);
+    }
+  }
+
+  draw(g: CanvasRenderingContext2D, art: FoeArt, time: number): void {
+    for (const f of this.list) {
+      if (f.away > 0) continue;
+      const frames = art[f.kind];
+      if (f.kind === "beetle") {
+        const fr = frames[Math.floor(time * 8 + f.hx) % 2];
+        flipDraw(g, fr, f.x, f.y - fr.height + 1, f.dir < 0);
+      } else if (f.kind === "bat") {
+        const fr = frames[Math.floor(time * 10 + f.hx) % 2];
+        flipDraw(g, fr, f.x, f.y - fr.height / 2, f.dir < 0);
+      } else if (f.kind === "spitter") {
+        const fr = frames[f.phase === 1 ? 1 : 0];
+        const swell = f.phase === 1 ? Math.round(Math.sin(f.timer * 40)) : 0;
+        flipDraw(g, fr, f.x + f.dir * (fr.width / 2 - 3) + swell, f.y - fr.height / 2, f.dir < 0);
+      } else if (f.kind === "hopper") {
+        const fr = frames[f.phase === 1 ? 1 : f.phase === 2 ? 2 : 0];
+        flipDraw(g, fr, f.x, f.y - fr.height + 1, f.dir < 0);
+      } else if (f.kind === "lurker") {
+        if (f.y > f.hy + 1) { g.fillStyle = "rgba(220,215,200,0.55)"; g.fillRect(Math.round(f.x), Math.round(f.hy - 5), 1, Math.round(f.y - f.hy)); }
+        const shake = f.phase === 1 ? Math.round(Math.sin(time * 60)) : 0;
+        const fr = frames[f.phase === 0 ? 0 : 1];
+        g.drawImage(fr, Math.round(f.x - fr.width / 2 + shake), Math.round(f.y - fr.height / 2));
+      } else {
+        const fr = frames[f.phase === 2 ? 1 : 0];
+        const quiver = f.phase === 1 ? Math.round(Math.sin(time * 50)) : 0;
+        flipDraw(g, fr, f.x + f.dir * (fr.width / 2 - 3) + quiver, f.y - fr.height / 2, f.dir < 0);
+      }
+    }
+    for (const s of this.seeds) {
+      const fr = art.seed[0];
+      g.drawImage(fr, Math.round(s.x - fr.width / 2), Math.round(s.y - fr.height / 2));
+    }
+  }
+}
+
+function flipDraw(g: CanvasRenderingContext2D, img: HTMLCanvasElement, cx: number, top: number, flip: boolean): void {
+  const x = Math.round(cx - img.width / 2), y = Math.round(top);
+  if (!flip) { g.drawImage(img, x, y); return; }
+  g.save();
+  g.translate(x + img.width, y);
+  g.scale(-1, 1);
+  g.drawImage(img, 0, 0);
+  g.restore();
+}
+
+// --- stand-in pictures, drawn pixel by pixel, all facing right ----------------------------------------------------------
+
+export type FoeArt = Record<FoeKind | "seed", HTMLCanvasElement[]>;
+
+/** A tiny pixel painter: shapes are filled pixel by pixel (no smoothing), so they stay crisp at 4x. */
+class Pix {
+  c: HTMLCanvasElement;
+  private g: CanvasRenderingContext2D;
+  constructor(w: number, h: number) {
+    this.c = canvas(w, h);
+    this.g = this.c.getContext("2d")!;
+  }
+  dot(x: number, y: number, col: string): void {
+    this.g.fillStyle = col;
+    this.g.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  /** A filled ellipse with a dark rim, lit from above: `lit` on its upper part, `base` below. */
+  blob(cx: number, cy: number, rx: number, ry: number, base: string, lit: string, rim: string, half = false): void {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2;
+        if (d > 1 || (half && y + 0.5 > cy)) continue;
+        const edge = ((x + 0.5 - cx) / (rx - 1)) ** 2 + ((y + 0.5 - cy) / (ry - 1)) ** 2 > 1;
+        this.dot(x, y, edge ? rim : y + 0.5 < cy - ry * 0.25 ? lit : base);
+      }
+  }
+  line(x0: number, y0: number, x1: number, y1: number, col: string): void {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let k = 0; k <= n; k++) this.dot(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, col);
+  }
+  /** A filled triangle (wings, petals). */
+  tri(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, col: string): void {
+    const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
+    const minY = Math.floor(Math.min(ay, by, cy)), maxY = Math.ceil(Math.max(ay, by, cy));
+    const side = (px: number, py: number, x0: number, y0: number, x1: number, y1: number) => (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
+    for (let y = minY; y <= maxY; y++)
+      for (let x = minX; x <= maxX; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const a = side(px, py, ax, ay, bx, by), b = side(px, py, bx, by, cx, cy), c = side(px, py, cx, cy, ax, ay);
+        if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) this.dot(x, y, col);
+      }
+  }
+}
+
+export function foeFrames(): FoeArt {
+  // iron beetle: a copper shell, dark head, bright eye, legs scuttling
+  const beetle = [0, 1].map((f) => {
+    const p = new Pix(24, 13);
+    for (let i = 0; i < 4; i++) {
+      const x = 5 + i * 4, a = (i + f) % 2 ? 1 : -1;
+      p.line(x, 9, x + a, 12, "#3a2418");
+    }
+    p.blob(11, 10, 10, 8, "#b8642e", "#e8a060", "#3a1c10", true);
+    p.line(4, 6, 9, 3, "#ffd8a0");
+    p.line(11, 2, 11, 9, "#5a2c14");
+    p.blob(20, 8, 3.2, 3, "#2a1a16", "#4a3028", "#140c0a");
+    p.dot(21, 7, "#ffe27a");
+    p.dot(22, 7, "#fff6c8");
+    p.line(22, 5, 23, 3, "#2a1a16");
+    return p.c;
+  });
+  // soot bat: dusky wings with pale bones, round body, ember eyes
+  const bat = [0, 1].map((f) => {
+    const p = new Pix(28, 15);
+    const tip = f ? 13 : 1, mid = f ? 10 : 4;
+    for (const s of [-1, 1]) {
+      p.tri(14, 6, 14 + s * 13, tip, 14 + s * 7, mid + 3, "#6a5272");
+      p.tri(14, 8, 14 + s * 13, tip, 14 + s * 9, mid + 5, "#4e3a58");
+      p.line(14 + s * 2, 6, 14 + s * 13, tip, "#a890b0");
+    }
+    p.blob(14, 8, 4.5, 5, "#3a2c40", "#5a4862", "#160e1a");
+    p.dot(11, 3, "#3a2c40"); p.dot(17, 3, "#3a2c40"); p.dot(11, 4, "#3a2c40"); p.dot(17, 4, "#3a2c40");
+    p.dot(12, 7, "#ff9a4a"); p.dot(16, 7, "#ff9a4a"); p.dot(12, 6, "#ffd8a0"); p.dot(16, 6, "#ffd8a0");
+    p.dot(13, 10, "#e8e0d0"); p.dot(15, 10, "#e8e0d0");
+    return p.c;
+  });
+  // seed spitter: a green pod with a snout, swelling and blushing red before it spits
+  const spitter = [0, 1].map((f) => {
+    const p = new Pix(16, 16);
+    p.tri(1, 2, 6, 8, 1, 13, "#2e5a24");
+    const r = f ? 6.5 : 5.5;
+    p.blob(7, 8, r, r + 0.8, f ? "#7aa040" : "#4f8a34", f ? "#b8d870" : "#86c060", "#16300e");
+    p.blob(13, 8, 2.5, 2.2, f ? "#c04838" : "#3a6a2a", f ? "#ff8070" : "#5a9a40", "#16300e");
+    p.dot(14, 8, "#0c1608");
+    p.dot(6, 6, "#fff8d0"); p.dot(8, 6, "#fff8d0");
+    p.dot(6, 7, "#1a1a10"); p.dot(8, 7, "#1a1a10");
+    return p.c;
+  });
+  // gloom hopper: a purple toad with gold eyes; sitting, crouched, leaping
+  const hopper = [0, 1, 2].map((f) => {
+    const p = new Pix(18, 15);
+    const h = f === 1 ? 4 : 5, base = f === 2 ? 11 : 13;
+    if (f === 2) { p.line(4, 11, 1, 14, "#4a2c66"); p.line(13, 11, 16, 14, "#4a2c66"); }
+    else { p.blob(4, base, 3, 2, "#4a2c66", "#6a48a0", "#1e1030", true); p.blob(14, base, 3, 2, "#4a2c66", "#6a48a0", "#1e1030", true); }
+    p.blob(9, base - h + 1, 7, h, "#6a44a0", "#9a74d0", "#1e1030");
+    for (const ex of [6, 12]) { p.blob(ex, base - 2 * h + 2, 2, 2, "#ffd84a", "#fff2a0", "#1e1030"); p.dot(ex, base - 2 * h + 2, "#1e1030"); }
+    p.line(6, base - h + 3, 12, base - h + 3, "#2a1640");
+    return p.c;
+  });
+  // lurker: a pale ringed grub with red pincers; curled up while it hides
+  const lurker = [0, 1].map((f) => {
+    const p = new Pix(14, 14);
+    if (!f) {
+      p.blob(7, 6, 5, 4.5, "#c8bca4", "#eee4cc", "#3a3026");
+      for (const x of [4, 7, 10]) p.line(x, 3, x, 9, "#9a8e78");
+      p.dot(6, 9, "#a33a2e"); p.dot(8, 9, "#a33a2e");
+    } else {
+      p.blob(7, 5, 4, 4.5, "#c8bca4", "#eee4cc", "#3a3026");
+      p.blob(7, 9, 4.5, 3.5, "#d8ccb4", "#f4ead2", "#3a3026");
+      for (const y of [3, 6]) p.line(4, y, 10, y, "#9a8e78");
+      p.line(3, 11, 1, 13, "#c0402e"); p.line(11, 11, 13, 13, "#c0402e");
+      p.dot(5, 9, "#ff4a3a"); p.dot(9, 9, "#ff4a3a");
+    }
+    return p.c;
+  });
+  // gust bloom: a blue flower on a stalk; quiet, then flared wide and blowing
+  const gust = [0, 1].map((f) => {
+    const p = new Pix(16, 16);
+    p.line(0, 8, 4, 8, "#3a5a2a");
+    const spread = f ? 7 : 5;
+    p.tri(5, 8, 9, 8 - spread, 12, 6, "#6a7ac8");
+    p.tri(5, 8, 9, 8 + spread, 12, 10, "#6a7ac8");
+    p.tri(5, 8, 12 + (f ? 3 : 1), 4, 12 + (f ? 3 : 1), 12, "#8a9ae0");
+    p.blob(8, 8, 3, 3, "#c8d4ff", "#ffffff", "#3a3a70");
+    p.dot(8, 8, "#3a3a70");
+    if (f) for (const y of [3, 8, 13]) p.dot(15, y, "#ffffff");
+    return p.c;
+  });
+  const seedP = new Pix(6, 6);
+  seedP.blob(3, 3, 2.6, 2.4, "#6a9a3a", "#b8e070", "#16300e");
+  return { beetle, bat, spitter, hopper, lurker, gust, seed: [seedP.c] };
+}

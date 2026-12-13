@@ -1,7 +1,7 @@
 // The Climb (Region 2, Ironwood Valley): a side-view platformer up the inside of a hollow metal tree, one screen wide
 // and many tall. Run, jump (hold A to go higher), slide down walls and kick off them, grab ledges and pull up. Thorny
-// crystal spikes, iron spiders bobbing on their threads, scrap falling from above and crumbling rock stand in the way;
-// moss rings give back a heart. Reach the light at the top.
+// crystal spikes, iron spiders bobbing on their threads, scrap falling from above and crumbling rock stand in the way,
+// and past the story's six stretches more critters (climbFoes.ts); moss rings give back a heart. Reach the light at the top.
 //
 // Everything is drawn at the pixel art's own size and blown up 4x (480 x 270 art pixels on screen), from Ryan's tile
 // sheets and the boys' old-build animation sheets. The rules are in ../platformer/physics.ts; the maps in climbLevels.ts.
@@ -13,6 +13,7 @@ import { loadHeroes, type HeroArt } from "../platformer/hero";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
 import { Runner, S, VIEW } from "../platformer/runner";
 import { crumbleTile, drawBackWall, drawTerrain, mossTile, type TerrainArt } from "../platformer/terrain";
+import { foeFrames, Foes, type FoeArt, type FoeHost } from "./climbFoes";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
 
 const CRUMBLE = { shake: 0.5, gone: 3.5 };
@@ -25,6 +26,7 @@ interface Art {
   moss: HTMLCanvasElement | null;
   spider: HTMLCanvasElement[];
   scrap: HTMLCanvasElement;
+  foes: FoeArt;
   shard: Img;
   shardGlow: Img;
   warm: Img;
@@ -63,6 +65,8 @@ class Climb extends Runner<Art> {
   private shardAt: { x: number; y: number } | null;
   private shardT = -1;
   private heightRows: number;
+  private foes: Foes;
+  private foeHost: FoeHost;
 
   constructor(c: LevelContext<Art>) {
     const L = parse(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].rows);
@@ -73,6 +77,29 @@ class Climb extends Runner<Art> {
     this.spiders = this.L.spiders.map((s, i) => ({ ...s, y: s.top + 8, t: i * 1.3, away: 0 }));
     this.droppers = this.L.droppers.map((d, i) => ({ ...d, wait: 1.5 + i * 0.9, warn: 0, rock: null }));
     this.rings = this.L.checkpoints.map((k) => ({ ...k, used: false, glow: 0 }));
+    this.foes = new Foes(L.grid, L.foes);
+    const sfx = c.sfx;
+    this.foeHost = {
+      body: this.body,
+      speed: this.speed,
+      canHurt: () => this.invuln <= 0 && !this.respawnAt,
+      hurt: (from) => this.hurt(false, from),
+      bounce: (x, y) => {
+        const b = this.body;
+        b.vy = -335;
+        b.mode = "air";
+        b.airJumps = 1;
+        this.burst(x, y, 8, "255,240,200", 50, 0.35);
+      },
+      burst: (x, y, n, colour, speed, life, grav) => this.burst(x, y, n, colour, speed, life, grav),
+      sound: (what) => {
+        if (what === "spit") sfx.pop(0.07);
+        else if (what === "hop") sfx.pop(0.05);
+        else if (what === "shoo") sfx.chime(9, { gain: 0.12, length: 0.4 });
+        else if (what === "drop") sfx.whoosh({ gain: 0.06, length: 0.25, from: 1400, to: 500 });
+        else sfx.whoosh({ gain: 0.08, length: 0.9, from: 300, to: 900 });
+      },
+    };
     this.shardAt = this.L.shard;
     const hearts = c.easy ? 5 : 3;
     this.heightRows = Math.max(1, Math.round((this.L.start.y - this.L.exitY) / TILE));
@@ -92,7 +119,7 @@ class Climb extends Runner<Art> {
     const playing = this.playing;
     const pad = this.readPad(input);
     if (this.respawning(dt)) this.cam = this.camTarget();
-    const thorns = this.physics(dt, pad);
+    const thorns = this.physics(dt, pad, undefined, () => (playing ? this.foes.push(b) : 0));
 
     if (playing) {
       if (thorns && this.invuln <= 0) this.hurt(true);
@@ -100,6 +127,8 @@ class Climb extends Runner<Art> {
       this.crumbles(dt);
       this.updateSpiders(dt);
       this.updateDroppers(dt);
+      this.foeHost.body = this.body;
+      this.foes.update(dt, this.foeHost);
       this.updateRings(dt);
       this.updateShard();
       this.trackSafe();
@@ -159,6 +188,7 @@ class Climb extends Runner<Art> {
   }
 
   private useTool(): void {
+    this.foes.shoo((x, y) => this.toolReaches(x, y), this.foeHost);
     for (const s of this.spiders) {
       if (s.away > 0) continue;
       if (this.toolReaches(s.x, s.y)) {
@@ -215,6 +245,8 @@ class Climb extends Runner<Art> {
       if (d.warn > 0) {
         d.warn -= dt;
         if (Math.random() < dt * 30) this.dots.push({ x: d.x + rand(-4, 4), y: d.y + 2, vx: 0, vy: rand(20, 50), life: 0.6, max: 0.6, colour: "170,150,130", grav: 120 });
+        // dropped from high above: a trickle of grit falls into view too, so it's never a surprise
+        if (d.y < this.cam - 8 && Math.random() < dt * 30) this.dots.push({ x: d.x + rand(-3, 3), y: this.cam + rand(0, 6), vx: 0, vy: rand(60, 90), life: 0.7, max: 0.7, colour: "170,150,130", grav: 160 });
         if (d.warn <= 0) d.rock = { y: d.y + 4, vy: 0, spin: 0 };
         continue;
       }
@@ -269,6 +301,7 @@ class Climb extends Runner<Art> {
     this.drawRings(g);
     this.drawDroppers(g);
     this.drawSpiders(g);
+    this.foes.draw(g, this.c.art.foes, this.time);
     this.drawHero(g);
     this.drawToolFx(g);
     this.drawDots(g);
@@ -436,11 +469,14 @@ export const climb: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Climb to the light at the top."),
-  hint: () => "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it.",
+  hint: (i) =>
+    i < STORY_STRETCHES
+      ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
+      : "Jump on a beetle's or a hopper's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a swell, a puff.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for higher), kick off walls"],
-    ["B", "Cutter / lantern: shoo spiders"],
+    ["B", "Cutter / lantern: shoo spiders and critters"],
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
@@ -462,6 +498,7 @@ export const climb: MinigameDef<Art> = {
       moss: terrain ? mossTile(terrain) : null,
       spider: spiderFrames(),
       scrap: scrapArt(),
+      foes: foeFrames(),
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       warm: softLight("rgba(255,200,120,0.85)", 128),
