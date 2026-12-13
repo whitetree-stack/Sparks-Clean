@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Story rewrite, round 2: the Ironwood Valley (2026-12-13)
+
+- Uncle Ryan is a gentle giant: calm and warm, too tall for the trees' knotholes, with a nature fact about raccoons' eyes and a coach's pep talk before the climb. He jokes with Pipwick ("little buddy"), and Pipwick flares up about his title.
+- He hears Kayla's message, and reacts to Mom or Dad when their regions are already done.
+- Bedimurk is glimpsed in the canopy, flinching from Henry's lantern; a scrap of his robe falls from the last vine after Vine Blaster and goes into Tristan's clue pouch. "Cape" is now "robe".
+- Pipwick hands Tristan the Sparkfire Cutter ("you light the way, he cuts it clear"), lists some of the Climb's creatures, and the Cutter now "needs two to keep it charged", matching the turn-taking in Vine Blaster. "Sparks" is now "Luminari".
+- The goodbye is a race to the lantern ("...is a roasted hippogriff!") instead of "Ready?" "Ready.", and Uncle Ryan's last words are for Aunt Kayla, not "Make the family proud".
+- Tests: `npm test` passed.
+
 ### Story rewrite, round 1: Act 1 and the library (2026-12-13)
 
 From the story review with Ryan and his notes on the real family.
