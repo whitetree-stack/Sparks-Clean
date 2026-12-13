@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Platformers: no capes, double jump, softer gravity, wall slide turned, clearer hits (2026-12-13)
+
+Ryan's notes after playing.
+- `platformer/hero.ts`: the boys' capes are taken off (`capeMask`). Both sheets are the same drawing pixel for pixel, and Henry's cape is the only thing in its two golds, so his colours find the cape for both boys; the cape's outline goes too, and a new outline is drawn where it met the body. The two red-flash hurt frames (cape and all) are left out. `loadHeroes` cuts both boys once for every platformer.
+- `platformer/physics.ts`: a double jump (one in the air, given back on the ground, a wall or a ledge); gravity 980 -> 880 with the jump trimmed 330 -> 315 so its height stays, for more time in the air.
+- `platformer/runner.ts`: the wall slide faces away from the wall (back to it). The Cutter's reach covers an arc from over his head to his feet (spiders hang above), with a visible crescent; the lantern reaches a little further. A struck spider sparks and shoots up its thread. A puff of light under the feet on the double jump.
+- Tests: `npm test` (climb-test and skybridge-test still pass without even using the double jump), in-browser: spider hit from below, single vs double jump height (54 vs 92 art px), wall slide frame, capes checked on every used frame of both boys.
+
 ### Skybridge Crossing (2026-12-13)
 
 The Skybridge's minigame, built on the Climb's platformer core, replaces the stand-in picture.

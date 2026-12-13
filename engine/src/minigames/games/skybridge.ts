@@ -11,7 +11,7 @@
 import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef } from "../framework/types";
-import { cutHero, standInHero } from "../platformer/hero";
+import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed, type Track } from "./skybridgeLevels";
@@ -886,22 +886,18 @@ export const skybridge: MinigameDef<Art> = {
   doneText: "The beacon shards are home and the bridge of light is open!",
 
   async load(image) {
-    const [sky, cloudsMid, cloudsNear, planks, tristan, henry] = await Promise.all([
+    const [sky, cloudsMid, cloudsNear, planks, heroes] = await Promise.all([
       image("minigames/skybridge/sky_far"),
       image("minigames/skybridge/clouds_mid"),
       image("minigames/skybridge/clouds_near"),
       image("minigames/skybridge/planks"),
-      image("minigames/climb/pixel_tristan"),
-      image("minigames/climb/pixel_henry"),
+      loadHeroes(image),
     ]);
     const beacon = beaconShard();
     const icon = canvas(80, 80);
     icon.getContext("2d")!.drawImage(beacon, 18, 2, 44, 76);
     return {
-      heroes: {
-        tristan: tristan ? cutHero(tristan, "tristan") : standInHero("#b01818"),
-        henry: henry ? cutHero(henry, "henry") : standInHero("#2f6fc0"),
-      },
+      heroes,
       sky,
       cloudsMid,
       cloudsNear,

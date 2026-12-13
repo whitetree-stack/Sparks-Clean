@@ -9,7 +9,7 @@
 import { canvas, clamp, damp, rand, shard, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef, Player } from "../framework/types";
-import { cutHero, standInHero, type HeroArt } from "../platformer/hero";
+import { loadHeroes, type HeroArt } from "../platformer/hero";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
 import { Runner, S, VIEW } from "../platformer/runner";
 import { crumbleTile, drawBackWall, drawTerrain, mossTile, type TerrainArt } from "../platformer/terrain";
@@ -163,6 +163,10 @@ class Climb extends Runner<Art> {
       if (s.away > 0) continue;
       if (this.toolReaches(s.x, s.y)) {
         s.away = 5;
+        // sparks off the iron, and he shoots back up his thread
+        this.burst(s.x, s.y, 14, "255,230,170", 110, 0.45, 120);
+        this.burst(s.x, s.y, 6, "255,255,255", 60, 0.25);
+        this.c.sfx.thud(0.12);
         this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
       }
     }
@@ -442,17 +446,8 @@ export const climb: MinigameDef<Art> = {
   doneText: "You made it to the top of the tree!",
 
   async load(image) {
-    const [main, back, tristan, henry] = await Promise.all([
-      image("minigames/climb/tiles_main"),
-      image("minigames/climb/tiles_back"),
-      image("minigames/climb/pixel_tristan"),
-      image("minigames/climb/pixel_henry"),
-    ]);
+    const [main, back, heroes] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image)]);
     const terrain = main && back ? { main, back } : null;
-    const heroes = {
-      tristan: tristan ? cutHero(tristan, "tristan") : standInHero("#b01818"),
-      henry: henry ? cutHero(henry, "henry") : standInHero("#2f6fc0"),
-    };
     const icon = canvas(80, 80);
     {
       const g = icon.getContext("2d")!;

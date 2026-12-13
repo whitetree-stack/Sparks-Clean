@@ -64,9 +64,12 @@ export const P = {
   runAccel: 950,
   airAccel: 700,
   friction: 1200,
-  gravity: 980,
+  /** Lowered a touch (Ryan, 2026-12-13) for more forgiving moves in the air; the jump is trimmed to keep its height. */
+  gravity: 880,
   fallMax: 240,
-  jump: 330,
+  jump: 315,
+  /** The second jump, in the air. */
+  airJump: 265,
   /** Letting go of A early cuts the rise to this share. */
   jumpCut: 0.45,
   /** Gravity is softer near the top of a held jump, for a floaty, readable apex. */
@@ -118,12 +121,15 @@ export interface Body {
   landed: number; // fall speed at landing, or 0
   grabbed: boolean;
   climbed: boolean;
+  doubled: boolean;
+  /** Jumps left in the air (one, given back on the ground, on a wall or on a ledge). */
+  airJumps: number;
   /** Seconds standing on each crumble cell, by index. */
   standing: number[];
 }
 
 export function newBody(x: number, y: number): Body {
-  return { x, y, vx: 0, vy: 0, mode: "air", facing: 1, wallSide: 1, coyote: 0, buffer: 0, lock: 0, t: 0, corner: { x: 0, y: 0 }, jumped: false, kicked: false, landed: 0, grabbed: false, climbed: false, standing: [] };
+  return { x, y, vx: 0, vy: 0, mode: "air", facing: 1, wallSide: 1, coyote: 0, buffer: 0, lock: 0, t: 0, corner: { x: 0, y: 0 }, jumped: false, kicked: false, landed: 0, grabbed: false, climbed: false, doubled: false, airJumps: 1, standing: [] };
 }
 
 const box = (b: Body) => ({ l: b.x - P.w / 2, r: b.x + P.w / 2, t: b.y - P.h, bt: b.y });
@@ -187,7 +193,8 @@ function ledge(g: Grid, b: Body, side: 1 | -1): { x: number; y: number } | null 
  * (wind) in art pixels a second, added to the run.
  */
 export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean {
-  b.jumped = b.kicked = b.grabbed = b.climbed = false;
+  b.jumped = b.kicked = b.grabbed = b.climbed = b.doubled = false;
+  if (b.mode !== "air") b.airJumps = 1;
   // a moving plank carries whoever stands on it
   if (b.mode === "ground") {
     const m = riding(g, b, true);
@@ -263,9 +270,16 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
       b.wallSide = side as 1 | -1;
       b.buffer = 0;
       b.kicked = true;
+    } else if (b.airJumps > 0 && b.mode === "air") {
+      // the double jump
+      b.vy = -P.airJump;
+      b.airJumps--;
+      b.buffer = 0;
+      b.doubled = true;
+      if (pad.x) b.vx = pad.x * Math.max(Math.abs(b.vx), P.runMax * 0.8);
     }
   }
-  if (!pad.jumpHeld && b.vy < 0 && b.mode === "air" && !b.kicked && b.t > 0) b.vy = Math.max(b.vy, -P.jump * P.jumpCut);
+  if (!pad.jumpHeld && b.vy < 0 && b.mode === "air" && !b.kicked && !b.doubled && b.t > 0) b.vy = Math.max(b.vy, -P.jump * P.jumpCut);
 
   // --- fall ---
   let grav = P.gravity;

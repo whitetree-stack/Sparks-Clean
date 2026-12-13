@@ -54,6 +54,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected tool = { t: -1, kind: "slash" as "slash" | "shine" };
   protected landT = -1;
   protected kickT = -1;
+  /** Since the double jump, for a quick tuck. */
+  protected doubleT = -1;
   protected settle = 0;
   protected runPhase = 0;
   protected wonT = -1;
@@ -134,6 +136,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (this.hurtT >= 0) { this.hurtT += dt; if (this.hurtT > 0.4) this.hurtT = -1; }
     if (this.landT >= 0) { this.landT += dt; if (this.landT > 0.14) this.landT = -1; }
     if (this.kickT >= 0) { this.kickT += dt; if (this.kickT > 0.28) this.kickT = -1; }
+    if (this.doubleT >= 0) { this.doubleT += dt; if (this.doubleT > 0.3 || this.body.mode !== "air") this.doubleT = -1; }
     this.invuln = Math.max(0, this.invuln - dt);
     this.dots = this.dots.filter((d) => {
       d.life -= dt;
@@ -157,6 +160,14 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     const sfx = this.c.sfx;
     if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); this.dust(b.x, b.y, 4); }
     if (b.kicked) { sfx.whoosh({ gain: 0.1, length: 0.25, from: 600, to: 1500 }); this.kickT = 0; this.dust(b.x + b.wallSide * 6, b.y - 14, 5); }
+    if (b.doubled) {
+      sfx.whoosh({ gain: 0.1, length: 0.3, from: 700, to: 1800 });
+      this.doubleT = 0;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        this.dots.push({ x: b.x + Math.cos(a) * 6, y: b.y - 2 + Math.sin(a) * 2, vx: Math.cos(a) * 55, vy: Math.sin(a) * 14 + 10, life: 0.35, max: 0.35, colour: "255,250,230", grav: 0 });
+      }
+    }
     if (b.landed > 120) { sfx.thud(Math.min(0.3, b.landed / 900)); this.landT = 0; this.dust(b.x, b.y, 6); }
     if (b.grabbed) sfx.thud(0.12);
     if (b.climbed) sfx.pop(0.08);
@@ -213,7 +224,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected toolReaches(x: number, y: number): boolean {
     const b = this.body;
     const dx = x - b.x, dy = y - (b.y - 16);
-    return this.tool.kind === "shine" ? Math.hypot(dx, dy) < 52 : dx * b.facing > -6 && dx * b.facing < 38 && Math.abs(dy) < 24;
+    // the Cutter sweeps an arc from over his head to his feet; the lantern lights all round him
+    return this.tool.kind === "shine" ? Math.hypot(dx, dy) < 62 : dx * b.facing > -10 && dx * b.facing < 48 && dy > -46 && dy < 26;
   }
 
   protected win(): void {
@@ -238,7 +250,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (this.hurtT >= 0) return { ...base, anim: "hurt", frame: at("hurt", this.hurtT * 14) };
     if (b.mode === "hang") return { anim: "grab", frame: at("grab", b.t * 22), anchor: { x: 75, y: 48 }, x: b.corner.x, y: b.corner.y, facing: b.wallSide };
     if (b.mode === "climb") return { anim: "climb", frame: at("climb", (b.t / P.climbTime) * 11), anchor: { x: 75, y: 48 }, x: b.corner.x, y: b.corner.y, facing: b.wallSide };
-    if (b.mode === "wall") return { ...base, anim: "wall", frame: Math.floor(this.time * 8) % 4, anchor: { x: 71, y: 80 }, facing: b.wallSide };
+    // the slide frames are drawn facing the wall; Ryan wants them turned away from it, with the back to the wall
+    if (b.mode === "wall") return { ...base, anim: "wall", frame: Math.floor(this.time * 8) % 4, anchor: { x: 64, y: 80 }, facing: (-b.wallSide) as 1 | -1 };
     if (this.tool.t >= 0) {
       const anim = this.tool.kind === "slash" ? "slash" : "shine";
       return { ...base, anim, frame: at(anim, (this.tool.t / 0.3) * art[anim].length) };
@@ -249,6 +262,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
       return { ...base, anim: "idle", frame: Math.floor(this.time * 8) % art.idle.length };
     }
     if (this.kickT >= 0) return { ...base, anim: "kick", frame: at("kick", this.kickT * 14) };
+    if (this.doubleT >= 0) return { ...base, anim: "rise", frame: at("rise", this.doubleT * 16) };
     if (b.vy < -70) return { ...base, anim: "rise", frame: at("rise", (1 - Math.min(1, -b.vy / P.jump)) * 5) };
     if (b.vy < 70) return { ...base, anim: "apex", frame: at("apex", ((b.vy + 70) / 140) * 4) };
     return { ...base, anim: "fall", frame: Math.floor(this.time * 10) % 3 };
@@ -261,9 +275,24 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1);
   }
 
-  /** Henry's lantern flare: a soft burst of light around him. */
+  /** Tristan's Cutter: a bright crescent sweeping down in front. Henry's lantern flare: a soft burst of light. */
   protected drawToolFx(g: CanvasRenderingContext2D): void {
-    if (this.tool.t < 0 || this.tool.kind !== "shine") return;
+    if (this.tool.t < 0) return;
+    if (this.tool.kind === "slash") {
+      const b = this.body, k = this.tool.t / 0.22;
+      if (k > 1) return;
+      const cx = b.x + b.facing * 6, cy = b.y - 18, from = -1.9, to = 1.2, head = from + (to - from) * Math.min(1, k * 1.4);
+      for (let i = 0; i < 18; i++) {
+        const a = head - i * 0.07;
+        if (a < from) break;
+        const fade = (1 - i / 18) * (1 - k * 0.6);
+        for (const [r, col] of [[34, "255,255,255"], [31, "255,200,190"], [28, "220,60,50"]] as const) {
+          g.fillStyle = `rgba(${col},${fade})`;
+          g.fillRect(Math.round(cx + b.facing * Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2);
+        }
+      }
+      return;
+    }
     const b = this.body, k = this.tool.t / 0.32;
     g.save();
     g.globalCompositeOperation = "lighter";
