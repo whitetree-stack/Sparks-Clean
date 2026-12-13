@@ -201,7 +201,7 @@ Pipwick: We can try again if you're ready!
 With one final burst of energy, the Sparkfire Cutter sliced through the last of the vines.
 // SOUND: vine_destroy
 The dark tendrils withered and fell away, dissolving into ash before they hit the ground.
-Something dark fluttered from the last thorny vine: a torn scrap of robe, the color of midnight.
+Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight.
 Tristan tucked it into his pouch, next to the cracked goggles.
 // SOUND: beacon_activate
 // SOUND: victory
