@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Story rewrite, round 3: the Crystal Conservatory (2026-12-13)
+
+From the story review and Ryan's notes on Mom (Lauren).
+- Mom is now the real Lauren: she has read every book of Luminari legends in the realm, sways as she hums, leads the Crystal Song "like a performance" and dances when the crystals sing. She calls the boys "Sheehan boys" (was "my Sheehans").
+- The crystals' half-remembered tune is G-Mom's song, which she sang to Mom as a girl. Pipwick plainly knows why and won't say: the first hint of G-Mom's secret. The boys ask Mom to sing it as they leave.
+- Bedimurk is glimpsed slipping out of a side door as the boys arrive, flinching from Henry's lantern; Pipwick "stands guard, strategically" behind the boys. Mom explains the brighter the crystals glowed, the angrier he got. After Light Bounce, Tristan finds a crystal chip scratched with TOO BRIGHT (clue 3) and adds it to his pouch.
+- Order-aware lines: Mom hears about Dad if the clocktower is done ("Did he let anybody help him?" "Nope!"); the spider warning about Dad now plays only if the valley is done and the clocktower isn't, and Dad would want to go *see* the spiders (he loves creepy things), not fight them. The clocktower's echo of it matches.
+- Aunt Kayla is no longer called "a light memory version". Dialogue written as natural speech, kids' lines childlike.
+- Tests: `npm test` passed.
+
 ### Story rewrite: naturalization pass (2026-12-13)
 
 From Ryan: the kids' lines read choppy and abrupt. Every speaker in Act 1, the library and the valley now talks like real spoken dialogue: contractions, lines that answer the one before ("Wait, so...", "Yeah, but..."), joined clauses instead of strings of short fragments.

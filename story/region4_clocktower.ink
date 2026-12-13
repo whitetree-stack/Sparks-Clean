@@ -80,7 +80,7 @@ Dad: This is the coolest project I've ever worked on.
     Dad: Hold on—your mom is here too? # face: surprised
     Tristan: Yeah! She was the Guardian of the Crystal Conservatory. # face: smiling
     { valley_complete:
-        Henry: She told us to tell you NOT to go fight the giant spiders. # face: smiling
+        Henry: She told us to tell you NOT to go looking for the giant spiders. # face: smiling
         Dad: ... # face: neutral
         Dad: She's probably right. But I'm still thinking about it. # face: laughing
         Dad: Anyway. Business first. # face: neutral

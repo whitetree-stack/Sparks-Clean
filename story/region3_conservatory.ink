@@ -1,4 +1,7 @@
 // REGION 3: THE CRYSTAL CONSERVATORY (Mom, the Guardian of Harmony)
+// Mom is the realm's version of the real Lauren: a big reader who knows the Luminari legends from her books, and a dancer who leads the crystals' song like a performance.
+// The Crystal Song turns out to be the song G-Mom sang to Mom as a girl: the first hint of G-Mom's secret.
+// Bedimurk slips out of the dome as the boys arrive, and leaves a crystal shard scratched with TOO BRIGHT (his third clue).
 
 VAR crystals_matched = true
 VAR song_remembered = true
@@ -10,102 +13,118 @@ VAR song_remembered = true
 The light faded, and the brothers found themselves before a magnificent glass dome.
 Towering crystalline spires stretched toward the sky, catching and refracting what little light remained.
 But something was wrong. The crystals, which should have been gleaming with radiant color, were dull and gray.
-Tristan: Whoa...
-Tristan: It's like a whole castle made of crystals...
-Henry: Yeah... but why do they look so... dead?
+Tristan: Whoa... it's like a whole castle made out of crystal. # face: surprised
+Henry: Yeah, but how come they all look so gray and sad? # face: unsure
 Pipwick: Welcome to the Crystal Conservatory, Luminari! # face: happy
-Pipwick: Though I must say... it looked much more impressive the last time I was here.
-Pipwick: The Guardian of Harmony tends to the crystals within. She'll know what's happened.
-Tristan: Let me guess... another beacon problem?
-Pipwick: I'm afraid so. The Crystal Beacon has been corrupted. # face: offended
-Pipwick: This place was once filled with beautiful music. The crystals would sing in perfect harmony. # face: frustrated
-Henry: The crystals can sing? # face: unsure
-Pipwick: They used to. Now they're completely silent. The conservatory has lost its voice. # face: sad
+Pipwick: Though I must say, it looked a great deal more impressive the last time I was here.
+// SOUND: door_creak
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry determined # face: pipwick nervous
+A side door creaked open, and a hunched figure in a long, dark robe crept out, a paw pressed over its eyes.
+Henry: It's HIM! Hey, stop! # face: determined
+Henry held his lantern up high. The crystals around the door flickered, and the figure flinched as if it had been splashed with cold water.
+# face: bedimurk angry
+It hissed, pulled its hood down low, and scurried away into the long shadows behind the dome.
+# exit: bedimurk
+Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure
+Pipwick: And GOOD riddance! # face: offended
+Pipwick: I was, ah, standing guard back here. Behind you. Strategically. # face: nervous
+Henry: You were hiding. # face: skeptical
+Pipwick: STRATEGICALLY. # face: frustrated
+Tristan: Do you think he broke this place too? # face: unsure
+Pipwick: I'm afraid so. This place was once full of the most beautiful music. All the crystals used to sing together. # face: sad
+Henry: Wait, crystals can sing? # face: surprised
+Pipwick: They used to. Now they're completely silent. The whole conservatory has lost its voice.
 // SOUND: lantern_glow
 # face: tristan surprised # face: henry surprised
-A faint, discordant hum echoed from within the dome, like an instrument badly out of tune.
-Tristan: What was THAT?
-Pipwick: The last remnants of the crystal's song. It's trying to heal itself, but... # face: worried
-Pipwick: Without help, the conservatory will fall completely silent. And when that happens... # face: frustrated
-Henry: Something bad, right? It's always something bad. # face: skeptical
-Pipwick: Well, yes. The realm's emotional balance is tied to the crystal's harmony. # face: nervous
-Pipwick: If the song dies, so does hope itself. # face: offended
-Tristan: No pressure or anything. # face: neutral
-Pipwick: But fear not! The Guardian of Harmony is inside. Let's find her! # face: happy
+A faint, wobbly hum drifted out of the dome, like an instrument that badly needed tuning.
+Tristan: What was THAT? # face: surprised
+Pipwick: That's what's left of the crystals' song. It's trying to heal itself, but it can't do it alone. # face: worried
+Pipwick: And if the song fades away for good, the hope goes out of the whole realm with it. # face: sad
+Henry: Then we'd better help it! Come on! # face: determined
+Pipwick: That's the spirit! The Guardian of Harmony is inside. Let's go find her! # face: happy
+
 // --- INTERIOR: Inside the Crystal Conservatory ---
 # room: conservatory_inside_dark # with: tristan, henry, pipwick # face: henry neutral # face: pipwick neutral
-As they ventured deeper into the conservatory, they heard a familiar voice.
+As they went deeper into the conservatory, they heard a familiar voice.
 // SOUND: humming
 # music: stop 1 # wait: 1.0
-Someone was humming a gentle melody, trying to coax life from a cluster of gray crystals.
-Henry: Wait... that sounds like...
+Someone was humming a gentle tune to a cluster of gray crystals, swaying a little as she hummed, the way a dancer sways when she can't help it.
+Henry: Wait... I know that humming... # face: surprised
 # enter: mom # face: mom surprised
 Henry: MOM! # face: cheering
 // SOUND: portal_exit
 # music: lauren 2
-A woman appeared before them, her eyes widening in disbelief.
-Mom: Henry! Tristan!
-Mom: I was hoping you'd be here soon! # face: neutral
-Mom: I'm so glad you're safe.
-Tristan: Hi Mom! We're on a quest! # face: smiling
-Henry: We're the Luminari! We've already restored some! # face: determined
+She spun around, and her eyes went wide.
+Mom: Henry! Tristan! # face: surprised
+Mom: Oh, come here, both of you! I was hoping you'd get here soon. # face: happy
+Mom: I'm just so glad you're safe.
+Tristan: Hi, Mom! We're on a quest! # face: smiling
+Henry: We're the Luminari, and we're fixing all the lanterns! # face: determined
 # face: henry smiling
 Mom: Oh, I know all about the Luminari. Don't you know I know everything? # face: skeptical
-Pipwick: Guardian Lauren! It's wonderful to see you! # face: happy
-Pipwick: Your sons are the chosen heroes of the realm. They've been doing magnificently! # face: proud
-Mom: Oh, Pipwick! It's been ages since I've seen you. # face: neutral
-Mom: You never respond to my invitations for tea anymore. # face: frustrated
-Pipwick: Respectfully, Guardian, I am quite a busy gremlin. # face: nervous
-Pipwick: Between guiding the Luminari and managing the realm's emotional balance, my schedule is rather full.
-Pipwick: But you should be proud of your sons. They've accomplished quite a lot. # face: proud
-Mom: I'm always proud of Henry and Tristan. But I would love to hear more about their adventures. # face: neutral
+Mom: Besides, I've read every book of Luminari legends in this realm. Twice. # face: presenting
+Tristan: Wait, there are BOOKS about us? # face: surprised
+Mom: Well, about the Luminari of long ago. But I think you two are going to need a brand new one. # face: happy
+Pipwick: Guardian Lauren! How wonderful to see you! # face: happy
+Pipwick: Your sons are the chosen heroes of the realm, and they've been doing magnificently! # face: proud
+Mom: Pipwick! It's been ages! # face: happy
+Mom: And you never answer my invitations for tea anymore. # face: frustrated
+Pipwick: Respectfully, Guardian, I am a very busy gremlin. # face: nervous
+Pipwick: Between guiding the Luminari and keeping the realm in balance, my schedule is simply bursting.
+Mom: I'm always proud of my boys. But I want to hear everything! # face: neutral
 { valley_complete:
-    Pipwick: They've faced giant spiders, dark vines, and puzzles that would stump most adults!
+    Pipwick: They've climbed through giant spiders, blasted dark vines, and solved puzzles that would stump most grown-ups!
 - else:
-    Pipwick: They've already proven themselves with puzzles that would stump most adults!
+    Pipwick: They've already solved puzzles that would stump most grown-ups!
 }
-Mom: ...
 { valley_complete:
-    Mom: You faced giant spiders?
-    Tristan: Metal ones. They were pretty gross. # face: neutral
-    Henry: I just know I'm gonna have nightmares about the clicking sounds. # face: skeptical
-    Mom: ... # face: frustrated
-    Mom: I am going to have a word with your uncle about letting you climb into spider territory. # face: neutral
+    Mom: I'm sorry. Giant... spiders? # face: surprised
+    Tristan: Metal ones! They were kind of gross. # face: neutral
+    Henry: They went clicky-clacky, clicky-clacky! But I wasn't scared. # face: smiling
+    Mom: Well, I'm scared enough for all three of us. # face: worried
+    Mom: I'm going to have a little talk with your Uncle Ryan about letting you climb into spider territory. # face: skeptical
 }
-Tristan: We met Aunt Kayla! Well, sort of. # face: skeptical
-Henry: She was a light memory version. It was weird but cool. # face: smiling
-Mom: I'm so proud of you both. And also terrified. But also still proud.
-Mom: But we can talk about the complexity of a mother's feelings later. Right now, we have a problem.
+{ clocktower_complete:
+    Tristan: And we saw Dad! He was fixing a giant clock. # face: smiling
+    Mom: Of course he was. Did he let anybody help him? # face: skeptical
+    Henry: Nope! # face: smiling
+    Mom: That's my husband. # face: shrug
+}
+Tristan: And we saw Aunt Kayla in a library! # face: smiling
+Henry: She's the guardian there, and she speaks French! # face: excited
+Mom: Of course my sister got the library. All those languages! # face: happy
+Mom: Oh, I'm so proud of you both. And also terrified. But mostly proud. # face: neutral
+Mom: But we can talk about all my mom feelings later. Right now, we have a problem. # face: worried
 Tristan: The crystals, right? Pipwick said they used to sing. # face: unsure
-Mom: That's right. The Crystal Conservatory was once the most beautiful place in all the realm. # face: skeptical
-Mom: Every crystal held a note, and together they created a perfect harmony.
-Mom: But the darkness came and scattered the harmony. Now the crystals are jumbled and confused. # face: frustrated
-Tristan: Let me guess. Bedimurk. # face: neutral
-Mom: That awful raccoon, yes. He came through here with earplugs stuffed in his ears.
-Mom: He said the singing gave him headaches. Can you believe that?
-Mom: He scratched the crystals with his claws until they couldn't hold a tune anymore.
-Mom: Then he knocked things over everywhere. I'm still finding muddy pawprints in some spots.
-Henry: And that broke the music? # face: unsure
-Mom: Think of it like... a puzzle that's been dumped on the floor. # face: neutral
-Mom: All the pieces are still here, but they're in the wrong places. # face: frustrated
-Mom: The crystals need to be re-tuned. Right now they are out of harmony.
-Tristan: So how do we tune them? # face: smiling
-Mom: With light. Crystals sing when sunlight runs through them. I've been trying to do it myself, but... # face: neutral
-Mom: The whole garden froze, and the prisms that carried the sunlight were knocked every which way. I need more hands. # face: frustrated
+Mom: That's right. This used to be the most beautiful place in the whole realm. # face: presenting
+Mom: Every crystal held its own note, and when they sang together, it was like the whole room was dancing.
+Mom: Then Bedimurk came through. # face: frustrated
+Henry: We saw him! He was sneaking out the side door! # face: determined
+Mom: He came back? That sneaky raccoon. # face: frustrated
+Mom: You know, the crystals glow brightest when they sing. And the brighter they glowed, the angrier he got.
+Mom: He kept one paw over his eyes the whole time, and he scratched at the crystals until they went quiet and dim. # face: worried
+Mom: Then he knocked everything over on his way out. I'm still finding muddy pawprints everywhere.
+Tristan: Another paw over his eyes... # face: unsure
+Henry: So now the crystals are broken? # face: unsure
+Mom: Not broken, Henry. Just mixed up. # face: neutral
+Mom: It's like a puzzle that got dumped on the floor. All the pieces are still here, they're just in the wrong places.
+Tristan: So how do we fix them? # face: smiling
+Mom: With light. Crystals sing when sunlight runs through them, and I've been trying to get it to them all by myself, but... # face: neutral
+Mom: The whole garden froze over, and the prisms that carry the sunlight got knocked every which way. I really need more hands. # face: frustrated
 Henry: We've got hands! Four of them! # face: determined
-Tristan: We're great at puzzles. Henry beats me at Sleeping Queens all the time.
-Henry: It's because you flip the cards too fast and don't pay attention. # face: smiling
-Tristan: ...That's probably true. # face: neutral
+Tristan: And we're really good at puzzles. Henry beats me at Sleeping Queens all the time. # face: smiling
+Henry: That's 'cause you flip the cards too fast and don't pay attention. # face: smiling
+Tristan: ...Okay, that's probably true. # face: neutral
 Mom: Alright, here's what we need to do. # face: presenting
 Mom: The sun-mirrors catch the light and send a beam across the garden floor.
-Mom: Turn the glass prisms to bounce that beam onto the frozen flowers. Every flower it touches will bloom.
-Mom: Wake the whole garden, and the crystals will have their colors back. # face: neutral
-Pipwick: And here's the clever bit!
-Pipwick: A flower in bloom bends the light too. One flower can lead you to the next! # face: happy
-Tristan: Okay, this one actually sounds pretty fun. # face: determined
-Mom: I'll be right here cheering you on. And please, PLEASE be careful.
-Henry: We're always careful, Mom!
-Henry: ...We're SOMETIMES careful. # face: skeptical
+Mom: Turn the glass prisms to bounce that beam onto the frozen flowers, and every flower it touches will bloom.
+Mom: If you wake up the whole garden, the crystals will get their colors back. # face: neutral
+Pipwick: And here's the clever bit! # face: excited
+Pipwick: A flower in bloom bends the light too, so one flower can lead you to the next! # face: happy
+Tristan: Okay, this one actually sounds really fun. # face: determined
+Mom: I'll be right here cheering you on. And please, PLEASE be careful. # face: worried
+Henry: We're always careful, Mom! # face: smiling
+Henry: Well... we're SOMETIMES careful. # face: skeptical
 The brothers stepped up to the first frozen flower bed, ready for their first challenge.
 -> conservatory_match
 
@@ -120,8 +139,8 @@ The boys turn prism after prism, and flower after flower opens in the light.
 = conservatory_match_retry
 # room: conservatory_inside_dark # with: tristan, henry, mom # face: tristan frustrated
 The light flickered out, and the frost crept back over the flowers.
-Mom: So close! The frost is stubborn, but don't give up! # face: frustrated
-Mom: Take a breath and try again. You can do this! # face: neutral
+Mom: Oh, so close! The frost is stubborn, but don't you give up! # face: frustrated
+Mom: Take a deep breath and try again. You can do this! # face: neutral
     + [Try again!]
         -> conservatory_match
     + [Take a break first]
@@ -138,48 +157,60 @@ The last flower opened, its petals catching the light, and suddenly—
 A wave of color swept through the conservatory!
 // SOUND: beacon_activate
 # room: conservatory_inside # with: tristan, henry, mom # face: henry cheering
-The crystals blazed to life, each one glowing with its true vibrant hue.
-Tristan: YES! # face: cheering
-Henry: They're so awesome!
-Mom: Way to go, guys! You did it! # face: cheering
+The crystals blazed to life, each one glowing with its true, bright color.
+Tristan: YES! We did it! # face: cheering
+Henry: They're sooo pretty now! # face: excited
+Mom: Way to go, guys! Look at that! # face: cheering
+# face: tristan unsure
+In the new light, Tristan noticed something glinting on the floor. It was a little chip of crystal, covered in deep scratches.
+Tristan: Hey, these scratches aren't just scratches. They're letters. # face: unsure
+Tristan: T... O... O... "Too." And this one says "bright." # face: confused
+Henry: "Too bright"? But light is good! # face: confused
+Tristan: Maybe not for him. He always covers his eyes. # face: unsure
+Mom: Hm. That's a very good thing to notice, Tristan. # face: neutral
+Tristan tucked the crystal chip into his pouch with the other clues.
 # enter: pipwick
-Pipwick: Wonderful! The first layer of harmony is restored!
+Pipwick: Wonderful! The first layer of harmony is back! # face: happy
 # face: mom neutral # face: tristan smiling # face: henry smiling
-Pipwick: But... I'm afraid that's only half the battle. # face: worried
-# face: henry skeptical
-Tristan: Of course there's more. # face: neutral
-Henry: There's always more.
-Mom: The crystals have their colors back, but they still can't sing.
-Mom: The harmony needs to be... awakened. Reminded of its rhythm.
-Henry: How do we do that? # face: unsure
-Mom: We need to help them remember their song. Listen to the melody they play, then repeat it back to them. # face: presenting
-Tristan: Repeat it back? Like a memory game? # face: confused
-Mom: Exactly! The crystals will play a sequence of notes. Watch and listen carefully, then press the matching keys. # face: neutral
-Mom: Each round, the sequence grows longer. Help them remember their full song!
-Pipwick: It's quite fun, actually! # face: proud
-Henry: Okay, I'm ready. # face: determined
+Pipwick: But, ah... the crystals still aren't singing. # face: worried
+Henry: Awww. So there's MORE? # face: skeptical
+Mom: Just one more thing, I promise. They have their colors back, but they've forgotten their song. # face: presenting
+// SOUND: humming
+A few soft notes chimed from the crystals, slow and unsure, like someone trying to remember how a song goes.
+# face: mom surprised
+Mom: Wait. I know this song. # face: surprised
+Mom: That's the song my mom used to sing to me when I was a little girl. Your G-Mom's song! # face: surprised
+Henry: G-Mom's song? How do the crystals know it? # face: confused
+Mom: I have no idea. # face: shrug
+Pipwick: Curious! Very curious! No idea either! Shall we move along? # face: nervous
+Tristan: ...Pipwick knows something. # face: skeptical
+Mom: Well, whatever the reason, I know every note. So here's what we'll do. # face: presenting
+Mom: The crystals will play a little bit of the song, and you two play it right back to them.
+Mom: Every time, the song gets a little bit longer, until they remember the whole thing.
+Mom: And I'll lead. Every good performance needs someone out front. # face: happy
+Mom stepped into the middle of the crystals, lifted her arms like a dancer waiting for the music to begin, and nodded to the boys.
+Henry: Okay, I'm ready! # face: determined
 Tristan: Let's wake these crystals up. # face: determined
 -> conservatory_memory
 
 // --- CRYSTAL MEMORY ---
 = conservatory_memory
 // SOUND: game_start
-// The Ren'Py version asked for a difficulty here; the new minigame will handle that itself.
 # room: conservatory_inside # with: nobody
 // Crystal Song plays once this line is read: five verses, Tristan and Henry taking turns. It sets song_remembered.
-The crystals began to glow softly, humming a forgotten melody... # game: crystal_song song_remembered
+The crystals began to glow softly, humming G-Mom's old melody... # game: crystal_song song_remembered
 The crystals play their notes, and the boys sing them back, one longer song at a time.
 { song_remembered: -> conservatory_victory | -> conservatory_memory_retry }
 
 = conservatory_memory_retry
 # room: conservatory_inside # with: tristan, henry, mom # face: tristan frustrated # face: henry confused
-The rhythm faltered. The crystals flickered and fell silent again.
-Mom: So close! The crystals almost remembered! # face: frustrated
-Mom: Don't worry — the song is still there, waiting. Try again!
+The tune wobbled, and the crystals flickered and went quiet again.
+Mom: So close! They almost had it! # face: frustrated
+Mom: Don't worry, the song is still in there. Let's take it from the top! # face: neutral
     + [Try again!]
         -> conservatory_memory
     + [Take a break first]
-        The brothers listened to the faint echoes of the crystal song, preparing for another attempt.
+        Mom hummed the tune through once more, slowly, and the brothers hummed along until they had it.
         -> conservatory_memory
 
 // --- REGION VICTORY ---
@@ -189,58 +220,59 @@ Mom: Don't worry — the song is still there, waiting. Try again!
 The final note rang out, perfect and clear —
 // SOUND: beacon_activate
 // SOUND: victory
-And suddenly, the entire conservatory EXPLODED with sound!
-Every crystal sang in perfect harmony, their voices weaving together into a magnificent chorus.
-Colors danced through the air as the music swelled and filled every corner of the chamber.
+And suddenly, the entire conservatory burst into song!
+Every crystal sang at once, their voices weaving together into one huge, beautiful chorus.
+Mom couldn't help herself. She twirled across the floor, and every crystal she passed rang out brighter than the last.
 # face: henry cheering
 Tristan: LISTEN TO THAT! # face: cheering
-Henry: IT'S AWESOME!
-Mom: You did it! The harmony is restored! # face: cheering
+Henry: Mom, you're DANCING! # face: excited
+Mom: Of course I'm dancing! How could anybody not dance to this? # face: cheering
 # enter: pipwick
 Pipwick: Magnificent! The Crystal Beacon is singing again! # face: happy
-High above, the Crystal Beacon blazed with brilliant light, its song echoing through the entire realm.
+High above, the Crystal Beacon blazed with brilliant light, and its song echoed across the whole realm.
 -> conservatory_conclusion
 
 // --- REGION CONCLUSION ---
 = conservatory_conclusion
 # with: tristan, henry, mom, pipwick # face: mom neutral # face: tristan smiling # face: henry smiling # face: pipwick proud
-Mom gathered both boys into a long, warm hug, her eyes glistening.
-Mom: I am so, so proud of you both.
-Mom: You've grown so much. You're real heroes now.
-Tristan: As long as we stick together, we can do anything. # face: neutral
+Mom pulled both boys into a long, warm hug, and her eyes were shining.
+Mom: I am so, so proud of you both. # face: happy
+Mom: You've grown up so much. You're real heroes now.
+Tristan: It's 'cause we stick together. Then we can do anything. # face: neutral
 Henry: Yeah! We don't fight alone, remember? # face: determined
-Mom: I remember. And you've proven it today.
-{ valley_complete:
-    Mom: But please, when you see your father, don't tell him about the giant spiders. # face: frustrated
+Mom: I remember. And you proved it today. # face: neutral
+{ valley_complete && not clocktower_complete:
+    Mom: But please, when you see your father, don't tell him about the giant spiders. # face: worried
     Tristan: Why not? # face: confused
-    Mom: Because he'll want to go to the Ironwood Valley and FIGHT them, and I cannot deal with that right now. # face: skeptical
-    Henry: Dad would totally try to fight the spiders. # face: smiling
-    Tristan: That would be so cool. # face: neutral
+    Mom: Because he'll think giant metal spiders are the coolest thing he's ever heard of, and he'll want to go see them for himself. # face: skeptical
+    Henry: Dad would LOVE giant spiders. # face: smiling
+    Tristan: He'd probably want one for a pet. # face: smiling
+    Mom: That's exactly what I'm afraid of. # face: shrug
 - else:
-    Mom: But please, be careful out there. I worry about you both. # face: frustrated
+    Mom: Just promise me you'll be careful out there. I worry about you both. # face: worried
 }
 Pipwick: Time to move on, Luminari! More beacons need your help! # face: happy
-Mom: Go save the rest of the realm, my Sheehans. # face: neutral
-Mom: And whatever challenges you face... try to be careful, okay?
-Tristan: We can handle anything. We've got this, Mom. # face: smiling
-Mom: I know you do.
-After one last hug, the boys turned their attention to Pipwick.
-Pipwick: Time to move on, Luminari! Touch the lantern when you're ready.
+Mom: Go save the rest of the realm, Sheehan boys. # face: presenting
+Mom: And whatever happens out there... try to be careful, okay?
+Tristan: We will, Mom. We've got this. # face: smiling
+Mom: I know you do. # face: happy
+After one last hug, the boys turned to Pipwick.
 // SOUND: lantern_glow
-Pipwick held out his lantern, its light burning brighter with the Crystal Conservatory's light restored.
+Pipwick held out his lantern, burning brighter now with the Crystal Conservatory's light.
+Henry: Wait, Mom! Will you sing G-Mom's song one more time? # face: smiling
+Mom smiled and began to sing, and all around her, the crystals sang along.
 Tristan: Ready? # face: determined
 Henry: Ready! # face: determined
 // SOUND: magic_shimmer
 Together, the brothers placed their hands on the lantern.
 // SOUND: portal_enter
-The beautiful crystal song swelled around them as light filled the conservatory.
-Mom: I love you both! Be safe!
+The song swelled around them as light filled the conservatory.
+Mom: I love you both! Be safe! # face: waving
 // SOUND: beacon_activate
 # with: nobody # picture: lantern_light
 ~ conservatory_complete = true
 // EFFECT: beacon celebration.
 And then they were gone, carried on beams of light toward their next adventure.
-Behind them, the Crystal Conservatory sparkled with restored harmony.
-A testament to the power of the Luminari.
+Behind them, the Crystal Conservatory went on singing, bright and clear.
 # picture: none
 -> navigation_hub
