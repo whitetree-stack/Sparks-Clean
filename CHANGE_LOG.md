@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Gear Fit: show the sizes without words, new drive gear (2026-12-13)
+
+Ryan said it wasn't obvious how the gear sizes fit together, didn't want a text readout (it's for kids), and found the hand crank ugly.
+- Every peg where the gear in hand would mesh with the turning train shows a faint ghost of it, turning in step. Swapping sizes moves the spots.
+- The cursor's ghost turns when it would mesh; gears it would clash with (and acorns) flash red.
+- Tray sizes that fit somewhere right now glow.
+- The hand crank is gone: the drive is a copper-red tinted gear with a glowing ember hub.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots of wall 5 with each size held, preview page check at phone size.
+
 ### Clocktower minigames: Gear Fit and Pendulum Timing (2026-12-12)
 
 Ryan picked Pendulum Timing for the second clocktower slot; Gear Fit is the design doc's main clocktower puzzle.

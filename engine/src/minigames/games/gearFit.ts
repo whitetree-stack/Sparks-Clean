@@ -31,12 +31,14 @@ interface Art {
   gears: Img[];
   shadows: Img[];
   stuckGears: Img[];
-  drive: Img | null;
+  /** The drive gear: the same gears, warmed to copper-red so it reads as the one that turns everything. */
+  driveGears: Img[];
   hands: Img | null;
   lanternStopped: Img;
   lanternLit: Img;
   spark: Img;
   red: Img;
+  ember: Img;
   warm: Img;
   shard: Img;
   shardGlow: Img;
@@ -332,7 +334,10 @@ class Wall implements Level {
     for (const i of order) this.drawGear(g, i, true);
     for (const i of order) this.drawGear(g, i, false);
     this.drawArrows(g);
-    if (this.solvedAt < 0 && this.state === "playing") this.drawCursor(g);
+    if (this.solvedAt < 0 && this.state === "playing") {
+      this.drawSpots(g);
+      this.drawCursor(g);
+    }
     this.fx.draw(g, false);
     this.fx.draw(g, true);
     g.restore();
@@ -353,7 +358,7 @@ class Wall implements Level {
     if (jam) rot += Math.sin(this.time * 55 + i) * 0.035 * (0.4 + this.jamT);
     const pop = easeOut(s.pop);
     const size = this.gearSize(gear.size) * lerp(0.6, 1, pop);
-    const img = gear.kind === "stuck" ? a.stuckGears[gear.size] : a.gears[gear.size];
+    const img = gear.kind === "stuck" ? a.stuckGears[gear.size] : gear.kind === "drive" ? a.driveGears[gear.size] : a.gears[gear.size];
     const k = size / 2 / ART_OUTER[gear.size];
     if (shadow) {
       g.save();
@@ -401,15 +406,39 @@ class Wall implements Level {
     g.restore();
   }
 
-  /** The drive wheel and its crank, in front of its gear. */
+  /** The drive gear's hub: a glowing ember that pulses with each turn, so it's clearly where the turning comes from. */
   private drawDrive(g: CanvasRenderingContext2D, p: { x: number; y: number }, rot: number, r: number): void {
-    const img = this.c.art.drive;
-    if (!img) return;
-    const k = (r * 0.92) / ART_OUTER[3];
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
     g.save();
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.35 + 0.3 * pulse;
+    g.drawImage(this.c.art.ember, p.x - r * 0.9, p.y - r * 0.9, r * 1.8, r * 1.8);
+    g.restore();
+    g.save();
+    const hub = r * 0.3;
+    const grad = g.createRadialGradient(p.x - hub * 0.3, p.y - hub * 0.3, 2, p.x, p.y, hub);
+    grad.addColorStop(0, "#fff0c8");
+    grad.addColorStop(0.35, "#ffb060");
+    grad.addColorStop(1, "#a8321a");
+    g.fillStyle = grad;
+    g.strokeStyle = "#5a2a10";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(p.x, p.y, hub, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // spokes on the hub turn with the gear
     g.translate(p.x, p.y);
     g.rotate(rot);
-    g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
+    g.strokeStyle = "rgba(90,40,16,0.7)";
+    g.lineWidth = 5;
+    for (let k = 0; k < 3; k++) {
+      g.rotate((Math.PI * 2) / 3);
+      g.beginPath();
+      g.moveTo(0, hub * 0.35);
+      g.lineTo(0, hub * 0.85);
+      g.stroke();
+    }
     g.restore();
   }
 
@@ -501,21 +530,79 @@ class Wall implements Level {
     });
   }
 
+  /** Which way the held gear would turn on this peg (+1 clockwise, -1 the other way), or 0 if it wouldn't. */
+  private wouldTurn(peg: number, z: Size): number {
+    if (this.gearAt(peg) || !fits(this.b, this.gears, peg, z)) return 0;
+    const i = this.gears.findIndex((g, j) => this.m.spin[j] !== 0 && relation(g.peg, g.size, peg, z) === "mesh");
+    return i < 0 ? 0 : -this.m.spin[i];
+  }
+
+  private fitsSomewhere(z: Size): boolean {
+    for (let peg = 0; peg < PEGS; peg++) if (this.wouldTurn(peg, z)) return true;
+    return false;
+  }
+
+  /** A ghost gear's turn, at the train's speed for its size. */
+  private ghostAngle(z: Size, spin: number): number {
+    return (spin * SURFACE * this.time) / RADIUS[z];
+  }
+
+  /**
+   * Every peg where the gear in hand would mesh with the turning train gets a faint ghost of it, turning in step. Swap
+   * sizes and the spots move: that's how the sizes are learnt, by sight rather than by reading.
+   */
+  private drawSpots(g: CanvasRenderingContext2D): void {
+    if (this.tray[this.held] <= 0) return;
+    const a = this.c.art, z = this.held, size = this.gearSize(z), k = size / 2 / ART_OUTER[z], img = a.gears[z];
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
+    for (let peg = 0; peg < PEGS; peg++) {
+      if (peg === this.cursor) continue;
+      const turn = this.wouldTurn(peg, z);
+      if (!turn) continue;
+      const p = this.at(peg);
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.18 + 0.14 * pulse;
+      g.drawImage(a.warm, p.x - size * 0.6, p.y - size * 0.6, size * 1.2, size * 1.2);
+      g.restore();
+      g.save();
+      g.globalAlpha = 0.34 + 0.1 * pulse;
+      g.translate(p.x, p.y);
+      g.rotate(this.ghostAngle(z, turn));
+      g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
+      g.restore();
+    }
+  }
+
   private drawCursor(g: CanvasRenderingContext2D): void {
     const peg = this.cursor, p = this.cursorAt, here = this.gearAt(peg);
     const pulse = 0.5 + 0.5 * Math.sin(this.time * 5);
     let ring = "255,226,150";
-    if (!here && !this.b.acorns.includes(peg) && this.tray[this.held] > 0) {
+    if (!here && this.tray[this.held] > 0) {
       // the held gear, ghosted on the peg: gold if it would turn, pale if it would sit still, red if it can't go here
       const ok = fits(this.b, this.gears, peg, this.held);
-      const meshes = ok && this.gears.some((gg, i) => this.m.spin[i] !== 0 && relation(gg.peg, gg.size, peg, this.held) === "mesh");
-      ring = !ok ? "235,80,60" : meshes ? "255,214,110" : "235,225,205";
+      const turn = this.wouldTurn(peg, this.held);
+      ring = !ok ? "235,80,60" : turn ? "255,214,110" : "235,225,205";
       const a = this.c.art, size = this.gearSize(this.held), k = size / 2 / ART_OUTER[this.held];
       const img = a.gears[this.held];
+      if (!ok) {
+        // the gears it would bump into flash red, so it's plain why it won't go
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = 0.55 + 0.35 * pulse;
+        for (const other of this.gears) {
+          if (relation(other.peg, other.size, peg, this.held) !== "clash") continue;
+          const q = this.at(other.peg), sz = this.gearSize(other.size) * 1.15;
+          g.drawImage(a.red, q.x - sz / 2, q.y - sz / 2, sz, sz);
+        }
+        if (this.b.acorns.includes(peg)) g.drawImage(a.red, p.x - 90, p.y - 90, 180, 180);
+        g.restore();
+      }
       g.save();
-      g.globalAlpha = ok ? 0.55 : 0.3;
+      g.globalAlpha = ok ? 0.6 : 0.3;
       g.translate(p.x, p.y);
-      g.rotate(this.time * 0.3);
+      // a gear that would mesh turns along with the train, teeth in step; one that wouldn't just idles
+      g.rotate(turn ? this.ghostAngle(this.held, turn) : this.time * 0.3);
       g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
       g.restore();
       if (!ok) {
@@ -628,6 +715,21 @@ class Wall implements Level {
     sizes.forEach((z, n) => {
       const x = x0 + n * gap, on = z === this.held, left = this.tray[z];
       const r = [30, 40, 50][z], k = r / ART_OUTER[z], img = a.gears[z];
+      // a size that would fit somewhere right now glows in the tray, so it's plain which one to try
+      if (left > 0 && this.solvedAt < 0 && this.fitsSomewhere(z)) {
+        const gx = x - 50, glow = g.createRadialGradient(gx, TRAY_Y, r * 0.5, gx, TRAY_Y, r + 52);
+        glow.addColorStop(0, "rgba(255,200,90,0.95)");
+        glow.addColorStop(0.55, "rgba(255,170,60,0.45)");
+        glow.addColorStop(1, "rgba(255,150,40,0)");
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = 0.8 + 0.2 * Math.sin(this.time * 3);
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(gx, TRAY_Y, r + 52, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
       g.save();
       g.globalAlpha = left > 0 ? 1 : 0.35;
       g.translate(x - 50, TRAY_Y - (on ? 6 : 0));
@@ -743,13 +845,12 @@ export const gearFit: MinigameDef<Art> = {
   doneText: "Every clock in the tower is ticking again!",
 
   async load(image) {
-    const [wall, backdrop, small, medium, large, drive, hands, stopped, lit] = await Promise.all([
+    const [wall, backdrop, small, medium, large, hands, stopped, lit] = await Promise.all([
       image("minigames/gear_fit/pegboard"),
       image("minigames/clocktower/interior"),
       image("minigames/gear_fit/gear_small"),
       image("minigames/gear_fit/gear_medium"),
       image("minigames/gear_fit/gear_large"),
-      image("minigames/gear_fit/drive_wheel"),
       image("minigames/gear_fit/clock_hands"),
       image("minigames/shared/lantern_time_stopped"),
       image("minigames/shared/lantern_time_lit"),
@@ -763,12 +864,13 @@ export const gearFit: MinigameDef<Art> = {
       gears,
       shadows: gears.map((img) => tint(img, "brightness(0) blur(6px)")),
       stuckGears: gears.map((img) => tint(img, "brightness(0.6) sepia(0.5) saturate(0.7)")),
-      drive,
+      driveGears: gears.map((img) => tint(img, "sepia(0.7) hue-rotate(-28deg) saturate(2.4) brightness(0.92)")),
       hands,
       lanternStopped: stopped ? trimmed(stopped) : standIn(120, 240, "#8a7a5a"),
       lanternLit: lit ? trimmed(lit) : standIn(120, 240, "#f0d08a"),
       spark: twinkle("255,214,130"),
       red: softLight("rgba(235,70,50,0.9)", 128),
+      ember: softLight("rgba(255,120,60,0.9)", 128),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
