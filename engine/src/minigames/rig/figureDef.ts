@@ -1,4 +1,4 @@
-import { EMOTIONS, STANCES, type FigureArt, type FigureDef, type Stance } from "./figure";
+import { EMOTIONS, STANCES, type FigureArt, type FigureDef, type Stance, type Vec } from "./figure";
 import type { Img } from "./spider";
 
 /**
@@ -20,9 +20,11 @@ export const figureDefs: Record<string, FigureDef> = {
       crossed: { foot: { x: 218, y: 878 }, neck: { x: 133, y: 13 }, scale: 849 / 865 },
     },
     // The heads have no neck. `neck` is the point inside the head, behind the jaw, that sits on the body's neck top:
-    // deep enough that the jaw hides the neck's flat top at any tilt. Drawn 27% bigger than the bodies call for
-    // (Ryan: a child's proportions).
-    head: { scale: 1.08, neck: { x: 155, y: 226 }, eyes: { x: 205, y: 139 } },
+    // the jaw comes well down over the neck (Ryan: the head sat too high), so it also hides the neck's flat top at any
+    // tilt. Drawn 27% bigger than the bodies call for (Ryan: a child's proportions). The level heads' sheet drew them
+    // about 7% smaller than the lowered-eyes sheet, hence the two scales.
+    head: { scale: 1.16, neck: { x: 146, y: 195 }, eyes: { x: 190, y: 138 } },
+    headDown: { scale: 1.08, neck: { x: 155, y: 210 } },
     blinks: ["neutral"],
     fallback: "relaxed",
   },
@@ -30,6 +32,18 @@ export const figureDefs: Record<string, FigureDef> = {
 
 /** Which sheet holds which stance. */
 const SHEET: Record<Stance, 1 | 2> = { relaxed: 1, hips: 1, cheer: 1, shrug: 2, startled: 2, crossed: 2 };
+
+/** Redraws a head from another sheet so its size and neck point match `to`, and the rig can treat both sets alike. */
+function refit(img: Img, from: { scale: number; neck: Vec }, to: { scale: number; neck: Vec }): Img {
+  const k = from.scale / to.scale;
+  const x = to.neck.x - from.neck.x * k, y = to.neck.y - from.neck.y * k;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(Math.max(img.width * k + x, to.neck.x * 2)); c.height = Math.ceil(img.height * k + Math.max(0, y));
+  const g = c.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, x, y, img.width * k, img.height * k);
+  return c;
+}
 
 /** A character in one outfit: every head, and the stances that are drawn and measured. Null without the fallback stance. */
 export async function loadFigure(image: (name: string) => Promise<Img | null>, who: string, outfit: string): Promise<{ art: FigureArt; def: FigureDef } | null> {
@@ -42,10 +56,10 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
     Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
   ]);
   if (heads.some((h) => !h)) return null;
-  const set = (pics: (Img | null)[]) => Object.fromEntries(faces.map((f, i) => [f, pics[i]!])) as FigureArt["heads"];
+  const set = (pics: (Img | null)[], fit = (img: Img) => img) => Object.fromEntries(faces.map((f, i) => [f, fit(pics[i]!)])) as FigureArt["heads"];
   const art: FigureArt = {
     heads: set(heads),
-    headsDown: down.every(Boolean) ? set(down) : null,
+    headsDown: down.every(Boolean) ? set(down, (img) => (def.headDown ? refit(img, def.headDown, def.head) : img)) : null,
     bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
   };
   if (!art.bodies[def.fallback]) return null;

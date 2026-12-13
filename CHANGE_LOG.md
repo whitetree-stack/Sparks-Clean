@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Story figures: new level heads, head lower on the neck (2026-12-12)
+
+- Ryan's new level-eyes head sheet for Tristan is in (`tristan_heads`, new pinned boxes). It draws the heads about 7% smaller than the lowered-eyes sheet, so each set has its own scale and neck point; the loader redraws the lowered-eyes heads to match the level ones (`headDown` in `figureDef.ts`, `refit`), so the rig treats both alike.
+- Ryan said the head sat too high on the neck: it now sits about 17 px (body pixels) lower, with the jaw further down over the neck.
+- Tests: `npm test` passed. In the browser, all six stances and every look (level, Henry, Pipwick, Dad) were checked.
+
 ### Story figures: long-necked bodies and neckless heads (2026-12-12)
 
 - Ryan re-rendered Tristan's sheets so the bodies end in a long bare neck and the heads have no neck. The head now simply sits over the neck's flat top and turns about a point behind the jaw, so the two no longer need to match. The neck taper and the faded neck bottom are gone (`feathered`, `taper`).

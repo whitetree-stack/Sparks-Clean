@@ -77,6 +77,8 @@ export interface FigureDef {
    * top (the head turns about it), and the eyes.
    */
   head: { scale: number; neck: Vec; eyes: Vec };
+  /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
+  headDown?: { scale: number; neck: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
   blinks: Emotion[];
   /** A stance with no art yet stands in for one that has it. */
