@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Story rewrite, round 1: Act 1 and the library (2026-12-13)
+
+From the story review with Ryan and his notes on the real family.
+- Act 1: the bedtime snoring contest is now the boys' real argument over whether five hippogriffs could beat one dragon (Tristan says dragon). G-Mom's glass crystal hangs in their window and flashes when Pipwick arrives, to set up her secret in the epilogue. Pipwick names Bedimurk as the darkness on his trail. The guardians are now the real family's light while they sleep; they know the boys at once and forget it all on waking. The repeated "is this a dream?" question is gone from the second menu.
+- Library: Aunt Kayla speaks a little French and Spanish (she teaches both) and is the realm's version of the real Kayla, not "a memory". Bedimurk is glimpsed on a top shelf, flinching from the light, and leaves cracked smoky goggles behind. Kayla crochets Tristan a pouch for clues and gives Henry his own small lantern on a crocheted strap. The Book Catch lead-in now describes catching runes, not a word puzzle. "Yes, Henry. If." is now "When, Henry. When."
+- Tests: `npm test` passed (story, sprite, sheet, creature tests, the story check and svelte-check).
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

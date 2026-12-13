@@ -4,31 +4,34 @@
 === prologue ===
 # room: bedroom # time: night # with: nobody # wear: tristan pajamas # wear: henry pajamas
 # music: bedroom_soft_loop 1 # ambience: rain 1 # wait: 3
-A soft rain pattered against the window.
+A soft rain pattered against the window, where a little glass crystal from G-Mom hung on a string.
 The hum of a faraway thunderstorm filled the quiet little room.
 # with: tristan, henry # face: tristan sleepy # face: henry sleepy
 Two brothers lay in their beds, drifting off to sleep.
 They listened to the wind blow through the trees outside.
 Tristan: Hey, Henry... you asleep? # wait: 1
 Henry: I was... but not anymore.
-Tristan: What do you think lightning sounds like up close? Like, right next to your ear?
-Henry: How should I know? I've never been struck by lightning.
-Tristan: Me neither. But I bet it's loud.
-Henry: Yeah, almost as loud as you snoring. # face: happy
-Tristan: I do not snore. You snore.
-Henry: You snore so loud, it shakes the whole house.
-Tristan: You snore so loud, you wake up the neighbors. # face: happy
-Henry: You snore so loud, the people in your dreams complain about the noise.
-Tristan: You snore so loud, people think there's an earthquake.
+Tristan: I've been thinking. Five hippogriffs against one dragon. Who wins?
+Henry: The hippogriffs. Easy. # face: happy
+Tristan: No way. The dragon breathes fire. One blast and that's five roasted hippogriffs.
+Henry: Five of them, Tristan. They'd come at it from every side. Beaks, claws, the works.
+Tristan: Dragon scales are like armor. Beaks would just bounce off. # face: happy
+Henry: Then they go for the wings. No wings, no flying. Hippogriffs win.
+Tristan: A dragon would see them coming from a mile away. Dragons are smart.
+Henry: Hippogriffs are proud. They never give up. # face: happy
+Tristan: That's not a strategy, that's a personality.
 # face: tristan laughing # face: henry laughing
 They laughed softly, the kind of sleepy laughter that only happens right before drifting off.
+Henry: Ask me again in the morning. Still hippogriffs. # face: sleepy
+Tristan: Dragon. # face: sleepy
 -> thunder
 
 = thunder
 // SOUND: thunder (close). EFFECT: white flash and screen shake.
-# wait: 0.5 # face: tristan surprised # face: henry confused
-Henry: Tristan...?
+# wait: 0.5 # face: tristan surprised # face: henry surprised
+Henry: Whoa... that one was close.
 Tristan: That sounded like it hit the house!
+G-Mom's crystal flashed on the windowsill, bright blue, though the lightning had already gone.
 // EFFECT: a swirling blue magic orb appears by the window.
 # face: tristan scared # face: henry scared
 A swirling blue light materialized just inside their window.
@@ -74,7 +77,10 @@ Pipwick: You were meant to receive this message through the proper channels, but
 * -> the_lantern
 
 = the_lantern
-Pipwick: Now, I mustn't waste any more time — darkness is already on my trail. I must— # face: worried
+Pipwick: Now, I mustn't waste any more time — darkness is already on my trail. # face: worried
+Henry: What darkness? # face: unsure
+Pipwick: Bedimurk! A raccoon in a robe who hates the light more than anything. He's been snuffing out lanterns all over the realm. # face: frustrated
+Pipwick: And he would very much like to snuff out mine. So I must— # face: nervous
 // EFFECT: the lantern swells with golden light.
 The lantern in Pipwick's hand flickered, swelling with a warm gold light.
 Henry: Whoa... it's glowing! # face: surprised
@@ -117,10 +123,6 @@ Pipwick: Ah, yes! The outfits! A necessary precaution. You see, in this realm, d
     Henry: But where did it come from? # face: confused
     Pipwick: This is the manifestation of your heroic destinies! The realm has... equipped you accordingly. # face: proud
     -> attire_questions
-* [Are you sure this isn't a dream?]
-    Tristan: You still promise this isn't a dream? # face: unsure
-    Pipwick: Not at all! Quite real, I assure you. # face: excited
-    -> attire_questions
 * [How do we get back home?]
     Henry: How do we get back home? # face: unsure
     Pipwick: Oh, you can't. Not yet, at least. # face: nervous
@@ -145,10 +147,10 @@ Pipwick: Oh, thankfully the walking will be kept to a minimum. # face: nervous
 Pipwick: Each lantern possesses the ability to teleport you to the next region!
 Pipwick: So you won't have to trek across the entire realm. # face: happy
 Tristan: But... how will we know where to go? # face: surprised
-Pipwick: You will not be alone! Each lantern is watched over by a guardian spirit — echoes of those you love most. # face: proud
-Pipwick: Their light endures here because love endures everywhere. You'll recognize them, though they may not remember you at first.
-Tristan: So our family's out there too?
-Pipwick: In a manner of speaking. Fragments of them, shaped by the Lantern Realm's memory of your hearts. # face: nervous
+Pipwick: You will not be alone! Each lantern is watched over by a guardian, and you'll know every one of them. # face: proud
+Pipwick: The realm borrows its guardians from the people who love you most. Their light shines here while they sleep.
+Tristan: So our family's out there too? # face: surprised
+Pipwick: In a manner of speaking. They'll know you the moment they see you. But when they wake up at home, they won't remember a thing. # face: nervous
 Henry: That sounds... kinda creepy.
 Pipwick: Touching and ethereal, my boy, not creepy! Language matters! # face: excited
 The group paused, taking in the gravity of the situation.
