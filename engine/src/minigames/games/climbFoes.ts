@@ -412,8 +412,10 @@ type Anchor = "feet" | "middle" | "back";
  * Where each kind's frames are on its sheet: square cells of `cell` px, frames as [column, row]. The anchor is found
  * from the drawn pixels of all an animation's frames together, so it doesn't jitter: the feet (bottom middle), the
  * middle, or the back of the head (left middle, for the imp hovering off its wall). All sheets face right.
+ * `ground`: the sheet draws the hop's height into the frames; each frame is dropped so its lowest pixel sits on the
+ * common floor line, because the game moves the critter itself (else it floats above its body in the air).
  */
-export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; anchor: Anchor; anims: Record<string, { at: [number, number][]; fps: number }> }>> = {
+export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; anchor: Anchor; anims: Record<string, { at: [number, number][]; fps: number; ground?: boolean }> }>> = {
   beetle: { file: "pixel_foe_rat", cell: 64, anchor: "feet", anims: { run: { at: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1]], fps: 12 } } },
   bat: { file: "pixel_foe_bat", cell: 64, anchor: "middle", anims: { fly: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 10 } } },
   spitter: {
@@ -422,7 +424,7 @@ export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; ancho
   },
   hopper: {
     file: "pixel_foe_slime", cell: 64, anchor: "feet",
-    anims: { idle: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 6 }, jump: { at: [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], fps: 10 } },
+    anims: { idle: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 6 }, jump: { at: [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], fps: 10, ground: true } },
   },
   gust: {
     file: "pixel_foe_gust", cell: 64, anchor: "back",
@@ -443,18 +445,33 @@ export async function loadFoeSprites(image: (name: string) => Promise<Img | null
       const img = await image(`minigames/climb/${sheet.file}`);
       if (!img) return;
       const set: Record<string, Anim> = {};
-      for (const [name, a] of Object.entries(sheet.anims)) set[name] = cutAnim(img, sheet.cell, a.at, a.fps, sheet.anchor);
+      for (const [name, a] of Object.entries(sheet.anims)) set[name] = cutAnim(img, sheet.cell, a.at, a.fps, sheet.anchor, a.ground);
       out[kind] = set;
     }),
   );
   return out;
 }
 
-function cutAnim(img: Img, cell: number, at: [number, number][], fps: number, anchor: Anchor): Anim {
+function cutAnim(img: Img, cell: number, at: [number, number][], fps: number, anchor: Anchor, ground = false): Anim {
   let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
-  const frames = at.map(([c, r]) => {
+  const lowest = (g: CanvasRenderingContext2D): number => {
+    const px = g.getImageData(0, 0, cell, cell).data;
+    for (let y = cell - 1; y >= 0; y--) for (let x = 0; x < cell; x++) if (px[(y * cell + x) * 4 + 3] > 0) return y;
+    return -1;
+  };
+  const cut = at.map(([c, r]) => {
     const fr = canvas(cell, cell), g = fr.getContext("2d")!;
     g.drawImage(img as CanvasImageSource, c * cell, r * cell, cell, cell, 0, 0, cell, cell);
+    return { fr, g, low: ground ? lowest(g) : -1 };
+  });
+  const floor = Math.max(...cut.map((k) => k.low));
+  const frames = cut.map(({ fr, g, low }) => {
+    if (ground && low >= 0 && low < floor) {
+      const copy = canvas(cell, cell);
+      copy.getContext("2d")!.drawImage(fr, 0, 0);
+      g.clearRect(0, 0, cell, cell);
+      g.drawImage(copy, 0, floor - low);
+    }
     const px = g.getImageData(0, 0, cell, cell).data;
     for (let y = 0; y < cell; y++)
       for (let x = 0; x < cell; x++)

@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The Climb: spiked slime's jump frames sit on its feet (2026-12-13)
+
+Ryan: some sheet slicing looked off. The slime sheet draws the hop's height into its jump frames, and the game also moves the slime, so in the air it floated up to 14 px above its own body. Its jump frames are now each dropped onto the common floor line (`ground` in `SHEETS`). Every other critter and hero frame was checked cell by cell; those are clean.
+- Tests: `npm test` (all of it).
+
 ### The Climb: bats can be jumped on (2026-12-13)
 
 Ryan: bats should be jumpable, not hurt you when you land on them. A jump onto a bat's back now bounces the boy up and shoos the bat, like the rats and slimes; stomps for every kind test the feet against the top of the critter's sprite box. Goal text and hint updated.
