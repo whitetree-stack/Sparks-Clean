@@ -136,9 +136,9 @@ Uncle Ryan: Good luck, guys. And be careful! # face: neutral
 # face: tristan smiling # face: henry smiling
 Tristan and Henry turned to face the towering metallic trees.
 The largest trunk had a low opening, just big enough for them to squeeze through.
-// The Climb plays once this line is read: six stretches up the hollow trunk, the brothers taking turns.
+// The Climb plays once this line is read: stretches up the hollow trunk, the brothers taking turns.
 Taking a deep breath, they stepped inside. # game: climb
-Hand over hand, the boys climbed up through the hollow trunk, past the metal spiders, all the way to the canopy.
+Leaping from ledge to ledge, the boys climbed up through the hollow trunk, past the metal spiders, all the way to the canopy.
 -> valley_vine_blaster_intro
 
 = valley_vine_blaster_intro

@@ -2,6 +2,16 @@
 
 Newest first.
 
+### The Climb rebuilt as a side-view platformer (2026-12-13)
+
+Ryan: the hand-over-hand climb felt like a "ladder climbing simulator"; make it a vertical platformer (navigation first, hazards, enemies) with his pixel tile sheets at their own size and the boys' old-build side-view sheets.
+- `src/minigames/platformer/`: `physics.ts` (pure rules in 16 px art pixels: run, jump held higher, coyote time and jump buffer, wall slide and wall kick, ledge grab and pull-up, one-way planks with down + A to drop, crystal spikes, crumbling rock), `hero.ts` (cuts the used rows of `pixel_<who>.png`, swaps colours exactly: Tristan black and red, Henry blue shirt with his gold scarf), `terrain.ts` (draws a map from `tiles_main`/`tiles_back`: lit rock lip, side edges, inner stone, planks, spikes, back wall). Everything is drawn 4x with no smoothing (480 x 270 art pixels).
+- `games/climb.ts` is new: one screen wide, scrolling up. Iron spiders bob on threads (B: Tristan's Cutter slash or Henry's lantern flare shoos them), scrap falls after a dust warning, crumbling rock falls a moment after it's stood on, moss rings give back a heart, spikes send you back to the last safe spot. Stars by hearts lost; one shard per stretch.
+- `games/climbLevels.ts`: 3 stretches so far (Into the Trunk, Thorn Shafts, Spider Hollow), all played in the story. `tools/climb-test.mjs` (in `npm test`) searches each map with the real moves to prove the top and the shard can be reached.
+- `drops.mjs`: `pixel_*.png` sheets stay lossless like `tiles_*.png`. Removed `climbTiles.ts` and `rig/climbFrames.ts` (the old climb's pieces).
+- Story: the line after the game now says "Leaping from ledge to ledge".
+- Tests: `npm test` (all of it, including svelte-check and the new climb-test), in-browser checks of running, wall slide and kick, ledge grab and pull-up frames, the slash, reaching the top, preview page check at phone size.
+
 ### Cuckoo Chaos replaces Pendulum Timing (2026-12-13)
 
 Ryan found Pendulum Timing not fun, so the clocktower's second game is new.
