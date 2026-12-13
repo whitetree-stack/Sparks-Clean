@@ -66,6 +66,8 @@ export interface FoeHost {
   bounce: (x: number, y: number) => void;
   burst: (x: number, y: number, n: number, colour: string, speed?: number, life?: number, grav?: number) => void;
   sound: (what: "spit" | "shoo" | "drop" | "hop" | "gust") => void;
+  /** A pixel effect (platformer/fx.ts): the smoke when shooed, a puff back home, the "!" warning. False if missing. */
+  fx?: (what: "smoke" | "puff" | "alert", x: number, y: number) => boolean;
 }
 
 const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
@@ -148,7 +150,8 @@ export class Foes {
     f.phase = 0;
     f.timer = 0;
     host.sound("shoo");
-    host.burst(f.x, onFeet(f) ? f.y - 6 : f.y, 12, "255,235,190", 70, 0.5);
+    const y = onFeet(f) ? f.y - 6 : f.y;
+    if (!host.fx?.("smoke", f.x, y)) host.burst(f.x, y, 12, "255,235,190", 70, 0.5);
   }
 
   update(dt: number, host: FoeHost): void {
@@ -159,7 +162,7 @@ export class Foes {
         if (f.away <= 0) {
           // back home, with a puff so it isn't a surprise
           f.x = f.hx; f.y = f.hy; f.vx = 0; f.vy = 0; f.phase = 0; f.timer = 0.6;
-          host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
+          if (!host.fx?.("puff", f.x, onFeet(f) ? f.y - 8 : f.y)) host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
         }
         continue;
       }
@@ -238,6 +241,7 @@ export class Foes {
       f.phase = 1;
       f.timer = 0;
       f.dir = host.body.x >= f.x ? 1 : -1;
+      host.fx?.("alert", f.x, f.y - 30);
     } else if (f.phase === 1 && f.timer >= SPITTER.warn) {
       f.phase = 0;
       f.timer = 0;
@@ -275,7 +279,7 @@ export class Foes {
   private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
     // 0 hiding, 1 twitching (the warning), 2 dropping, 3 hanging at the bottom, 4 reeling back up
     if (f.phase === 0) {
-      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; }
+      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; host.fx?.("alert", f.x, f.y + 24); }
     } else if (f.phase === 1) {
       f.timer -= dt * host.speed;
       if (f.timer <= 0) { f.phase = 2; host.sound("drop"); }
@@ -300,6 +304,7 @@ export class Foes {
       f.phase = (f.phase + 1) % 3;
       f.timer = 0;
       if (f.phase === 2) host.sound("gust");
+      if (f.phase === 1) host.fx?.("alert", f.x + f.dir * (GUST.w / 2), f.y - 30);
     }
     if (f.phase >= 1 && Math.random() < dt * (f.phase === 2 ? 40 : 10)) {
       // wind streaks along the row: thin at first, thick while blowing

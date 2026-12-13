@@ -11,6 +11,7 @@
 import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef } from "../framework/types";
+import { loadFx } from "../platformer/fx";
 import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
@@ -295,8 +296,10 @@ class Skybridge extends Runner<Art> {
   private shoo(thing: { away: number }, x: number, y: number): void {
     thing.away = 6;
     this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
-    this.burst(x, y, 14, "70,50,110", 60, 0.7);
-    this.burst(x, y, 6, "255,240,200", 40, 0.4);
+    if (!this.shooFx(x, y)) {
+      this.burst(x, y, 14, "70,50,110", 60, 0.7);
+      this.burst(x, y, 6, "255,240,200", 40, 0.4);
+    }
   }
 
   private updateWisps(dt: number): void {
@@ -305,7 +308,7 @@ class Skybridge extends Runner<Art> {
       w.t += dt * this.speed;
       if (w.away > 0) {
         w.away -= dt;
-        if (w.away <= 0) this.burst(w.hx, w.hy, 8, "90,70,140", 30, 0.6);
+        if (w.away <= 0) this.effect("puff", w.hx, w.hy, () => this.burst(w.hx, w.hy, 8, "90,70,140", 30, 0.6));
         continue;
       }
       // a lazy figure of eight round home
@@ -320,7 +323,7 @@ class Skybridge extends Runner<Art> {
     for (const k of this.crawlers) {
       if (k.away > 0) {
         k.away -= dt;
-        if (k.away <= 0) this.burst(k.x, k.y - 5, 8, "90,70,140", 30, 0.6);
+        if (k.away <= 0) this.effect("puff", k.x, k.y - 8, () => this.burst(k.x, k.y - 5, 8, "90,70,140", 30, 0.6));
         continue;
       }
       k.t += dt;
@@ -332,6 +335,7 @@ class Skybridge extends Runner<Art> {
       // a jump on his head pops him
       if (near && b.vy > 40 && b.y > k.y - 20 && b.y < k.y - 7) {
         this.shoo(k, k.x, k.y - 8);
+        this.fx.play("stomp", k.x, k.y - 32);
         b.vy = -240;
         b.mode = "air";
         this.c.sfx.pop(0.14);
@@ -349,7 +353,7 @@ class Skybridge extends Runner<Art> {
         p.used = true;
         if (this.hud.hearts < this.hud.heartsMax) this.hud.hearts++;
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
-        this.burst(p.x, p.y - 30, 14, "255,214,140", 50, 0.9, -20);
+        this.effect("heart", p.x, p.y - 30, () => this.burst(p.x, p.y - 30, 14, "255,214,140", 50, 0.9, -20));
       }
     }
   }
@@ -362,7 +366,7 @@ class Skybridge extends Runner<Art> {
       this.gotT[i] = 0;
       this.hud.progress = this.got.filter(Boolean).length;
       this.c.sfx.chime(10 + this.hud.progress, { gain: 0.2, length: 1.4 });
-      this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8);
+      this.effect("sparkle", s.x, s.y, () => this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8));
     });
   }
 
@@ -895,6 +899,7 @@ export const skybridge: MinigameDef<Art> = {
       image("minigames/skybridge/planks"),
       loadHeroes(image),
     ]);
+    const fx = await loadFx(image);
     const beacon = beaconShard();
     const icon = canvas(80, 80);
     icon.getContext("2d")!.drawImage(beacon, 18, 2, 44, 76);
@@ -911,6 +916,7 @@ export const skybridge: MinigameDef<Art> = {
       lantern: lanternPost(),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(220,240,255,0.8)", 128),
+      fx,
       vignette: vignette(0.25),
       icon: icon.toDataURL(),
     };

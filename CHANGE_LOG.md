@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Platformers: pixel effects from Ryan's effects pack (2026-12-13)
+
+Ryan: swap in the effects from the ideas page, without overusing pixel animations in the painted games. So far only in the pixel platformers. New `platformer/fx.ts` (FxPlayer, `loadFx`) plays one-shot strips at the pack's 15 fps in art px; the runner, the Climb and Skybridge use it, and every effect falls back to the old dots if its sheet is missing. Shooed critters vanish in smoke (with the Cutter's impact first when it was the blade) and come home in a puff; stomps flare a ground burst; Henry's lantern is a light burst and ring (the soft glow stays); the Climb's light shard is the pack's blue gem with a blue sparkle when taken (Skybridge's beacon shards keep their look and sparkle too); after a fall he arrives in a blue warp; a red "!" pops over a cobra rearing, a lurker twitching and an imp puffing up; moss rings and lantern posts give a heart burst. Sheets in drops/minigames/fx (`pixel_fx_*`, lossless). New CREDITS.md with the pack's credit line.
+- Tests: `npm test` (all of it); in-game screenshots of each effect in the Climb and a Skybridge shoo and respawn, no errors.
+
 ### The Climb: spiked slime's jump frames sit on its feet (2026-12-13)
 
 Ryan: some sheet slicing looked off. The slime sheet draws the hop's height into its jump frames, and the game also moves the slime, so in the air it floated up to 14 px above its own body. Its jump frames are now each dropped onto the common floor line (`ground` in `SHEETS`). Every other critter and hero frame was checked cell by cell; those are clean.

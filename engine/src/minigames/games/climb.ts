@@ -9,6 +9,7 @@
 import { canvas, clamp, damp, rand, shard, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef, Player } from "../framework/types";
+import { loadFx, type FxSheets } from "../platformer/fx";
 import { loadHeroes, type HeroArt } from "../platformer/hero";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
 import { Runner, S, VIEW } from "../platformer/runner";
@@ -30,6 +31,7 @@ interface Art {
   shard: Img;
   shardGlow: Img;
   warm: Img;
+  fx: FxSheets;
   vignette: Img;
   icon: string;
 }
@@ -89,9 +91,10 @@ class Climb extends Runner<Art> {
         b.vy = -335;
         b.mode = "air";
         b.airJumps = 1;
-        this.burst(x, y, 8, "255,240,200", 50, 0.35);
+        this.effect("stomp", x, y - 16, () => this.burst(x, y, 8, "255,240,200", 50, 0.35));
       },
       burst: (x, y, n, colour, speed, life, grav) => this.burst(x, y, n, colour, speed, life, grav),
+      fx: (what, x, y) => (what === "smoke" ? this.shooFx(x, y) : this.fx.play(what, x, y)),
       sound: (what) => {
         if (what === "spit") sfx.pop(0.07);
         else if (what === "hop") sfx.pop(0.05);
@@ -195,9 +198,11 @@ class Climb extends Runner<Art> {
       // legs and all (its frame is 21 x 15)
       if (this.toolHits({ x0: s.x - 10, y0: s.y - 7, x1: s.x + 10, y1: s.y + 7 })) {
         s.away = 5;
-        // sparks off the iron, and he shoots back up his thread
-        this.burst(s.x, s.y, 14, "255,230,170", 110, 0.45, 120);
-        this.burst(s.x, s.y, 6, "255,255,255", 60, 0.25);
+        // the blade's impact (or sparks off the iron), and he shoots back up his thread
+        if (!this.shooFx(s.x, s.y, false)) {
+          this.burst(s.x, s.y, 14, "255,230,170", 110, 0.45, 120);
+          this.burst(s.x, s.y, 6, "255,255,255", 60, 0.25);
+        }
         this.c.sfx.thud(0.12);
         this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
       }
@@ -265,7 +270,9 @@ class Climb extends Runner<Art> {
         r.used = true;
         this.hud.hearts = Math.min(this.hud.heartsMax, this.hud.hearts + 1);
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
-        for (let i = 0; i < 12; i++) this.dots.push({ x: r.x + rand(-10, 10), y: r.y - rand(0, 16), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, colour: "170,255,180", grav: -10 });
+        this.effect("heart", r.x, r.y - 20, () => {
+          for (let i = 0; i < 12; i++) this.dots.push({ x: r.x + rand(-10, 10), y: r.y - rand(0, 16), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, colour: "170,255,180", grav: -10 });
+        });
       }
     }
   }
@@ -276,6 +283,7 @@ class Climb extends Runner<Art> {
     if (Math.abs(s.x - b.x) < 12 && s.y > b.y - P.h - 4 && s.y < b.y + 4) {
       this.shards = 1;
       this.shardT = 0;
+      this.fx.play("sparkle", s.x, s.y);
       this.c.sfx.chime(12, { gain: 0.2, length: 1.6 });
     }
   }
@@ -401,14 +409,22 @@ class Climb extends Runner<Art> {
       g.globalAlpha = 0.6 + 0.2 * Math.sin(this.time * 4);
       g.drawImage(a.shardGlow, x - 70, y - 70, 140, 140);
       g.restore();
-      g.drawImage(a.shard, x - 30, y - 30, 60, 60);
+      this.drawGem(g, x, y, 1);
     } else if (this.shardT >= 0 && this.shardT < 1) {
       const x = this.body.x * S, y = (this.body.y - 40 - cam) * S - this.shardT * 160;
-      g.save();
-      g.globalAlpha = 1 - this.shardT;
-      g.drawImage(a.shard, x - 34, y - 34, 68, 68);
-      g.restore();
+      this.drawGem(g, x, y, 1 - this.shardT);
     }
+  }
+
+  /** The light shard (screen px): the pack's blue gem, 3 screen px per icon px so it stays crisp; else the drawn one. */
+  private drawGem(g: CanvasRenderingContext2D, x: number, y: number, alpha: number): void {
+    const a = this.c.art, gem = a.fx?.gem;
+    g.save();
+    g.globalAlpha = alpha;
+    g.imageSmoothingEnabled = false;
+    if (gem) g.drawImage(gem as CanvasImageSource, Math.round(x - 48), Math.round(y - 48), 96, 96);
+    else g.drawImage(a.shard, x - 30, y - 30, 60, 60);
+    g.restore();
   }
 }
 
@@ -484,7 +500,7 @@ export const climb: MinigameDef<Art> = {
   doneText: "You made it to the top of the tree!",
 
   async load(image) {
-    const [main, back, heroes, foeSprites] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image), loadFoeSprites(image)]);
+    const [main, back, heroes, foeSprites, fx] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image), loadFoeSprites(image), loadFx(image)]);
     const terrain = main && back ? { main, back } : null;
     const icon = canvas(80, 80);
     {
@@ -504,6 +520,7 @@ export const climb: MinigameDef<Art> = {
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       warm: softLight("rgba(255,200,120,0.85)", 128),
+      fx,
       vignette: vignette(0.35),
       icon: icon.toDataURL(),
     };
