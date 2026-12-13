@@ -85,3 +85,16 @@ export function drawHero(g: CanvasRenderingContext2D, frame: HTMLCanvasElement, 
   g.drawImage(frame, -anchor.x, -anchor.y);
   g.restore();
 }
+
+/** If a boy's sheet is missing: a plain little figure in his colours for every frame. */
+export function standInHero(colour: string): HeroArt {
+  const fig = canvas(128, 128), g = fig.getContext("2d")!;
+  g.fillStyle = colour;
+  g.fillRect(FEET.x - 6, FEET.y - 26, 12, 22);
+  g.fillStyle = "#e8c0a0";
+  g.fillRect(FEET.x - 5, FEET.y - 36, 10, 10);
+  g.fillStyle = "#222";
+  g.fillRect(FEET.x - 5, FEET.y - 4, 4, 4);
+  g.fillRect(FEET.x + 1, FEET.y - 4, 4, 4);
+  return Object.fromEntries((Object.keys(ROWS) as Anim[]).map((a) => [a, [fig]])) as HeroArt;
+}

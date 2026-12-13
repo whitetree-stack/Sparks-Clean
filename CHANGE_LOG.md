@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Skybridge Crossing (2026-12-13)
+
+The Skybridge's minigame, built on the Climb's platformer core, replaces the stand-in picture.
+- `games/skybridge.ts` (`# game: skybridge shards_collected`): run left to right across bridge fragments over the clouds, find the three beacon shards, then light the beacon gate. Cracked planks fall, light planks fade in and out on a beat (blinking first), planks slide or rise along their tracks, wind gusts push sideways (streaks warn first; feet on a plank hold better than a body in the air), shadow wisps drift in loops and shadow crawlers pad along planks (B shoos both; a jump on a crawler's head pops it). Falling into the clouds costs a heart and puts you back on the last safe plank; G-Mom's lantern posts give a heart back. Sky, clouds and planks are Ryan's painted skybridge art (`drops/minigames/skybridge`); shadows, shards, gate and posts are drawn in code.
+- `games/skybridgeLevels.ts`: 4 stretches (First Fragments, Light Bridges, Windy Gaps, The Shadow Span), all played in the story. `tools/skybridge-test.mjs` (in `npm test`) proves every shard and the gate reachable; the search itself moved to `tools/lib/platform-search.mjs`, shared with `climb-test.mjs`.
+- `platformer/physics.ts`: open sky below a map, moving planks that carry the hero, light and cracked plank cells, a sideways push for wind. `platformer/runner.ts`: what both platformers share (pad, physics steps, hero animation, hurt and respawn, the B tool, dots); `games/climb.ts` now builds on it.
+- Story: the skybridge quest line now starts the game; Pipwick's retry tip matches it.
+- Tests: `npm test` (all of it, including the new skybridge-test), in-browser checks of each stretch (every shard and the gate by teleport, gate refuses until all three), riding both kinds of moving plank, story line starts the game, preview page check at phone size.
+
 ### The Climb: stretches 4-6 (2026-12-13)
 
 - `games/climbLevels.ts`: Falling Scrap, Twisting Roots and The Canopy added (longer routes, more droppers and crumbling rock, wall-kick shafts under hanging spikes). The story now plays all 6 stretches; arcade Climb is levels 6-11 again.

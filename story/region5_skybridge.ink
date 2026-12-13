@@ -120,10 +120,9 @@ Henry: And those glowing things must be the beacon shards! # face: smiling
 Pipwick: Collect all three beacon shards! # face: happy
 Pipwick: Be careful—the shadow creatures will try to stop you! # face: worried
 // SOUND: game_start
-// MINIGAME: the beacon shard quest goes here. It should set shards_collected. Until it is rebuilt, this picture stands in.
-# with: nobody # picture: minigame_shard_quest
+// Skybridge Crossing plays once this line is read, Tristan and Henry taking turns. It sets shards_collected.
+The brothers took a running start and leapt for the next fragment. # game: skybridge shards_collected
 The boys leap from fragment to fragment, chasing off the shadows and gathering the shards of light.
-# picture: none
 { shards_collected: -> skybridge_quest_victory | -> skybridge_quest_retry }
 
 = skybridge_quest_retry
@@ -132,7 +131,7 @@ The shadows overwhelmed them. They had to retreat.
 G-Mom: It's alright, boys. Catch your breath and try again. # face: worried
 G-Mom: The shadows are strong, but you're stronger together!
 # enter: pipwick
-Pipwick: Remember—don't let them surround you! Keep moving! # face: nervous
+Pipwick: Remember—wait for the light planks to come back, and a hop on a crawler's head sends it packing! # face: nervous
     + [Try again!]
         -> skybridge_quest
     + [Take a break first]

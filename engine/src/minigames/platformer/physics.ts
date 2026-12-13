@@ -17,6 +17,10 @@ export const Cell = {
   ThornsDown: 4,
   /** Crumbling rock: solid until stood on a moment, then it falls and grows back. */
   Crumble: 5,
+  /** A light plank: a plank the game makes come and go (it adds it to `gone` while it's out). */
+  Ghost: 6,
+  /** A cracked plank: a plank that falls a moment after it's stood on, like crumbling rock. */
+  Cracked: 7,
 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];
 
@@ -26,17 +30,32 @@ export interface Grid {
   cells: Uint8Array;
   /** Crumble cells that have fallen for now (index -> seconds until back). */
   gone?: Map<number, number>;
+  /** Open sky below the map (falling out is possible) instead of a rock floor. */
+  open?: boolean;
+  /** Planks that float along a path. The game moves them before each step and notes how far (dx, dy). */
+  movers?: Mover[];
+}
+
+/** A moving plank: solid from above only, `w` art pixels wide, its top at y. */
+export interface Mover {
+  x: number;
+  y: number;
+  w: number;
+  dx: number;
+  dy: number;
 }
 
 export const cellAt = (g: Grid, cx: number, cy: number): Cell => {
   if (cx < 0 || cx >= g.w) return Cell.Rock;
-  if (cy < 0 || cy >= g.h) return cy < 0 ? Cell.Empty : Cell.Rock;
+  if (cy < 0 || cy >= g.h) return cy < 0 || g.open ? Cell.Empty : Cell.Rock;
   const i = cy * g.w + cx;
   if (g.gone?.has(i)) return Cell.Empty;
   return g.cells[i] as Cell;
 };
 
 const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
+/** Cells you stand on from above only. */
+export const plank = (c: Cell) => c === Cell.Plank || c === Cell.Ghost || c === Cell.Cracked;
 
 export const P = {
   w: 12,
@@ -123,9 +142,19 @@ export function onGround(g: Grid, b: Body, dropping = false): boolean {
   for (let cx = Math.floor(l / TILE); cx <= Math.floor((r - 0.001) / TILE); cx++) {
     const c = cellAt(g, cx, cy);
     if (solid(c)) return true;
-    if (c === Cell.Plank && !dropping && Math.abs(b.y - cy * TILE) < 0.5) return true;
+    if (plank(c) && !dropping && Math.abs(b.y - cy * TILE) < 0.5) return true;
   }
-  return false;
+  return !dropping && riding(g, b) !== null;
+}
+
+/** The moving plank the feet stand on, if any (`before`: where it was before this step's move). */
+export function riding(g: Grid, b: Body, before = false): Mover | null {
+  if (!g.movers) return null;
+  for (const m of g.movers) {
+    const mx = before ? m.x - m.dx : m.x, my = before ? m.y - m.dy : m.y;
+    if (b.x + P.w / 2 > mx + 1 && b.x - P.w / 2 < mx + m.w - 1 && Math.abs(b.y - my) < 0.75) return m;
+  }
+  return null;
 }
 
 function touchingWall(g: Grid, b: Body, side: 1 | -1): boolean {
@@ -153,9 +182,20 @@ function ledge(g: Grid, b: Body, side: 1 | -1): { x: number; y: number } | null 
   return null;
 }
 
-/** One step of play. Returns true if the hero touched thorns, for the game to hurt him. */
-export function step(g: Grid, b: Body, pad: Pad, dt: number): boolean {
+/**
+ * One step of play. Returns true if the hero touched thorns, for the game to hurt him. `push` is a sideways drift
+ * (wind) in art pixels a second, added to the run.
+ */
+export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean {
   b.jumped = b.kicked = b.grabbed = b.climbed = false;
+  // a moving plank carries whoever stands on it
+  if (b.mode === "ground") {
+    const m = riding(g, b, true);
+    if (m) {
+      moveX(g, b, m.dx);
+      b.y = m.y;
+    }
+  }
   b.landed = 0;
   b.t += dt;
   b.buffer = pad.jump ? P.buffer : Math.max(0, b.buffer - dt);
@@ -234,7 +274,8 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number): boolean {
 
   // --- move, x then y ---
   const prevY = b.y;
-  moveX(g, b, b.vx * dt);
+  // feet on a plank hold against the wind much better than a body in the air
+  moveX(g, b, (b.vx + push * (b.mode === "ground" ? 0.3 : 1)) * dt);
   const wasAir = b.mode !== "ground";
   const fallV = b.vy;
   const landedNow = moveY(g, b, b.vy * dt, prevY, pad.down && pad.jumpHeld);
@@ -284,13 +325,13 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number): boolean {
 function onPlankOnly(g: Grid, b: Body): boolean {
   const { l, r } = box(b);
   const cy = Math.floor((b.y + 0.5) / TILE);
-  let plank = false;
+  let on = false;
   for (let cx = Math.floor(l / TILE); cx <= Math.floor((r - 0.001) / TILE); cx++) {
     const c = cellAt(g, cx, cy);
     if (solid(c)) return false;
-    if (c === Cell.Plank) plank = true;
+    if (plank(c)) on = true;
   }
-  return plank;
+  return on || riding(g, b) !== null;
 }
 
 function moveX(g: Grid, b: Body, dx: number): void {
@@ -336,11 +377,18 @@ function moveY(g: Grid, b: Body, dy: number, prevY: number, dropping: boolean): 
       const top = cy * TILE;
       if (prevY <= top + 0.01 && bt <= top + 0.01 && bt + d >= top) {
         for (let cx = Math.floor((l + 0.01) / TILE); cx <= Math.floor((r - 0.01) / TILE); cx++) {
-          if (cellAt(g, cx, cy) === Cell.Plank) {
+          if (plank(cellAt(g, cx, cy))) {
             b.y = top;
             b.vy = 0;
             return true;
           }
+        }
+      }
+      for (const m of g.movers ?? []) {
+        if (prevY <= m.y + 1.5 && bt <= m.y + 1.5 && bt + d >= m.y && r > m.x + 1 && l < m.x + m.w - 1) {
+          b.y = m.y;
+          b.vy = 0;
+          return true;
         }
       }
     }
@@ -370,6 +418,9 @@ export function crumblesUnder(g: Grid, b: Body): number[] {
   const { l, r } = box(b);
   const cy = Math.floor((b.y + 0.5) / TILE);
   const out: number[] = [];
-  for (let cx = Math.floor(l / TILE); cx <= Math.floor((r - 0.001) / TILE); cx++) if (cellAt(g, cx, cy) === Cell.Crumble) out.push(cy * g.w + cx);
+  for (let cx = Math.floor(l / TILE); cx <= Math.floor((r - 0.001) / TILE); cx++) {
+    const c = cellAt(g, cx, cy);
+    if (c === Cell.Crumble || (c === Cell.Cracked && Math.abs(b.y - cy * TILE) < 0.5)) out.push(cy * g.w + cx);
+  }
   return out;
 }
