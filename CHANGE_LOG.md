@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Cuckoo Chaos replaces Pendulum Timing (2026-12-13)
+
+Ryan found Pendulum Timing not fun, so the clocktower's second game is new.
+- `games/cuckooChaos.ts` (`# game: cuckoo_chaos clock_cleared`): cuckoo-clock doors laid out like the pad. A B X Y sit in a diamond on the right; from hour 4 the d-pad's four open on the left. Flash a squirrel with its door's button before he pushes his acorn into the gears; leave the clock's cuckoo bird alone. Later hours open two doors at once and add peekers that duck and pop up at another door. 8 hours (story plays 5); one squirrel carries a light shard. Touch pad: stick + faces.
+- Art is drawn in code for now; `minigames/cuckoo_chaos/{squirrel,squirrel_shard,squirrel_startled,cuckoo,acorn}` replace it when present.
+- `games/pendulum.ts` removed from the game and the registry. Story: Dad's lines, the game knot, retry and victory text now tell of Bedimurk's acorn squirrels; `pendulum_swinging` is now `clock_cleared`.
+- Tests: `npm test` (all of it, including svelte-check), a bot playing hours 1, 2, 4, 5 and 8 to a win, one flashing cuckoos (loses hearts) and one too slow (loses), preview page check at phone size.
+
 ### Climb: key poses with motion, old hold spacing (2026-12-13)
 
 Ryan: every frame played back looked uneven, so use a few positions and let motion carry the move.

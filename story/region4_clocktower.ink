@@ -1,7 +1,7 @@
 // REGION 4: THE CELESTIAL CLOCKTOWER (Dad, the Guardian of Time)
 
 VAR gears_aligned = true
-VAR pendulum_swinging = true
+VAR clock_cleared = true
 
 === region_4_clocktower ===
 // --- EXTERIOR: Arrival at the base of the Clocktower ---
@@ -164,52 +164,53 @@ Pipwick: But... the Beacon itself is still out of sync. # face: worried
 # face: henry skeptical
 Tristan: There's more? # face: neutral
 Henry: Of course there's more.
-Dad: The gears are fixed, but the great pendulum has stopped. It's what keeps the beat. # face: neutral
-Dad: A pendulum needs a little push at just the right moment, every time it swings past the middle.
-Henry: How do we know when? # face: unsure
-Dad: There's a mark on the floor under it. Push as it passes the mark. # face: presenting
-Dad: Too early or too late and it loses its swing. Get it right ten times running and the clock takes over.
-Tristan: So it's a timing challenge? # face: confused
-Dad: Pretty much. Keeping time, in a clocktower.
-Dad: Fun times. # face: laughing
-Dad: I've tried this myself, but my rhythm isn't what it used to be. # face: neutral
-Dad: You two have the beat. And you work well together.
+Dad: The gears are fixed, but listen. Hear that scrabbling in the walls? # face: neutral
+A row of little cuckoo-clock doors along the wall rattled. One flew open, and a bushy tail flicked inside.
+Dad: Squirrels. Bedimurk filled the clocks with acorns, and the squirrels moved in after them.
+Dad: Every time a door opens, one of them shoves another acorn into the works.
+Henry: So that's where the acorns keep coming from. # face: skeptical
+Dad: A quick flash of light startles them, and they tumble right back out the other side. No harm done. # face: presenting
+Dad: Each door has a button. Flash the door the squirrel pops out of, before he pushes his acorn in.
+Tristan: Easy. Flash every door, all the time. # face: confident
+Dad: Ah, but the clocks still have their own cuckoo birds. # face: laughing
+Dad: Those are just singing the hour. Flash one of those and you'll scare the poor thing silly.
+Henry: Squirrels, yes. Birds, no. Got it. # face: determined
 Pipwick: You can do this, Luminari! # face: proud
-Pipwick: Push on the mark, and keep it swinging! # face: happy
--> clocktower_pendulum
+Pipwick: Quick eyes, and leave the cuckoos be! # face: happy
+-> clocktower_cuckoos
 
-// --- PENDULUM TIMING ---
-= clocktower_pendulum
+// --- CUCKOO CHAOS ---
+= clocktower_cuckoos
 // SOUND: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad # face: henry determined
-The great pendulum hung still in its shaft, a brass disc as big as a shield.
-Tristan: On the mark. Got it. # face: determined
-Henry: Tick... tock... push! # face: smiling
-Dad: Feel the rhythm. Don't rush it.
+The cuckoo doors went still. Somewhere inside, something went chitter-chitter.
+Tristan: Lantern ready. # face: determined
+Henry: Watch for the tails! # face: smiling
+Dad: Squirrels out, birds in. Here they come!
 // SOUND: game_start
-// Pendulum Timing plays once this line is read, Tristan and Henry taking turns. It sets pendulum_swinging.
-Dad gave the pendulum its first nudge, and it began to swing. # game: pendulum pendulum_swinging
-The boys push the pendulum on the mark, beat after beat, until it swings on its own.
-{ pendulum_swinging: -> clocktower_victory | -> clocktower_pendulum_retry }
+// Cuckoo Chaos plays once this line is read, Tristan and Henry taking turns. It sets clock_cleared.
+The first little door flew open with a clack. # game: cuckoo_chaos clock_cleared
+The boys flash door after door until the last squirrel scampers off with his acorns.
+{ clock_cleared: -> clocktower_victory | -> clocktower_cuckoos_retry }
 
-= clocktower_pendulum_retry
+= clocktower_cuckoos_retry
 # room: clocktower_inside # with: tristan, henry, dad # face: tristan frustrated # face: henry frustrated
-The pendulum lost its swing and drifted to a stop.
-Dad: Timing takes practice. Don't rush. # face: frustrated
-Dad: Listen to the tick, and push right on the mark. You'll get it.
+Too many acorns rattled into the works, and the clock hands stuck fast.
+Dad: They're quick little things. Don't chase them, just watch the doors. # face: frustrated
+Dad: When a tail pops out, press the button under that door. You'll get it.
 # enter: pipwick
-Pipwick: The pendulum's resting. Give it another go when you're ready! # face: worried
+Pipwick: The squirrels are getting cheeky. Give it another go when you're ready! # face: worried
     + [Try again!]
-        -> clocktower_pendulum
+        -> clocktower_cuckoos
     + [Take a break first]
-        The brothers watched the pendulum swing, counting the beat under their breath.
-        -> clocktower_pendulum
+        The brothers watched the doors for a while, learning which ones the squirrels liked best.
+        -> clocktower_cuckoos
 
 // --- REGION VICTORY ---
 = clocktower_victory
 // SOUND: lantern_glow
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
-The great pendulum swung true, and the clockwork took up its beat!
+The last squirrel scampered off, the acorns rattled free, and the clockwork took up its beat!
 // SOUND: beacon_activate
 // SOUND: victory
 The entire clocktower chimed as the Clockwork Beacon roared back to life!
@@ -232,8 +233,8 @@ Dad: Engines that wouldn't run. Buildings that shouldn't stand. Problems everyon
 Dad: But watching you two figure this out together? That was impressive.
 Tristan: We just played some puzzle games, Dad. # face: neutral
 Dad: You fixed a broken timeline. That's not nothing.
-Henry: The pendulum part was pretty fun, actually. # face: determined
-Dad: Right? Timing is everything. # face: laughing
+Henry: The squirrel part was pretty fun, actually. # face: determined
+Dad: Right? Nobody expects squirrels in a clocktower. # face: laughing
 Dad: When this is all over, I want to take a closer look at how this mechanism works. # face: neutral
 Tristan: You want to study a magical clocktower? # face: confused
 Dad: The engineering principles still apply. Gears are gears, even in a fantasy realm.
