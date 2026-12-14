@@ -27,6 +27,7 @@ import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
+import { sceneThumbnail } from "./ui/thumbnail";
 import { view, type Actions, type Panel } from "./ui/view.svelte";
 
 /** What the minigames on the stage are given by the game. */
@@ -161,13 +162,24 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     game: config.title,
   });
 
+  /** A still scene has no video frame to show: draw its picture and sprites instead (ui/thumbnail.ts). */
+  async function withThumbnail(save: SaveFile): Promise<SaveFile> {
+    return save.thumbnail ? save : { ...save, thumbnail: await sceneThumbnail() };
+  }
+
   // Serialize autosaves so an older checkpoint cannot overwrite a newer one
   // when asynchronous storage writes finish out of order.
   let autoWrites: Promise<void> = Promise.resolve();
   function queueAutosave(checkpoint: Checkpoint | null = director.checkpoint()): void {
     if (!checkpoint) return;
     const snapshot = saveFile(checkpoint);
-    autoWrites = autoWrites.catch(() => undefined).then(() => store.writeSlot(AUTO_SLOT, snapshot));
+    // The thumbnail is drawn before the write; Continue can use the save straight away.
+    const pictured = withThumbnail(snapshot);
+    autoWrites = autoWrites.catch(() => undefined).then(async () => {
+      const save = await pictured;
+      if (view.autosave?.savedAt === snapshot.savedAt) view.autosave = save; // still the newest
+      await store.writeSlot(AUTO_SLOT, save);
+    });
     void autoWrites.catch(reportSaveProblem);
     view.autosave = snapshot;
   }
@@ -176,7 +188,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const checkpoint = director.checkpoint();
     if (!checkpoint) return;
     try {
-      await store.writeSlot(slot, saveFile(checkpoint));
+      await store.writeSlot(slot, await withThumbnail(saveFile(checkpoint)));
       ui.toast("Saved");
     } catch (error) {
       complained = false;

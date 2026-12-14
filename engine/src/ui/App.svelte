@@ -59,7 +59,7 @@
   {#each view.sprites as sprite (sprite.key)}
     {#if sprite.figure}
       <!-- A figure: stances and a head per feeling, alive between lines (src/ui/figures.ts). -->
-      <canvas class="sprite" use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+      <canvas class="sprite" data-who={sprite.who} use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
         style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>

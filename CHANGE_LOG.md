@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Save cards show the scene (2026-12-14)
+
+- Save and Load cards were blank: the thumbnail only ever read a video frame, and story scenes are still pictures. Now a scene without video draws its picture with the characters standing in it, tinted to the room's light, on a 16:9 card (`src/ui/thumbnail.ts`). Figures are copied from their canvas (`data-who` in `App.svelte`). The picture is drawn before the save is written; Continue can still use the autosave at once.
+- Checked in a real Chromium 101 build: autosave and two slots show the bedroom with Tristan, Henry and Pipwick.
+- Tests: `npm test` passed.
+
 ### Flip 2 fixes: facing after Continue, long save captions (2026-12-14)
 
 Found on the device.
