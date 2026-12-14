@@ -144,6 +144,25 @@ function takeCard(run: RunState, card: Card): void {
   else run.ups[card.id]++;
 }
 
+// --- the family's help -----------------------------------------------------------------------------------------------
+
+/** Now and then a picture lies on the snow: running over it calls a family member, who slides in with a line and helps
+ *  across the whole screen. Logan has no picture, so his truck comes on instead. */
+type Helper = "mom" | "ryan" | "dad" | "kayla" | "gmom" | "logan";
+const HELPERS: Record<Helper, { name: string; line: string; sprite: string | null; icon: [number, number] | "tree" | "truck"; colour: string }> = {
+  mom: { name: "Mom", line: "Here you go, Sheehan boys!", sprite: "sprites/mom_everyday_cheering", icon: [13, 12], colour: "#c9d6ff" },
+  ryan: { name: "Uncle Ryan", line: "Heads up, fellas!", sprite: "sprites/ryan_everyday_cheering", icon: "tree", colour: "#cfe6a8" },
+  dad: { name: "Dad", line: "Hang on, boys. I've got this one.", sprite: "sprites/dad_everyday_happy", icon: [2, 15], colour: "#ffc68a" },
+  kayla: { name: "Aunt Kayla", line: "Allez, les garçons! I've got them!", sprite: "sprites/kayla_everyday_cheering", icon: [1, 18], colour: "#e7b6ff" },
+  gmom: { name: "G-Mom", line: "A song for my Sheehan boys!", sprite: "sprites/gmom_everyday_cheering", icon: [0, 16], colour: "#bfe0ff" },
+  logan: { name: "Logan", line: "Vroom vroom! Big truck!", sprite: null, icon: "truck", colour: "#ffd27a" },
+};
+const HELPER_LIST = Object.keys(HELPERS) as Helper[];
+const HELP = { first: 22, every: 38, life: 18, cut: 1.9, hit: 0.5 };
+
+/** How a critter is held still: the Frost Ring's ice, Mom's chimes, or Aunt Kayla's yarn. */
+type Hold = "ice" | "chime" | "yarn";
+
 // --- art -----------------------------------------------------------------------------------------------------------
 
 interface Art {
@@ -164,6 +183,11 @@ interface Art {
   /** A soft dark cloud puff for the storm. */
   puff: HTMLCanvasElement;
   clock: string;
+  /** The family's pictures for their slide-in, and each one's pickup picture. */
+  family: Partial<Record<Helper, Img>>;
+  helpIcons: Record<Helper, Img>;
+  /** One of Uncle Ryan's falling stones. */
+  stone: HTMLCanvasElement | null;
   /** The shared run: the state a level started from (for a retry) and the state the last won level ended with. */
   run: { start: { level: number; state: RunState } | null; end: { level: number; state: RunState } | null };
 }
@@ -183,8 +207,9 @@ interface Foe {
   flip: boolean;
   /** Sparks, notes, stars and flames each hit a critter at most this often. */
   cd: { orb: number; note: number; star: number; ember: number };
-  /** Frozen solid by the Frost Ring for this long. */
+  /** Held still (frozen, chimed or tied up) for this long. */
   frozen: number;
+  hold: Hold;
   /** Slime hop, zapper fire, imp blow: its own clock and phase. */
   act: number;
   phase: number;
@@ -261,6 +286,14 @@ class HoldLight implements Level {
   private guardT = 0;
   private songHealT = 0;
   private flareCd = 3;
+  /** The family's help: the picture on the snow, the one coming on now, and what they're doing. */
+  private helpT = HELP.first;
+  private helpItem: { who: Helper; x: number; y: number; t: number } | null = null;
+  private lastHelper: Helper | null = null;
+  private cutIn: { who: Helper; t: number; done: boolean } | null = null;
+  private stones: { x: number; y: number; t: number }[] = [];
+  private wind: { t: number; dir: 1 | -1; hit: Set<Foe> } | null = null;
+  private trucks: { x: number; y: number; dir: 1 | -1; t: number }[] = [];
   private flareT = -1;
   private flareR = 0;
   private cam = { x: 0, y: 0 };
@@ -324,6 +357,14 @@ class HoldLight implements Level {
 
   update(dt: number, input: Input): void {
     if (this.choice) return this.choose(dt, input);
+    // while a helper slides in the world nearly stops, then their help lands
+    if (this.cutIn) {
+      const c = this.cutIn;
+      c.t += dt;
+      if (!c.done && c.t >= HELP.hit) { c.done = true; this.help(c.who); }
+      if (c.t >= HELP.cut) this.cutIn = null;
+      if (!c.done) dt *= 0.1;
+    }
     this.time += dt;
     this.fx.update(dt);
     if (this.banner.t >= 0) this.banner.t += dt;
@@ -334,6 +375,7 @@ class HoldLight implements Level {
       this.move(dt, input);
       this.spawn(dt);
       this.shine(dt);
+      this.helpers(dt);
       if (input.pressed("b")) this.flare();
       if (!this.endless && this.t >= this.len) this.clearWave();
     } else this.moving = false;
@@ -342,6 +384,7 @@ class HoldLight implements Level {
     this.updateFoes(dt);
     this.updateShots(dt);
     this.updateLights(dt);
+    this.updateHelp(dt);
     this.updateMotes(dt);
     if (this.hurtT >= 0 && (this.hurtT += dt) > 0.3) this.hurtT = -1;
     this.invuln = Math.max(0, this.invuln - dt);
@@ -434,7 +477,7 @@ class HoldLight implements Level {
 
   private add(kind: Kind, at: { x: number; y: number }): Foe {
     const hp = KINDS[kind].hp * (1 + 0.15 * Math.min(this.stage, 8));
-    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
+    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
     this.foes.push(f);
     return f;
   }
@@ -788,6 +831,7 @@ class HoldLight implements Level {
     const hold = 1 + 0.25 * L + (gold ? 1 : 0);
     near.forEach((f, i) => {
       f.frozen = Math.max(f.frozen, hold);
+      f.hold = "ice";
       this.hurtFoe(f, 0.5 * this.power, this.x, this.y, 0);
       if (i < 14) this.fx.play("sparkle", f.x, this.mid(f), { scale: 0.75, delay: i * 0.02 });
     });
@@ -1007,6 +1051,292 @@ class HoldLight implements Level {
     if (card.gold) this.bannerSay(EVOS[card.id as Weapon].name + "!");
   }
 
+  // --- the family's help -------------------------------------------------------------------------------------------
+
+  /** A picture comes to lie on the snow near him now and then; running over it calls that helper. */
+  private helpers(dt: number): void {
+    const item = this.helpItem;
+    if (item) {
+      item.t += dt;
+      if (Math.hypot(item.x - this.x, item.y - 8 - (this.y - 8)) < 13) {
+        this.helpItem = null;
+        this.cutIn = { who: item.who, t: 0, done: false };
+        this.invuln = Math.max(this.invuln, 2.2);
+        this.c.sfx.sample("htl_levelup", 0.5);
+      } else if (item.t > HELP.life) this.helpItem = null;
+      return;
+    }
+    if (this.cutIn || (this.helpT -= dt) > 0 || (!this.endless && this.t > this.len - 12)) return;
+    this.helpT = HELP.every;
+    const who = pick(HELPER_LIST.filter((h) => h !== this.lastHelper));
+    this.lastHelper = who;
+    // somewhere he can see, not too close
+    let x = 0, y = 0;
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2, d = rand(70, 140);
+      x = clamp(this.x + Math.cos(a) * d, WALK.x0 + 20, WALK.x1 - 20);
+      y = clamp(this.y + Math.sin(a) * d * 0.7, WALK.y0 + 20, WALK.y1 - 10);
+      if (x > this.cam.x + 30 && x < this.cam.x + VIEW.w - 30 && y > this.cam.y + 40 && y < this.cam.y + VIEW.h - 30) break;
+    }
+    this.helpItem = { who, x, y, t: 0 };
+    this.fx.play("sparkle", x, y - 10);
+    this.c.sfx.chime(7, { gain: 0.2, length: 0.8 });
+  }
+
+  /** The critters he can see (the helpers' reach). */
+  private onScreen(): Foe[] {
+    const c = this.cam;
+    return this.foes.filter((f) => f.popAt < 0 && !f.dead && f.x > c.x - 20 && f.x < c.x + VIEW.w + 20 && f.y > c.y - 20 && f.y < c.y + VIEW.h + 40);
+  }
+
+  private help(who: Helper): void {
+    const P = this.power, seen = this.onScreen();
+    switch (who) {
+      case "mom":
+        // her chimes ring out across the snow and every critter stands still to listen
+        for (let i = 0; i < 3; i++) this.pulses.push({ x: this.x, y: this.y - 8, r: 420, t: -i * 0.15 });
+        seen.forEach((f, i) => {
+          f.frozen = Math.max(f.frozen, 4.5);
+          f.hold = "chime";
+          this.hurtFoe(f, 1 * P, this.x, this.y, 0);
+          if (i < 24) this.fx.play("sparkle", f.x, this.mid(f), { delay: Math.hypot(f.x - this.x, f.y - this.y) / 400 });
+        });
+        this.c.sfx.chime(4, { gain: 0.3, length: 1.4 });
+        this.c.sfx.chime(9, { gain: 0.22, length: 1.4, delay: 0.15 });
+        break;
+      case "ryan":
+        // stones come down all over, one on each critter and a few more besides
+        for (const [i, f] of seen.entries()) this.stones.push({ x: f.x + rand(-4, 4), y: f.y + rand(-3, 3), t: -i * 0.035 - rand(0, 0.2) });
+        for (let i = 0; i < 12; i++) this.stones.push({ x: this.cam.x + rand(20, VIEW.w - 20), y: this.cam.y + rand(40, VIEW.h - 20), t: -rand(0, 1) });
+        break;
+      case "dad":
+        // a big warm blast of air across the whole screen, the way the critters' side is
+        this.wind = { t: 0, dir: seen.filter((f) => f.x > this.x).length >= seen.length / 2 ? 1 : -1, hit: new Set() };
+        this.c.sfx.whoosh({ gain: 0.35, length: 1.3, from: 200, to: 900 });
+        break;
+      case "kayla":
+        // crocheted yarn winds round every critter and ties it up
+        seen.forEach((f, i) => {
+          f.frozen = Math.max(f.frozen, 5.5);
+          f.hold = "yarn";
+          this.hurtFoe(f, 2 * P, this.x, this.y, 0);
+          if (i < 20) this.fx.play("sparkleGreen", f.x, this.mid(f), { scale: 0.75, delay: i * 0.03 });
+        });
+        this.c.sfx.chime(2, { gain: 0.22, length: 0.9 });
+        break;
+      case "gmom":
+        // her song: every heart back, and the critters near him pop
+        this.hearts = this.heartsMax;
+        this.fx.play("heart", this.x, this.y - 14);
+        this.fx.play("notes", this.x, this.y - 30);
+        for (const [i, f] of seen.entries()) {
+          this.hurtFoe(f, 4 * P, this.x, this.y, 120);
+          if (i < 10) this.fx.play("notes", f.x, this.mid(f) - 10, { scale: 0.5, delay: i * 0.05 });
+        }
+        this.c.sfx.sample("htl_heart", 0.6);
+        this.c.sfx.chime(0, { gain: 0.25, length: 1.6 });
+        this.c.sfx.chime(4, { gain: 0.2, length: 1.6, delay: 0.2 });
+        this.c.sfx.chime(7, { gain: 0.2, length: 1.6, delay: 0.4 });
+        break;
+      case "logan": {
+        // his toy truck zooms across, once along his row and twice more above and below
+        const rows = [this.y, this.y - 70, this.y + 70];
+        rows.forEach((y, i) => {
+          const dir: 1 | -1 = i % 2 ? -1 : 1;
+          this.trucks.push({ x: dir > 0 ? this.cam.x - 30 : this.cam.x + VIEW.w + 30, y: clamp(y, this.cam.y + 30, this.cam.y + VIEW.h - 10), dir, t: -i * 0.35 });
+        });
+        this.c.sfx.whoosh({ gain: 0.25, length: 0.8, from: 300, to: 700 });
+        break;
+      }
+    }
+  }
+
+  private updateHelp(dt: number): void {
+    const P = this.power;
+    for (const s of this.stones) {
+      const was = s.t;
+      s.t += dt;
+      if (was < 0.5 && s.t >= 0.5) {
+        // a stone lands
+        for (const f of this.foes) if (Math.hypot(f.x - s.x, f.y - s.y) < 16 + KINDS[f.kind].r) this.hurtFoe(f, 6 * P, s.x, s.y - 10, 60);
+        this.fx.play("stomp", s.x, s.y - 6);
+        this.fx.play("smoke", s.x, s.y - 4, { scale: 0.6 });
+        if (this.sounds.pop <= 0) { this.c.sfx.thud(0.18); this.sounds.pop = 0.05; }
+      }
+    }
+    this.stones = this.stones.filter((s) => s.t < 1.1);
+    if (this.wind) {
+      const w = this.wind;
+      w.t += dt;
+      const edge = this.windEdge();
+      for (const f of this.foes) {
+        if (w.hit.has(f) || f.popAt >= 0) continue;
+        if ((w.dir > 0 && f.x < edge) || (w.dir < 0 && f.x > edge)) {
+          w.hit.add(f);
+          f.kx += w.dir * 420;
+          this.hurtFoe(f, 3 * P, f.x - w.dir * 10, f.y, 0);
+        }
+      }
+      if (w.t > 1.3) this.wind = null;
+    }
+    for (const tr of this.trucks) {
+      tr.t += dt;
+      if (tr.t < 0) continue;
+      tr.x += tr.dir * 330 * dt;
+      for (const f of this.foes) {
+        if (f.popAt >= 0 || Math.abs(f.x - tr.x) > 14 || Math.abs(f.y - tr.y) > 16) continue;
+        f.kx += tr.dir * 300;
+        this.hurtFoe(f, 8 * P, tr.x - tr.dir * 10, f.y, 0);
+      }
+    }
+    this.trucks = this.trucks.filter((tr) => tr.t < 0 || (tr.dir > 0 ? tr.x < this.cam.x + VIEW.w + 40 : tr.x > this.cam.x - 40));
+  }
+
+  /** Where Dad's wind has got to across the screen. */
+  private windEdge(): number {
+    const w = this.wind!, k = Math.min(1, w.t / 1.1);
+    return w.dir > 0 ? this.cam.x - 40 + k * (VIEW.w + 80) : this.cam.x + VIEW.w + 40 - k * (VIEW.w + 80);
+  }
+
+  /** The picture on the snow, bobbing in a ring of light, blinking when it's about to go. */
+  private drawHelpItem(g: CanvasRenderingContext2D): void {
+    const it = this.helpItem;
+    if (!it || (it.t > HELP.life - 4 && Math.floor(it.t * 6) % 2)) return;
+    const icon = this.c.art.helpIcons[it.who], bob = Math.round(Math.sin(this.time * 4) * 2);
+    g.save();
+    g.strokeStyle = HELPERS[it.who].colour;
+    g.globalAlpha = 0.5 + 0.3 * Math.sin(this.time * 5);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(it.x, it.y, 13, 5, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = 1;
+    g.drawImage(icon, Math.round(it.x - icon.width / 2), Math.round(it.y - icon.height - 4) + bob);
+    g.restore();
+  }
+
+  /** Stones falling, the wind's streaks and Logan's truck, over the dark like his lights. */
+  private drawHelp(g: CanvasRenderingContext2D): void {
+    const rock = this.c.art.stone;
+    for (const s of this.stones) {
+      if (s.t < 0 || s.t > 0.5) continue;
+      const k = s.t / 0.5, y = s.y - 8 - (1 - k * k) * 220;
+      g.globalAlpha = 0.25 + 0.4 * k;
+      g.fillStyle = "rgba(30,30,50,0.6)";
+      g.beginPath();
+      g.ellipse(s.x, s.y, 3 + 5 * k, 1.5 + 2 * k, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+      if (rock) g.drawImage(rock, Math.round(s.x - rock.width / 2), Math.round(y - rock.height / 2));
+    }
+    if (this.wind) {
+      const w = this.wind, edge = this.windEdge();
+      g.save();
+      g.globalAlpha = 1 - Math.max(0, (w.t - 1) / 0.3);
+      for (let i = 0; i < 26; i++) {
+        const y = this.cam.y + 20 + i * 13 + Math.sin(i * 2.3) * 5, len = 40 + (i * 37) % 50, x = edge - w.dir * ((i * 53) % 70);
+        g.strokeStyle = i % 3 ? "rgba(255,240,220,0.85)" : "rgba(255,190,120,0.8)";
+        g.lineWidth = i % 2 ? 2 : 1;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x - w.dir * len, y);
+        g.stroke();
+      }
+      g.restore();
+    }
+    for (const tr of this.trucks) {
+      if (tr.t < 0) continue;
+      const img = this.c.art.helpIcons.logan;
+      g.save();
+      g.translate(Math.round(tr.x), Math.round(tr.y));
+      if (tr.dir < 0) g.scale(-1, 1);
+      // dust behind it
+      g.fillStyle = "rgba(240,240,250,0.7)";
+      for (let i = 1; i < 5; i++) g.fillRect(-14 - i * 7, -3 - ((i * 3 + Math.floor(this.time * 20)) % 4), 4, 3);
+      g.drawImage(img, -Math.round(img.width), -img.height * 2, img.width * 2, img.height * 2);
+      g.restore();
+    }
+  }
+
+  /** The helper sliding in from the left, with their line in a speech bubble. */
+  private drawCutIn(g: CanvasRenderingContext2D): void {
+    const c = this.cutIn;
+    if (!c) return;
+    const H = HELPERS[c.who], t = c.t;
+    const inK = Math.min(1, t / 0.3), outK = Math.max(0, (t - (HELP.cut - 0.3)) / 0.3), k = 1 - (1 - inK) ** 3 - outK ** 2;
+    g.save();
+    // a soft band of the helper's colour across the bottom
+    const grad = g.createLinearGradient(0, 520, 0, 1080);
+    grad.addColorStop(0, "rgba(10,6,24,0)");
+    grad.addColorStop(1, "rgba(10,6,24,0.7)");
+    g.globalAlpha = Math.min(1, k * 1.5);
+    g.fillStyle = grad;
+    g.fillRect(0, 520, 1920, 560);
+    const pic = this.c.art.family[c.who];
+    let bubbleX = 560;
+    if (pic) {
+      const h = 640, w = (pic.width / pic.height) * h, x = -w + k * (w + 20);
+      g.globalAlpha = 1;
+      g.imageSmoothingEnabled = true;
+      g.drawImage(pic, x, 1080 - h + 30, w, h);
+      bubbleX = x + w * 0.78;
+    } else {
+      // Logan's truck, big
+      const img = this.c.art.helpIcons.logan, s = 12;
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = 1;
+      const x = -img.width * s + k * (img.width * s + 60);
+      g.drawImage(img, x, 1080 - img.height * s - 60, img.width * s, img.height * s);
+      bubbleX = x + img.width * s + 20;
+    }
+    // the speech bubble
+    g.globalAlpha = Math.max(0, Math.min(1, (t - 0.2) / 0.15)) * (1 - outK);
+    g.font = `500 48px "Alegreya Variable", Georgia, serif`;
+    const lineW = g.measureText(H.line).width, bw = Math.max(lineW, 300) + 80, by = 700;
+    g.fillStyle = "rgba(255,250,238,0.97)";
+    g.strokeStyle = H.colour;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(bubbleX, by, bw, 170, 30);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(bubbleX + 10, by + 120);
+    g.lineTo(bubbleX - 40, by + 160);
+    g.lineTo(bubbleX + 40, by + 145);
+    g.fill();
+    g.fillStyle = "#6a4a1a";
+    g.font = `700 38px "Cinzel Variable", Georgia, serif`;
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText(H.name, bubbleX + 40, by + 48);
+    g.fillStyle = "#2a1d14";
+    g.font = `500 48px "Alegreya Variable", Georgia, serif`;
+    g.fillText(H.line, bubbleX + 40, by + 112);
+    g.restore();
+  }
+
+  /** An arrow at the edge of the screen pointing to a helper's picture he can't see. */
+  private drawHelpArrow(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const it = this.helpItem;
+    if (!it) return;
+    const X = (it.x - cx) * S, Y = (it.y - 12 - cy) * S, m = 70;
+    if (X > m && X < VIEW.w * S - m && Y > m && Y < VIEW.h * S - m) return;
+    const px = clamp(X, m, VIEW.w * S - m), py = clamp(Y, m + 60, VIEW.h * S - m - 60), a = Math.atan2(Y - py, X - px);
+    g.save();
+    g.translate(px, py);
+    g.globalAlpha = 0.6 + 0.4 * Math.sin(this.time * 6);
+    g.drawImage(this.c.art.helpIcons[it.who], -32, -32, 64, 64);
+    g.rotate(a);
+    g.fillStyle = HELPERS[it.who].colour;
+    g.beginPath();
+    g.moveTo(58, 0);
+    g.lineTo(38, -16);
+    g.lineTo(38, 16);
+    g.fill();
+    g.restore();
+  }
+
   // --- the ends ----------------------------------------------------------------------------------------------------
 
   /** The wave is held: every critter pops in a chain out from him, and the darkness pulls back. */
@@ -1077,20 +1407,24 @@ class HoldLight implements Level {
     items.sort((p, q) => p.y - q.y);
     for (const it of items) it.draw();
     this.drawMotes(g, false);
+    this.drawHelpItem(g);
     // the storm and the dark, in screen px; then his lights and their glow, which the dark never dims
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawStorm(g, cx, cy);
     this.drawDark(g, cx, cy);
     art();
     this.drawLights(g);
+    this.drawHelp(g);
     this.fx.draw(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGlows(g, cx, cy);
     this.drawBuild(g);
+    this.drawHelpArrow(g, cx, cy);
     this.drawFlashMeter(g);
     this.drawXpBar(g);
     if (this.endless) this.drawTimer(g);
     this.drawBanner(g);
+    this.drawCutIn(g);
     if (this.choice) this.drawChoice(g);
     g.restore();
   }
@@ -1152,14 +1486,43 @@ class HoldLight implements Level {
       g.drawImage(an.frames[fr], -ax, -ay);
     }
     g.restore();
-    if (f.frozen > 0) this.drawIce(g, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
+    if (f.frozen > 0) this.drawHold(g, f.hold, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
   }
 
-  /** A critter frozen by the Frost Ring sits in a block of ice that cracks away at the end. */
-  private drawIce(g: CanvasRenderingContext2D, x: number, y: number, r: number, left: number): void {
+  /** A critter held still: a block of ice, a shimmer of Mom's silver chimes, or Aunt Kayla's yarn wound round it. */
+  private drawHold(g: CanvasRenderingContext2D, hold: Hold, x: number, y: number, r: number, left: number): void {
     const s = Math.round(r * 1.5) + 3;
     g.save();
-    g.globalAlpha = left < 0.4 && Math.floor(left * 20) % 2 ? 0.25 : 0.7;
+    g.globalAlpha = left < 0.4 && Math.floor(left * 20) % 2 ? 0.25 : 0.8;
+    if (hold === "yarn") {
+      g.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        g.strokeStyle = i % 2 ? "#e0a93a" : "#9b4fd0";
+        g.beginPath();
+        g.ellipse(x, y + (i - 1.5) * (s / 3), s * 0.95, s * 0.35, (i - 1.5) * 0.35, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.restore();
+      return;
+    }
+    if (hold === "chime") {
+      const k = (this.time * 1.5 + x * 0.01) % 1;
+      g.strokeStyle = "#f2f4ff";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.ellipse(x, y, s * (0.7 + 0.5 * k), s * (0.7 + 0.5 * k) * 0.8, 0, 0, Math.PI * 2);
+      g.globalAlpha *= 1 - k;
+      g.stroke();
+      g.globalAlpha = 0.8;
+      g.fillStyle = "rgba(200,210,255,0.45)";
+      g.beginPath();
+      g.ellipse(x, y, s, s * 0.85, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#ffffff";
+      g.fillRect(x - 1, y - s - 3, 2, 2);
+      g.restore();
+      return;
+    }
     g.fillStyle = "rgba(110,190,255,0.6)";
     g.fillRect(x - s, y - s, s * 2, s * 2);
     g.strokeStyle = "#3d8fd6";
@@ -1179,7 +1542,7 @@ class HoldLight implements Level {
     if (this.hurtT >= 0) { anim = "hurt"; frame = Math.min(art.hurt.length - 1, Math.floor(this.hurtT * 14)); }
     else if (this.c.player === "tristan" && this.beam.t >= 0) { anim = "slash"; frame = Math.min(art.slash.length - 1, Math.floor((this.beam.t / 0.3) * art.slash.length)); }
     else if (this.moving) { anim = "run"; frame = Math.floor(this.runPhase) % art.run.length; }
-    const blink = this.invuln > 0 && this.hurtT < 0 && Math.floor(this.time * 14) % 2 === 0;
+    const blink = this.invuln > 0 && this.hurtT < 0 && !this.cutIn && Math.floor(this.time * 14) % 2 === 0;
     const facing: 1 | -1 = anim === "slash" ? (Math.cos(this.swing) >= 0 ? 1 : -1) : this.facing;
     drawHero(g, art[anim][frame], this.x, this.y, facing, { x: heroMid(art, anim), y: FEET.y }, blink ? 0.35 : 1);
   }
@@ -1188,6 +1551,7 @@ class HoldLight implements Level {
   private drawBeamUnder(g: CanvasRenderingContext2D): void {
     g.save();
     for (const p of this.pulses) {
+      if (p.t <= 0) continue;
       const k = Math.min(1, p.t / 0.3);
       g.globalAlpha = 1 - p.t / 0.45;
       g.fillStyle = "rgba(120,200,255,0.25)";
@@ -1492,7 +1856,7 @@ class HoldLight implements Level {
       glow(a.warm, r.x0 + (r.x1 - r.x0) * t, r.y0 + (r.y1 - r.y0) * t - Math.sin(t * Math.PI) * (r.small ? 10 : 34), 60, 0.8);
     }
     for (const b of this.bolts) for (let i = 0; i < b.pts.length; i += 2) glow(a.pink, b.pts[i].x, b.pts[i].y, 60, 0.5 * (1 - b.t / 0.28));
-    for (const p of this.pulses) glow(a.cool, p.x, p.y, p.r * S * 2.4 * Math.min(1, p.t / 0.3), 0.4 * (1 - p.t / 0.45));
+    for (const p of this.pulses) if (p.t > 0) glow(a.cool, p.x, p.y, p.r * S * 2.4 * Math.min(1, p.t / 0.3), 0.4 * (1 - p.t / 0.45));
     g.restore();
   }
 
@@ -1792,6 +2156,21 @@ function frameOf(sheet: Img | undefined, name: "gem" | FxName, f = 0): HTMLCanva
   return out;
 }
 
+/** Logan's toy dump truck, in pixels (20 x 13). */
+function toyTruck(): HTMLCanvasElement {
+  const c = canvas(20, 13), g = c.getContext("2d")!;
+  const r = (col: string, x: number, y: number, w: number, h: number) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  r("#c9851c", 1, 2, 11, 6); // the dump bed
+  r("#f2b632", 2, 3, 9, 4);
+  r("#d23b2a", 12, 1, 6, 7); // the cab
+  r("#ff6a4a", 13, 2, 4, 2);
+  r("#bfe6ff", 14, 2, 3, 2); // window
+  r("#7a2a1e", 0, 8, 20, 2); // chassis
+  for (const x of [3, 14]) { r("#2a2430", x, 9, 4, 4); r("#a8a2b0", x + 1, 10, 2, 2); }
+  r("#fff3a0", 18, 5, 2, 2); // headlight
+  return c;
+}
+
 /** A little clock face for the HUD. */
 function clockIcon(): string {
   const c = canvas(80, 80), g = c.getContext("2d")!;
@@ -1824,7 +2203,7 @@ export const holdLight: MinigameDef<Art> = {
     i < WAVES.length
       ? `Hold the light for ${WAVES[i]} seconds! Your light shines by itself: just keep moving. Grab the motes the critters leave, and pick a new power each time the bar fills.`
       : "How long can you hold the light? The shadows never stop coming. Beat your best time!",
-  hint: () => "Keep moving and run round the critters, not through them. When they crowd in, press B for a big flash!",
+  hint: () => "Keep moving and run round the critters, not through them. When they crowd in, press B for a big flash! When a glowing picture shows up on the snow, run over it: the family comes to help.",
   controls: () => [
     ["◀ ▶ ▲ ▼", "run (your light shines by itself)"],
     ["B", "Beacon flash, when it's charged"],
@@ -1835,7 +2214,7 @@ export const holdLight: MinigameDef<Art> = {
   sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing"],
 
   async load(image) {
-    const [heroes, fx, climb, sky, pickups, deco, iconSheet] = await Promise.all([
+    const [heroes, fx, climb, sky, pickups, deco, iconSheet, ...faces] = await Promise.all([
       loadHeroes(image),
       loadFx(image),
       loadFoeSprites(image),
@@ -1843,7 +2222,10 @@ export const holdLight: MinigameDef<Art> = {
       loadPickups(image),
       image("minigames/skybridge/tiles_deco"),
       image("minigames/fx/pixel_icons"),
+      ...HELPER_LIST.map((h) => (HELPERS[h].sprite ? image(HELPERS[h].sprite!) : Promise.resolve(null))),
     ]);
+    const family: Art["family"] = {};
+    HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = faces[i]!; });
     const { ground, scenery } = buildScenery(deco);
     // each power's picture from the 32 px item icon set; without the sheet, the shared pickup pictures stand in
     const cell = ([col, row]: [number, number]): Img => {
@@ -1855,6 +2237,26 @@ export const holdLight: MinigameDef<Art> = {
     const icons = Object.fromEntries(
       [...UP_LIST.map((u, i) => [u, iconSheet ? cell(UPS[u].icon) : stand[i % stand.length] ?? frameOf(fx.gem, "gem")]), ["cake", iconSheet ? cell(CAKE.icon) : frameOf(fx.heart, "heart", 12)]],
     ) as Record<UpId | "cake", Img>;
+    const helpIcons = Object.fromEntries(
+      HELPER_LIST.map((h) => {
+        const ic = HELPERS[h].icon;
+        if (ic === "truck") return [h, toyTruck()];
+        if (ic === "tree") {
+          const c = canvas(32, 32), g = c.getContext("2d")!;
+          g.imageSmoothingEnabled = false;
+          if (deco) g.drawImage(deco as CanvasImageSource, 222, 236, 48, 52, 1, 0, 30, 32);
+          return [h, c];
+        }
+        return [h, iconSheet ? cell(ic) : frameOf(fx.gem, "gem")];
+      }),
+    ) as Record<Helper, Img>;
+    let stone: HTMLCanvasElement | null = null;
+    if (iconSheet) {
+      stone = canvas(16, 16);
+      const sg = stone.getContext("2d")!;
+      sg.imageSmoothingQuality = "high";
+      sg.drawImage(cell([1, 19]) as CanvasImageSource, 0, 0, 16, 16);
+    }
     return {
       heroes,
       fx,
@@ -1870,6 +2272,9 @@ export const holdLight: MinigameDef<Art> = {
       fire: softLight("rgba(255,140,60,0.85)", 128),
       puff: softLight("rgba(30,16,54,0.9)", 128),
       clock: clockIcon(),
+      family,
+      helpIcons,
+      stone,
       run: { start: null, end: null },
     };
   },
