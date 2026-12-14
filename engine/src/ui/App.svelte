@@ -30,7 +30,13 @@
 
   // Someone heading off eases out of frame while fading; whoever stays glides to their new place in the same time
   // (sprites.mjs: SPRITE_EXIT).
-  const glide = () => (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1)` : "none");
+  // Turning to face someone squashes through edge-on rather than snapping: the mirror (scaleX 1 to -1) is eased over
+  // TURN_MS about the middle of the feet, so the character turns in place.
+  const TURN_MS = 240;
+  const glide = () =>
+    (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1), ` : "") +
+    `transform ${motion(TURN_MS)}ms cubic-bezier(0.45, 0, 0.55, 1)`;
+  const facing = (flip: boolean) => (flip ? "scaleX(-1)" : "scaleX(1)");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
   const leave = (who: string, side: number, flip: boolean) => ({
     flip,
@@ -60,12 +66,12 @@
     {#if sprite.figure}
       <!-- A figure: stances and a head per feeling, alive between lines (src/ui/figures.ts). -->
       <canvas class="sprite" data-who={sprite.who} use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>
     {:else}
     <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
       in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
       out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
     {/if}
@@ -73,7 +79,7 @@
     {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
-        style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+        style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}

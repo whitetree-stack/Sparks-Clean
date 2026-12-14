@@ -133,7 +133,7 @@ Pipwick: Ah, yes! The outfits! A necessary precaution. You see, in this realm, d
     -> attire_questions
 * [Do we really have to save the world?]
     Henry: We have to save the whole entire world? # face: unsure
-    Pipwick: Yes, yes! No time to waste! The Great Beacon must be restored, and you two are the only ones who can do it! # face: frustrated
+    Pipwick: Yes, yes! No time to waste! The Great Beacon must be restored, and you two are the only ones who can do it! # face: excited
     Tristan: That's a really big job. # face: unsure
     -> attire_questions
 * -> the_plan

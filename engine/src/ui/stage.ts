@@ -15,7 +15,7 @@ import { figureFor, loadFigures } from "./figures";
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
   const dip = config.spriteDipMs;
-  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 200, in: 200, delay: 0 };
+  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 240, in: 240, delay: 0 };
   if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
   return { out: 1, outDelay: 0, in: 1, delay: 0 };
 }

@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Sprites turn and change face smoothly (2026-12-14)
+
+Found on the Flip 2: turning to face a speaker and a still sprite's change of face both snapped in one frame.
+- Turning: the mirror now eases from one side to the other over 240 ms, through edge-on, about the middle of the feet, so a character turns in place (`App.svelte`: `glide`, `facing`). Reduced motion keeps the snap.
+- A still sprite's change of face (Pipwick, the adults) dissolves: the new face fades in over the old in 240 ms (`config.spriteChange` "dissolve", was "cut").
+- Story: Pipwick's "Yes, yes! No time to waste!" is excited instead of frustrated, which read as angry (`act1.ink`).
+- Checked in a browser: Tristan turning to Pipwick passes through scaleX -0.3, 0.2, 0.4, 0.8 to 1 with his box in place, and Pipwick's proud face fades to nervous.
+- Tests: `npm test` passed.
+
 ### Story figures: reactions settle, faces blend (2026-12-14)
 
 Ryan on the Flip 2: the boys held their reaction poses far too long, and face changes were abrupt.

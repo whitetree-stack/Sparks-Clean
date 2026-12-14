@@ -31,7 +31,7 @@ export const config = {
    * A character's sprite changing to another one (a new face): "cut" at once, "dip" (the old fades out, then the new
    * fades in, spriteDipMs each way), or "dissolve" (the new fades in over the old).
    */
-  spriteChange: "cut" as "cut" | "dip" | "dissolve",
+  spriteChange: "dissolve" as "cut" | "dip" | "dissolve",
   spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,
