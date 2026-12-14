@@ -46,14 +46,15 @@ Henry: G-Mom's song! # face: excited
 # sound: truck_vroom
 Before they could say another word, something small came zooming across the platform, going "VROOOOM!"
 It was a little boy with a toy truck held high over his head, running as fast as his legs could go.
+# enter: logan # face: logan cheering
 Logan: Tristan! Henry! TRISTAN! HENRY!
 Henry: LOGAN! # face: cheering
 Logan crashed into Henry's legs and held up his truck so they could both see it.
-Logan: Look! My truck! It goes SO fast!
+Logan: Look! My truck! It goes SO fast! # face: happy
 Tristan: Whoa, it's a really cool truck, Logan. # face: smiling
 # enter: gmom # face: gmom happy
 G-Mom: Logan, dear, what did we say about running on the bridge?
-Logan: ...Walking feet.
+Logan: ...Walking feet. # face: nervous
 G-Mom: Walking feet. Thank you, Logan. # face: happy
 Henry: G-MOM! # face: cheering
 G-Mom: There they are! My Sheehan boys! # face: cheering
@@ -62,10 +63,12 @@ She pulled them into a hug and held on tight, the way only a grandma can.
 Tristan: G-Mom, what are you doing here? And how did Logan get here? # face: confused
 G-Mom: The same way you did, dear. The lantern brought him. # face: presenting
 G-Mom: And he hasn't stopped running since. # face: shrug
-Logan: Big road! Big, BIG road!
+Logan: Big road! Big, BIG road! # face: cheering
 Logan pointed out at the glowing Skybridge, bouncing up and down.
 Henry: He thinks the bridge is a road! # face: laughing
+# face: logan laughing
 G-Mom: Everything is a road to Logan, at the moment. # face: happy
+# face: logan neutral
 Pipwick: Guardian Jo-Ann! It's an honor, as always. # face: happy
 G-Mom: Pipwick, dear. You look tired. Are you eating properly? # face: worried
 Pipwick: I... well... mostly crackers, Guardian. # face: nervous
@@ -97,16 +100,18 @@ Henry: Ha! Now you're on MY side! # face: laughing
 G-Mom: And this time, you've got each other. You always will. # face: happy
 Tristan: She's right. We can do this. # face: determined
 Henry: Together! # face: determined
-Logan: Together!
+Logan: Together! # face: cheering
 Pipwick: Splendid! So here's the plan. # face: excited
 Pipwick: Cross the broken bridge, look out for the shadows, and gather all three beacon shards. # face: happy
 Pipwick: Once you've got all three, the path to Bedimurk will open right up. # face: proud
 G-Mom: Logan and I will stay right here and keep the light burning for as long as we can. # face: neutral
+# face: logan happy
 G-Mom: But do hurry, boys. I can feel the dark getting stronger. # face: worried
-Logan: Go, go, GO!
+Logan: Go, go, GO! # face: cheering
 Tristan: We won't let you down, G-Mom. # face: smiling
 Henry: Or you, Logan! # face: smiling
 G-Mom: Off you go, then. And when you get home, I'll make you both a carrot cake. # face: waving
+# face: logan waving
 Henry: With the cream cheese frosting? # face: excited
 G-Mom: Would I make it any other way? Now go! # face: happy
 The brothers stepped out onto the first piece of floating bridge, ready for the biggest challenge of all.
@@ -129,7 +134,7 @@ The boys leap from piece to piece, chasing off the shadows and gathering the sha
 { shards_collected: -> skybridge_quest_victory | -> skybridge_quest_retry }
 
 = skybridge_quest_retry
-# room: skybridge # with: tristan, henry, gmom # face: tristan frustrated # face: henry confused
+# room: skybridge # with: tristan, henry, gmom, logan # face: tristan frustrated # face: henry confused # face: logan nervous
 The shadows pushed them back, and they had to retreat to the platform.
 G-Mom: That's alright, boys. Catch your breath and try again. # face: worried
 G-Mom: The shadows are strong, but you two are stronger together. # face: neutral
@@ -143,12 +148,12 @@ Pipwick: Remember, wait for the light planks to come back, and a hop on a crawle
 
 = skybridge_quest_victory
 # sound: shard_collect
-# room: skybridge # with: tristan, henry, pipwick, gmom
+# room: skybridge # with: tristan, henry, pipwick, gmom, logan # face: logan happy
 The last beacon shard clicked into place!
 # sound: beacon_activate
 # sound: magic_shimmer
 A bridge of pure light stretched out in front of them, all the way to a dark platform far away.
-Logan: Big road!
+Logan: Big road! # face: cheering
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # music: tension 2
 On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes.
 # face: henry determined
@@ -171,7 +176,7 @@ Pipwick: Beside you, Luminari. Just like I promised. # face: proud
 Henry: Pinky promise! # face: smiling
 Pipwick: Now, this is it! Put your light together! You can only reach him if you go as one! # face: excited
 G-Mom: Hold on to each other, boys! And remember, everybody who loves you is cheering you on! # face: presenting
-Logan: GO, GO, GO!
+Logan: GO, GO, GO! # face: cheering
 -> skybridge_boss
 
 // --- REACHING BEDIMURK ---
@@ -187,7 +192,7 @@ Side by side, the brothers pushed their light into Bedimurk's darkness, one step
 { bedimurk_reached: -> skybridge_victory | -> skybridge_boss_retry }
 
 = skybridge_boss_retry
-# room: skybridge # with: tristan, henry, bedimurk, gmom # face: tristan frustrated # face: henry frustrated # face: bedimurk happy
+# room: skybridge # with: tristan, henry, bedimurk, gmom, logan # face: logan nervous # face: tristan frustrated # face: henry frustrated # face: bedimurk happy
 Bedimurk's darkness pushed them back, and they couldn't get close enough.
 Bedimurk: Ha! Can't see where you're going, can you? NOW you know how I feel!
 G-Mom: Don't give up! You're so close! # face: worried
@@ -241,10 +246,12 @@ It spun around Bedimurk in a gentle circle, trying to take a shape. But it kept 
 Pipwick: It's trying to make something, but it can't quite hold together! # face: worried
 Henry: Come on, come on... # face: determined
 # sound: truck_vroom
+# enter: logan # face: logan happy
 Then Logan came toddling across the bridge on his walking feet, holding his truck out in front of him.
 He walked right up to Bedimurk and held out his truck.
-Logan: Don't be sad. You can hold my truck. It makes you happy.
+Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
+# face: logan laughing
 And Logan laughed, the biggest, happiest laugh in the whole realm.
 # sound: magic_shimmer
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
@@ -272,7 +279,7 @@ G-Mom: And what do we say, when somebody helps us? # face: presenting
 Bedimurk: ...Thank you. # face: happy
 Bedimurk: Thank you, Luminari. And thank you, little one.
 He handed the truck back to Logan, very carefully.
-Logan: You're welcome!
+Logan: You're welcome! # face: happy
 Bedimurk: You gave me something I've never had before. Hope. And friends who are awake when I am. # face: happy
 # sound: beacon_activate
 At the end of the bridge, the Great Beacon blazed to life, brighter than ever before.
@@ -284,7 +291,7 @@ And all across the realm, the colors came rushing back, and the dark melted away
 // --- FINALE ---
 = skybridge_finale
 # sound: magic_shimmer
-# with: tristan, henry, gmom, pipwick
+# with: tristan, henry, gmom, logan, pipwick # face: logan cheering
 The bridge turned solid under their feet as the light came home to the realm.
 G-Mom came hurrying over, with Logan bouncing on her hip.
 # face: tristan cheering # face: henry cheering # face: pipwick happy
@@ -294,7 +301,7 @@ G-Mom pulled both boys in tight, and her eyes were full of happy tears.
 G-Mom: I knew you could do it. I always knew. # face: happy
 Tristan: We couldn't have done it without everybody. Aunt Kayla, Uncle Ryan, Mom, Dad... # face: smiling
 Henry: And you, G-Mom! And Logan! Logan did the most important part! # face: excited
-Logan: I did the spark!
+Logan: I did the spark! # face: cheering
 Pipwick: Luminari, I don't even know how to thank you. # face: proud
 Pipwick: You've saved the whole realm. All five lanterns are shining again! # face: happy
 Henry: So... what happens now? Do we go home? # face: unsure
@@ -312,7 +319,7 @@ Pipwick: Thank YOU for coming. I couldn't have asked for better heroes. # face: 
 Pipwick: Or better friends. # face: happy
 Tristan: Bye, G-Mom. See you at home. # face: smiling
 G-Mom: Sooner than you think. Now off you go. # face: waving
-Logan: Bye-bye! Beep beep!
+Logan: Bye-bye! Beep beep! # face: waving
 # sound: magic_shimmer
 The brothers looked at each other one last time, then placed their hands on the lantern together.
 # sound: portal_enter

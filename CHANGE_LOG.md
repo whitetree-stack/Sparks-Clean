@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Logan on stage (2026-12-14)
+
+Ryan sent Logan's two pose sheets (neutral, happy, laughing; cheering, nervous, waving).
+- `tools/sheets.json`: `logan_everyday_1` and `_2` (1 x 3, bottom-aligned, like G-Mom's); faint alpha haze around the figures cleared before cutting. `logan_everyday_happy` now comes from the sheet (he holds his truck up), so his Hold the Light slide-in uses it too.
+- `region5_skybridge.ink`: staging only, no lines changed. Logan enters when he runs onto the platform, is there with G-Mom in both retry scenes and when the shards are won, toddles in at the glasses moment, and stays for the finale goodbyes; every one of his lines has a face. The living room epilogue still has nobody on stage, like the rest of the family there.
+- Tests: `npm test` passed (story-test 74 positions, 2 endings); checked the stage in the browser.
+
 ### Hold the Light: Logan slides in too (2026-12-14)
 
 Ryan approved Logan's reference sheet.
