@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Story rewrite, round 4: the Celestial Clocktower (2026-12-14)
+
+From the story review and Ryan's notes on Dad (Jeff).
+- Dad is now the real Jeff: calm, kind and loving, a fix-it guy who spent two days trying to do it all himself ("I had it handled. ...Mostly handled."), and a fan of dark, creepy things who loves the tower ("like living inside the cover of one of my old albums"). Giant metal spiders are "SO metal". The engineering-obsessed lines ("coolest project I've ever worked on", "gears are gears", engines and buildings) are gone. He thought Bedimurk's snoring was a bad blower motor in the walls.
+- His parting advice: almost anything that breaks can be fixed with patience and dirty hands, and asking for help means you're smart. The goodbye is a "Rock on" salute.
+- Bedimurk is caught napping in a nest of blankets behind the gears, yells "Too bright! It's the middle of the DAY!" and flees. Clue 4: acorn caps tied with string that he made to cover his eyes.
+- Order-aware lines: Dad hears about Kayla, Uncle Ryan, Mom and the spiders depending on what's done. Mom's spider warning is now tracked (`mom_warned_about_spiders`), so Dad's reply only plays if she really said it. In the conservatory, Henry now says Dad didn't let anybody help "Not at first!".
+- Henry loves the creepy tower like Dad; Tristan finds it a bit creepy. Cuckoo Chaos lead-in: Henry's lantern does the flashing. Natural spoken dialogue throughout.
+- Tests: `npm test` passed.
+
 ### Story rewrite, round 3: the Crystal Conservatory (2026-12-13)
 
 From the story review and Ryan's notes on Mom (Lauren).

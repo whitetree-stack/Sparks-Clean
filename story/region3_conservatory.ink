@@ -5,6 +5,7 @@
 
 VAR crystals_matched = true
 VAR song_remembered = true
+VAR mom_warned_about_spiders = false
 
 === region_3_conservatory ===
 // --- EXTERIOR: Arrival outside the Conservatory ---
@@ -87,7 +88,7 @@ Mom: I'm always proud of my boys. But I want to hear everything! # face: neutral
 { clocktower_complete:
     Tristan: And we saw Dad! He was fixing a giant clock. # face: smiling
     Mom: Of course he was. Did he let anybody help him? # face: skeptical
-    Henry: Nope! # face: smiling
+    Henry: Not at first! # face: smiling
     Mom: That's my husband. # face: shrug
 }
 Tristan: And we saw Aunt Kayla in a library! # face: smiling
@@ -248,6 +249,7 @@ Mom: I remember. And you proved it today. # face: neutral
     Henry: Dad would LOVE giant spiders. # face: smiling
     Tristan: He'd probably want one for a pet. # face: smiling
     Mom: That's exactly what I'm afraid of. # face: shrug
+    ~ mom_warned_about_spiders = true
 - else:
     Mom: Just promise me you'll be careful out there. I worry about you both. # face: worried
 }
