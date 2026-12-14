@@ -1,6 +1,6 @@
 // REGION 5: THE ETERNAL SKYBRIDGE (G-Mom, the Keeper of Light), the meeting with Bedimurk, and the epilogue
 // The Crossroads only opens the way here once all four lanterns are lit, so the Ren'Py safety check is not needed.
-// G-Mom is the realm's version of the real Gloria: devoted to her family above all, a singer, with a touch of good British manners.
+// G-Mom is the realm's version of the real Jo-Ann: devoted to her family above all, a singer, with a touch of good British manners.
 // Logan (2 and a half) is here too, with his toy truck. In the finale his laugh is the spark that turns the light into Bedimurk's glasses, and in the epilogue his truck glows: the next Luminari.
 // Tristan puts his four clues together, Pipwick keeps his promise to stand beside the boys, and G-Mom shares her secret at home.
 
@@ -66,7 +66,7 @@ Logan: Big road! Big, BIG road!
 Logan pointed out at the glowing Skybridge, bouncing up and down.
 Henry: He thinks the bridge is a road! # face: laughing
 G-Mom: Everything is a road to Logan, at the moment. # face: happy
-Pipwick: Guardian Gloria! It's an honor, as always. # face: happy
+Pipwick: Guardian Jo-Ann! It's an honor, as always. # face: happy
 G-Mom: Pipwick, dear. You look tired. Are you eating properly? # face: worried
 Pipwick: I... well... mostly crackers, Guardian. # face: nervous
 G-Mom: That won't do at all. # face: frustrated

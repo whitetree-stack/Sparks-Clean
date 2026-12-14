@@ -4,11 +4,12 @@ Newest first.
 
 ### Story rewrite, round 6: the Skybridge, the finale and the epilogue (2026-12-14)
 
-From the story review and Ryan's notes on G-Mom (Gloria) and Logan.
+From the story review and Ryan's notes on G-Mom (Jo-Ann) and Logan.
 - G-Mom is singing her song (the crystals' tune) when the boys arrive, calls them "Sheehan boys" (was "Thompson boys"), minds her manners ("walking feet", "what do we say?", worries Pipwick lives on crackers), and promises carrot cake (was chocolate chip cookies). Tristan's bike race is replaced with Ryan's approved line ("We both know you've been up against bigger and badder things before, and you fought for months without giving up."), with nothing added after it. Henry's made-up haunted house is replaced with "you're always the first one through the door".
 - Logan is now 2 and a half: running everywhere with his toy truck, calling the Skybridge a "Big road!". He's in cast.json (no sprite; he's only described). In the finale the four lanterns' light can't hold a shape until Logan offers Bedimurk his truck and laughs; that spark turns the light into Bedimurk's glasses.
 - Finale: Pipwick keeps his promise and stands beside the boys. Tristan lays out his four clues and works out that the light hurts Bedimurk's eyes, and suggests glasses like his own. Henry kneels beside Bedimurk first. Bedimurk becomes the realm's night watchman. "Snuff out" is now "put out"; the "fight your way through" framing is gone.
 - Epilogue: the boys wake in their own beds the next morning (they used to wake on Grandma's couch after falling asleep at home), G-Mom's window crystal sparkling. G-Mom's secret now ties together: she learned the song of light in the Conservatory, the guardians never remember but Luminari do, and that's why she gave them the crystal. Downstairs, Aunt Kayla is crocheting a red pouch "with an idea stuck in her head", Dad insists on fixing a drip himself (then asks Tristan for the flashlight), Mom acts out her book, and Logan's truck headlights glow for a second: the next Luminari. Dad's tacos and the arm-wrestling (not true) are gone, as are the made-up quinoa and groan-joke lines.
+- G-Mom's real name is Jo-Ann (Pipwick's "Guardian Jo-Ann"; was Gloria).
 - Tests: `npm test` passed.
 
 ### Story rewrite, round 5: the Crossroads (2026-12-14)
