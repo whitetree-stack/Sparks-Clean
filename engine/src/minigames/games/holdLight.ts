@@ -149,12 +149,12 @@ function takeCard(run: RunState, card: Card): void {
 /** Now and then a picture lies on the snow: running over it calls a family member, who slides in with a line and helps
  *  across the whole screen. Logan has no picture, so his truck comes on instead. */
 type Helper = "mom" | "ryan" | "dad" | "kayla" | "gmom" | "logan";
-const HELPERS: Record<Helper, { name: string; line: string; sprite: string | null; icon: [number, number] | "tree" | "truck"; colour: string }> = {
+const HELPERS: Record<Helper, { name: string; line: string; sprite: string | null; icon: [number, number] | "oak" | "notes" | "truck"; colour: string }> = {
   mom: { name: "Mom", line: "Here you go, Sheehan boys!", sprite: "sprites/mom_everyday_cheering", icon: [1, 4], colour: "#bfe8ff" },
-  ryan: { name: "Uncle Ryan", line: "Heads up, fellas!", sprite: "sprites/ryan_everyday_cheering", icon: "tree", colour: "#cfe6a8" },
+  ryan: { name: "Uncle Ryan", line: "Heads up, fellas!", sprite: "sprites/ryan_everyday_cheering", icon: "oak", colour: "#cfe6a8" },
   dad: { name: "Dad", line: "Hang on, boys. I've got this one.", sprite: "sprites/dad_everyday_happy", icon: [2, 15], colour: "#ffc68a" },
-  kayla: { name: "Aunt Kayla", line: "Allez, les garçons! I've got them!", sprite: "sprites/kayla_everyday_cheering", icon: [1, 18], colour: "#e7b6ff" },
-  gmom: { name: "G-Mom", line: "A song for my Sheehan boys!", sprite: "sprites/gmom_everyday_cheering", icon: [0, 16], colour: "#bfe0ff" },
+  kayla: { name: "Aunt Kayla", line: "Allez, les garçons! I've got them!", sprite: "sprites/kayla_everyday_cheering", icon: [6, 14], colour: "#e7b6ff" },
+  gmom: { name: "G-Mom", line: "A song for my Sheehan boys!", sprite: "sprites/gmom_everyday_cheering", icon: "notes", colour: "#bfe0ff" },
   logan: { name: "Logan", line: "Vroom vroom! Big truck!", sprite: null, icon: "truck", colour: "#ffd27a" },
 };
 const HELPER_LIST = Object.keys(HELPERS) as Helper[];
@@ -2489,6 +2489,48 @@ function toyTruck(): HTMLCanvasElement {
   return c;
 }
 
+/** Uncle Ryan's picture: a leafy oak in the item icons' style, drawn pixel by pixel (the icon set has no such tree). */
+function oakTree(): HTMLCanvasElement {
+  const W = 32, c = canvas(W, W), g = c.getContext("2d", { willReadFrequently: true })!;
+  const px = (col: string, x: number, y: number) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  // the trunk, flaring at the roots
+  for (let y = 17; y < 30; y++) {
+    const w = y < 26 ? 2 : y < 28 ? 3 : 4;
+    for (let x = 16 - w; x < 16 + w; x++) px(x === 16 - w || x === 15 + w ? "#4a2e1c" : x === 17 - w ? "#96663a" : "#764c2a", x, y);
+  }
+  for (let x = 11; x < 22; x++) px("#4a2e1c", x, 30);
+  // leafy clumps, back to front, each lit from the upper left with a dark rim
+  const clumps = [[12, 8, 5.5], [20, 8, 5.5], [16, 10, 6], [8.5, 15, 5.5], [23.5, 15, 5.5], [16, 16, 6.5]];
+  for (const [cx, cy, r] of clumps) {
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+      if (d > r) continue;
+      const e = Math.hypot(dx + r * 0.4, dy + r * 0.45) / r;
+      px(d > r - 1 ? "#2e6828" : e < 0.35 ? "#b2de6e" : e < 0.75 ? "#7abe46" : e < 1.15 ? "#4c9634" : "#2e6828", x, y);
+    }
+  }
+  return outlined(c, [28, 40, 24]);
+}
+
+/** Pixel art made solid (no soft edges, no stray single pixels) with a 1 px dark outline, like the item icons. */
+function outlined(c: HTMLCanvasElement, [r, gr, b]: [number, number, number]): HTMLCanvasElement {
+  const W = c.width, H = c.height, g = c.getContext("2d")!, img = g.getImageData(0, 0, W, H), a = img.data;
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] > 90;
+  const keep = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    keep[y * W + x] = on(x, y) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1)) ? 1 : 0;
+  }
+  const kept = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && keep[y * W + x] === 1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (kept(x, y)) a[i + 3] = 255;
+    else if (kept(x + 1, y) || kept(x - 1, y) || kept(x, y + 1) || kept(x, y - 1)) { a[i] = r; a[i + 1] = gr; a[i + 2] = b; a[i + 3] = 255; }
+    else a[i + 3] = 0;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
 /** A little clock face for the HUD. */
 function clockIcon(): string {
   const c = canvas(80, 80), g = c.getContext("2d")!;
@@ -2559,11 +2601,12 @@ export const holdLight: MinigameDef<Art> = {
       HELPER_LIST.map((h) => {
         const ic = HELPERS[h].icon;
         if (ic === "truck") return [h, toyTruck()];
-        if (ic === "tree") {
+        if (ic === "oak") return [h, oakTree()];
+        if (ic === "notes") {
+          // two beamed notes and a treble clef, from one frame of the Crystal Song's notes effect
           const c = canvas(32, 32), g = c.getContext("2d")!;
-          g.imageSmoothingEnabled = false;
-          if (deco) g.drawImage(deco as CanvasImageSource, 222, 236, 48, 52, 1, 0, 30, 32);
-          return [h, c];
+          if (fx.notes) g.drawImage(fx.notes as CanvasImageSource, 8 * 64 + 16, 2, 28, 30, 2, 1, 28, 30);
+          return [h, outlined(c, [74, 38, 16])];
         }
         return [h, iconSheet ? cell(ic) : frameOf(fx.gem, "gem")];
       }),

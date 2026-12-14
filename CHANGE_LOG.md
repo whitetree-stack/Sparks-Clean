@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Hold the Light: new helper pictures for G-Mom, Aunt Kayla and Uncle Ryan (2026-12-14)
+
+From Ryan: G-Mom's pickup should be music notes, Kayla's a book, and Ryan's a leafy tree rather than a pine.
+- G-Mom: two beamed notes and a treble clef, cut from a frame of the notes effect. Kayla: the leather book from the item icons. Ryan: a leafy oak drawn pixel by pixel in the icons' style (`oakTree`). Both drawn pictures get a solid 1 px outline (`outlined`).
+- Tests: `npm test` passed.
+
 ### Hold the Light: power lab page (2026-12-14)
 
 From Ryan: a page to look at all the attacks and upgrades without playing.
