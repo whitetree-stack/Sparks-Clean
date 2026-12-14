@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Story rewrite, round 5: the Crossroads (2026-12-14)
+
+From the story review: meet Bedimurk once before the finale, and give Pipwick's "darkness on my trail" a payoff.
+- The boys now stand at the Crossroads with Pipwick (it showed Pipwick alone), and the first visit explains it: every road starts here, and the three dark lanterns can be done in any order.
+- After the second lantern, Bedimurk blocks the road, squinting at Henry's lantern: "Did anybody ever stop and ask if everyone likes it this bright?" Tristan asks if it hurts his eyes; for a second he doesn't look angry, then he runs. Pipwick hides behind Henry.
+- After the third lantern, Pipwick admits looking after the lanterns was his job and he hid in a broom cupboard the night Bedimurk came. Henry and Tristan reassure him, and he pinky-promises to stand beside them next time, not behind.
+- With all four lit, Tristan holds his four clues and says he thinks he knows why Bedimurk is doing all this. Natural spoken dialogue throughout.
+- Tests: `npm test` passed.
+
 ### Clocktower: Dad admires the machinery, not the spookiness (2026-12-14)
 
 From Ryan: Dad isn't a metal-head and doesn't care for the creepy side of the tower; he loves its design, handmade workmanship and how the whole machine runs.
