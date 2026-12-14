@@ -66,6 +66,8 @@ export interface FoeHost {
   bounce: (x: number, y: number) => void;
   burst: (x: number, y: number, n: number, colour: string, speed?: number, life?: number, grav?: number) => void;
   sound: (what: "spit" | "shoo" | "drop" | "hop" | "gust") => void;
+  /** A pixel effect (platformer/fx.ts): the smoke when shooed, a puff back home, the "!" warning. False if missing. */
+  fx?: (what: "smoke" | "puff" | "alert", x: number, y: number) => boolean;
 }
 
 const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
@@ -86,6 +88,8 @@ export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72, w: 44, h: 30 }
 export class Foes {
   list: Foe[];
   seeds: Seed[] = [];
+  /** The imps' wind: streaks racing along the row, from the mouth to the far wall. */
+  private streaks: { x: number; y: number; len: number; vx: number; end: number; life: number; thick: number }[] = [];
   private grid: Grid;
 
   constructor(grid: Grid, spots: FoeSpot[]) {
@@ -148,10 +152,13 @@ export class Foes {
     f.phase = 0;
     f.timer = 0;
     host.sound("shoo");
-    host.burst(f.x, onFeet(f) ? f.y - 6 : f.y, 12, "255,235,190", 70, 0.5);
+    const y = onFeet(f) ? f.y - 6 : f.y;
+    if (!host.fx?.("smoke", f.x, y)) host.burst(f.x, y, 12, "255,235,190", 70, 0.5);
   }
 
   update(dt: number, host: FoeHost): void {
+    for (const s of this.streaks) { s.x += s.vx * dt; s.life -= dt; }
+    this.streaks = this.streaks.filter((s) => s.life > 0 && (s.vx > 0 ? s.x - s.len < s.end : s.x + s.len > s.end));
     const b = host.body;
     for (const f of this.list) {
       if (f.away > 0) {
@@ -159,7 +166,7 @@ export class Foes {
         if (f.away <= 0) {
           // back home, with a puff so it isn't a surprise
           f.x = f.hx; f.y = f.hy; f.vx = 0; f.vy = 0; f.phase = 0; f.timer = 0.6;
-          host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
+          if (!host.fx?.("puff", f.x, onFeet(f) ? f.y - 8 : f.y)) host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
         }
         continue;
       }
@@ -238,6 +245,7 @@ export class Foes {
       f.phase = 1;
       f.timer = 0;
       f.dir = host.body.x >= f.x ? 1 : -1;
+      host.fx?.("alert", f.x, f.y - 24);
     } else if (f.phase === 1 && f.timer >= SPITTER.warn) {
       f.phase = 0;
       f.timer = 0;
@@ -275,7 +283,7 @@ export class Foes {
   private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
     // 0 hiding, 1 twitching (the warning), 2 dropping, 3 hanging at the bottom, 4 reeling back up
     if (f.phase === 0) {
-      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; }
+      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; host.fx?.("alert", f.x, f.y + 18); }
     } else if (f.phase === 1) {
       f.timer -= dt * host.speed;
       if (f.timer <= 0) { f.phase = 2; host.sound("drop"); }
@@ -300,15 +308,35 @@ export class Foes {
       f.phase = (f.phase + 1) % 3;
       f.timer = 0;
       if (f.phase === 2) host.sound("gust");
+      if (f.phase === 1) host.fx?.("alert", f.x + f.dir * (GUST.w / 2), f.y - 24);
     }
-    if (f.phase >= 1 && Math.random() < dt * (f.phase === 2 ? 40 : 10)) {
-      // wind streaks along the row: thin at first, thick while blowing
-      const d = Math.random() * Math.abs(f.reach - f.x);
-      host.burst(f.x + f.dir * d, f.y + (Math.random() - 0.5) * TILE * 2.4, 1, "220,230,255", 0, f.phase === 2 ? 0.35 : 0.2);
+    // wind streaks racing along the row (Ryan: make it obvious): a few short wisps while it puffs up, then a rush of
+    // long ones from its mouth all the way to the far wall while it blows
+    const blowing = f.phase === 2;
+    if (f.phase >= 1 && Math.random() < dt * (blowing ? 34 : 8)) {
+      const mouth = f.x + f.dir * GUST.w * 0.8, len = blowing ? 14 + Math.random() * 18 : 6 + Math.random() * 6;
+      this.streaks.push({
+        x: mouth + f.dir * (blowing ? Math.random() * 30 : Math.random() * 12),
+        y: Math.round(f.y + (Math.random() - 0.5) * TILE * 2.2),
+        len, vx: f.dir * (blowing ? 260 + Math.random() * 80 : 90), end: f.reach, life: blowing ? 2 : 0.35,
+        thick: blowing && Math.random() < 0.4 ? 2 : 1,
+      });
     }
   }
 
   draw(g: CanvasRenderingContext2D, art: FoeArt, time: number): void {
+    // the wind first, so the imps sit over their own breath
+    for (const s of this.streaks) {
+      const a = Math.min(1, s.life * 4) * (s.thick > 1 ? 0.9 : 0.7);
+      const x0 = Math.round(s.vx > 0 ? s.x - s.len : s.x), w = Math.round(s.len);
+      g.fillStyle = `rgba(235,245,255,${a})`;
+      g.fillRect(x0, s.y, w, s.thick);
+      // a brighter head and a faint curl at the tail
+      g.fillStyle = `rgba(255,255,255,${a})`;
+      g.fillRect(s.vx > 0 ? x0 + w - 3 : x0, s.y, 3, s.thick);
+      g.fillStyle = `rgba(235,245,255,${a * 0.5})`;
+      g.fillRect(s.vx > 0 ? x0 - 3 : x0 + w, s.y - 1, 3, 1);
+    }
     const sp = art.sprites ?? {};
     for (const f of this.list) {
       if (f.away > 0) continue;
@@ -412,8 +440,10 @@ type Anchor = "feet" | "middle" | "back";
  * Where each kind's frames are on its sheet: square cells of `cell` px, frames as [column, row]. The anchor is found
  * from the drawn pixels of all an animation's frames together, so it doesn't jitter: the feet (bottom middle), the
  * middle, or the back of the head (left middle, for the imp hovering off its wall). All sheets face right.
+ * `ground`: the sheet draws the hop's height into the frames; each frame is dropped so its lowest pixel sits on the
+ * common floor line, because the game moves the critter itself (else it floats above its body in the air).
  */
-export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; anchor: Anchor; anims: Record<string, { at: [number, number][]; fps: number }> }>> = {
+export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; anchor: Anchor; anims: Record<string, { at: [number, number][]; fps: number; ground?: boolean }> }>> = {
   beetle: { file: "pixel_foe_rat", cell: 64, anchor: "feet", anims: { run: { at: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1]], fps: 12 } } },
   bat: { file: "pixel_foe_bat", cell: 64, anchor: "middle", anims: { fly: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 10 } } },
   spitter: {
@@ -422,7 +452,7 @@ export const SHEETS: Partial<Record<FoeKind, { file: string; cell: number; ancho
   },
   hopper: {
     file: "pixel_foe_slime", cell: 64, anchor: "feet",
-    anims: { idle: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 6 }, jump: { at: [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], fps: 10 } },
+    anims: { idle: { at: [[0, 0], [1, 0], [2, 0], [3, 0]], fps: 6 }, jump: { at: [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], fps: 10, ground: true } },
   },
   gust: {
     file: "pixel_foe_gust", cell: 64, anchor: "back",
@@ -443,18 +473,33 @@ export async function loadFoeSprites(image: (name: string) => Promise<Img | null
       const img = await image(`minigames/climb/${sheet.file}`);
       if (!img) return;
       const set: Record<string, Anim> = {};
-      for (const [name, a] of Object.entries(sheet.anims)) set[name] = cutAnim(img, sheet.cell, a.at, a.fps, sheet.anchor);
+      for (const [name, a] of Object.entries(sheet.anims)) set[name] = cutAnim(img, sheet.cell, a.at, a.fps, sheet.anchor, a.ground);
       out[kind] = set;
     }),
   );
   return out;
 }
 
-function cutAnim(img: Img, cell: number, at: [number, number][], fps: number, anchor: Anchor): Anim {
+function cutAnim(img: Img, cell: number, at: [number, number][], fps: number, anchor: Anchor, ground = false): Anim {
   let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
-  const frames = at.map(([c, r]) => {
+  const lowest = (g: CanvasRenderingContext2D): number => {
+    const px = g.getImageData(0, 0, cell, cell).data;
+    for (let y = cell - 1; y >= 0; y--) for (let x = 0; x < cell; x++) if (px[(y * cell + x) * 4 + 3] > 0) return y;
+    return -1;
+  };
+  const cut = at.map(([c, r]) => {
     const fr = canvas(cell, cell), g = fr.getContext("2d")!;
     g.drawImage(img as CanvasImageSource, c * cell, r * cell, cell, cell, 0, 0, cell, cell);
+    return { fr, g, low: ground ? lowest(g) : -1 };
+  });
+  const floor = Math.max(...cut.map((k) => k.low));
+  const frames = cut.map(({ fr, g, low }) => {
+    if (ground && low >= 0 && low < floor) {
+      const copy = canvas(cell, cell);
+      copy.getContext("2d")!.drawImage(fr, 0, 0);
+      g.clearRect(0, 0, cell, cell);
+      g.drawImage(copy, 0, floor - low);
+    }
     const px = g.getImageData(0, 0, cell, cell).data;
     for (let y = 0; y < cell; y++)
       for (let x = 0; x < cell; x++)

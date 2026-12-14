@@ -80,6 +80,40 @@ From the story review with Ryan and his notes on the real family.
 - Act 1: the bedtime snoring contest is now the boys' real argument over whether five hippogriffs could beat one dragon (Tristan says dragon). G-Mom's glass crystal hangs in their window and flashes when Pipwick arrives, to set up her secret in the epilogue. Pipwick names Bedimurk as the darkness on his trail. The guardians are now the real family's light while they sleep; they know the boys at once and forget it all on waking. The repeated "is this a dream?" question is gone from the second menu.
 - Library: Aunt Kayla speaks a little French and Spanish (she teaches both) and is the realm's version of the real Kayla, not "a memory". Bedimurk is glimpsed on a top shelf, flinching from the light, and leaves cracked smoky goggles behind. Kayla crochets Tristan a pouch for clues and gives Henry his own small lantern on a crocheted strap. The Book Catch lead-in now describes catching runes, not a word puzzle. Pipwick now says the next stop is the Crossroads (it said the Ironwood Valley, though the hub comes next). "Yes, Henry. If." is now "When, Henry. When."
 - Tests: `npm test` passed (story, sprite, sheet, creature tests, the story check and svelte-check).
+### Skybridge Crossing: Ryan's critters replace the shadow creatures (2026-12-14)
+
+Ryan sent pixel sheets for Skybridge's enemies and pops. New `games/skyFoes.ts` cuts them and runs four critters, all shooed with B or popped by landing on their backs (a bounce, never a lost heart), each going off in a burst of its own colour and coming home after a while:
+- flapper (`s`, was the shadow wisp): a green flier on a figure-eight loop;
+- mite (`w`, was the shadow crawler): a red crawler pacing its ledge that rears up and snaps when he's right in front of it;
+- bush biter (`b`, new): a bush with eyes peeping out that jumps up, chomps toward him and hides again when he comes close (harmless while it's just a bush);
+- zapper (`z`, new): a floating eye that turns to him and fires a slow spark along its row; sparks stop at rock.
+Placed: a mite in stretch 1, two bush biters in stretch 2, a zapper in stretch 3, a biter and two zappers in stretch 4 (renamed "The Last Span"). Goals and the hint mention them. `fx.ts` effects can now share a sheet and use a row (`file`, `y`): seven colour pops from `pixel_fx_pop.png`. The code-drawn wisp and crawler are gone.
+- Tests: `npm test` (all of it, skybridge-test: every shard and gate still reachable); headroom lint; in-game checks that each kind acts (snap, chomp, spark hits him) and that a bounce pops every critter without hurting him.
+
+### Skybridge Crossing: tile slices and placement checked against the sheet (2026-12-14)
+
+Ryan asked for the Skybridge tiles to be re-examined. Every piece was compared with the sheet, zoomed in with the walking line marked. The snow on the rock tops and floating ledges piled 4 px above the line, so feet sank into it: rock tops, ledges and the band under them are now drawn 4 px lower (`SNOW`), putting the snow's surface on the walking line. Planks moved 2 px lower for the same reason (`PLANK_RISE`, shared with the light planks), with their braces and brackets; the rounded end caps sat 2 px under the plank's snow and now line up; bare cracked planks sit on the line. Rock in the map's bottom row no longer grows icicles: it carries on down out of sight.
+- Tests: `npm test` (all of it); a test map of steps, pillars, bridges and floating rock with the walking line drawn over it; in-game shots of the boy on rock and on a bridge.
+
+### Platformers: smaller alerts, lantern flash behind Henry, clearer imp wind (2026-12-14)
+
+Ryan: the "!" alerts were too big, Henry's lantern flash should sit behind him, and the gust imps' wind was only tiny pixels. The alert now plays at half size (FxPlayer `scale`) and a little lower; effects can go on a layer behind the hero (`back`), used by the flash, its ring and the warm glow (`drawToolFx` now runs before `drawHero`); the imps blow long white streaks that race from the mouth to the far wall (a few short wisps while they puff up), drawn by `Foes` instead of single dots.
+- Tests: `npm test` (all of it); screenshots of a blowing imp, a half-size alert and the flash.
+
+### Skybridge Crossing: rebuilt on Ryan's snowy pixel tileset (2026-12-14)
+
+Ryan sent a full tileset (tiles, five parallax mountain layers, scenery, swaying grass, candle stands) to make Skybridge a proper platformer. New `platformer/skyTerrain.ts` draws snow-capped rock (lit faces, dark heart, icicles under floating rock, rock one row thick as a floating ledge), snowy bridges braced into the rock or hung from a bracket, old bare planks for the cracked ones, and scatters pines, dead trees, mounds and rubble on the rock tops (never by the shards, posts, gate or start); `drawBackdrop` lays out the mountain layers with their own horizontal and vertical parallax. Skybridge now draws its world in art px at 4x like the Climb: light planks are gold-lit snowy planks, G-Mom's lantern posts are candle stands (dim until reached), grass sways on the rock tops, and snow falls. The painted sky, clouds and planks are no longer used. All four stretches are rebuilt with shaped crags, floating islands, a pillar to climb, a chimney under cracked planks, a lift up a cliff and a hanging column to kick up past; `#` is now snowy rock. Art in drops/minigames/skybridge (`tiles_*` and `pixel_*`, lossless).
+- Tests: `npm test` (all of it; skybridge-test: every shard and gate reachable in all four); a headroom check (four clear rows over everything you stand on); screenshots of every stretch.
+
+### Platformers: pixel effects from Ryan's effects pack (2026-12-13)
+
+Ryan: swap in the effects from the ideas page, without overusing pixel animations in the painted games. So far only in the pixel platformers. New `platformer/fx.ts` (FxPlayer, `loadFx`) plays one-shot strips at the pack's 15 fps in art px; the runner, the Climb and Skybridge use it, and every effect falls back to the old dots if its sheet is missing. Shooed critters vanish in smoke (with the Cutter's impact first when it was the blade) and come home in a puff; stomps flare a ground burst; Henry's lantern is a light burst and ring (the soft glow stays); the Climb's light shard is the pack's blue gem with a blue sparkle when taken (Skybridge's beacon shards keep their look and sparkle too); after a fall he arrives in a blue warp; a red "!" pops over a cobra rearing, a lurker twitching and an imp puffing up; moss rings and lantern posts give a heart burst. Sheets in drops/minigames/fx (`pixel_fx_*`, lossless). New CREDITS.md with the pack's credit line.
+- Tests: `npm test` (all of it); in-game screenshots of each effect in the Climb and a Skybridge shoo and respawn, no errors.
+
+### The Climb: spiked slime's jump frames sit on its feet (2026-12-13)
+
+Ryan: some sheet slicing looked off. The slime sheet draws the hop's height into its jump frames, and the game also moves the slime, so in the air it floated up to 14 px above its own body. Its jump frames are now each dropped onto the common floor line (`ground` in `SHEETS`). Every other critter and hero frame was checked cell by cell; those are clean.
+- Tests: `npm test` (all of it).
 
 ### The Climb: bats can be jumped on (2026-12-13)
 

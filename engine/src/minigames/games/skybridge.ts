@@ -1,20 +1,25 @@
-// Skybridge Crossing (Region 5, the Skybridge with G-Mom): a side-view platformer from left to right across broken
-// bridge fragments floating over the clouds. Find the three beacon shards in each stretch and bring them to the beacon
+// Skybridge Crossing (Region 5, the Skybridge with G-Mom): a side-view platformer from left to right across snowy
+// crags and old wooden bridges high in the mountains. Find the three beacon shards in each stretch and bring them to the beacon
 // gate at the far end. Cracked planks fall, light planks fade in and out, some planks float back and forth, gusts of
-// wind push sideways, and shadow creatures drift and prowl (B shoos them; a jump on a crawler's head pops it). Fall
-// into the clouds and you're back on the last safe plank, a heart down. G-Mom's lantern posts give a heart back.
+// wind push sideways, and critters fly, pace, hide and zap (skyFoes.ts: B shoos them, a jump on one's back pops it). Fall
+// into the chasm and you're back on the last safe footing, a heart down. G-Mom's lantern posts give a heart back.
 //
-// The boys are the same pixel heroes as The Climb, 4x; the sky, clouds and planks are Ryan's painted skybridge art
-// (drops/minigames/skybridge). Rules in ../platformer/physics.ts, shared play in ../platformer/runner.ts, maps in
+// The boys are the same pixel heroes as The Climb, 4x; the world is Ryan's snowy pixel tileset at the same scale
+// (drops/minigames/skybridge/tiles_*.png, drawn by ../platformer/skyTerrain.ts) with five parallax mountain layers,
+// swaying grass and candle stands for G-Mom's lantern posts. Rules in ../platformer/physics.ts, shared play in ../platformer/runner.ts, maps in
 // skybridgeLevels.ts.
 
 import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef } from "../framework/types";
+import { loadFx } from "../platformer/fx";
+import { PLANK_RISE, drawBackdrop, drawPlankRun, drawSkyTerrain } from "../platformer/skyTerrain";
 import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed, type Track } from "./skybridgeLevels";
+import { loadSkyFoes, SkyFoes, type SkyFoeArt, type SkyFoeHost } from "./skyFoes";
+import type { FxName } from "../platformer/fx";
 
 const CRACK = { shake: 0.45, gone: 3.5 };
 /** Light planks: a 4 s beat, showing for the first 2.6 s (blinking in the last 0.6). */
@@ -25,24 +30,22 @@ const MOVER_SPEED = 30;
 
 type PlankKind = "solid" | "cracked" | "ghost";
 
-/** A painted plank, cut from the sheet and scaled for the screen: the feet line and the two end caps. */
-interface PlankArt {
-  img: HTMLCanvasElement;
-  /** Screen pixels from the top of the picture down to where feet stand. */
-  feet: number;
-  /** Width of each end cap (the posts and brackets), kept unstretched. */
-  end: number;
-}
-
 interface Art extends RunnerArt {
-  sky: Img | null;
-  cloudsMid: Img | null;
-  cloudsNear: Img | null;
-  planks: Record<PlankKind, PlankArt> | null;
+  /** The tile sheet and the scenery sheet (skyTerrain.ts). */
+  tiles: Img | null;
+  deco: Img | null;
+  /** The five mountain layers, far to near. */
+  bg: (Img | null)[];
+  /** Swaying grass sheets (6 frames of 32 px) and the candle stand (6 frames of 32 x 64), lit and dim. */
+  grass: Img[];
+  candle: Img | null;
+  candleDim: HTMLCanvasElement | null;
+  /** One snowy plank tile lit gold, for the light planks. */
+  ghostPlank: HTMLCanvasElement | null;
   beacon: HTMLCanvasElement;
   beaconGlow: HTMLCanvasElement;
-  wisp: HTMLCanvasElement[];
-  crawler: HTMLCanvasElement[];
+  /** Ryan's critter sheets (skyFoes.ts). */
+  foes: SkyFoeArt;
   lantern: HTMLCanvasElement;
   cool: HTMLCanvasElement;
   vignette: Img;
@@ -69,25 +72,6 @@ interface Moving {
   t: number;
 }
 
-interface Wisp {
-  x: number;
-  y: number;
-  hx: number;
-  hy: number;
-  t: number;
-  away: number;
-}
-
-interface Crawler {
-  x: number;
-  y: number;
-  lo: number;
-  hi: number;
-  dir: 1 | -1;
-  away: number;
-  t: number;
-}
-
 class Skybridge extends Runner<Art> {
   hud: Hud;
 
@@ -95,8 +79,8 @@ class Skybridge extends Runner<Art> {
   private frags: Fragment[] = [];
   private fragAt = new Map<number, Fragment>();
   private moving: Moving[];
-  private wisps: Wisp[];
-  private crawlers: Crawler[];
+  private foes: SkyFoes;
+  private host: SkyFoeHost;
   private got: boolean[];
   private gotT: number[];
   private posts: { x: number; y: number; lit: number; used: boolean }[];
@@ -104,6 +88,12 @@ class Skybridge extends Runner<Art> {
   private cam = { x: 0, y: 0 };
   private gateNudge = -1;
   private beam = 0;
+  /** The rock, bridges and scenery drawn once (null without the tile sheet). */
+  private terrain: HTMLCanvasElement | null = null;
+  private tufts: { x: number; y: number; kind: number; phase: number }[] = [];
+  private flakes: { x: number; y: number; z: number; p: number }[] = [];
+  /** The camera height the backdrop is laid out for: the middle of the map. */
+  private midY: number;
 
   constructor(c: LevelContext<Art>) {
     const stretch = STRETCHES[Math.min(c.level, STRETCHES.length - 1)];
@@ -121,8 +111,8 @@ class Skybridge extends Runner<Art> {
       return { m, track, period, t };
     });
     L.grid.movers = this.moving.map((v) => v.m);
-    this.wisps = L.wisps.map((w, i) => ({ x: w.x, y: w.y, hx: w.x, hy: w.y, t: i * 1.7, away: 0 }));
-    this.crawlers = L.crawlers.map((k, i) => ({ x: k.x, y: k.y, lo: k.lo, hi: k.hi, dir: i % 2 ? -1 : 1, away: 0, t: 0 }));
+    this.foes = new SkyFoes(L.foes, c.art.foes);
+    this.host = this.foeHost();
     this.got = L.shards.map(() => false);
     this.gotT = L.shards.map(() => -1);
     this.posts = L.posts.map((p) => ({ ...p, lit: 0, used: false }));
@@ -130,6 +120,16 @@ class Skybridge extends Runner<Art> {
     const hearts = c.easy ? 5 : 3;
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: L.shards.length, icons: [c.art.icon], active: -1, note: "" };
     this.cam = this.camTarget();
+    this.midY = Math.max(0, (L.grid.h * TILE - VIEW.h) / 2);
+    const keep = [L.start, L.gate, ...L.posts, ...L.shards, ...L.foes].map((p) => Math.floor(p.x / TILE));
+    if (c.art.tiles) this.terrain = drawSkyTerrain(L.grid, { sky: c.art.tiles, deco: c.art.deco }, keep);
+    // grass on the rock tops, now and then
+    const g = L.grid, rockAt = (x: number, y: number) => g.cells[y * g.w + x] === Cell.Rock;
+    for (let y = 1; y < g.h; y++)
+      for (let x = 0; x < g.w; x++)
+        if (rockAt(x, y) && !rockAt(x, y - 1) && g.cells[(y - 1) * g.w + x] === Cell.Empty && ((x * 7919 + y * 104729) % 100) < 22 && !keep.includes(x))
+          this.tufts.push({ x: x * TILE + 8, y: y * TILE + 2, kind: (x + y) % 3, phase: (x * 13) % 6 });
+    for (let i = 0; i < 70; i++) this.flakes.push({ x: rand(0, VIEW.w), y: rand(0, VIEW.h), z: rand(0.2, 1), p: rand(0, 6) });
   }
 
   private findFragments(): void {
@@ -178,8 +178,7 @@ class Skybridge extends Runner<Art> {
       this.startTool(input);
       if (this.toolOn) this.useTool();
       this.cracks(dt);
-      this.updateWisps(dt);
-      this.updateCrawlers(dt);
+      this.foes.update(dt, this.host);
       this.updatePosts(dt);
       this.updateShards();
       this.trackSafe();
@@ -288,56 +287,41 @@ class Skybridge extends Runner<Art> {
 
   private useTool(): void {
     // their bodies, the same boxes that hurt him
-    for (const w of this.wisps) if (w.away <= 0 && this.toolHits({ x0: w.x - 10, y0: w.y - 9, x1: w.x + 10, y1: w.y + 9 })) this.shoo(w, w.x, w.y);
-    for (const k of this.crawlers) if (k.away <= 0 && this.toolHits({ x0: k.x - 11, y0: k.y - 16, x1: k.x + 11, y1: k.y })) this.shoo(k, k.x, k.y - 8);
+    this.foes.hitWith((q) => this.toolHits(q), this.host);
   }
 
-  private shoo(thing: { away: number }, x: number, y: number): void {
-    thing.away = 6;
-    this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
-    this.burst(x, y, 14, "70,50,110", 60, 0.7);
-    this.burst(x, y, 6, "255,240,200", 40, 0.4);
-  }
-
-  private updateWisps(dt: number): void {
-    const b = this.body;
-    for (const w of this.wisps) {
-      w.t += dt * this.speed;
-      if (w.away > 0) {
-        w.away -= dt;
-        if (w.away <= 0) this.burst(w.hx, w.hy, 8, "90,70,140", 30, 0.6);
-        continue;
-      }
-      // a lazy figure of eight round home
-      w.x = w.hx + 26 * Math.sin(w.t * 0.8);
-      w.y = w.hy + 12 * Math.sin(w.t * 1.6);
-      if (this.invuln <= 0 && !this.respawnAt && Math.abs(w.x - b.x) < 10 + P.w / 2 && w.y + 9 > b.y - P.h && w.y - 9 < b.y) this.hurt(false, w.x);
-    }
-  }
-
-  private updateCrawlers(dt: number): void {
-    const b = this.body;
-    for (const k of this.crawlers) {
-      if (k.away > 0) {
-        k.away -= dt;
-        if (k.away <= 0) this.burst(k.x, k.y - 5, 8, "90,70,140", 30, 0.6);
-        continue;
-      }
-      k.t += dt;
-      k.x += k.dir * 26 * this.speed * dt;
-      if (k.x > k.hi) { k.x = k.hi; k.dir = -1; }
-      if (k.x < k.lo) { k.x = k.lo; k.dir = 1; }
-      if (this.invuln > 0 || this.respawnAt) continue;
-      const near = Math.abs(k.x - b.x) < 11 + P.w / 2;
-      // a jump on his head pops him
-      if (near && b.vy > 40 && b.y > k.y - 20 && b.y < k.y - 7) {
-        this.shoo(k, k.x, k.y - 8);
-        b.vy = -240;
+  /** What the critters see of the game. */
+  private foeHost(): SkyFoeHost {
+    const me = this;
+    return {
+      get body() { return me.body; },
+      get grid() { return me.L.grid; },
+      get speed() { return me.speed; },
+      open: () => this.invuln <= 0 && !this.respawnAt && this.hurtT < 0,
+      hurt: (from) => this.hurt(false, from),
+      bounced: (x, y) => {
+        const b = this.body;
+        b.vy = -245;
         b.mode = "air";
+        this.fx.play("stomp", x, y - 20);
         this.c.sfx.pop(0.14);
-        continue;
-      }
-      if (near && b.y > k.y - 13 && b.y - P.h < k.y) this.hurt(false, k.x);
+      },
+      shooed: (x, y, pop) => this.shoo(x, y, pop),
+      home: (x, y) => this.effect("puff", x, y, () => this.burst(x, y, 8, "200,220,240", 30, 0.6)),
+      sound: (what) => {
+        if (what === "zap") this.c.sfx.chime(14, { gain: 0.06, length: 0.25 });
+        else this.c.sfx.crackle(what === "chomp" ? 0.12 : 0.07);
+      },
+    };
+  }
+
+  /** A critter sent home: a pop of colour (with the Cutter's hit first if it was the blade). */
+  private shoo(x: number, y: number, pop: FxName): void {
+    this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
+    this.shooFx(x, y, false);
+    if (!this.fx.play(pop, x, y, { delay: 0.04 }) && !this.fx.play("smoke", x, y - 6)) {
+      this.burst(x, y, 14, "120,190,110", 60, 0.7);
+      this.burst(x, y, 6, "255,240,200", 40, 0.4);
     }
   }
 
@@ -350,7 +334,7 @@ class Skybridge extends Runner<Art> {
         if (this.hud.hearts < this.hud.heartsMax) this.hud.hearts++;
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
         this.c.sfx.sample("lantern_glow", 0.3);
-        this.burst(p.x, p.y - 30, 14, "255,214,140", 50, 0.9, -20);
+        this.effect("heart", p.x, p.y - 30, () => this.burst(p.x, p.y - 30, 14, "255,214,140", 50, 0.9, -20));
       }
     }
   }
@@ -364,7 +348,7 @@ class Skybridge extends Runner<Art> {
       this.hud.progress = this.got.filter(Boolean).length;
       this.c.sfx.chime(10 + this.hud.progress, { gain: 0.2, length: 1.4 });
       this.c.sfx.sample("shard_collect", 0.4);
-      this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8);
+      this.effect("sparkle", s.x, s.y, () => this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8));
     });
   }
 
@@ -396,204 +380,182 @@ class Skybridge extends Runner<Art> {
   draw(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
     const cx = Math.round(this.cam.x * S) / S, cy = Math.round(this.cam.y * S) / S;
-    g.save();
-    this.drawSky(g, cx);
-    // the world, in screen pixels for the painted pieces
-    this.drawGate(g, cx, cy, false);
-    this.drawPosts(g, cx, cy);
-    this.drawFragments(g, cx, cy);
-    for (const v of this.moving) this.drawPlank(g, "solid", v.m.x, v.m.y, v.m.w, cx, cy, 1, 0.12);
-    this.drawWind(g, cx, cy);
-    this.drawShadows(g, cx, cy);
-    // the hero and dots in art pixels, smoothing off
+    const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
-    g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
-    this.drawHero(g);
+    // the snowy mountains, far to near, then the world in art pixels
+    g.setTransform(S, 0, 0, S, 0, 0);
+    if (a.bg.some(Boolean)) drawBackdrop(g, a.bg, cx, cy, VIEW.w, VIEW.h, this.midY);
+    else {
+      g.fillStyle = "#9fb7af";
+      g.fillRect(0, 0, VIEW.w, VIEW.h);
+    }
+    art();
+    if (this.terrain) g.drawImage(this.terrain, cx, cy, VIEW.w, VIEW.h, cx, cy, VIEW.w, VIEW.h);
+    else this.drawPlainTerrain(g);
+    this.drawGrass(g, cx);
+    this.drawPosts(g, cx);
+    this.drawFragments(g, cx);
+    for (const v of this.moving) this.drawPlank(g, "solid", v.m.x, v.m.y, v.m.w, 1);
+    // painted and code-drawn pieces in screen pixels
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawPostGlow(g, cx, cy);
+    this.drawGate(g, cx, cy, false);
+    this.drawWind(g, cx, cy);
+    art();
+    this.foes.draw(g, cx, cx + VIEW.w, this.time);
     this.drawToolFx(g);
+    this.drawHero(g);
     this.drawDots(g);
-    g.restore();
+    g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGate(g, cx, cy, true);
     this.drawShards(g, cx, cy);
-    this.drawFrontClouds(g, cx, cy);
+    this.drawSnow(g, cx, cy);
     g.drawImage(a.vignette, 0, 0);
     this.drawFade(g, "235,240,255");
     g.restore();
   }
 
-  private drawSky(g: CanvasRenderingContext2D, cx: number): void {
-    const a = this.c.art, W = VIEW.w * S, H = VIEW.h * S;
-    const maxCam = Math.max(1, this.L.grid.w * TILE - VIEW.w);
-    if (a.sky) {
-      const s = (H / a.sky.height) * 1.15, w = a.sky.width * s, h = a.sky.height * s;
-      g.drawImage(a.sky, -(cx / maxCam) * (w - W), (H - h) * 0.6, w, h);
-    } else {
-      const grad = g.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, "#5d8fd0");
-      grad.addColorStop(0.6, "#f3d6a8");
-      grad.addColorStop(1, "#e9e6f0");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, H);
-    }
-    // two cloud banks drifting at their own pace
-    this.cloudBand(g, a.cloudsMid, cx * S * 0.25 + this.time * 6, H * 0.18, W * 1.1, 0.75);
-    this.cloudBand(g, a.cloudsNear, cx * S * 0.55 + this.time * 12, H * 0.42, W * 1.2, 0.9);
+  /** Without the tile sheet: plain blocks and planks. */
+  private drawPlainTerrain(g: CanvasRenderingContext2D): void {
+    const grid = this.L.grid;
+    for (let y = 0; y < grid.h; y++)
+      for (let x = 0; x < grid.w; x++) {
+        const c = grid.cells[y * grid.w + x];
+        if (c === Cell.Rock) { g.fillStyle = "#2a3038"; g.fillRect(x * TILE, y * TILE, TILE, TILE); }
+        else if (c === Cell.Plank) { g.fillStyle = "#6b5236"; g.fillRect(x * TILE, y * TILE, TILE, 6); }
+      }
   }
 
-  private cloudBand(g: CanvasRenderingContext2D, img: Img | null, off: number, top: number, width: number, alpha: number): void {
-    if (!img) return;
-    const h = (width * img.height) / img.width;
+  /** Tufts of dry grass on the rock tops, swaying in the wind. */
+  private drawGrass(g: CanvasRenderingContext2D, cx: number): void {
+    const sheets = this.c.art.grass;
+    if (!sheets.length) return;
+    for (const t of this.tufts) {
+      if (t.x < cx - 32 || t.x > cx + VIEW.w + 32) continue;
+      const img = sheets[t.kind % sheets.length] as CanvasImageSource;
+      const f = Math.floor(this.time * 8 + t.phase) % 6;
+      g.drawImage(img, (f % 4) * 32, Math.floor(f / 4) * 32, 32, 32, Math.round(t.x - 16), t.y - 30, 32, 32);
+    }
+  }
+
+  /** The sky beyond the snow: flakes drifting down, nearer ones bigger and faster. */
+  private drawSnow(g: CanvasRenderingContext2D, cx: number, cy: number): void {
     g.save();
-    g.globalAlpha = alpha;
-    // every other copy mirrored, so the painted edges meet without a seam
-    const first = Math.floor(off / width);
-    for (let i = first, x = first * width - off; x < VIEW.w * S; i++, x += width) {
-      if (i % 2 === 0) g.drawImage(img, x, top, width, h);
-      else {
-        g.save();
-        g.translate(x + width, top);
-        g.scale(-1, 1);
-        g.drawImage(img, 0, 0, width, h);
-        g.restore();
-      }
+    for (const f of this.flakes) {
+      const near = f.z > 0.7;
+      const x = ((((f.x - cx * f.z + Math.sin(this.time * 0.8 + f.p) * 6) % VIEW.w) + VIEW.w) % VIEW.w);
+      const y = ((((f.y + this.time * (10 + f.z * 24) - cy * f.z) % VIEW.h) + VIEW.h) % VIEW.h);
+      g.fillStyle = near ? "rgba(255,255,255,0.85)" : "rgba(235,242,250,0.55)";
+      const s = near ? 2 : 1;
+      g.fillRect(Math.round(x) * S, Math.round(y) * S, s * S, s * S);
     }
     g.restore();
   }
 
-  private drawFrontClouds(g: CanvasRenderingContext2D, cx: number, cy: number): void {
-    const img = this.c.art.cloudsNear;
-    const bottom = (this.L.grid.h * TILE - cy) * S;
-    if (!img) {
-      const grad = g.createLinearGradient(0, bottom - 120, 0, bottom + 40);
-      grad.addColorStop(0, "rgba(255,255,255,0)");
-      grad.addColorStop(1, "rgba(240,240,250,0.95)");
-      g.fillStyle = grad;
-      g.fillRect(0, bottom - 120, VIEW.w * S, 200);
-      return;
-    }
-    const width = VIEW.w * S * 1.3;
-    const h = (width * img.height) / img.width;
-    this.cloudBand(g, img, cx * S * 1.15 + this.time * 20, bottom - h * 0.55, width, 0.95);
-  }
-
-  private drawFragments(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+  private drawFragments(g: CanvasRenderingContext2D, cx: number): void {
     for (const f of this.frags) {
+      if (f.kind === "solid" && this.terrain) continue;
       const x = f.cx0 * TILE, w = (f.cx1 - f.cx0 + 1) * TILE, y = f.cy * TILE;
       if (x + w < cx - 10 || x > cx + VIEW.w + 10) continue;
       if (f.kind === "ghost") {
         const k = (((this.time + f.phase) % GHOST.beat) + GHOST.beat) % GHOST.beat;
         const on = k < GHOST.on;
         const fadeIn = Math.min(1, k / 0.25);
-        const blink = on && k > GHOST.on - GHOST.warn ? (Math.floor(k * 10) % 2 ? 0.45 : 0.9) : 0.9;
-        this.drawPlank(g, "ghost", x, y, w, cx, cy, on ? blink * fadeIn : 0.12, on ? 0.35 : 0);
+        const blink = on && k > GHOST.on - GHOST.warn ? (Math.floor(k * 10) % 2 ? 0.45 : 0.9) : 0.95;
+        this.drawPlank(g, "ghost", x, y, w, on ? blink * fadeIn : 0.15);
       } else if (f.kind === "cracked") {
         if (f.gone > 0) {
-          // the halves tumble away into the clouds
+          // the halves tumble away into the chasm
           const k = clamp((CRACK.gone - f.gone) / 0.9, 0, 1);
-          if (k < 1) this.drawPlank(g, "cracked", x, y + k * k * 60, w, cx, cy, 1 - k, 0, k * 0.5);
-          else if (f.gone < 0.6) this.drawPlank(g, "cracked", x, y, w, cx, cy, (0.6 - f.gone) / 0.6, 0);
+          if (k < 1) this.drawPlank(g, "cracked", x, y + k * k * 60, w, 1 - k, k * 0.5);
+          else if (f.gone < 0.6) this.drawPlank(g, "cracked", x, y, w, (0.6 - f.gone) / 0.6);
           continue;
         }
-        const shake = f.t >= 0 ? Math.sin(this.time * 70) * (f.t / CRACK.shake) * 1.5 : 0;
-        this.drawPlank(g, "cracked", x + shake, y, w, cx, cy, 1, 0);
-      } else this.drawPlank(g, "solid", x, y, w, cx, cy, 1, 0);
+        const shake = f.t >= 0 ? Math.round(Math.sin(this.time * 70) * (f.t / CRACK.shake) * 1.5) : 0;
+        this.drawPlank(g, "cracked", x + shake, y, w, 1);
+      } else this.drawPlank(g, "solid", x, y, w, 1);
     }
   }
 
-  /** One painted plank whose walking line is at art (x..x+w, y). `split` breaks it in two halves turning apart. */
-  private drawPlank(g: CanvasRenderingContext2D, kind: PlankKind, x: number, y: number, w: number, cx: number, cy: number, alpha: number, glow: number, split = 0): void {
+  /** Planks whose walking line is at art (x..x+w, y): snowy, old and cracked, or made of light. `split` breaks them in two. */
+  private drawPlank(g: CanvasRenderingContext2D, kind: PlankKind, x: number, y: number, w: number, alpha: number, split = 0): void {
     if (alpha <= 0.01) return;
-    const art = this.c.art.planks;
-    const X = (x - cx) * S, Y = (y - cy) * S, W = w * S;
-    if (!art) {
-      g.fillStyle = kind === "ghost" ? `rgba(255,250,230,${0.6 * alpha})` : kind === "cracked" ? `rgba(150,100,50,${alpha})` : `rgba(190,130,60,${alpha})`;
-      g.fillRect(X, Y, W, 24);
-      return;
-    }
-    const p = art[kind];
-    const over = 10;
-    const top = Y - p.feet, dw = W + over * 2, end = Math.min(p.end, dw / 2), h = p.img.height;
-    const draw = () => {
-      g.drawImage(p.img, 0, 0, p.end, h, X - over, top, end, h);
-      g.drawImage(p.img, p.img.width - p.end, 0, p.end, h, X - over + dw - end, top, end, h);
-      if (dw > end * 2) g.drawImage(p.img, p.end, 0, p.img.width - p.end * 2, h, X - over + end, top, dw - end * 2, h);
-    };
+    const sky = this.c.art.tiles;
     g.save();
     g.globalAlpha = alpha;
+    const draw = () => {
+      if (!sky) {
+        g.fillStyle = kind === "ghost" ? "#fff6d8" : kind === "cracked" ? "#8a6a48" : "#6b5236";
+        g.fillRect(x, y, w, 6);
+      } else if (kind === "ghost") {
+        // planks of light: the snowy plank's shape, lit gold and see-through
+        const img = this.c.art.ghostPlank!;
+        for (let i = 0; i < w / TILE; i++) g.drawImage(img, Math.round(x) + i * TILE, Math.round(y) - PLANK_RISE);
+      } else drawPlankRun(g, sky, x, y, w, kind === "cracked" ? "bare" : "snow");
+      if (kind === "cracked" && sky) {
+        // splits in the old wood
+        g.fillStyle = "#1b120c";
+        for (let i = 0; i < w / TILE; i++) {
+          const px = Math.round(x) + i * TILE + 5 + ((i * 7) % 6);
+          g.fillRect(px, Math.round(y) + 1, 1, 3);
+          g.fillRect(px + 1, Math.round(y) + 3, 1, 2);
+        }
+      }
+    };
     if (split > 0) {
       for (const side of [-1, 1]) {
         g.save();
-        const mid = X + W / 2;
+        const mid = x + w / 2;
         g.beginPath();
-        g.rect(side < 0 ? X - over - 4 : mid, top - 10, dw / 2 + 4, h + 20);
+        g.rect(side < 0 ? x - 4 : mid, y - 12, w / 2 + 4, 30);
         g.clip();
-        g.translate(mid + side * split * 40, Y);
+        g.translate(mid + side * split * 10, y);
         g.rotate(side * split);
-        g.translate(-mid, -Y);
+        g.translate(-mid, -y);
         draw();
         g.restore();
       }
     } else draw();
-    if (glow > 0) {
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = glow * alpha;
-      g.drawImage(this.c.art.cool, X - 30, Y - 50, W + 60, 110);
-    }
     g.restore();
   }
 
   private drawWind(g: CanvasRenderingContext2D, cx: number, cy: number): void {
     g.save();
-    g.strokeStyle = "rgba(255,255,255,0.55)";
-    g.lineWidth = 3;
-    g.beginPath();
+    g.fillStyle = "rgba(255,255,255,0.6)";
     for (const w of this.winds)
       for (const s of w.streaks) {
-        g.moveTo((s.x - cx) * S, (s.y - cy) * S);
-        g.lineTo((s.x - w.dir * s.len - cx) * S, (s.y - cy) * S);
+        const x0 = Math.min(s.x, s.x - w.dir * s.len);
+        g.fillRect(Math.round(x0 - cx) * S, Math.round(s.y - cy) * S, Math.round(s.len) * S, S);
       }
-    g.stroke();
     g.restore();
   }
 
-  private drawShadows(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+  /** G-Mom's lantern posts: iron candle stands, dim until he reaches them, then burning bright (art px). */
+  private drawPosts(g: CanvasRenderingContext2D, cx: number): void {
     const a = this.c.art;
-    for (const w of this.wisps) {
-      if (w.away > 0) continue;
-      const f = a.wisp[Math.floor(this.time * 8 + w.hx) % a.wisp.length];
-      const X = (w.x - cx) * S, Y = (w.y - cy) * S;
-      if (X < -100 || X > VIEW.w * S + 100) continue;
-      const facing = Math.cos(w.t * 0.8) >= 0 ? 1 : -1;
-      g.save();
-      g.translate(X, Y);
-      g.scale(facing, 1);
-      g.drawImage(f, -f.width / 2, -f.height / 2);
-      g.restore();
-    }
-    for (const k of this.crawlers) {
-      if (k.away > 0) continue;
-      const f = a.crawler[Math.floor(k.t * 8) % a.crawler.length];
-      const X = (k.x - cx) * S, Y = (k.y - cy) * S;
-      if (X < -100 || X > VIEW.w * S + 100) continue;
-      g.save();
-      g.translate(X, Y);
-      g.scale(k.dir, 1);
-      g.drawImage(f, -f.width / 2, -f.height + 9);
-      g.restore();
+    for (const p of this.posts) {
+      if (p.x < cx - 40 || p.x > cx + VIEW.w + 40) continue;
+      const sheet = p.used ? a.candle : a.candleDim;
+      if (!sheet) {
+        g.drawImage(a.lantern, p.x - a.lantern.width / 8, p.y - a.lantern.height / 4 + 1, a.lantern.width / 4, a.lantern.height / 4);
+        continue;
+      }
+      const f = Math.floor(this.time * 9 + p.x) % 6;
+      g.drawImage(sheet as CanvasImageSource, (f % 4) * 32, Math.floor(f / 4) * 64, 32, 64, Math.round(p.x - 16), p.y - 63, 32, 64);
     }
   }
 
-  private drawPosts(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+  private drawPostGlow(g: CanvasRenderingContext2D, cx: number, cy: number): void {
     const a = this.c.art;
     for (const p of this.posts) {
       const X = (p.x - cx) * S, Y = (p.y - cy) * S;
       if (X < -100 || X > VIEW.w * S + 100) continue;
       g.save();
       g.globalCompositeOperation = "lighter";
-      g.globalAlpha = 0.25 + 0.6 * p.lit;
-      g.drawImage(a.warm, X - 70, Y - 200, 140, 140);
+      g.globalAlpha = 0.12 + 0.6 * p.lit;
+      g.drawImage(a.warm, X - 90, Y - 290, 180, 180);
       g.restore();
-      g.drawImage(a.lantern, X - a.lantern.width / 2, Y - a.lantern.height + 4);
     }
   }
 
@@ -693,21 +655,26 @@ class Skybridge extends Runner<Art> {
 
 // --- pictures --------------------------------------------------------------------------------------------------------
 
-/** The three painted planks (solid, cracked, light), cut from Ryan's sheet and scaled for the screen. */
-function cutPlanks(sheet: Img): Record<PlankKind, PlankArt> {
-  const k = sheet.width / 1536;
-  /** Crop boxes on the 1536-wide sheet, the feet line, and where the end caps stop. */
-  const boxes: [PlankKind, number, number][] = [["solid", 14, 498], ["cracked", 527, 1008], ["ghost", 1035, 1515]];
-  const top = 436, bottom = 646, feet = 510, end = 150, scale = 0.5;
-  const out = {} as Record<PlankKind, PlankArt>;
-  for (const [kind, x0, x1] of boxes) {
-    const w = Math.round((x1 - x0) * scale), h = Math.round((bottom - top) * scale);
-    const c = canvas(w, h), g = c.getContext("2d")!;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(sheet as CanvasImageSource, x0 * k, top * k, (x1 - x0) * k, (bottom - top) * k, 0, 0, w, h);
-    out[kind] = { img: c, feet: (feet - top) * scale, end: end * scale };
-  }
-  return out;
+/** The candle stand before it's lit: darkened, its flames out of sight under the shade. */
+function dimmed(sheet: Img): HTMLCanvasElement {
+  const c = canvas(sheet.width, sheet.height), g = c.getContext("2d")!;
+  g.drawImage(sheet as CanvasImageSource, 0, 0);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(20,26,34,0.62)";
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** A snowy plank tile turned to light: pale gold, see-through at the edges. */
+function lightPlank(tiles: Img): HTMLCanvasElement {
+  const c = canvas(16, 20), g = c.getContext("2d")!;
+  g.drawImage(tiles as CanvasImageSource, 1040, 120, 16, 20, 0, 0, 16, 20);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(255,232,160,0.78)";
+  g.fillRect(0, 0, 16, 20);
+  g.fillStyle = "rgba(255,255,240,0.9)";
+  g.fillRect(0, PLANK_RISE, 16, 1);
+  return c;
 }
 
 /** A beacon shard: a tall pale-blue crystal with a gold heart, so it reads apart from the hidden light shards. */
@@ -737,97 +704,6 @@ function beaconShard(): HTMLCanvasElement {
   g.closePath();
   g.stroke();
   return c;
-}
-
-/** A shadow wisp: a smoky dark blot with a wispy tail and two pale eyes. A few frames of the smoke curling. */
-function wispFrames(): HTMLCanvasElement[] {
-  return [0, 1, 2, 3].map((f) => {
-    const c = canvas(156, 117), g = c.getContext("2d")!;
-    g.scale(1.3, 1.3);
-    const blob = (x: number, y: number, r: number, a: number) => {
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, `rgba(28,18,46,${a})`);
-      grad.addColorStop(0.6, `rgba(40,26,70,${a * 0.75})`);
-      grad.addColorStop(1, "rgba(40,26,70,0)");
-      g.fillStyle = grad;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    };
-    // tail curling behind (to the left: the drawing faces right)
-    for (let i = 0; i < 6; i++) {
-      const t = i / 5;
-      blob(52 - t * 40, 46 + Math.sin(t * 5 + f * 1.6) * 8, 20 - t * 12, 0.85 - t * 0.5);
-    }
-    blob(64, 44, 28, 0.95);
-    blob(72, 38, 18, 0.9);
-    // eyes: pale violet-white, a little narrowed
-    for (const ex of [68, 82]) {
-      const eg = g.createRadialGradient(ex, 40, 0, ex, 40, 9);
-      eg.addColorStop(0, "rgba(255,240,255,1)");
-      eg.addColorStop(0.4, "rgba(210,170,255,0.8)");
-      eg.addColorStop(1, "rgba(160,110,255,0)");
-      g.fillStyle = eg;
-      g.fillRect(ex - 9, 31, 18, 18);
-      g.fillStyle = "rgba(255,255,255,0.95)";
-      g.beginPath();
-      g.ellipse(ex, 40, 4, 2.4, ex > 75 ? -0.25 : 0.25, 0, Math.PI * 2);
-      g.fill();
-    }
-    return c;
-  });
-}
-
-/** A shadow crawler: a low, lumpy shadow on four little legs, eyes glowing, smoke rising off its back. */
-function crawlerFrames(): HTMLCanvasElement[] {
-  return [0, 1, 2, 3].map((f) => {
-    const c = canvas(160, 116), g = c.getContext("2d")!;
-    g.scale(1.45, 1.45);
-    // legs, two pairs stepping
-    g.strokeStyle = "rgba(24,16,38,0.95)";
-    g.lineWidth = 7;
-    g.lineCap = "round";
-    const step = [0, 1, 0, -1][f];
-    for (const [x, ph] of [[34, 1], [46, -1], [66, -1], [78, 1]]) {
-      g.beginPath();
-      g.moveTo(x, 58);
-      g.lineTo(x + step * ph * 5, 74);
-      g.stroke();
-    }
-    const blob = (x: number, y: number, rx: number, ry: number, a: number) => {
-      const grad = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
-      grad.addColorStop(0, `rgba(26,16,42,${a})`);
-      grad.addColorStop(0.7, `rgba(36,24,62,${a * 0.85})`);
-      grad.addColorStop(1, "rgba(36,24,62,0)");
-      g.fillStyle = grad;
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-    };
-    blob(56, 50, 36, 18, 1);
-    blob(78, 44, 18, 15, 1);
-    // smoke puffs off the back
-    for (let i = 0; i < 3; i++) blob(36 + i * 14, 32 - ((f + i) % 4) * 3, 9, 9, 0.5);
-    // a faint violet edge where the sky light catches it, so it reads against the clouds
-    g.strokeStyle = "rgba(170,140,230,0.35)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(58, 47, 32, 14, 0, Math.PI * 1.05, Math.PI * 1.9);
-    g.stroke();
-    for (const ex of [80, 91]) {
-      const eg = g.createRadialGradient(ex, 42, 0, ex, 42, 9);
-      eg.addColorStop(0, "rgba(255,240,210,1)");
-      eg.addColorStop(0.45, "rgba(255,180,90,0.85)");
-      eg.addColorStop(1, "rgba(255,140,60,0)");
-      g.fillStyle = eg;
-      g.fillRect(ex - 9, 33, 18, 18);
-      g.fillStyle = "#fffaf0";
-      g.beginPath();
-      g.ellipse(ex, 42, 3.4, 2.2, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-    return c;
-  });
 }
 
 /** G-Mom's lantern post: a slim gold post with a lantern hanging from its crook. */
@@ -880,11 +756,11 @@ export const skybridge: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Find the three beacon shards and light the beacon gate."),
-  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a crawler's head to pop it.",
+  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite!",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for longer)"],
-    ["B", "Cutter / lantern: shoo shadows"],
+    ["B", "Cutter / lantern: shoo critters"],
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "The beacon shards are home and the bridge of light is open!",
@@ -892,29 +768,38 @@ export const skybridge: MinigameDef<Art> = {
   sounds: ["jump", "shard_collect", "lantern_glow"],
 
   async load(image) {
-    const [sky, cloudsMid, cloudsNear, planks, heroes] = await Promise.all([
-      image("minigames/skybridge/sky_far"),
-      image("minigames/skybridge/clouds_mid"),
-      image("minigames/skybridge/clouds_near"),
-      image("minigames/skybridge/planks"),
+    const dir = "minigames/skybridge/";
+    const [tiles, deco, heroes, fx, foes, candle, ...rest] = await Promise.all([
+      image(dir + "tiles_sky"),
+      image(dir + "tiles_deco"),
       loadHeroes(image),
+      loadFx(image),
+      loadSkyFoes(image),
+      image(dir + "pixel_light2"),
+      ...[1, 2, 3, 4, 5].map((i) => image(dir + "tiles_bg" + i)),
+      ...["grassa1", "grassa2", "grassa3"].map((n) => image(dir + "pixel_" + n)),
     ]);
+    const bg = rest.slice(0, 5);
+    const grass = rest.slice(5).filter((i): i is Img => !!i);
     const beacon = beaconShard();
     const icon = canvas(80, 80);
     icon.getContext("2d")!.drawImage(beacon, 18, 2, 44, 76);
     return {
       heroes,
-      sky,
-      cloudsMid,
-      cloudsNear,
-      planks: planks ? cutPlanks(planks) : null,
+      tiles,
+      deco,
+      bg,
+      grass,
+      candle,
+      candleDim: candle ? dimmed(candle) : null,
+      ghostPlank: tiles ? lightPlank(tiles) : null,
       beacon,
       beaconGlow: softLight("rgba(200,230,255,0.9)", 128),
-      wisp: wispFrames(),
-      crawler: crawlerFrames(),
+      foes,
       lantern: lanternPost(),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(220,240,255,0.8)", 128),
+      fx,
       vignette: vignette(0.25),
       icon: icon.toDataURL(),
     };

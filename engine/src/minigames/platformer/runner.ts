@@ -6,6 +6,7 @@
 import { clamp, damp, rand } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext } from "../framework/types";
+import { FxPlayer, type FxName, type FxSheets } from "./fx";
 import { drawHero, FEET, heroMid, type Anim, type HeroArt } from "./hero";
 import { newBody, P, step, type Body, type Grid, type Pad } from "./physics";
 
@@ -18,6 +19,8 @@ export interface RunnerArt {
   heroes: Record<"tristan" | "henry", HeroArt>;
   /** A soft warm light, for the lantern flare. */
   warm: CanvasImageSource;
+  /** The pack's pixel effects (fx.ts); any that are missing fall back to dots. */
+  fx?: FxSheets;
 }
 
 export interface Dot {
@@ -51,6 +54,9 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected fade = 0;
   protected respawnAt: Spot | null = null;
   protected dots: Dot[] = [];
+  protected fx: FxPlayer;
+  /** He's out of sight this long: arriving in the warp after a fall. */
+  protected hiddenT = 0;
   protected tool = { t: -1, kind: "slash" as "slash" | "shine" };
   protected landT = -1;
   protected kickT = -1;
@@ -74,6 +80,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     this.body.mode = "ground";
     this.safe = { x: start.x, y: start.y, facing: 1 };
     this.speed = c.easy ? 0.75 : 1;
+    this.fx = new FxPlayer(c.art.fx ?? {});
   }
 
   /** Playing, not winning or losing. */
@@ -104,6 +111,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
       this.fade = Math.min(1, this.fade + dt * 4);
       if (this.fade >= 1) {
         Object.assign(this.body, newBody(this.respawnAt.x, this.respawnAt.y), { mode: "ground", facing: this.respawnAt.facing });
+        // he arrives in a blue shimmer as the screen comes back
+        if (this.fx.play("warp", this.respawnAt.x, this.respawnAt.y - 26)) this.hiddenT = 0.3;
         this.respawnAt = null;
         return true;
       }
@@ -141,6 +150,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (this.kickT >= 0) { this.kickT += dt; if (this.kickT > 0.28) this.kickT = -1; }
     if (this.doubleT >= 0) { this.doubleT += dt; if (this.doubleT > 0.3 || this.body.mode !== "air") this.doubleT = -1; }
     this.invuln = Math.max(0, this.invuln - dt);
+    this.hiddenT = Math.max(0, this.hiddenT - dt);
+    this.fx.update(dt);
     this.dots = this.dots.filter((d) => {
       d.life -= dt;
       d.vy += d.grav * dt;
@@ -219,7 +230,12 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     const henry = this.c.player === "henry";
     this.tool = { t: 0, kind: henry ? "shine" : "slash" };
     this.c.sfx.whoosh({ gain: 0.12, length: 0.25, from: henry ? 900 : 300, to: henry ? 2200 : 1500 });
-    if (henry) this.burst(b.x + b.facing * 8, b.y - 20, 14, "255,214,130", 110, 0.45);
+    if (henry) {
+      const x = b.x + b.facing * 8, y = b.y - 20;
+      // behind him (Ryan): the light comes from the lantern in his hand
+      if (this.fx.play("flare", x, y, { back: true })) this.fx.play("ring", x, y, { back: true });
+      else this.burst(x, y, 14, "255,214,130", 110, 0.45);
+    }
     return true;
   }
 
@@ -247,6 +263,17 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   /** The tool can hit things now: the slash frames' swing, or the lantern's first bright moment. */
   protected get toolOn(): boolean {
     return this.tool.t >= 0 && this.tool.t <= (this.tool.kind === "slash" ? 0.27 : 0.2);
+  }
+
+  /** A critter (or spider) sent away at (x, y): smoke, with the Cutter's impact first if it was the blade. */
+  protected shooFx(x: number, y: number, smoke = true): boolean {
+    if (this.toolOn && this.tool.kind === "slash") this.fx.play("hit", x, y, { flip: this.body.facing < 0 });
+    return smoke ? this.fx.play("smoke", x, y - 6, { delay: 0.05 }) : this.fx.has("hit");
+  }
+
+  /** Play an effect, or run the old dots if its sheet is missing. */
+  protected effect(name: FxName, x: number, y: number, fallback: () => void): void {
+    if (!this.fx.play(name, x, y)) fallback();
   }
 
   protected win(): void {
@@ -292,13 +319,15 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     const art = this.c.art.heroes[this.c.player];
     // flip about the middle of his body, not a fixed cell point (see heroMid)
     if (h.anchor === FEET) h.anchor = { x: heroMid(art, h.anim), y: FEET.y };
+    if (this.hiddenT > 0) return;
     const blink = this.invuln > 0 && this.hurtT < 0 && Math.floor(this.time * 14) % 2 === 0;
     const frame = this.c.art.heroes[this.c.player][h.anim][h.frame];
     drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1);
   }
 
-  /** Henry's lantern flare: a soft burst of light. (Tristan's slash frames draw their own blade arc.) */
+  /** Henry's lantern flare, behind him: a soft burst of light and the pack's flash. Call before drawHero. */
   protected drawToolFx(g: CanvasRenderingContext2D): void {
+    this.fx.draw(g, true);
     if (this.tool.t < 0 || this.tool.kind === "slash") return;
     const b = this.body, k = this.tool.t / 0.32;
     g.save();
@@ -309,11 +338,13 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     g.restore();
   }
 
+  /** Dots, then the pixel effects over them. */
   protected drawDots(g: CanvasRenderingContext2D): void {
     for (const d of this.dots) {
       g.fillStyle = `rgba(${d.colour},${clamp(d.life / d.max, 0, 1)})`;
       g.fillRect(Math.round(d.x), Math.round(d.y), 1, 1);
     }
+    this.fx.draw(g);
   }
 
   protected drawFade(g: CanvasRenderingContext2D, colour = "6,4,8"): void {
