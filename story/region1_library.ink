@@ -3,8 +3,7 @@
 // Bedimurk is glimpsed here for the first time, and leaves his cracked goggles behind (the first of his clues).
 
 === region_1_library ===
-// EFFECT: light burst as they arrive.
-# room: library_outside # time: day # with: tristan, henry, pipwick # music: library 2 # ambience: library 2
+# room: library_outside # time: day # with: tristan, henry, pipwick # music: library 2 # ambience: library 2 # burst: gold middle 0.5 # push: 16
 # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The brothers arrived at the grand entrance of the Luminous Library.
 Tristan: Whoa, it's the biggest library I've ever seen! # face: surprised
@@ -25,7 +24,8 @@ The boys took a deep breath and approached the colossal structure, stepping thro
 -> inside
 
 = inside
-// EFFECT: books floating through the air.
+// The library's own life is drifting pages (config.ts: roomLife).
+# sparkles: gold 0.3
 # room: library_inside # with: henry, tristan, pipwick # face: henry surprised # face: tristan unsure # face: pipwick neutral
 The library was stacked to the ceiling with rows and rows of books.
 Every sound echoed softly, and the air smelled like old paper and leather.
@@ -40,8 +40,7 @@ The shape scrambled over the top of the shelf and was gone, with a clatter of fa
 Tristan: Did you see that? It covered its eyes, like the light hurt it. # face: unsure
 Pipwick: Never mind its eyes! That was HIM! # face: frustrated
 Pipwick: Perhaps I should try calling the Guardian, just to be safe— # face: nervous
-// EFFECT: light burst as Aunt Kayla appears.
-# enter: kayla # face: kayla waving
+# enter: kayla # face: kayla waving # burst: purple kayla 0.6
 Aunt Kayla: Bonjour, mes chéris! You made it! I was starting to think you'd gotten lost.
 Tristan: Aunt Kayla?! # face: surprised # face: henry surprised # face: pipwick happy # face: kayla neutral
 Aunt Kayla: Oui, c'est moi! Well... the realm's version of me. The real me is fast asleep at home with a crochet hook in her hand. # face: shrug
@@ -49,8 +48,7 @@ Henry: Wait, is it really you? # face: skeptical
 Aunt Kayla: Really, truly me.
 Pipwick: I'll, ah... keep watch by the door, in case he comes back. # face: nervous
 Pipwick: Not because I'm hiding. Good luck, Luminari! # face: offended
-// EFFECT: light burst as Pipwick leaves.
-# exit: pipwick
+# exit: pipwick # burst: gold pipwick 0.4
 Henry: This is sooo weird. # face: skeptical
 Tristan: Yeah, but good weird. She even sounds just like her. # face: smiling
 Aunt Kayla: Well, I should hope so! # face: presenting
@@ -122,8 +120,7 @@ Aunt Kayla: Très bien! Magnifique! You put the whole library back in order!
 Tristan: That was so fun! # face: smiling # face: henry smiling
 Henry: Can we do it again? Please, please?
 Aunt Kayla: Thank you both so much. This place feels brighter already. # face: presenting
-// EFFECT: light burst as Pipwick returns.
-# enter: pipwick # face: pipwick happy
+# enter: pipwick # face: pipwick happy # burst: gold pipwick 0.5
 Pipwick: Hooray! You did it!
 Pipwick: I can feel the knowledge coming back already!
 Aunt Kayla: It certainly is, Pipwick. # face: neutral
@@ -176,7 +173,7 @@ Pipwick: Absolutely. Go right ahead. # face: nervous
 Henry: We're not gonna get lost again, are we?
 Pipwick: No, no. This time the lantern will take us to the right place at the right time. # face: proud
 Henry: Okay, 'cause last time we—
-// EFFECT: screen shake.
+# shake: 0.4
 Pipwick: *JUST TOUCH THE LANTERN!* # face: frustrated
 Pipwick: Please. # face: nervous
 Henry: Okay, okay... # face: smiling

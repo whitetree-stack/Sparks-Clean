@@ -37,8 +37,10 @@ export interface HostOptions {
   mode: "story" | "arcade";
   /** Sound effects volume, 0 to 1. */
   volume(): number;
-  /** A recorded sound by name (assets/audio/sfx), as a URL, or null. */
+  /** A recorded sound by name (assets/audio/sfx; "voice/<name>" for assets/audio/voice), as a URL, or null. */
   soundUrl?(name: string): string | null;
+  /** Voices volume, 0 to 1, for the spoken clips a game plays ("voice/<name>"). */
+  voiceVolume?(): number;
   /** Hand the music to this game's track; null gives it back. */
   music?(name: string | null): void;
   onDone(result: GameResult): void;
@@ -93,7 +95,7 @@ export class Host {
     this.ctx = o.canvas.getContext("2d", { alpha: false })!;
     o.canvas.width = W;
     o.canvas.height = H;
-    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null);
+    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null, o.voiceVolume);
     this.sfx.preload(o.def.sounds ?? []);
     o.music?.(o.def.music ?? "");
     document.addEventListener("visibilitychange", this.onHidden);

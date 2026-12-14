@@ -246,10 +246,9 @@ Uncle Ryan: Go get 'em, boys! And tell your Aunt Kayla I was careful! # face: wa
 Uncle Ryan: Mostly!
 # sound: beacon_activate
 // Mark Valley as complete
-# with: nobody # picture: lantern_light
+# with: nobody # picture: lantern_light # flash: gold # burst: gold middle # sparkles: gold # push: 10
 ~ valley_complete = true
 // Play beacon celebration animation
-// EFFECT: beacon celebration.
 And then they were gone, carried on beams of light toward their next adventure.
 // Return to navigation hub
 # picture: none

@@ -277,9 +277,8 @@ Then the brothers placed their hands on the lantern together.
 The steady ticking of the clocktower carried them along as light filled the room.
 Dad: Love you guys. Go get 'em. # face: happy
 # sound: beacon_activate
-# with: nobody # picture: lantern_light
+# with: nobody # picture: lantern_light # flash: gold # burst: gold middle # sparkles: gold # push: 10
 ~ clocktower_complete = true
-// EFFECT: beacon celebration.
 And then they were gone, carried on beams of light toward their next adventure.
 # picture: none
 -> navigation_hub

@@ -37,8 +37,10 @@ export interface MinigameHost {
   memory(): MinigameMemory;
   save(): void;
   volume(): number;
-  /** A sound effect file by name (assets/audio/sfx), as a URL, or null. */
+  /** A sound effect file by name (assets/audio/sfx; "voice/<name>" for assets/audio/voice), as a URL, or null. */
   soundUrl(name: string): string | null;
+  /** Voices volume, 0 to 1. */
+  voiceVolume(): number;
   /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back. */
   music(name: string | null): void;
 }
@@ -125,6 +127,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     sound.setVolume("music", settings.musicVolume);
     sound.setVolume("ambience", settings.ambienceVolume);
     sound.setVolume("effects", settings.effectsVolume);
+    sound.setVolume("voice", settings.voiceVolume);
     view.settings = { ...settings };
   }
 
@@ -376,8 +379,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       if (view.auto && !view.revealing) {
-        const wait = (1100 + 40 * view.line.text.length) * settings.autoSpeed;
-        if (now - Math.max(shownAt, typedAt) >= wait) director.advance();
+        // A spoken line is heard to its end, then a short beat; an unspoken one waits long enough to read.
+        if (sound.speaking()) return;
+        const spoken = sound.voiceEndedAt > shownAt;
+        const wait = spoken ? 700 * settings.autoSpeed : (1100 + 40 * view.line.text.length) * settings.autoSpeed;
+        if (now - Math.max(spoken ? sound.voiceEndedAt : shownAt, typedAt) >= wait) director.advance();
       }
     }, 40);
   }
@@ -647,9 +653,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     save: writePersistent,
     volume: () => settings.effectsVolume,
     soundUrl: (name: string) => {
-      const path = media.sound("sfx", name);
+      const path = name.startsWith("voice/") ? media.sound("voice", name.slice(6)) : media.sound("sfx", name);
       return path ? assetUrl(path) : null;
     },
+    voiceVolume: () => settings.voiceVolume,
     music: gameMusic,
   };
 

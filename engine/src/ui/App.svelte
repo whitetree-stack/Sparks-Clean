@@ -14,6 +14,8 @@
   import Subtitle from "./parts/Subtitle.svelte";
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
+  import { Camera } from "./camera";
+  import { effects } from "./effects";
   import type { MinigameHost } from "../game";
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
@@ -24,6 +26,16 @@
   let layerW = $state(1920);
   let layerH = $state(1080);
   const playing = $derived(view.minigame ? gameById(view.minigame.id) : undefined);
+  /** The scene (shaken by "# shake:") and the camera inside it (drifting, pushing in): src/ui/camera.ts. */
+  let sceneEl = $state<HTMLElement>();
+  let cameraEl = $state<HTMLElement>();
+  let camera: Camera | undefined;
+  $effect(() => {
+    const image = view.image, push = view.imagePush;
+    if (!cameraEl) return;
+    camera ??= new Camera(cameraEl);
+    camera.move(image, push);
+  });
   // The same set of actions for the life of the page, so reading it once is right.
   // svelte-ignore state_referenced_locally
   setContext("actions", actions);
@@ -51,10 +63,12 @@
      of day dips to black instead (director.ts: render; config.ts: sceneFadeMs, shotDissolveMs). The sprites do
      exactly what their picture does (stage.ts). |global: these sit inside the {#key}, whose own change is what brings
      them in and out. -->
+<div class="scene" bind:this={sceneEl}>
+<div class="camera" bind:this={cameraEl}>
 {#if view.imageDip}<div class="dip"></div>{/if}
 {#key view.image}
   {#if view.image}
-    <img class="still" class:push={view.imagePush > 0} style:--push="{view.imagePush}s" src={view.image} alt=""
+    <img class="still" src={view.image} alt=""
       in:fadeIn|global={{ duration: view.imageFade.in, delay: view.imageFade.delay }}
       out:fadeOut|global={{ duration: view.imageFade.out, delay: view.imageFade.outDelay }} />
   {/if}
@@ -88,6 +102,10 @@
       </div>
     {/each}
   {/each}
+</div>
+</div>
+<!-- Shakes, flashes, bursts and each place's drifting life (src/ui/effects.ts), over the characters. -->
+{#if sceneEl}<canvas class="fx" aria-hidden="true" use:effects={sceneEl}></canvas>{/if}
 </div>
 <svg class="filters" aria-hidden="true">
   {#each view.tints as tint (tint.id)}
@@ -136,7 +154,7 @@
 {#if view.screen === "game" && playing}
   {#key view.minigame}
     <Minigame def={playing} mode="story" imageUrl={games.imageUrl} records={games.records()} volume={games.volume}
-      soundUrl={games.soundUrl} music={games.music}
+      soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music}
       onDone={(result) => actions.gameDone({ cleared: result.cleared, stars: result.stars })} />
   {/key}
 {/if}
@@ -145,7 +163,7 @@
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
-    soundUrl={games.soundUrl} music={games.music} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
+    soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
 {/if}
 
 {#if view.toast}
@@ -211,15 +229,27 @@
     background: #000;
   }
 
-  /* "# push:": a slow push in, easing out to a stop, then holding. */
-  .still.push {
-    transform-origin: 50% 55%;
-    animation: push var(--push) cubic-bezier(0.33, 1, 0.68, 1) forwards;
+  .scene,
+  .camera {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
   }
 
-  @keyframes push {
-    from { transform: scale(1); }
-    to { transform: scale(1.12); }
+  /* Drifts and "# push:" (camera.ts) scale it around a point a little below the middle, where faces sit. */
+  .camera {
+    overflow: visible;
+    transform-origin: 50% 55%;
+    will-change: transform;
+  }
+
+  .fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
 
   .picture {
@@ -367,7 +397,8 @@
 
   /* Upright: the picture is the band across the top, the conversation fills in below. */
   :global(#stage.portrait) .still,
-  :global(#stage.portrait) .sprites {
+  :global(#stage.portrait) .sprites,
+  :global(#stage.portrait) .fx {
     inset: 200px 0 auto 0;
     height: 608px;
   }

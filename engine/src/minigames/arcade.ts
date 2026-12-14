@@ -56,7 +56,7 @@ async function start(): Promise<void> {
       imageUrl,
       volume: () => 1,
       soundUrl: (name: string) => {
-        const path = media.sound("sfx", name);
+        const path = name.startsWith("voice/") ? media.sound("voice", name.slice(6)) : media.sound("sfx", name);
         return path ? assetUrl(path) : null;
       },
       music: (name: string | null) => {

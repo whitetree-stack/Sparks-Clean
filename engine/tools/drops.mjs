@@ -10,6 +10,8 @@
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg, levelled (see SOUND below)
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
 //   drops/sfx/<name>.mp3|wav|ogg                   ->  assets/audio/sfx/<name>.ogg, mono, silence trimmed
+//   drops/voice/<speaker>_<hash>.mp3|wav|m4a       ->  assets/audio/voice/<name>.ogg, mono, silence trimmed (the voice
+//                                                      sheet names each clip: npm run voice-sheet)
 //   drops/creatures/<name>.png                     ->  assets/images/creatures/<name>/<part>.png (tools/creatures.json)
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
@@ -180,6 +182,8 @@ const SOUND_KINDS = {
   music: { lufs: -18, channels: 2, bitrate: "96k", longest: 150 },
   ambience: { lufs: -26, channels: 2, bitrate: "64k", longest: 60 },
   sfx: { lufs: -18, channels: 1, bitrate: "64k", longest: 8, trim: true },
+  // Speech sits a little above the music, which also dips under it while a line is spoken (src/engine/sound.ts).
+  voice: { lufs: -16, channels: 1, bitrate: "48k", longest: 30, trim: true },
 };
 const TRACKS_FILE = new URL("../src/sound-tracks.json", import.meta.url);
 const TRACKS = JSON.parse(readFileSync(TRACKS_FILE, "utf8"));

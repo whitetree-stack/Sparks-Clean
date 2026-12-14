@@ -271,9 +271,8 @@ Together, the brothers placed their hands on the lantern.
 The song swelled around them as light filled the conservatory.
 Mom: I love you both! Be safe! # face: waving
 # sound: beacon_activate
-# with: nobody # picture: lantern_light
+# with: nobody # picture: lantern_light # flash: gold # burst: gold middle # sparkles: gold # push: 10
 ~ conservatory_complete = true
-// EFFECT: beacon celebration.
 And then they were gone, carried on beams of light toward their next adventure.
 Behind them, the Crystal Conservatory went on singing, bright and clear.
 # picture: none

@@ -158,7 +158,7 @@ Logan: Big road! # face: cheering
 On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes.
 # face: henry determined
 Tristan: There he is. # face: unsure
-# sound: boss_roar # music: bedimurk 1
+# sound: boss_roar # music: bedimurk 1 # shake: 0.5 # push: 12
 Bedimurk turned toward them, squinting through his fingers.
 Bedimurk: YOU again! Ugh, it's so BRIGHT! You lit all the lanterns, didn't you?! # face: angry
 Bedimurk: Why can't you just leave things DARK, like they're supposed to be?! # face: pointing
@@ -208,7 +208,7 @@ Pipwick: There are gaps in his darkness! Push through when you see one! # face: 
 // --- REACHING HIM ---
 = skybridge_victory
 # sound: magic_whoosh
-# room: skybridge # with: tristan, henry, bedimurk
+# room: skybridge # with: tristan, henry, bedimurk # flash: white 0.8 # burst: gold bedimurk 0.9
 With one last push, the brothers' light burst out across the platform!
 # sound: beacon_activate
 # face: bedimurk surprised
@@ -241,6 +241,7 @@ Tristan: My glasses help me see better. What if you had glasses, too? Special on
 Bedimurk: Glasses? For a raccoon? # face: thinking
 # enter: pipwick # enter: gmom
 Pipwick: Luminari, look! The four lanterns! # face: excited
+# sparkles: gold 0.6
 The light from the four lanterns came swirling across the bridge, glowing gold and blue and green and silver.
 It spun around Bedimurk in a gentle circle, trying to take a shape. But it kept slipping apart, like sand through fingers.
 Pipwick: It's trying to make something, but it can't quite hold together! # face: worried
@@ -253,8 +254,9 @@ Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
 # face: logan laughing
 And Logan laughed, the biggest, happiest laugh in the whole realm.
-# sound: magic_shimmer
+# sound: magic_shimmer # burst: gold logan 0.4
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
+# burst: gold bedimurk 0.7 # sparkles: gold 0.5
 All at once, the light pulled together, and settled onto Bedimurk's nose as a pair of glasses, glowing as soft and warm as a sunrise.
 Bedimurk: Oh! What's... what's happening? # face: surprised
 Bedimurk opened his eyes. All the way, for the very first time.
@@ -323,7 +325,7 @@ Logan: Bye-bye! Beep beep! # face: waving
 # sound: magic_shimmer
 The brothers looked at each other one last time, then placed their hands on the lantern together.
 # sound: portal_enter
-# with: nobody # picture: lantern_light
+# with: nobody # picture: lantern_light # flash: gold 0.6 # sparkles: gold 0.6 # push: 20
 Warm light wrapped all the way around them.
 They felt themselves lifting, floating, rising up through the clouds and the stars.
 And all around them, they could hear the voices of everyone they loved...
@@ -339,7 +341,7 @@ And then... everything was quiet.
 
 // --- EPILOGUE ---
 = game_epilogue
-# room: bedroom # time: day # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas
+# room: bedroom # time: day # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas # push: 20
 ...
 Tristan opened his eyes slowly.
 He was in his own bed. The storm was gone, and bright morning sunshine was pouring in through the window.

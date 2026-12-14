@@ -27,19 +27,17 @@ Tristan: Dragon forever and ever. # face: sleepy
 -> thunder
 
 = thunder
-// thunder (close). EFFECT: white flash and screen shake.
-# sound: thunder # music: bedroom_storm 1
+// thunder (close)
+# sound: thunder # music: bedroom_storm 1 # flash: white 0.9 # shake: 0.7
 # wait: 0.5 # face: tristan surprised # face: henry surprised
 Henry: Whoa, did you hear that one?
 Tristan: It sounded like it hit the house!
 G-Mom's crystal flashed on the windowsill, bright blue, though the lightning had already gone.
-// EFFECT: a swirling blue magic orb appears by the window.
-# face: tristan scared # face: henry scared
+# face: tristan scared # face: henry scared # burst: blue middle 0.5 # sparkles: blue 0.4
 A swirling blue light materialized just inside their window.
 Henry: Tristan, what is that?!
 Tristan: I don't know! I've never seen anything like it!
-// EFFECT: white flash, then blue smoke.
-# enter: pipwick # face: pipwick frustrated # face: henry worried
+# enter: pipwick # face: pipwick frustrated # face: henry worried # flash: white 0.6 # smoke: blue pipwick
 A burst of blue smoke and the smell of cinnamon filled the room — followed by a squeaky voice in distress.
 -> pipwick_arrives
 
@@ -82,7 +80,7 @@ Pipwick: Now, I mustn't waste any more time — darkness is already on my trail.
 Henry: Wait, what darkness? # face: unsure
 Pipwick: Bedimurk! A raccoon in a robe who hates the light more than anything. He's been snuffing out lanterns all over the realm. # face: frustrated
 Pipwick: And he would very much like to snuff out mine. So I must— # face: nervous
-// EFFECT: the lantern swells with golden light.
+# burst: gold pipwick 0.6
 The lantern in Pipwick's hand flickered, swelling with a warm gold light.
 Henry: Whoa, it's glowing! # face: surprised
 Tristan: What's it doing? Is it supposed to do that? # face: surprised
@@ -90,9 +88,9 @@ Pipwick: Oh, it's perfectly safe! # face: proud
 # face: henry reaching
 Pipwick: This is really a very harmless tool.
 Pipwick: As long as nobody touches it—
-// EFFECT: screen shake.
+# shake: 0.5
 Henry reached out and grabbed the lantern.
-# picture: lantern_light # face: pipwick worried
+# picture: lantern_light # face: pipwick worried # flash: gold 0.7 # push: 12
 The glow brightened, spilling across the room like liquid sunlight.
 Pipwick: No! Wait! It's not—!
 In an instant, the light engulfed them all.
@@ -159,8 +157,7 @@ Henry: Okay! I'm gonna save the world! # face: determined
 Tristan: Me too. We'll do it together, like always. # face: determined
 Pipwick: Splendid! # face: excited
 Pipwick: Now, first things first—
-// EFFECT: magic spiral and light burst, screen shake.
-# face: tristan surprised # face: henry surprised # picture: lantern_light
+# face: tristan surprised # face: henry surprised # picture: lantern_light # flash: gold # sparkles: gold # shake: 0.4 # push: 10
 The lantern flickered again, pulling them into the void.
 Tristan: Whoa, here we go! # face: unsure
 And so, their adventure began.

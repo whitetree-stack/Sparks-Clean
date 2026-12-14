@@ -46,7 +46,12 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# ambience: rain` | The same, for background sound. |
 | `# sound: thunder 0.8` | A sound effect, once, as the line shows (`audio/sfx/thunder`). The number is its volume, 0 to 1 (1 if left out). Put several on one line to layer them. |
 | `# wait: 1.5` | A pause before the line. |
-| `# push: 10` | A slow push in on the picture, over 10 seconds. |
+| `# push: 10` | A slow push in on the picture and the characters, over 10 seconds. It holds there until the picture changes. Between pushes the camera drifts slowly by itself (`cameraDrift` in `config.ts`). |
+| `# shake: 0.6` | The scene shakes, from 0 (a tremble) to 1 (a quake). 0.6 if left out. |
+| `# flash: gold` | The screen flashes a colour, white if none is given. A strength from 0 to 1 may follow. |
+| `# burst: gold pipwick` | A ring of light with sparks flying out: a colour, and where: `left`, `middle`, `right`, or a character on screen (it comes from their chest). A strength may follow. |
+| `# sparkles: blue` | Sparkles drift down over the whole scene. |
+| `# smoke: blue middle` | A puff of coloured smoke, placed like a burst. |
 | `# unlock: kite The red kite` | Adds something to the Extras page: an id, then its title. |
 | `# name: player What's your name?` | Asks the player for a name and keeps it in that ink variable (`VAR player = ""`). |
 | `# game: book_catch` | Plays a minigame (`engine/src/minigames/registry.ts`) once the line it is on has been read; put it at the end of that line. The story waits until the game is done. Nothing can block it, because a level that goes wrong is tried again. |
@@ -54,6 +59,8 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# silent` | The line is a note in the script; the player never sees it. |
 
 Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
+
+The effect colours are white, gold, blue, green, red, purple, silver and pink. Each place also has a little life of its own drawn over it (dust, fireflies, glints, motes, drifting pages, snow or embers), set per room in `roomLife` in `config.ts`. Nothing shakes or drifts when the system asks for less motion.
 
 ## Pictures
 
@@ -71,7 +78,9 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigame
 - `npm run drops` levels them so nothing is suddenly loud or quiet (music and effects to -18 LUFS, background sound to -26) with one steady change of volume, so the music keeps its own loud and soft parts, trims silence off effects, and makes small Ogg Opus files for the phone.
 - `engine/src/sound-tracks.json` says how each track loops. `loop` and `to` are seconds in the original file: it plays to `to`, then goes back to `loop`, and drops blends the last 0.75 s into the moment before `loop` so the jump isn't heard (`blend` sets a longer one, for music that never quite repeats). `once: true` plays a track once and stops (a reveal that shouldn't repeat). `from` and `to` cut an effect short. A track with no entry loops whole. Changing an entry brings that track in again on the next `npm run drops`.
 - Minigames play their own music (`music` in the game's definition, named `game_<name>` so far) and go back to the story's music afterwards. The arcade plays `arcadeMusic` from `config.ts`.
-- Settings has a level each for Videos, Music, Ambience and Effects. Effects covers `# sound:` and the minigames' sounds.
+- **Voices** go in `drops/voice/`, one file per spoken line, named as the voice sheet names them: `<who>_<8 letters>.mp3`, such as `pipwick_3ed454b5.mp3`, or `narrator_...` for narration. The 8 letters are the start of the SHA-1 of the line exactly as the game shows it (with the `Name: ` in front), so a line whose words change needs a new clip; the old one is simply not used. `npm run voice-sheet -- --out <folder>` writes the sheet: every voiced line with its file name, who says it, the scene and the lines around it. Tristan and Henry are not voiced. A line with no clip is read in silence. `npm run drops` levels voices to -16 LUFS and makes them mono.
+- A spoken line plays as it comes up and stops when you move on; music and background sound dip under it. Auto-play waits for the voice to finish. Hold the Light's family helpers shout their line from the same folder.
+- Settings has a level each for Voices, Videos, Music, Ambience and Effects. Effects covers `# sound:` and the minigames' sounds.
 - Music dims under the menu, and everything stops when the game goes to the background (the handheld sleeps or you switch apps). A minigame pauses itself too.
 
 ### Minigame creatures
@@ -83,6 +92,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 | Command | What it does |
 |---|---|
 | `npm run dev` | Play in the browser while you work. |
+| `npm run voice-sheet -- --out <folder>` | Writes the voice sheet: a CSV of every voiced line with the file name its clip needs, and one CSV per voice. |
 | `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |

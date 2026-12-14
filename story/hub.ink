@@ -52,7 +52,7 @@ Henry: It's way brighter here now! # face: excited
 # sound: wind
 # face: tristan unsure
 Then a long shadow fell across the road.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1 # push: 14
 A raccoon in a midnight-blue robe stood in the middle of the path, squinting hard, with one paw held up against the glow.
 Pipwick: Eep! # face: nervous
 Pipwick ducked behind Henry so fast that his satchel spun around.
@@ -131,7 +131,7 @@ Pipwick: Are you ready? # face: neutral
     -> ready
 
 === travel(-> region) ===
-# picture: lantern_light
+# picture: lantern_light # sparkles: gold 0.5 # push: 8
 Pipwick's lantern glowed bright, and the world dissolved into light...
 # picture: none
 -> region

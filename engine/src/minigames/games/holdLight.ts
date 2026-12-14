@@ -18,6 +18,7 @@ import { drawHero, FEET, heroMid, loadHeroes, type Anim as HeroAnim, type HeroAr
 import { loadFoeSprites, type Anim as FoeAnim, type FoeSprites } from "./climbFoes";
 import { loadPickups, type PickupArt } from "./pickups";
 import { loadSkyFoes, type SkyFoeArt } from "./skyFoes";
+import { voiceFile } from "../../engine/voices.mjs";
 
 // --- tuning (art px and seconds) -----------------------------------------------------------------------------------
 
@@ -158,6 +159,8 @@ const HELPERS: Record<Helper, { name: string; line: string; sprite: string | nul
   logan: { name: "Logan", line: "Vroom vroom! Big truck!", sprite: "sprites/logan_everyday_happy", icon: "truck", colour: "#ffd27a" },
 };
 const HELPER_LIST = Object.keys(HELPERS) as Helper[];
+/** Each helper's shout as a voice clip (assets/audio/voice), named as the voice sheet names it (tools/voice-sheet.mjs). */
+const shoutOf = (who: Helper) => `voice/${voiceFile(`${HELPERS[who].name}: ${HELPERS[who].line}`, who)}`;
 const HELP = { first: 22, every: 38, life: 18, cut: 1.9, hit: 0.5 };
 
 /** How a critter is held still: ice (the Frost Ring and Mom's blizzard) or Aunt Kayla's yarn. */
@@ -1100,6 +1103,7 @@ class HoldLight implements Level {
       if (Math.hypot(item.x - this.x, item.y - 8 - (this.y - 8)) < 13) {
         this.helpItem = null;
         this.cutIn = { who: item.who, t: 0, done: false };
+        this.c.sfx.sample(shoutOf(item.who), 1);
         this.invuln = Math.max(this.invuln, 2.2);
         this.c.sfx.sample("htl_levelup", 0.5);
       } else if (item.t > HELP.life) this.helpItem = null;
@@ -2603,7 +2607,7 @@ export const holdLight: MinigameDef<Art> = {
   ],
   doneText: "The shadows are gone. The light holds!",
   music: "bedimurk",
-  sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing"],
+  sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing", ...HELPER_LIST.map(shoutOf)],
 
   async load(image) {
     const [heroes, fx, climb, sky, pickups, deco, iconSheet, bigTruck, ...faces] = await Promise.all([

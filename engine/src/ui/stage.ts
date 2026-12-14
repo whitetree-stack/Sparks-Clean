@@ -3,7 +3,8 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue } from "../engine/director";
+import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
+import { stageFx } from "./effects";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
@@ -347,6 +348,14 @@ export class StageUI implements DirectorUI {
     view.imagePush = motion(1) ? seconds : 0;
   }
 
+  effect(effect: StageEffect): void {
+    stageFx.play(effect);
+  }
+
+  life(spec: string): void {
+    stageFx.setLife(spec);
+  }
+
   ended(onRestart: () => void): void {
     this.onRestart = onRestart;
     view.ended = true;
@@ -358,6 +367,7 @@ export class StageUI implements DirectorUI {
   }
 
   clear(): void {
+    stageFx.clear();
     view.line = null;
     view.choices = [];
     view.ask = null;
