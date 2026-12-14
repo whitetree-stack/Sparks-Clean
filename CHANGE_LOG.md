@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Hold the Light: Logan slides in too (2026-12-14)
+
+Ryan approved Logan's reference sheet.
+- `drops/sprites/logan_everyday_happy.png`: the three-quarter view cut from the sheet (the whole sheet is kept outside the repo). His helper slide-in now shows him waist up like the others (a little more of him, as a toddler), with his big truck rolling up beside him.
+- Tests: `npm test` passed.
+
 ### Hold the Light: the family's help never hurts him (2026-12-14)
 
 From Ryan: the player shouldn't take damage from the helpers' attacks.

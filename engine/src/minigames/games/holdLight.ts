@@ -155,7 +155,7 @@ const HELPERS: Record<Helper, { name: string; line: string; sprite: string | nul
   dad: { name: "Dad", line: "Hang on, boys. I've got this one.", sprite: "sprites/dad_everyday_happy", icon: [2, 15], colour: "#ffc68a" },
   kayla: { name: "Aunt Kayla", line: "Allez, les garçons! I've got them!", sprite: "sprites/kayla_everyday_cheering", icon: [6, 14], colour: "#e7b6ff" },
   gmom: { name: "G-Mom", line: "A song for my Sheehan boys!", sprite: "sprites/gmom_everyday_cheering", icon: "notes", colour: "#bfe0ff" },
-  logan: { name: "Logan", line: "Vroom vroom! Big truck!", sprite: null, icon: "truck", colour: "#ffd27a" },
+  logan: { name: "Logan", line: "Vroom vroom! Big truck!", sprite: "sprites/logan_everyday_happy", icon: "truck", colour: "#ffd27a" },
 };
 const HELPER_LIST = Object.keys(HELPERS) as Helper[];
 const HELP = { first: 22, every: 38, life: 18, cut: 1.9, hit: 0.5 };
@@ -1579,11 +1579,18 @@ class HoldLight implements Level {
     let bubbleX = 560;
     if (pic) {
       // waist up, rising out of the bottom of the screen
-      const h = 620, w = Math.min(620, (pic.width / pic.height) * h), hh = (pic.height / pic.width) * w, x = -w + k * (w + 30);
+      const logan = c.who === "logan", h = logan ? 540 : 620, w = Math.min(h, (pic.width / pic.height) * h), hh = (pic.height / pic.width) * w, x = -w + k * (w + 30);
       g.globalAlpha = 1;
       g.imageSmoothingEnabled = true;
       g.drawImage(pic, x, 1080 - hh, w, hh);
       bubbleX = x + w * 0.9;
+      if (logan) {
+        // and his big truck rolls up beside him
+        const img = this.c.art.truck, s = truckScale(img) * 4, tw = img.width * s, bob = Math.round(Math.abs(Math.sin(t * 20)) * 4);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, x + w * 0.78, 1080 - img.height * s - 24 - bob, tw, img.height * s);
+        bubbleX = x + w * 0.78 + tw * 0.85;
+      }
     } else {
       // Logan's truck, big
       const img = this.c.art.truck, s = truckScale(img) * 5;
@@ -2460,7 +2467,7 @@ function icyFrame(img: Img): HTMLCanvasElement {
 }
 
 /** A family picture from the top of the head to the waist, fading out at the bottom, so the face shows big. */
-function bust(img: Img): HTMLCanvasElement {
+function bust(img: Img, part = 0.5): HTMLCanvasElement {
   const W = img.width, H = img.height, k = 4;
   // find the figure from a quarter-size copy
   const small = canvas(Math.ceil(W / k), Math.ceil(H / k)), sg = small.getContext("2d", { willReadFrequently: true })!;
@@ -2471,7 +2478,7 @@ function bust(img: Img): HTMLCanvasElement {
     for (let x = 0; x < small.width; x++)
       if (px[(y * small.width + x) * 4 + 3] > 40) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
   if (bottom <= top) return img as HTMLCanvasElement;
-  const y0 = Math.max(0, top * k - 20), y1 = Math.min(H, Math.round((top + (bottom - top) * 0.5) * k));
+  const y0 = Math.max(0, top * k - 20), y1 = Math.min(H, Math.round((top + (bottom - top) * part) * k));
   let x0 = small.width, x1 = 0;
   for (let y = Math.floor(y0 / k); y < y1 / k; y++)
     for (let x = 0; x < small.width; x++)
@@ -2611,7 +2618,8 @@ export const holdLight: MinigameDef<Art> = {
       ...HELPER_LIST.map((h) => (HELPERS[h].sprite ? image(HELPERS[h].sprite!) : Promise.resolve(null))),
     ]);
     const family: Art["family"] = {};
-    HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = bust(faces[i]!); });
+    // Logan is a toddler, with a bigger head for his height: a little more of him reaches his waist
+    HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = bust(faces[i]!, h === "logan" ? 0.62 : 0.5); });
     const { ground, scenery } = buildScenery(deco);
     // each power's picture from the 32 px item icon set; without the sheet, the shared pickup pictures stand in
     const cell = ([col, row]: [number, number]): Img => {
