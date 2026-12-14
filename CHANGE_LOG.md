@@ -2,6 +2,15 @@
 
 Newest first.
 
+### Story figures: reactions settle, faces blend (2026-12-14)
+
+Ryan on the Flip 2: the boys held their reaction poses far too long, and face changes were abrupt.
+- A reaction stance is now a beat, not a state: after 1.4 to 2.8 s (startled shortest, arms crossed longest) the body settles back to relaxed with a slow crossfade, keeping the face (`HOLD` in `rig/figure.ts`).
+- Big faces ease to a calmer one after about 2 s: laughing, cheering and excited become happy, surprised becomes neutral, scared becomes worried. Their bounce or shake stops with them (`EASE`).
+- Face changes crossfade over 240 ms instead of 110, stance changes over 260 ms instead of 180. Both are eased in and out (`FADE`, `smooth`).
+- Checked with a scripted rig: cheering settles to relaxed at 1.7 s and to a happy face at 2.0 s; a new feeling still plays its stance.
+- Tests: `npm test` passed.
+
 ### B leaves a minigame's cards (2026-12-14)
 
 Found on the Flip 2: a game opened from the Minigames page had no way back from its turn card.

@@ -111,6 +111,27 @@ const KICK: Partial<Record<Emotion, { squash?: number; bob?: number }>> = {
   frustrated: { bob: 110 },
 };
 
+/**
+ * How long a reaction stance is held before the body settles back to relaxed, in seconds (Ryan 2026-12-14: poses
+ * were held far too long). The face stays; the gesture is a beat, not a state.
+ */
+const HOLD: Partial<Record<Stance, number>> = { cheer: 1.7, startled: 1.4, shrug: 1.9, hips: 2.4, crossed: 2.8 };
+
+/** Big faces that ease to a calmer one after a beat (a laugh fades to a smile). */
+const EASE: Partial<Record<Emotion, { after: number; to: Emotion }>> = {
+  laughing: { after: 2.2, to: "happy" },
+  cheering: { after: 2.0, to: "happy" },
+  excited: { after: 2.4, to: "happy" },
+  surprised: { after: 1.8, to: "neutral" },
+  scared: { after: 2.6, to: "worried" },
+};
+
+/** Crossfade lengths, ms: a new face, a new stance, and the slower settle back to relaxed. */
+const FADE = { head: 240, body: 260, settle: 420 };
+
+/** Eases a 0..1 crossfade in and out, so a change starts and lands softly. */
+const smooth = (f: number) => f * f * (3 - 2 * f);
+
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 /** A damped spring toward a goal. */
@@ -140,10 +161,13 @@ export class FigureRig {
   /** Whose eyes he looks at, in screen pixels (a shorter listener tips his chin down), or null to look level. */
   lookAt: Vec | null = null;
 
+  /** The feeling asked for. */
   emotion: Emotion = "neutral";
+  /** The face shown: the feeling, or the calmer one it has eased to (EASE). */
+  private face: Emotion = "neutral";
   private since = 0;
   private time = 0;
-  private body: { now: Stance; was: Stance | null; fade: number };
+  private body: { now: Stance; was: Stance | null; fade: number; ms: number };
   private head: { now: Img; was: Img | null; fade: number };
   private neckX = new Spring(); private neckY = new Spring(); private neckLean = new Spring();
   private tilt = new Spring(0, 120, 0.7);
@@ -156,7 +180,7 @@ export class FigureRig {
 
   constructor(private art: FigureArt, private def: FigureDef) {
     const s = this.stanceFor("neutral");
-    this.body = { now: s, was: null, fade: 1 };
+    this.body = { now: s, was: null, fade: 1, ms: FADE.body };
     this.head = { now: art.heads.neutral, was: null, fade: 1 };
     const n = this.neckOf(s);
     this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
@@ -202,17 +226,17 @@ export class FigureRig {
     const down = !!this.art.headsDown && (this.down ? deg > 3 : deg > 6);
     if (down !== this.down) {
       this.down = down;
-      this.head = { now: this.headOf(this.emotion), was: this.head.now, fade: 0 };
+      this.head = { now: this.headOf(this.face), was: this.head.now, fade: 0 };
     }
     return down ? Math.min(6, Math.max(0, deg - 9)) : Math.max(-8, Math.min(12, deg * 0.8));
   }
 
   /** Stands in a feeling at once, with nothing to flow from (a character arriving). */
   set(emotion: Emotion): void {
-    this.emotion = emotion;
+    this.emotion = this.face = emotion;
     this.since = 0;
     const s = this.stanceFor(emotion);
-    this.body = { now: s, was: null, fade: 1 };
+    this.body = { now: s, was: null, fade: 1, ms: FADE.body };
     this.head = { now: this.headOf(emotion), was: null, fade: 1 };
     const n = this.neckOf(s);
     this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
@@ -224,10 +248,11 @@ export class FigureRig {
     if (emotion === this.emotion) return;
     this.emotion = emotion;
     this.since = 0;
-    this.head = { now: this.headOf(emotion), was: this.head.now, fade: 0 };
+    if (emotion !== this.face) this.head = { now: this.headOf(emotion), was: this.head.now, fade: 0 };
+    this.face = emotion;
     const s = this.stanceFor(emotion);
     if (s !== this.body.now) {
-      this.body = { now: s, was: this.body.now, fade: 0 };
+      this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
       if (!this.calm) this.squash.v += 0.35;
     }
     const kick = this.calm ? undefined : KICK[emotion];
@@ -239,28 +264,39 @@ export class FigureRig {
     this.time += dt;
     this.since += dt;
     const t = this.time, calm = this.calm;
-    const motion = calm ? {} : MOTION[this.emotion]?.(this.since) ?? {};
+    // After a beat the gesture settles back to relaxed and a big face eases to a calmer one.
+    const relaxed = this.stanceFor("neutral"), hold = HOLD[this.body.now];
+    if (hold && this.body.now !== relaxed && this.since > hold && this.body.fade >= 1) {
+      this.body = { now: relaxed, was: this.body.now, fade: 0, ms: FADE.settle };
+      if (!calm) this.squash.v += 0.12;
+    }
+    const ease = EASE[this.face];
+    if (ease && this.face === this.emotion && this.since > ease.after && this.head.fade >= 1) {
+      this.face = ease.to;
+      this.head = { now: this.headOf(this.face), was: this.head.now, fade: 0 };
+    }
+    const motion = calm || this.face !== this.emotion ? {} : MOTION[this.emotion]?.(this.since) ?? {};
     const talk = this.talking && !calm;
     const n = this.neckOf(this.body.now);
     this.neckX.step(n.x, dt); this.neckY.step(n.y, dt); this.neckLean.step(n.lean, dt);
     const drift = calm ? 0 : Math.sin(t * 0.61) * 1.1 + Math.sin(t * 1.37 + 2) * 0.5;
     const nod = talk ? (Math.sin(t * 6.1) + Math.sin(t * 3.7 + 1.3)) * 1.4 : 0;
-    this.tilt.step(FEELING[this.emotion].tilt + this.gaze() + drift + nod + (motion.tilt ?? 0), dt);
+    this.tilt.step(FEELING[this.face].tilt + this.gaze() + drift + nod + (motion.tilt ?? 0), dt);
     this.bob.step((motion.bob ?? 0) + (talk ? -Math.abs(Math.sin(t * 6.1)) * 1.2 : 0), dt);
     this.squash.step(0, dt);
     const fade = (f: number, ms: number) => Math.min(1, f + (dt * 1000) / ms);
-    this.head.fade = fade(this.head.fade, 110);
-    this.body.fade = fade(this.body.fade, 180);
+    this.head.fade = fade(this.head.fade, FADE.head);
+    this.body.fade = fade(this.body.fade, this.body.ms);
     this.blinking = Math.max(0, this.blinking - dt);
     if (t > this.blinkAt) {
       this.blinkAt = t + 2.2 + Math.random() * 3.8;
-      if (this.def.blinks.includes(this.emotion) && this.head.fade >= 1) this.blinking = 0.13;
+      if (this.def.blinks.includes(this.face) && this.head.fade >= 1) this.blinking = 0.13;
     }
   }
 
   draw(g: CanvasRenderingContext2D): void {
     const d = this.def, a = this.art, t = this.time, calm = this.calm;
-    const motion = calm ? {} : MOTION[this.emotion]?.(this.since) ?? {};
+    const motion = calm || this.face !== this.emotion ? {} : MOTION[this.emotion]?.(this.since) ?? {};
     // Breathing stretches the body a touch from the feet; the weight shift rocks it on them.
     const breath = calm ? 0 : Math.sin(t * 1.75) * 0.0045;
     const sway = calm ? 0 : Math.sin(t * 0.43) * 0.35 + (motion.sway ?? 0);
@@ -283,7 +319,7 @@ export class FigureRig {
       g.restore();
     };
     if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1);
-    drawBody(this.body.now, this.body.was ? this.body.fade : 1);
+    drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1);
     g.globalAlpha = 1;
 
     // Head on the neck, crossfading from the last face.
@@ -297,15 +333,15 @@ export class FigureRig {
     };
     const face = this.blinking > 0 ? this.headOf("blink") : this.head.now;
     if (this.head.was && this.head.fade < 1) drawHead(this.head.was, 1);
-    drawHead(face, this.head.was ? this.head.fade : 1);
+    drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
     g.globalAlpha = 1;
     if (this.bones) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
     g.restore();
 
     // Raised arms that belong in front of the head.
     if (a.fronts) {
-      if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1 - this.body.fade, a.fronts);
-      drawBody(this.body.now, this.body.was ? this.body.fade : 1, a.fronts);
+      if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1 - smooth(this.body.fade), a.fronts);
+      drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1, a.fronts);
       g.globalAlpha = 1;
     }
     g.restore();
