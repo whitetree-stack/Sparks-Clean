@@ -150,7 +150,7 @@ function takeCard(run: RunState, card: Card): void {
  *  across the whole screen. Logan has no picture, so his truck comes on instead. */
 type Helper = "mom" | "ryan" | "dad" | "kayla" | "gmom" | "logan";
 const HELPERS: Record<Helper, { name: string; line: string; sprite: string | null; icon: [number, number] | "tree" | "truck"; colour: string }> = {
-  mom: { name: "Mom", line: "Here you go, Sheehan boys!", sprite: "sprites/mom_everyday_cheering", icon: [13, 12], colour: "#c9d6ff" },
+  mom: { name: "Mom", line: "Here you go, Sheehan boys!", sprite: "sprites/mom_everyday_cheering", icon: [1, 4], colour: "#bfe8ff" },
   ryan: { name: "Uncle Ryan", line: "Heads up, fellas!", sprite: "sprites/ryan_everyday_cheering", icon: "tree", colour: "#cfe6a8" },
   dad: { name: "Dad", line: "Hang on, boys. I've got this one.", sprite: "sprites/dad_everyday_happy", icon: [2, 15], colour: "#ffc68a" },
   kayla: { name: "Aunt Kayla", line: "Allez, les garçons! I've got them!", sprite: "sprites/kayla_everyday_cheering", icon: [1, 18], colour: "#e7b6ff" },
@@ -160,8 +160,8 @@ const HELPERS: Record<Helper, { name: string; line: string; sprite: string | nul
 const HELPER_LIST = Object.keys(HELPERS) as Helper[];
 const HELP = { first: 22, every: 38, life: 18, cut: 1.9, hit: 0.5 };
 
-/** How a critter is held still: the Frost Ring's ice, Mom's chimes, or Aunt Kayla's yarn. */
-type Hold = "ice" | "chime" | "yarn";
+/** How a critter is held still: ice (the Frost Ring and Mom's blizzard) or Aunt Kayla's yarn. */
+type Hold = "ice" | "yarn";
 
 // --- art -----------------------------------------------------------------------------------------------------------
 
@@ -207,7 +207,7 @@ interface Foe {
   flip: boolean;
   /** Sparks, notes, stars and flames each hit a critter at most this often. */
   cd: { orb: number; note: number; star: number; ember: number };
-  /** Held still (frozen, chimed or tied up) for this long. */
+  /** Held still (frozen or tied up) for this long. */
   frozen: number;
   hold: Hold;
   /** Slime hop, zapper fire, imp blow: its own clock and phase. */
@@ -294,6 +294,8 @@ class HoldLight implements Level {
   private stones: { x: number; y: number; t: number }[] = [];
   private wind: { t: number; dir: 1 | -1; hit: Set<Foe> } | null = null;
   private trucks: { x: number; y: number; dir: 1 | -1; t: number }[] = [];
+  /** Seconds into Mom's blizzard (-1: none). */
+  private blizzard = -1;
   private flareT = -1;
   private flareR = 0;
   private cam = { x: 0, y: 0 };
@@ -1093,16 +1095,17 @@ class HoldLight implements Level {
     const P = this.power, seen = this.onScreen();
     switch (who) {
       case "mom":
-        // her chimes ring out across the snow and every critter stands still to listen
-        for (let i = 0; i < 3; i++) this.pulses.push({ x: this.x, y: this.y - 8, r: 420, t: -i * 0.15 });
+        // a blizzard sweeps the snow and every critter freezes solid
+        this.blizzard = 0;
+        for (let i = 0; i < 2; i++) this.pulses.push({ x: this.x, y: this.y - 8, r: 420, t: -i * 0.2 });
         seen.forEach((f, i) => {
           f.frozen = Math.max(f.frozen, 4.5);
-          f.hold = "chime";
+          f.hold = "ice";
           this.hurtFoe(f, 1 * P, this.x, this.y, 0);
           if (i < 24) this.fx.play("sparkle", f.x, this.mid(f), { delay: Math.hypot(f.x - this.x, f.y - this.y) / 400 });
         });
-        this.c.sfx.chime(4, { gain: 0.3, length: 1.4 });
-        this.c.sfx.chime(9, { gain: 0.22, length: 1.4, delay: 0.15 });
+        this.c.sfx.whoosh({ gain: 0.3, length: 1.6, from: 1200, to: 300 });
+        this.c.sfx.chime(9, { gain: 0.2, length: 1.4, delay: 0.15 });
         break;
       case "ryan":
         // stones come down all over, one on each critter and a few more besides
@@ -1153,6 +1156,7 @@ class HoldLight implements Level {
 
   private updateHelp(dt: number): void {
     const P = this.power;
+    if (this.blizzard >= 0 && (this.blizzard += dt) > 1.8) this.blizzard = -1;
     for (const s of this.stones) {
       const was = s.t;
       s.t += dt;
@@ -1256,6 +1260,27 @@ class HoldLight implements Level {
       g.drawImage(img, -Math.round(img.width), -img.height * 2, img.width * 2, img.height * 2);
       g.restore();
     }
+  }
+
+  /** Mom's blizzard: a pale wash and snow driving across the screen. */
+  private drawBlizzard(g: CanvasRenderingContext2D): void {
+    const t = this.blizzard;
+    if (t < 0) return;
+    const a = Math.min(1, t / 0.2) * Math.min(1, (1.8 - t) / 0.5);
+    g.save();
+    g.globalAlpha = a * 0.35;
+    g.fillStyle = "#dff3ff";
+    g.fillRect(0, 0, VIEW.w * S, VIEW.h * S);
+    g.globalAlpha = a;
+    g.fillStyle = "#ffffff";
+    for (let i = 0; i < 160; i++) {
+      const sp = 900 + (i % 7) * 140, x = ((i * 397 + t * sp) % 2200) - 140, y = ((i * 211 + t * sp * 0.45) % 1240) - 80, sz = 4 + (i % 4) * 3;
+      g.fillRect(Math.round(x), Math.round(y), sz, sz);
+      g.globalAlpha = a * 0.4;
+      g.fillRect(Math.round(x - sz * 3), Math.round(y - sz * 1.4), sz * 3, Math.max(2, sz / 2));
+      g.globalAlpha = a;
+    }
+    g.restore();
   }
 
   /** The helper sliding in from the left, with their line in a speech bubble. */
@@ -1418,6 +1443,7 @@ class HoldLight implements Level {
     this.fx.draw(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGlows(g, cx, cy);
+    this.drawBlizzard(g);
     this.drawBuild(g);
     this.drawHelpArrow(g, cx, cy);
     this.drawFlashMeter(g);
@@ -1489,7 +1515,7 @@ class HoldLight implements Level {
     if (f.frozen > 0) this.drawHold(g, f.hold, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
   }
 
-  /** A critter held still: a block of ice, a shimmer of Mom's silver chimes, or Aunt Kayla's yarn wound round it. */
+  /** A critter held still: a block of ice, or Aunt Kayla's yarn wound round it. */
   private drawHold(g: CanvasRenderingContext2D, hold: Hold, x: number, y: number, r: number, left: number): void {
     const s = Math.round(r * 1.5) + 3;
     g.save();
@@ -1502,24 +1528,6 @@ class HoldLight implements Level {
         g.ellipse(x, y + (i - 1.5) * (s / 3), s * 0.95, s * 0.35, (i - 1.5) * 0.35, 0, Math.PI * 2);
         g.stroke();
       }
-      g.restore();
-      return;
-    }
-    if (hold === "chime") {
-      const k = (this.time * 1.5 + x * 0.01) % 1;
-      g.strokeStyle = "#f2f4ff";
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.ellipse(x, y, s * (0.7 + 0.5 * k), s * (0.7 + 0.5 * k) * 0.8, 0, 0, Math.PI * 2);
-      g.globalAlpha *= 1 - k;
-      g.stroke();
-      g.globalAlpha = 0.8;
-      g.fillStyle = "rgba(200,210,255,0.45)";
-      g.beginPath();
-      g.ellipse(x, y, s, s * 0.85, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#ffffff";
-      g.fillRect(x - 1, y - s - 3, 2, 2);
       g.restore();
       return;
     }
