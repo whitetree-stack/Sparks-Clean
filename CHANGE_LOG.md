@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Skybridge Crossing: tile slices and placement checked against the sheet (2026-12-14)
+
+Ryan asked for the Skybridge tiles to be re-examined. Every piece was compared with the sheet, zoomed in with the walking line marked. The snow on the rock tops and floating ledges piled 4 px above the line, so feet sank into it: rock tops, ledges and the band under them are now drawn 4 px lower (`SNOW`), putting the snow's surface on the walking line. Planks moved 2 px lower for the same reason (`PLANK_RISE`, shared with the light planks), with their braces and brackets; the rounded end caps sat 2 px under the plank's snow and now line up; bare cracked planks sit on the line. Rock in the map's bottom row no longer grows icicles: it carries on down out of sight.
+- Tests: `npm test` (all of it); a test map of steps, pillars, bridges and floating rock with the walking line drawn over it; in-game shots of the boy on rock and on a bridge.
+
 ### Platformers: smaller alerts, lantern flash behind Henry, clearer imp wind (2026-12-14)
 
 Ryan: the "!" alerts were too big, Henry's lantern flash should sit behind him, and the gust imps' wind was only tiny pixels. The alert now plays at half size (FxPlayer `scale`) and a little lower; effects can go on a layer behind the hero (`back`), used by the flash, its ring and the warm glow (`drawToolFx` now runs before `drawHero`); the imps blow long white streaks that race from the mouth to the far wall (a few short wisps while they puff up), drawn by `Foes` instead of single dots.

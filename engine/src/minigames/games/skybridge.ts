@@ -13,7 +13,7 @@ import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../fra
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef } from "../framework/types";
 import { loadFx } from "../platformer/fx";
-import { drawBackdrop, drawPlankRun, drawSkyTerrain } from "../platformer/skyTerrain";
+import { PLANK_RISE, drawBackdrop, drawPlankRun, drawSkyTerrain } from "../platformer/skyTerrain";
 import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
@@ -525,7 +525,7 @@ class Skybridge extends Runner<Art> {
       } else if (kind === "ghost") {
         // planks of light: the snowy plank's shape, lit gold and see-through
         const img = this.c.art.ghostPlank!;
-        for (let i = 0; i < w / TILE; i++) g.drawImage(img, Math.round(x) + i * TILE, Math.round(y) - 8);
+        for (let i = 0; i < w / TILE; i++) g.drawImage(img, Math.round(x) + i * TILE, Math.round(y) - PLANK_RISE);
       } else drawPlankRun(g, sky, x, y, w, kind === "cracked" ? "bare" : "snow");
       if (kind === "cracked" && sky) {
         // splits in the old wood
@@ -734,7 +734,7 @@ function lightPlank(tiles: Img): HTMLCanvasElement {
   g.fillStyle = "rgba(255,232,160,0.78)";
   g.fillRect(0, 0, 16, 20);
   g.fillStyle = "rgba(255,255,240,0.9)";
-  g.fillRect(0, 8, 16, 1);
+  g.fillRect(0, PLANK_RISE, 16, 1);
   return c;
 }
 

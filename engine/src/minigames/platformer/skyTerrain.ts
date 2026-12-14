@@ -9,9 +9,15 @@ import { Cell, TILE, cellAt, type Grid } from "./physics";
 
 type Box = [x: number, y: number, w: number, h: number];
 
+/** How far the rock's snow piles up above the stone (art px); the art is drawn this much lower than the grid line. */
+const SNOW = 4;
+/** How far above the walking line the snowy plank strip starts (its snow is 6 px down the strip). */
+export const PLANK_RISE = 6;
+
 /** Pieces on tiles_sky.png (the snowy half of the sheet). */
 const SKY = {
-  /** The snow-capped top edge: 16 wide, from 16 px above the cell (the snow piles up over the line). */
+  /** The snow-capped top edge: 16x32 from sheet y 16. Its snow lies at about y 28 and the stone starts at 32, so it is
+   * drawn SNOW px lower than the grid: the snow surface, not the stone under it, is the walking line. */
   topY: 16,
   topLeft: 544,
   topRight: 688,
@@ -29,17 +35,17 @@ const SKY = {
   bottomMid: [576, 592, 608, 624, 640, 656],
   /** Textured dark stone for the heart of the rock (the plain block's middle). */
   fill: [48, 48, 128, 128] as Box,
-  /** The thin floating ledge: 40 tall from 16 px above the cell. */
+  /** The thin floating ledge: 40 tall from sheet y 240 (snow at about 252, stone at 256), drawn like the tops. */
   ledgeY: 240,
   ledgeLeft: 512,
   ledgeRight: 656,
   ledgeMid: [528, 544, 560, 576, 592, 608, 624, 640],
-  /** Bridge planks: 20 tall from 8 px above the cell (the plank's top is the walking line). */
+  /** Bridge planks: 20 tall from sheet y 120; the snow on them lies at about 126, which goes on the walking line. */
   plankY: 120,
   plankSnow: [1024, 1040, 1056, 1072, 1088, 1104, 1120, 1136, 1152, 1168, 1184, 1200, 1216, 1232, 1248, 1264],
   /** Bare old planks (no snow): the cracked ones. 12 tall from the cell top. */
   plankBareY: 0,
-  /** A one-tile snowy plank with rounded ends: its halves cap a bridge. */
+  /** A one-tile snowy plank with rounded ends (snow at 189, 5 px lower in its box than the long plank's): its halves cap a bridge. */
   plankCap: [1088, 184, 16, 20] as Box,
   /** The bracing under the bridge's ends, where it meets the rock: left half and right half. */
   braceLeft: [1024, 136, 80, 56] as Box,
@@ -84,7 +90,8 @@ export function drawSkyTerrain(grid: Grid, art: SkyTerrainArt, keep: number[] = 
   g.imageSmoothingEnabled = false;
   const m = art.sky as CanvasImageSource;
   const at = (cx: number, cy: number) => cellAt(grid, cx, cy);
-  const R = (cx: number, cy: number) => rock(at(cx, cy));
+  // below the map counts as rock: the crags carry on down out of sight, with no icicles on the last row
+  const R = (cx: number, cy: number) => cy >= grid.h || rock(at(cx, cy));
   const blit = (sx: number, sy: number, w: number, h: number, dx: number, dy: number) => g.drawImage(m, sx, sy, w, h, dx, dy, w, h);
 
   if (art.deco) scenery(g, art.deco, grid, keep);
@@ -98,8 +105,12 @@ export function drawSkyTerrain(grid: Grid, art: SkyTerrainArt, keep: number[] = 
       if (thin) continue;
       const [fx, fy] = SKY.fill;
       blit(fx + (pick(cx, cy, 8) * 16), fy + (pick(cy, cx, 8) * 16), 16, 16, x, y);
-      if (!R(cx, cy - 2) && R(cx, cy - 1)) blit(SKY.topMid[pick(cx, cy, SKY.topMid.length)], SKY.underY, 16, 16, x, y);
     }
+  // the dark band under the top edge, lowered with it
+  for (let cy = 0; cy < grid.h; cy++)
+    for (let cx = 0; cx < grid.w; cx++)
+      if (R(cx, cy) && R(cx, cy - 1) && !R(cx, cy - 2))
+        blit(SKY.topMid[pick(cx, cy, SKY.topMid.length)], SKY.underY, 16, 16, cx * TILE, cy * TILE + SNOW);
   for (let cy = 0; cy < grid.h; cy++)
     for (let cx = 0; cx < grid.w; cx++) {
       if (!R(cx, cy) || (!R(cx, cy - 1) && !R(cx, cy + 1))) continue;
@@ -122,11 +133,11 @@ export function drawSkyTerrain(grid: Grid, art: SkyTerrainArt, keep: number[] = 
       if (!R(cx, cy + 1)) {
         // one row thick: the floating ledge with its rounded ends
         const sx = l ? SKY.ledgeLeft : r ? SKY.ledgeRight : SKY.ledgeMid[pick(cx, cy, SKY.ledgeMid.length)];
-        blit(sx, SKY.ledgeY, 16, 40, x, y - 16);
+        blit(sx, SKY.ledgeY, 16, 40, x, y - 16 + SNOW);
         continue;
       }
       const sx = l ? SKY.topLeft : r ? SKY.topRight : SKY.topMid[pick(cx, cy, SKY.topMid.length)];
-      blit(sx, SKY.topY, 16, 32, x, y - 16);
+      blit(sx, SKY.topY, 16, 32, x, y - 16 + SNOW);
     }
 
   // solid bridges
@@ -137,12 +148,12 @@ export function drawSkyTerrain(grid: Grid, art: SkyTerrainArt, keep: number[] = 
       while (at(end + 1, cy) === Cell.Plank) end++;
       const leftRock = R(cx - 1, cy) || R(cx - 1, cy + 1);
       const rightRock = R(end + 1, cy) || R(end + 1, cy + 1);
-      if (leftRock) blit(SKY.braceLeft[0], SKY.braceLeft[1], SKY.braceLeft[2], SKY.braceLeft[3], cx * TILE, cy * TILE + 8);
-      if (rightRock) blit(SKY.braceRight[0], SKY.braceRight[1], SKY.braceRight[2], SKY.braceRight[3], (end + 1) * TILE - SKY.braceRight[2], cy * TILE + 8);
+      if (leftRock) blit(SKY.braceLeft[0], SKY.braceLeft[1], SKY.braceLeft[2], SKY.braceLeft[3], cx * TILE, cy * TILE + 16 - PLANK_RISE);
+      if (rightRock) blit(SKY.braceRight[0], SKY.braceRight[1], SKY.braceRight[2], SKY.braceRight[3], (end + 1) * TILE - SKY.braceRight[2], cy * TILE + 16 - PLANK_RISE);
       const n = end - cx + 1;
       if (!leftRock && !rightRock && n >= 4) {
         const [bx, by, bw, bh] = SKY.bracket;
-        blit(bx, by, bw, bh, Math.round(((cx + end + 1) * TILE) / 2 - bw / 2), cy * TILE + 4);
+        blit(bx, by, bw, bh, Math.round(((cx + end + 1) * TILE) / 2 - bw / 2), cy * TILE + 12 - PLANK_RISE);
       }
       drawPlankRun(g, art.sky, cx * TILE, cy * TILE, n * TILE, "snow");
       cx = end;
@@ -158,14 +169,14 @@ export function drawPlankRun(g: CanvasRenderingContext2D, sky: Img, x: number, y
   const n = Math.max(1, Math.round(w / TILE));
   for (let i = 0; i < n; i++) {
     const sx = SKY.plankSnow[pick(Math.round(x / TILE) + i, 7, SKY.plankSnow.length)];
-    if (kind === "snow") g.drawImage(m, sx, SKY.plankY, 16, 20, x + i * TILE, y - 8, 16, 20);
-    else g.drawImage(m, sx, SKY.plankBareY, 16, 12, x + i * TILE, y - 1, 16, 12);
+    if (kind === "snow") g.drawImage(m, sx, SKY.plankY, 16, 20, x + i * TILE, y - PLANK_RISE, 16, 20);
+    else g.drawImage(m, sx, SKY.plankBareY, 16, 12, x + i * TILE, y, 16, 12);
   }
   if (kind === "snow") {
     // rounded snowy caps on both ends
     const [cx0, cy0, , ch] = SKY.plankCap;
-    g.drawImage(m, cx0, cy0, 8, ch, x - 2, y - 4, 8, ch);
-    g.drawImage(m, cx0 + 8, cy0, 8, ch, x + n * TILE - 6, y - 4, 8, ch);
+    g.drawImage(m, cx0, cy0, 8, ch, x - 2, y - PLANK_RISE, 8, ch);
+    g.drawImage(m, cx0 + 8, cy0, 8, ch, x + n * TILE - 6, y - PLANK_RISE, 8, ch);
   }
 }
 
