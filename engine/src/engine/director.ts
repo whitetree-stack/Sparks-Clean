@@ -13,7 +13,7 @@
 //   # enter: mo   # exit: mo   someone arrives or leaves
 //   # wear: pip raincoat       a change of outfit: sprites/pip_raincoat_<face>
 //   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
-//   # look: left               which way the speaker faces (left, right, or auto: toward the middle); "# look: mo right"
+//   # look: left               which way the speaker faces (left, right, or auto: toward whoever speaks); "# look: mo right"
 //   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
@@ -35,7 +35,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { mirrored, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { facings, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
 interface Cue {
@@ -226,6 +226,9 @@ export class Director {
   private image = "";
   /** The place and time of day that picture was drawn for. */
   private drawn = { room: "", time: "" };
+  /** Who is speaking the current line (cast id, "" for narration), and which way each character last faced. */
+  private speaking = "";
+  private facing = new Map<string, boolean>();
   /** Set by stop(): the loop ends instead of playing on. */
   private halted = false;
 
@@ -714,8 +717,11 @@ export class Director {
 
   /** Apply a line's staging to the scene and draw it. Returns the length of the dip to black, or 0. */
   private stage(line: Line): number {
-    if (line.staging.length === 0) return 0;
     const speaker = this.speakerOf(line.text);
+    const turned = speaker !== this.speaking;
+    this.speaking = speaker;
+    // A new speaker on stage: everyone turns to face them, even on a line with no staging.
+    if (line.staging.length === 0) return turned && this.scene.cast.some((m) => m.who === speaker) ? this.render(false) : 0;
     for (const step of line.staging) {
       switch (step.do) {
         case "room":
@@ -812,6 +818,9 @@ export class Director {
     const sizeOf = (who: string) => this.cfg.spriteSize * scale * (this.cast[who]?.height ?? 1);
     const spots = spotsFor(shown.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })));
     const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
+    // Listeners face whoever is speaking; the speaker faces the nearest other character (sprites.mjs: facings).
+    const flips = facings(shown.map((member, i) => ({ x: spots[i], look: member.look, speaking: member.who === this.speaking, before: this.facing.get(member.who) })));
+    this.facing = new Map(shown.map((member, i) => [member.who, flips[i]]));
     const list = shown.flatMap((member, i) => {
       const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
       const file = sprite ? this.media.image(sprite) : null;
@@ -819,7 +828,7 @@ export class Director {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));

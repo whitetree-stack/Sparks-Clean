@@ -37,6 +37,28 @@ export function mirrored(x, look) {
   return x > 0.5 + 1e-9;
 }
 
+/**
+ * Which way everyone on stage faces (true: mirrored, facing left). Whoever is speaking turns to the nearest other
+ * character and everyone else turns to the speaker, so nobody stands with their back to the one talking. On a line
+ * nobody on stage speaks, each keeps the way they faced before (or faces the middle). "# look" always wins.
+ * @param {{ x: number, look?: "left" | "right", speaking?: boolean, before?: boolean }[]} people where they stand,
+ *   left to right as fractions of the picture's width, in any order
+ * @returns {boolean[]}
+ */
+export function facings(people) {
+  const speaker = people.find((p) => p.speaking);
+  return people.map((p) => {
+    if (p.look) return mirrored(p.x, p.look);
+    if (speaker && people.length > 1) {
+      if (p !== speaker) return speaker.x < p.x;
+      const others = people.filter((q) => q !== p);
+      const nearest = others.reduce((a, b) => (Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a));
+      return nearest.x < p.x;
+    }
+    return p.before ?? mirrored(p.x);
+  });
+}
+
 /** How far a sprite may leave the floor to keep its face in place: up (floating) and down, in canvas pixels. */
 export const SPRITE_FIT = { float: 40, sink: CANVAS.height - CANVAS.feet };
 

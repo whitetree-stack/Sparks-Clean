@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Everyone turns to face whoever is speaking (2026-12-14)
+
+From Ryan: Tristan stood with his back to Pipwick while Pipwick talked.
+- `sprites.mjs`: `facings()`. On each line, everyone on stage turns to the speaker, and the speaker turns to the nearest other character. On narration, or when the speaker is off stage, each keeps the way they faced. `# look` still wins. The director re-draws the stage when a new speaker on stage starts, even on lines with no staging. This covers the boys' figures and every static sprite. The way each character faces is kept by the director, not in saves (no save change).
+- README: the `# look` row updated.
+- Tests: `npm test` passed (sprite-test has the new facing cases); checked the Skybridge platform scene in the browser.
+
 ### Android: no white haze over the game (2026-12-14)
 
 On the Flip 2 the whole game looked washed out (black showed as grey 77; #2a1a0e as 106,95,87: a uniform ~30% white wash, UI included).
