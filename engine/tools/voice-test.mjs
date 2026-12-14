@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { Story } from "inkjs";
 import { sha1, voiceFile } from "../src/engine/voices.mjs";
 import { compileStory, readCast } from "./lib/story.mjs";
-import { holdLightShouts, voiceSheet } from "./voice-sheet.mjs";
+import { holdLightShouts, untagged, voiceSheet, voiceTags } from "./voice-sheet.mjs";
 
 for (const text of ["", "abc", "Aunt Kayla: Allez, les garçons!", "x".repeat(300)]) {
   assert.equal(sha1(text), createHash("sha1").update(text).digest("hex"), `sha1 of ${JSON.stringify(text.slice(0, 20))}`);
@@ -53,6 +53,16 @@ while (stack.length && states < MAX_STATES) {
     stack.push(story.state.toJson());
   }
 }
+// Every line's audio tags (voice-tags.json) keep its words exactly, so the clip still says what the screen shows.
+const rows = voiceSheet();
+const tags = voiceTags();
+const untaggedLines = rows.filter((r) => !tags[r.file.replace(/\.mp3$/, "")]).map((r) => r.file);
+const changed = rows.filter((r) => { const t = tags[r.file.replace(/\.mp3$/, "")]; return t && untagged(t) !== r.line; }).map((r) => r.file);
+assert.deepEqual(changed, [], "tagged lines in voice-tags.json whose words differ from the script");
+if (untaggedLines.length) console.warn(`voice-test: ${untaggedLines.length} lines have no audio tags yet (tools/voice-tags.json): ${untaggedLines.slice(0, 5).join(", ")}`);
+const stale = Object.keys(tags).filter((name) => !sheet.has(name));
+if (stale.length) console.warn(`voice-test: ${stale.length} entries in voice-tags.json are no longer in the script: ${stale.slice(0, 5).join(", ")}`);
+
 // Hold the Light names each shout from its own table, so the names there must be the cast's.
 const shouts = holdLightShouts();
 assert.equal(shouts.length, 6, "Hold the Light's six family shouts");

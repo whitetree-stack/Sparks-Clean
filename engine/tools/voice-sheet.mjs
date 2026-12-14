@@ -5,6 +5,10 @@
 // down every branch and checks that each voiced line it meets has its clip named here, so the two never disagree.
 // Hold the Light's family shouts are added from its HELPERS table.
 //
+// Each line's delivery for Eleven v3/v4 lives in tools/voice-tags.json, by file name: the line with audio tags in
+// square brackets, like "[whispers, sleepy] Hey, Henry... are you asleep?". The tags change only how the clip is read;
+// the file name comes from the line alone. A line with no entry there goes out untagged.
+//
 //   npm run voice-sheet                     counts only
 //   npm run voice-sheet -- --out ../voice   writes all_lines.csv and one sheet per voice there
 
@@ -16,8 +20,17 @@ import { STORY_DIR, readCast } from "./lib/story.mjs";
 /** The story's files in reading order. */
 const FILES = ["act1", "hub", "region1_library", "region2_valley", "region3_conservatory", "region4_clocktower", "region5_skybridge"];
 const HOLD_LIGHT = resolve(import.meta.dirname, "../src/minigames/games/holdLight.ts");
+const TAGS_FILE = resolve(import.meta.dirname, "voice-tags.json");
 
-/** Every voiced line: { file, voice, line, mood, scene, before, after, before_who, after_who }. */
+/** Each line's audio-tagged text, by file name without ".mp3". */
+export function voiceTags() {
+  return JSON.parse(readFileSync(TAGS_FILE, "utf8"));
+}
+
+/** The line with its tags taken out, to check a tagged line still says the same words. */
+export const untagged = (text) => text.replace(/\[[^\]]*\]\s*/g, "").trim();
+
+/** Every voiced line: { file, voice, line, tagged, mood, scene, before, after, before_who, after_who }. */
 export function voiceSheet(storyDir = STORY_DIR) {
   const cast = readCast(join(storyDir, "cast.json"));
   const byName = Object.fromEntries(Object.entries(cast).map(([id, entry]) => [entry.name, id]));
@@ -75,6 +88,12 @@ export function voiceSheet(storyDir = STORY_DIR) {
     seen.add(file);
     rows.push({ file: `${file}.mp3`, voice: cast[who].name, line, mood: "cheering", scene: "hold_light (minigame shout)", before: "", after: "", before_who: "", after_who: "" });
   }
+  // A tagged line whose words no longer match (the script changed) is left out until it is tagged again.
+  const tags = voiceTags();
+  for (const r of rows) {
+    const tagged = tags[r.file.replace(/\.mp3$/, "")];
+    r.tagged = tagged && untagged(tagged) === r.line ? tagged : r.line;
+  }
   return rows;
 }
 
@@ -85,7 +104,7 @@ export function holdLightShouts() {
 }
 
 function csv(rows) {
-  const cols = ["#", "file", "voice", "line", "mood", "scene", "before", "after", "before_who", "after_who"];
+  const cols = ["#", "file", "voice", "line", "tagged", "mood", "scene", "before", "after", "before_who", "after_who"];
   const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   return "﻿" + [cols.join(","), ...rows.map((r, i) => cols.map((c) => cell(c === "#" ? i + 1 : r[c])).join(","))].join("\r\n") + "\r\n";
 }

@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Voice lines get Eleven v4 audio tags (2026-12-14)
+
+- Every voiced line now has its own delivery for Eleven v4, in square-bracket audio tags (`[whispers, sleepy]`, `[sighs, exasperated]`, a second tag where the delivery turns mid-line), in place of the generic face moods. They live in `engine/tools/voice-tags.json` by clip name; `voice-sheet` puts them in a new `tagged` column. Tags never change a file name.
+- `voice-test` checks every tagged line, minus its tags, is exactly the script's line, and warns about untagged or stale entries.
+- Tests: `npm test` passed.
+
 ### Voiced lines, story effects, camera moves and each place's life (2026-12-14)
 
 - **Voices.** Every line can now be spoken, Tristan's and Henry's included (Ryan asked for the boys too; the sheet is 1,167 lines). A clip is `assets/audio/voice/<who>_<8 letters>` (from `drops/voice/`), named by the SHA-1 of the line as shown (`src/engine/voices.mjs`). It plays as the words come up and stops on the next line, a step back, a load or the menu (and starts again on leaving the menu). Music and ambience dip under it (`DUCKED_LEVEL`). Auto mode waits for the voice to end, then 0.7 s. The next three lines' clips load ahead. A line with no clip is silent. Settings has a new Voices level (`voiceVolume`, a setting, not part of a save). `npm run drops` levels voices to -16 LUFS, mono.
