@@ -159,7 +159,7 @@ const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p 
 
 /**
  * A sprite going: as fadeOut, and if the character is leaving (slide -1 or 1), it eases out toward that side of
- * the frame by `distance` picture widths while it fades (cqw: the sprite layer is a size container).
+ * the frame by `distance` picture widths while it fades (--cqw: a hundredth of the sprite layer's width, App.svelte).
  */
 export function spriteOut(
   _node: Element,
@@ -172,7 +172,7 @@ export function spriteOut(
     duration: Math.max(1, total),
     css: (_t: number, u: number) => {
       const done = share((u * total - delay) / Math.max(1, duration));
-      return `opacity: ${1 - done}` + (slide ? `; transform: translateX(${slide * distance * 100 * easeInOut(done)}cqw)${turn}` : "");
+      return `opacity: ${1 - done}` + (slide ? `; transform: translateX(calc(${slide * distance * 100 * easeInOut(done)} * var(--cqw)))${turn}` : "");
     },
   };
 }

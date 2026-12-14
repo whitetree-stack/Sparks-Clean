@@ -11,6 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { view, motion } from "../view.svelte";
+  import { ink } from "../ink";
 
   let { line }: { line: { speaker: string; text: string; who?: string; read?: boolean } } = $props();
 
@@ -97,7 +98,7 @@
 <div id="subtitle" class:named={line.speaker !== ""} class:done style:--scale={view.settings.subtitleScale}>
   {#if line.speaker}
     {#key line.speaker}
-      <b class="tab" style:--who={colourOf(line.who)}>{line.speaker}</b>
+      <b class="tab" style:--who-ink={ink(colourOf(line.who))}>{line.speaker}</b>
     {/key}
   {/if}
   <p aria-label={line.text.replace(/[*~]/g, "")}>
@@ -105,7 +106,7 @@
       {#if piece.kind === "plain"}
         {#each piece.letters as l}<span class="c" style:animation-delay="{l.delay}ms">{l.ch}</span>{/each}
       {:else if piece.kind === "name"}
-        <span class="name" style:--who={colourOf(piece.who)}>{#each piece.letters as l}<span class="c" style:animation-delay="{l.delay}ms">{l.ch}</span>{/each}</span>
+        <span class="name" style:--who-ink={ink(colourOf(piece.who))}>{#each piece.letters as l}<span class="c" style:animation-delay="{l.delay}ms">{l.ch}</span>{/each}</span>
       {:else if piece.kind === "emph"}
         <em class="emph" style:animation-delay="{piece.letters[0]?.delay ?? 0}ms">{#each piece.letters as l}<span class="c" style:animation-delay="{l.delay}ms">{l.ch}</span>{/each}</em>
       {:else}
@@ -158,7 +159,7 @@
   }
 
   /* The characters' names, in their own colour, deepened to an ink that reads on vellum. */
-  .name { font-weight: 700; color: color-mix(in srgb, var(--who, var(--coral)) 58%, #1a0d05); }
+  .name { font-weight: 700; color: var(--who-ink, #5d110e); }
 
   /* *word*: a little pop and a warm underline as it lands. */
   .emph {
@@ -198,7 +199,7 @@
     left: 0.8em;
     padding: 0.2em 1.4em 0.28em 0.8em;
     border-top: 3px solid var(--gold);
-    background: color-mix(in srgb, var(--who, var(--coral)) 58%, #1a0d05);
+    background: var(--who-ink, #5d110e);
     color: #f8e9c4;
     clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 50%, 100% 100%, 0 100%);
     font-family: var(--display);

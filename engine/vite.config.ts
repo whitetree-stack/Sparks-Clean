@@ -92,6 +92,10 @@ export default defineConfig(() => {
   publicDir: "assets",
 
   build: {
+    // The Retroid Pocket Flip 2's WebView is Chrome 101 and cannot be updated: JS and CSS are lowered to suit it
+    // (CSS nesting is flattened, for one). Features with no lowering are avoided in the code: see CHANGE_LOG.md.
+    target: "chrome101",
+    cssTarget: "chrome101",
     // A packaged Tauri app loads clips from its resources folder instead (see
     // tauri.conf.json), so they must not be copied into the bundle that gets
     // inlined into the executable.

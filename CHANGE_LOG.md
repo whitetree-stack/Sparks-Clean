@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Runs right on the Flip 2's WebView (Chrome 101) (2026-12-14)
+
+On Ryan's Flip 2 the story sprites came out huge and stuck to the left, and names sat halfway onto the dialogue box. Its Android System WebView is Chrome 101 and can't be updated, and the game used newer CSS.
+- `vite.config.ts`: `build.target` and `cssTarget` are `chrome101`, so CSS nesting (Chrome 112) is flattened and JS lowered.
+- Sprites were placed in container units (cqw/cqh, Chrome 105). The sprite layer now measures itself and sets `--cqw`/`--cqh` in px; `stage.ts`, the shadow blur and the exit slide use `calc(n * var(--cqh))`.
+- The `translate:` property (Chrome 104) is now `transform` (minigame card, touch Start button, choice and menu seals, toast).
+- Speaker name colours no longer use `color-mix()` (Chrome 111): `src/ui/ink.ts` works out the same ink in code.
+- Checked: no color-mix, translate:, cq units or nesting left in the built CSS; no newer-than-101 JS APIs found in the bundle.
+- Tests: `npm test` passed; stage checked in the browser.
+
 ### Finale: Logan runs beside G-Mom (2026-12-14)
 
 Ryan agreed: now that Logan stands on stage, the finale narration has G-Mom hurrying over "with Logan bouncing along right beside her" instead of on her hip.

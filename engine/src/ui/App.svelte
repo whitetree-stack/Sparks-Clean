@@ -20,6 +20,9 @@
   import { GAMES, gameById } from "../minigames/registry";
 
   let { actions, games }: { actions: Actions; games: MinigameHost } = $props();
+  /** The sprite layer's size: sprites are placed in hundredths of it (src/ui/stage.ts). */
+  let layerW = $state(1920);
+  let layerH = $state(1080);
   const playing = $derived(view.minigame ? gameById(view.minigame.id) : undefined);
   // The same set of actions for the life of the page, so reading it once is right.
   // svelte-ignore state_referenced_locally
@@ -52,7 +55,7 @@
 {/key}
 
 <!-- The characters as sprites over the room's picture, tinted to its light (src/engine/sprites.mjs). -->
-<div class="sprites" aria-hidden="true">
+<div class="sprites" aria-hidden="true" bind:clientWidth={layerW} bind:clientHeight={layerH} style:--cqw="{layerW / 100}px" style:--cqh="{layerH / 100}px">
   {#each view.sprites as sprite (sprite.key)}
     {#if sprite.figure}
       <!-- A figure: stances and a head per feeling, alive between lines (src/ui/figures.ts). -->
@@ -74,7 +77,7 @@
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
-          style:filter="brightness(0) blur({SPRITE_SHADOW.blur}cqh)" style:opacity={SPRITE_SHADOW.opacity}
+          style:filter="brightness(0) blur(calc({SPRITE_SHADOW.blur} * var(--cqh)))" style:opacity={SPRITE_SHADOW.opacity}
           style:transform={shadow.flip ? "scaleX(-1)" : null} />
       </div>
     {/each}
@@ -167,7 +170,6 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    container-type: size;
     /* The sprites' own layering (who stands in front) stays inside this layer, under the dialogue and menus. */
     isolation: isolate;
   }
@@ -303,7 +305,7 @@
     max-width: 70%;
     margin: 0;
     padding: 0.35em 1.2em 0.4em;
-    translate: -50% 0;
+    transform: translateX(-50%);
     border-radius: 3px;
     background: var(--mint);
     box-shadow: var(--shadow);

@@ -179,7 +179,9 @@ export class StageUI implements DirectorUI {
     const tint = this.tintFor(view.image ?? "");
     const generation = ++this.generation % 999_000;
     // Back to front; each character carries the shadows of the ones in front (sprites.mjs: layered).
-    // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is `wide` as wide as tall).
+    // Positions are in hundredths of the sprite layer: --cqw across, --cqh down (a sprite is `wide` as wide as tall).
+    // The layer sets both in px (App.svelte), standing in for the cqw/cqh units the Flip 2's WebView (Chrome 101) lacks.
+    const at = (w: number, h: number) => `calc(${w} * var(--cqw) + ${h} * var(--cqh))`;
     const { shift, drop } = SPRITE_SHADOW;
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
     view.sprites = layered(list).map((s) => {
@@ -195,11 +197,11 @@ export class StageUI implements DirectorUI {
       side: s.x < 0.5 ? -1 : 1,
       tint,
       src: assetUrl(s.path),
-      left: `calc(${s.x * 100}cqw - ${s.height * half}cqh)`,
+      left: at(s.x * 100, -s.height * half),
       flip: s.flip,
-      top: `${s.top * 100}cqh`,
-      width: `${s.height * wide}cqh`,
-      height: `${s.height * 100}cqh`,
+      top: at(0, s.top * 100),
+      width: at(0, s.height * wide),
+      height: at(0, s.height * 100),
       // Who stands in front first, then a character's newest sprite over the old one; shadows over both.
       z: s.depth * 1_000_000 + generation,
       // A mirrored sprite mirrors its shadow layer too (to match its outline), so the shadows inside are placed and
@@ -209,11 +211,11 @@ export class StageUI implements DirectorUI {
         src: assetUrl(f.path),
         flip: f.flip !== s.flip,
         left: s.flip
-          ? `calc(${(s.x - f.x) * 100}cqw + ${(s.height - f.height) * half - Math.sign(s.x - f.x || 1) * shift}cqh)`
-          : `calc(${(f.x - s.x) * 100}cqw + ${(s.height - f.height) * half + Math.sign(s.x - f.x || 1) * shift}cqh)`,
-        top: `${(f.top - s.top) * 100 + drop}cqh`,
-        width: `${f.height * wide}cqh`,
-        height: `${f.height * 100}cqh`,
+          ? at((s.x - f.x) * 100, (s.height - f.height) * half - Math.sign(s.x - f.x || 1) * shift)
+          : at((f.x - s.x) * 100, (s.height - f.height) * half + Math.sign(s.x - f.x || 1) * shift),
+        top: at(0, (f.top - s.top) * 100 + drop),
+        width: at(0, f.height * wide),
+        height: at(0, f.height * 100),
       })),
       };
     });
