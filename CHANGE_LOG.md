@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Readable "Save over this?" and minigame name ribbons (2026-12-14)
+
+Found on the Flip 2.
+- "Save over this?": the card turned pale gold under white text when it was focused or pointed at. It now stays vellum with dark ink, ringed in the seal's red, with the question in red (`Slots.svelte`).
+- Minigame turn cards and score plates put white text on the raw player colour (pale on Henry's blue). They now use the deepened ribbon colour and vellum text of the dialogue ribbons (`ink()` in `Minigame.svelte`).
+- Scanned every menu screen (title, line, choices, menu, save, load, settings, history) in a real Chromium 101 build for text below 4.5:1 contrast. Nothing else needed fixing: only the bold speaker names in the log are just under it (4.3).
+- Tests: `npm test` passed.
+
 ### Save cards show the scene (2026-12-14)
 
 - Save and Load cards were blank: the thumbnail only ever read a video frame, and story scenes are still pictures. Now a scene without video draws its picture with the characters standing in it, tinted to the room's light, on a 16:9 card (`src/ui/thumbnail.ts`). Figures are copied from their canvas (`data-who` in `App.svelte`). The picture is drawn before the save is written; Continue can still use the autosave at once.

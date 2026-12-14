@@ -8,6 +8,7 @@
   import { Host, type Records } from "./host.svelte";
   import type { Button } from "./input";
   import { PLAYERS, type GameResult, type MinigameDef } from "./types";
+  import { ink } from "../../ui/ink";
 
   let {
     def,
@@ -88,7 +89,7 @@
       <!-- The bar across the top -->
       <div class="bar" transition:fade={{ duration: 200 }}>
         <div class="plate player">
-          <span class="ribbon" style:background={who.colour}>{who.name}</span>
+          <span class="ribbon" style:background={ink(who.colour) ?? who.colour}>{who.name}</span>
           {#if ui.hud.heartsMax > 0}
             <span class="hearts">
               {#each hearts as full, i (i)}
@@ -122,7 +123,7 @@
       <div class="shade" transition:fade={{ duration: 180 }}></div>
       <div class="card sheet turn" in:fly={{ y: 30, duration: 260 }} out:fade={{ duration: 140 }}>
         <p class="kicker">{ui.title} · {ui.levelName} of {ui.levels}</p>
-        <h2><span class="ribbon big" style:background={who.colour}>{who.name}'s turn!</span></h2>
+        <h2><span class="ribbon big" style:background={ink(who.colour) ?? who.colour}>{who.name}'s turn!</span></h2>
         <p class="goal">{ui.goal}</p>
         {#if ui.tries >= 2}<p class="hint"><strong>Hint:</strong> {ui.hint}</p>{/if}
         <ul class="controls">
@@ -269,7 +270,7 @@
   .ribbon {
     padding: 4px 18px 6px;
     border-radius: 3px;
-    color: #fff;
+    color: #f8e9c4; /* vellum on the deepened colour, like the dialogue ribbons */
     font-family: var(--display);
     font-weight: 700;
     letter-spacing: 0.02em;
