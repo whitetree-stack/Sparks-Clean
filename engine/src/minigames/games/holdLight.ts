@@ -314,6 +314,8 @@ class HoldLight implements Level {
   private helpItem: { who: Helper; x: number; y: number; t: number } | null = null;
   private lastHelper: Helper | null = null;
   private cutIn: { who: Helper; t: number; done: boolean } | null = null;
+  /** Seconds he stays safe after a helper's attack lands (it also lasts while their stones, wind or trucks are out). */
+  private helpSafe = 0;
   private stones: { x: number; y: number; t: number; big: boolean; rot: number }[] = [];
   private wind: { t: number; dir: 1 | -1; hit: Set<Foe> } | null = null;
   private trucks: { x: number; y: number; dir: 1 | -1; t: number }[] = [];
@@ -420,6 +422,7 @@ class HoldLight implements Level {
     this.updateMotes(dt);
     if (this.hurtT >= 0 && (this.hurtT += dt) > 0.3) this.hurtT = -1;
     this.invuln = Math.max(0, this.invuln - dt);
+    this.helpSafe = Math.max(0, this.helpSafe - dt);
     this.camFollow(dt);
     // the last wave's storm melts away
     // motes still flying in after the wave count towards the next power
@@ -591,7 +594,7 @@ class HoldLight implements Level {
       f.ky *= Math.exp(-6 * dt);
       if (Math.abs(ux) > 0.15) f.flip = ux < 0;
       // a bump
-      if (this.playing && this.invuln <= 0 && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < K.r + HERO.r) this.bump(f.x, f.y);
+      if (this.playing && this.invuln <= 0 && f.tumble <= 0 && !this.helped && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < K.r + HERO.r) this.bump(f.x, f.y);
     }
     // critters jostle instead of piling up on one spot
     const list = this.foes;
@@ -966,7 +969,7 @@ class HoldLight implements Level {
       }
       if (s.life <= 0) continue;
       if (s.kind === "spark") {
-        if (this.playing && this.invuln <= 0 && Math.hypot(s.x - this.x, s.y - (this.y - 12)) < 7) {
+        if (this.playing && this.invuln <= 0 && !this.helped && Math.hypot(s.x - this.x, s.y - (this.y - 12)) < 7) {
           s.life = 0;
           this.bump(s.x - s.vx, s.y - s.vy);
         }
@@ -1125,8 +1128,14 @@ class HoldLight implements Level {
     return this.foes.filter((f) => f.popAt < 0 && !f.dead && f.x > c.x - 20 && f.x < c.x + VIEW.w + 20 && f.y > c.y - 20 && f.y < c.y + VIEW.h + 40);
   }
 
+  /** While the family helps, nothing can hurt him: not the critters they fling about, nor a zapper's spark. */
+  private get helped(): boolean {
+    return !!this.cutIn || this.helpSafe > 0 || !!this.wind || this.stones.length > 0 || this.trucks.length > 0;
+  }
+
   private help(who: Helper): void {
     const P = this.power, seen = this.onScreen(), c = this.cam;
+    this.helpSafe = 3;
     this.flashScreen(HELPERS[who].colour, 0.55);
     switch (who) {
       case "mom": {

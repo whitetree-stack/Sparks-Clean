@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Hold the Light: the family's help never hurts him (2026-12-14)
+
+From Ryan: the player shouldn't take damage from the helpers' attacks.
+- From the pickup until 3 s after the attack lands, and for as long as Uncle Ryan's stones, Dad's wind or Logan's trucks are still out, no critter or zapper spark can cost him a heart. A critter tumbling from a truck or the wind never hurts him either.
+- Checked with each helper called 6 times into a ring of 60 critters: no hearts lost (about 3.5 s safe each time).
+- Tests: `npm test` passed.
+
 ### Hold the Light: Logan's big truck (2026-12-14)
 
 From Ryan: use his red-and-blue cargo truck picture for Logan's truck.
