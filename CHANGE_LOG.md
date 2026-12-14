@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Playtest build: all four branches together, Hold the Light, and an Android app (2026-12-14)
+
+From Ryan: build the whole game for playtesting on the Flip 2.
+- One branch brings together the Climb/Skybridge work (PR 14, newest), story figures (PR 15), sound and music (PR 16) and the story rewrite (PR 17). PR 16's `# sound:` tags were re-applied by converting the rewrite's `// SOUND:` notes, and its music and ambience cues were placed again by hand on the rewritten lines. Climb, Skybridge, Light Bounce, Gear Fit and Cuckoo Chaos have their music and recorded sounds; Crystal Song plays in quiet (`music: "none"`, new) so the crystals' tune is heard on its own.
+- New minigame, Hold the Light (`# game: hold_light bedimurk_reached`), in place of the Bedimurk showdown picture: a wave-survival game on a snowy plateau under Bedimurk's storm. The boy's light shines by itself (Tristan's Cutter swings at the nearest critter, Henry's lantern sends out a ring) and B is a Beacon flash. Popped critters leave motes; each time the bar fills he picks one of three powers, each shown with its picture, name and a line of what it does (Brighter Light, Quicker Light, Circling Sparks, Light Darts, Swift Feet, Mote Magnet, Warm Heart, Beacon Burst; Carrot Cake when all are full). The brothers take a wave each and the powers carry over. The story plays 4 waves (90 to 120 s); the Minigames page adds Endless, with a best time. Critters are the Climb's and the Skybridge's pixel sheets; the scenery is Ryan's snowy tiles_deco. Recorded sounds `htl_*` (from the old survival sfx).
+- Android: `engine/android/` is a small WebView app shell (gamepad buttons and sticks passed to the page as a standard gamepad, Back = Escape, the page told when the app is hidden so the game pauses), built by the `android-shell` GitHub workflow. `npm run apk` puts the web build in it, lines it up and signs it (`engine/release-apk/SparksOfTheBeacon.apk`). The signing key is kept outside git.
+- Tests: `npm test` passed. Hold the Light was played through all four waves in a headless browser by a bot.
+
 ### Story rewrite, round 6: the Skybridge, the finale and the epilogue (2026-12-14)
 
 From the story review and Ryan's notes on G-Mom (Jo-Ann) and Logan.

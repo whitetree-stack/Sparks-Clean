@@ -183,10 +183,7 @@ Tristan: Ready, Henry? # face: determined
 Henry: Ready! I'll go first! # face: determined
 Tristan: And I'm right behind you. Together! # face: determined
 # sound: game_start
-// MINIGAME: the push through Bedimurk's darkness goes here. It should set bedimurk_reached. Until it is rebuilt, this picture stands in.
-# with: nobody # picture: minigame_bedimurk_showdown
-Side by side, the brothers push their light through Bedimurk's darkness, one step at a time.
-# picture: none
+Side by side, the brothers pushed their light into Bedimurk's darkness, one step at a time. # game: hold_light bedimurk_reached
 { bedimurk_reached: -> skybridge_victory | -> skybridge_boss_retry }
 
 = skybridge_boss_retry
