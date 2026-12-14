@@ -1,12 +1,14 @@
 // Hold the Light (Region 5, the Skybridge: Bedimurk's darkness): a wave-survival game. The boy stands on a snowy
 // plateau at the end of the bridge of light while shadow critters pour out of Bedimurk's storm. His light shines by
 // itself (Tristan's Cutter sweeps an arc, Henry's lantern sends out a ring); he only has to keep moving. Popped
-// critters leave motes of light, and each time the bar fills he picks one of three new powers, shown with a picture
-// and a few words. The brothers take a wave each and the powers carry over, so they build one light together. The
-// story plays four waves; the Minigames page adds an endless mode with a best time.
+// critters leave motes of light, and each time the bar fills he picks one of three cards: a light power that fights by
+// itself (sparks, darts, zaps, notes, frost, flames, stars, fireworks), a boost, or a gold power once a full light power
+// meets its partner boost. He carries four light powers and five boosts, so every run grows its own build. The
+// brothers take a wave each and the powers carry over, so they build one light together. The story plays four waves;
+// the Minigames page adds an endless mode with a best time.
 //
-// Everything is drawn in art px at 4x on the same pixel grid as the platformers: the boys' pixel sheets, the Climb's
-// and the Skybridge's critter sheets, the pack's pixel effects, and Ryan's snowy scenery (tiles_deco).
+// Everything is drawn in art px at 3x on the same pixel grid as the platformers: the boys' pixel sheets, the Climb's
+// and the Skybridge's critter sheets, the pack's pixel effects and item icons, and Ryan's snowy scenery (tiles_deco).
 
 import { canvas, clamp, pick, rand, softLight, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
@@ -50,35 +52,97 @@ const KIND_LIST = Object.keys(KINDS) as Kind[];
 
 // --- the powers ----------------------------------------------------------------------------------------------------
 
-type UpId = "bright" | "quick" | "orbit" | "darts" | "feet" | "magnet" | "heart" | "burst";
+/** Light powers fight by themselves; boosts make him and every light better. He carries only so many of each, so every
+ *  run grows a different build, and a full light power with its partner boost turns gold. */
+const WEAPONS = ["orbit", "darts", "zap", "song", "frost", "embers", "star", "fireworks"] as const;
+const BOOSTS = ["bright", "wide", "quick", "feet", "magnet", "heart", "burst", "clover", "guard", "slow", "more"] as const;
+type Weapon = (typeof WEAPONS)[number];
+type Boost = (typeof BOOSTS)[number];
+type UpId = Weapon | Boost;
+const UP_LIST: UpId[] = [...WEAPONS, ...BOOSTS];
+const isWeapon = (u: UpId): u is Weapon => (WEAPONS as readonly string[]).includes(u);
+const SLOTS = { weapons: 4, boosts: 5 };
 
-/** What each power is called and does, in words a 9-year-old reads to a 6-year-old. */
-const UPS: Record<UpId, { name: string; text: string; first?: string; max: number }> = {
-  bright: { name: "Brighter Light", text: "Your light reaches farther and hits harder.", max: 5 },
-  quick: { name: "Quicker Light", text: "Your light shines more often.", max: 5 },
-  orbit: { name: "Circling Sparks", first: "A spark flies round you and pops critters.", text: "One more spark flies round you.", max: 5 },
-  darts: { name: "Light Darts", first: "Little darts of light zip at the nearest critter.", text: "One more light dart, more often.", max: 5 },
-  feet: { name: "Swift Feet", text: "Run faster.", max: 5 },
-  magnet: { name: "Mote Magnet", text: "Grab motes of light from farther away.", max: 5 },
-  heart: { name: "Warm Heart", text: "One more heart, and one heart back now.", max: 3 },
-  burst: { name: "Beacon Burst", text: "Your B flash gets bigger and comes back sooner.", max: 5 },
+/** What each power is called and does, in words a 9-year-old reads to a 6-year-old; `icon` is its cell in the item icon set. */
+const UPS: Record<UpId, { name: string; text: string; first?: string; max: number; icon: [number, number] }> = {
+  orbit: { name: "Circling Sparks", first: "Sparks of light fly round you and pop critters.", text: "One more spark flies round you.", max: 5, icon: [6, 0] },
+  darts: { name: "Light Darts", first: "Darts of light zip at the nearest critters.", text: "One more dart, a bit more often.", max: 5, icon: [6, 7] },
+  zap: { name: "Chain Zap", first: "A zap jumps from critter to critter.", text: "The zap jumps one critter farther and hits harder.", max: 5, icon: [2, 4] },
+  song: { name: "Crystal Song", first: "G-Mom's song sends notes spinning out all round you.", text: "More notes, and they hit harder.", max: 5, icon: [0, 5] },
+  frost: { name: "Frost Ring", first: "A ring of frost freezes the critters near you.", text: "A bigger ring, and they stay frozen longer.", max: 5, icon: [1, 4] },
+  embers: { name: "Warm Embers", first: "Little flames light up behind you as you run.", text: "Bigger flames that last longer.", max: 5, icon: [0, 4] },
+  star: { name: "Bouncing Star", first: "A star bounces all round the screen, popping critters.", text: "Faster stars, and more of them.", max: 5, icon: [7, 5] },
+  fireworks: { name: "Fireworks", first: "A firework flies at the biggest crowd and bursts.", text: "Bigger bursts, and more fireworks.", max: 5, icon: [14, 4] },
+  bright: { name: "Brighter Light", text: "Every light you have hits harder.", max: 5, icon: [4, 13] },
+  wide: { name: "Wider Light", text: "Every light you have reaches farther.", max: 5, icon: [8, 4] },
+  quick: { name: "Quicker Light", text: "Every light you have comes back sooner.", max: 5, icon: [11, 4] },
+  feet: { name: "Swift Feet", text: "Run faster.", max: 5, icon: [9, 0] },
+  magnet: { name: "Mote Magnet", text: "Grab motes of light from farther away.", max: 5, icon: [12, 18] },
+  heart: { name: "Warm Heart", text: "One more heart, and one heart back now.", max: 3, icon: [4, 5] },
+  burst: { name: "Beacon Burst", text: "Your B flash gets bigger and comes back sooner.", max: 5, icon: [6, 19] },
+  clover: { name: "Lucky Clover", text: "Critters drop more motes, and hearts more often.", max: 5, icon: [7, 1] },
+  guard: { name: "Guard Shield", first: "A shield stops one bump, then grows back.", text: "Your shield grows back sooner.", max: 5, icon: [1, 5] },
+  slow: { name: "Sleepy Sand", text: "The critters move slower.", max: 5, icon: [12, 13] },
+  more: { name: "More Light", text: "One more spark, dart, zap, note, star and firework.", max: 2, icon: [8, 5] },
 };
-const UP_LIST = Object.keys(UPS) as UpId[];
-/** When every power is full: G-Mom's carrot cake. */
-const CAKE = { name: "Carrot Cake", text: "G-Mom's best! Two hearts back." };
 
-/** What carries from wave to wave: the powers, the motes towards the next one, and powers still to pick. */
+/** Gold powers: a full light power plus its partner boost. */
+const EVOS: Record<Weapon, { needs: Boost; name: string; text: string }> = {
+  orbit: { needs: "wide", name: "Sun Ring", text: "Eight big sparks whirl round you and hit twice as hard." },
+  darts: { needs: "quick", name: "Star Shower", text: "Twice the darts, and each flies through three critters." },
+  zap: { needs: "bright", name: "Sky Lightning", text: "Lightning leaps through a dozen critters at once." },
+  song: { needs: "heart", name: "G-Mom's Song", text: "Twice the notes, and the song gives you a heart back now and then." },
+  frost: { needs: "slow", name: "Deep Freeze", text: "A huge frost ring, twice as often." },
+  embers: { needs: "feet", name: "Blazing Trail", text: "Big flames that last longer and hit twice as hard." },
+  star: { needs: "more", name: "Shooting Stars", text: "Three more stars bounce around." },
+  fireworks: { needs: "burst", name: "Grand Finale", text: "Every firework bursts into four more." },
+};
+/** When nothing is left to pick: G-Mom's carrot cake. */
+const CAKE = { name: "Carrot Cake", text: "G-Mom's best! Two hearts back.", icon: [0, 16] as [number, number] };
+
+/** One card on the power menu. */
+interface Card { id: UpId | "cake"; gold?: boolean }
+
+/** What carries from wave to wave: the powers, the gold ones, the motes towards the next one, and powers still to pick. */
 interface RunState {
   ups: Record<UpId, number>;
+  gold: Weapon[];
   xp: number;
   lvl: number;
   pending: number;
 }
 
-const freshRun = (): RunState => ({ ups: Object.fromEntries(UP_LIST.map((u) => [u, 0])) as Record<UpId, number>, xp: 0, lvl: 0, pending: 0 });
-const copyRun = (r: RunState): RunState => ({ ...r, ups: { ...r.ups } });
+const freshRun = (): RunState => ({ ups: Object.fromEntries(UP_LIST.map((u) => [u, 0])) as Record<UpId, number>, gold: [], xp: 0, lvl: 0, pending: 0 });
+const copyRun = (r: RunState): RunState => ({ ...r, ups: { ...r.ups }, gold: [...r.gold] });
 /** Motes for the next power. */
-const need = (lvl: number) => 6 + lvl * 5;
+const need = (lvl: number) => 5 + lvl * 4;
+
+/** Three cards: a gold power whenever one is ready, then powers he has (twice as likely, so a build grows) or has room for. */
+function cardsFor(run: RunState): Card[] {
+  const owned = (u: UpId) => run.ups[u] > 0;
+  const nW = WEAPONS.filter(owned).length, nB = BOOSTS.filter(owned).length;
+  const out: Card[] = [];
+  const gold = WEAPONS.filter((w) => !run.gold.includes(w) && run.ups[w] >= UPS[w].max && owned(EVOS[w].needs));
+  if (gold.length) out.push({ id: pick(gold), gold: true });
+  const open = UP_LIST.filter((u) => run.ups[u] < UPS[u].max && (owned(u) || (isWeapon(u) ? nW < SLOTS.weapons : nB < SLOTS.boosts)));
+  // the very first pick is all light powers, so it feels big
+  const pool = nW === 0 ? open.filter(isWeapon) : open;
+  while (out.length < 3 && pool.length) {
+    const w = pool.map((u) => (owned(u) ? 2 : 1)), sum = w.reduce((s, v) => s + v, 0);
+    let r = Math.random() * sum, i = 0;
+    while ((r -= w[i]) > 0 && i < pool.length - 1) i++;
+    out.push({ id: pool.splice(i, 1)[0] });
+  }
+  if (out.length < 3) out.push({ id: "cake" });
+  return out;
+}
+
+/** The card's power goes into the run (hearts are the level's business). */
+function takeCard(run: RunState, card: Card): void {
+  if (card.id === "cake") return;
+  if (card.gold) run.gold.push(card.id as Weapon);
+  else run.ups[card.id]++;
+}
 
 // --- art -----------------------------------------------------------------------------------------------------------
 
@@ -95,6 +159,8 @@ interface Art {
   icons: Record<UpId | "cake", Img>;
   warm: HTMLCanvasElement;
   cool: HTMLCanvasElement;
+  pink: HTMLCanvasElement;
+  fire: HTMLCanvasElement;
   /** A soft dark cloud puff for the storm. */
   puff: HTMLCanvasElement;
   clock: string;
@@ -115,8 +181,10 @@ interface Foe {
   ky: number;
   flash: number;
   flip: boolean;
-  /** Orbiting sparks hit each critter at most this often. */
-  orbT: number;
+  /** Sparks, notes, stars and flames each hit a critter at most this often. */
+  cd: { orb: number; note: number; star: number; ember: number };
+  /** Frozen solid by the Frost Ring for this long. */
+  frozen: number;
   /** Slime hop, zapper fire, imp blow: its own clock and phase. */
   act: number;
   phase: number;
@@ -128,7 +196,21 @@ interface Foe {
 }
 
 interface Mote { x: number; y: number; big: boolean; t: number; pulled: boolean }
-interface Shot { x: number; y: number; vx: number; vy: number; life: number; kind: "dart" | "spark" }
+/** Darts, notes and stars are his; a spark is a zapper's. A note spins out from where it was sung (o, a, r). */
+interface Shot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  kind: "dart" | "spark" | "note" | "star";
+  pierce?: number;
+  hit?: Set<Foe>;
+  o?: { x: number; y: number; a: number; r: number };
+}
+interface Ember { x: number; y: number; t: number; life: number; r: number }
+interface Rocket { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; small: boolean }
+interface Bolt { pts: { x: number; y: number }[]; t: number }
 
 class HoldLight implements Level {
   hud: Hud;
@@ -165,12 +247,25 @@ class HoldLight implements Level {
   private swing = 0;
   private beam = { cd: 0.6, t: -1, hit: new Set<Foe>(), swung: false };
   private dartCd = 1;
+  private zapCd = 1.2;
+  private songCd = 1.5;
+  private frostCd = 2;
+  private starCd = 0.5;
+  private fwCd = 1.5;
+  private embers: Ember[] = [];
+  private emberAt = { x: 0, y: 0 };
+  private bolts: Bolt[] = [];
+  private pulses: { x: number; y: number; r: number; t: number }[] = [];
+  private rockets: Rocket[] = [];
+  /** Seconds until the Guard Shield is back (0: it's up). */
+  private guardT = 0;
+  private songHealT = 0;
   private flareCd = 3;
   private flareT = -1;
   private flareR = 0;
   private cam = { x: 0, y: 0 };
   private banner = { text: "", t: -1 };
-  private choice: { options: (UpId | "cake")[]; at: number; t: number } | null = null;
+  private choice: { options: Card[]; at: number; t: number } | null = null;
   private wonT = -1;
   private lostT = -1;
   private storm = 1;
@@ -210,9 +305,10 @@ class HoldLight implements Level {
     else {
       // started partway (from the Minigames page): a couple of powers per wave missed, picked at random
       state = freshRun();
-      for (let i = 0; i < L * 2; i++) {
-        const open = UP_LIST.filter((u) => state.ups[u] < UPS[u].max && u !== "heart");
-        state.ups[pick(open)]++;
+      for (let i = 0; i < L * 3; i++) {
+        const cards = cardsFor(state).filter((c) => c.id !== "cake" && c.id !== "heart");
+        if (!cards.length) break;
+        takeCard(state, pick(cards));
         state.lvl++;
       }
     }
@@ -245,6 +341,7 @@ class HoldLight implements Level {
     if (this.flareT >= 0 && (this.flareT += dt) > 0.6) this.flareT = -1;
     this.updateFoes(dt);
     this.updateShots(dt);
+    this.updateLights(dt);
     this.updateMotes(dt);
     if (this.hurtT >= 0 && (this.hurtT += dt) > 0.3) this.hurtT = -1;
     this.invuln = Math.max(0, this.invuln - dt);
@@ -337,21 +434,30 @@ class HoldLight implements Level {
 
   private add(kind: Kind, at: { x: number; y: number }): Foe {
     const hp = KINDS[kind].hp * (1 + 0.15 * Math.min(this.stage, 8));
-    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, orbT: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
+    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
     this.foes.push(f);
     return f;
   }
 
   private updateFoes(dt: number): void {
-    const easy = this.c.easy ? 0.85 : 1;
+    const easy = (this.c.easy ? 0.85 : 1) * (1 - 0.07 * this.run.ups.slow);
     for (const f of this.foes) {
-      f.t += dt;
       f.flash = Math.max(0, f.flash - dt);
-      f.orbT = Math.max(0, f.orbT - dt);
+      for (const k in f.cd) f.cd[k as keyof Foe["cd"]] -= dt;
       if (f.popAt >= 0) {
         if ((f.popAt -= dt) < 0) this.pop(f, false);
         continue;
       }
+      if (f.frozen > 0) {
+        // frozen in a block of ice: still knocked about, but it can't move, act or bump him
+        f.frozen -= dt;
+        f.x += f.kx * dt;
+        f.y += f.ky * dt;
+        f.kx *= Math.exp(-6 * dt);
+        f.ky *= Math.exp(-6 * dt);
+        continue;
+      }
+      f.t += dt;
       const K = KINDS[f.kind];
       const tx = f.ring ? f.ring.x : this.x, ty = f.ring ? f.ring.y : this.y;
       const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1;
@@ -443,13 +549,26 @@ class HoldLight implements Level {
     if (!this.fx.play(KINDS[f.kind].pop, f.x, f.y - lift)) this.fx.play("smoke", f.x, f.y - lift, { scale: 0.6 });
     if (this.sounds.pop <= 0) { this.c.sfx.sample("htl_pop", 0.22); this.sounds.pop = 0.06; }
     if (!drop) return;
-    const n = KINDS[f.kind].motes;
+    const luck = this.run.ups.clover;
+    const n = KINDS[f.kind].motes + (Math.random() < 0.12 * luck ? 1 : 0);
     if (n >= 3) this.motes.push({ x: f.x, y: f.y, big: true, t: 0, pulled: false });
     else for (let i = 0; i < n; i++) this.motes.push({ x: f.x + rand(-4, 4), y: f.y + rand(-3, 3), big: false, t: 0, pulled: false });
-    if (this.hearts < this.heartsMax && Math.random() < 1 / 55) this.motes.push({ x: f.x + 4, y: f.y, big: false, t: -1, pulled: false });
+    if (this.hearts < this.heartsMax && Math.random() < (1 + 0.6 * luck) / 55) this.motes.push({ x: f.x + 4, y: f.y, big: false, t: -1, pulled: false });
   }
 
   private bump(fx: number, fy: number): void {
+    if (this.run.ups.guard && this.guardT <= 0) {
+      // the Guard Shield takes it
+      this.guardT = 20 - 2.5 * this.run.ups.guard;
+      this.invuln = 0.8;
+      this.fx.play("shield", this.x, this.y - 14, { scale: 0.75 });
+      this.c.sfx.chime(9, { gain: 0.18, length: 0.5 });
+      for (const f of this.foes) {
+        const ex = f.x - this.x, ey = f.y - this.y, e = Math.hypot(ex, ey) || 1;
+        if (e < 50) { f.kx += (ex / e) * 160; f.ky += (ey / e) * 160; }
+      }
+      return;
+    }
     this.hearts--;
     this.lostHearts++;
     this.invuln = HERO.invuln;
@@ -472,29 +591,72 @@ class HoldLight implements Level {
 
   // --- his light ---------------------------------------------------------------------------------------------------
 
-  private get reach(): number {
-    return (this.c.player === "henry" ? 46 : 44) * (1 + 0.15 * this.run.ups.bright);
+  /** Boosts every light gets: how hard, how far, how soon. */
+  private get power(): number {
+    return 1 + 0.3 * this.run.ups.bright;
+  }
+  private get area(): number {
+    return 1 + 0.1 * this.run.ups.wide;
+  }
+  private get quickK(): number {
+    return 0.9 ** this.run.ups.quick;
+  }
+  private isGold(w: Weapon): boolean {
+    return this.run.gold.includes(w);
   }
 
-  private nearest(within: number): Foe | null {
+  /** Tristan's Cutter swings close in front; Henry's lantern ring is round him, so it reaches farther. */
+  private get reach(): number {
+    return (this.c.player === "henry" ? 64 : 46) * this.area;
+  }
+
+  private nearest(within: number, skip?: Set<Foe>): Foe | null {
     let best: Foe | null = null, bd = within;
     for (const f of this.foes) {
-      if (f.popAt >= 0) continue;
+      if (f.popAt >= 0 || f.dead || skip?.has(f)) continue;
       const d = Math.hypot(f.x - this.x, f.y - this.y);
       if (d < bd) { bd = d; best = f; }
     }
     return best;
   }
-  private get power(): number {
-    return 1 + 0.5 * this.run.ups.bright;
+
+  private nearestFoes(n: number, within: number): Foe[] {
+    return this.foes
+      .filter((f) => f.popAt < 0 && Math.hypot(f.x - this.x, f.y - this.y) < within)
+      .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))
+      .slice(0, n);
+  }
+
+  /** Where a critter's middle is (flyers hover). */
+  private mid(f: Foe): number {
+    return f.y - (KINDS[f.kind].fly ? 14 : 5);
   }
 
   private shine(dt: number): void {
     const u = this.run.ups, henry = this.c.player === "henry";
-    // the boy's own light, on its own beat
+    this.ownLight(dt, henry);
+    if (u.orbit) this.orbitHits();
+    if (u.darts) this.darts(dt);
+    if (u.zap) this.zap(dt);
+    if (u.song) this.song(dt);
+    if (u.frost) this.frost(dt);
+    if (u.embers) this.dropEmbers();
+    if (u.star) this.bounceStars(dt);
+    if (u.fireworks) this.fireworks(dt);
+    if (u.guard && this.guardT > 0 && (this.guardT -= dt) <= 0) this.fx.play("charge", this.x, this.y - 14, { scale: 0.75 });
+    if (this.isGold("song") && (this.songHealT += dt) > 25 && this.hearts < this.heartsMax) {
+      this.songHealT = 0;
+      this.hearts++;
+      this.fx.play("heart", this.x, this.y - 14, { scale: 0.5 });
+      this.c.sfx.sample("htl_heart", 0.4);
+    }
+  }
+
+  /** The boy's own light, on its own beat: the Cutter's sweep or the lantern's ring. */
+  private ownLight(dt: number, henry: boolean): void {
     this.beam.cd -= dt;
     if (this.beam.cd <= 0) {
-      this.beam = { cd: (henry ? 1.3 : 1.05) * 0.86 ** u.quick, t: 0, hit: new Set(), swung: false };
+      this.beam = { cd: (henry ? 1.15 : 1.0) * this.quickK, t: 0, hit: new Set(), swung: false };
       if (henry) this.c.sfx.sample("htl_shine", 0.18);
       else {
         // the Cutter swings at the nearest critter in reach, else the way he's going
@@ -503,54 +665,186 @@ class HoldLight implements Level {
         this.c.sfx.sample("htl_swing", 0.2);
       }
     }
-    if (this.beam.t >= 0) {
-      this.beam.t += dt;
-      const R = this.reach, bx = this.x, by = this.y - 10;
-      if (henry) {
-        // the lantern's ring spreads out, touching each critter as it passes
-        const r = R * Math.min(1, this.beam.t / 0.3);
-        for (const f of this.foes) {
-          if (this.beam.hit.has(f)) continue;
-          if (Math.hypot(f.x - bx, f.y - by) - KINDS[f.kind].r <= r) { this.beam.hit.add(f); this.hurtFoe(f, this.power, bx, by); }
-        }
-      } else if (this.beam.t >= 0.05 && !this.beam.swung) {
-        // the Cutter sweeps an arc in front of him, and catches anything right on top of him
-        const a = this.swing;
-        this.beam.swung = true;
-        for (const f of this.foes) {
-          const dx = f.x - bx, dy = f.y - by, d = Math.hypot(dx, dy);
-          let da = Math.abs(Math.atan2(dy, dx) - a);
-          if (da > Math.PI) da = Math.PI * 2 - da;
-          if (d - KINDS[f.kind].r <= R && (da < 1.35 || d < 14)) {
-            this.hurtFoe(f, this.power, bx, by, 80);
-            if (this.fx.has("hit")) this.fx.play("hit", f.x, f.y - 8, { flip: dx < 0, scale: 0.5 });
-          }
+    if (this.beam.t < 0) return;
+    this.beam.t += dt;
+    const R = this.reach, bx = this.x, by = this.y - 10;
+    if (henry) {
+      // the lantern's ring spreads out, touching each critter as it passes and pushing it back
+      const r = R * Math.min(1, this.beam.t / 0.3);
+      for (const f of this.foes) {
+        if (this.beam.hit.has(f)) continue;
+        if (Math.hypot(f.x - bx, f.y - by) - KINDS[f.kind].r <= r) {
+          this.beam.hit.add(f);
+          this.hurtFoe(f, this.power, bx, by, 95);
+          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.6 });
         }
       }
-      if (this.beam.t > (henry ? 0.34 : 0.3)) this.beam.t = -1;
-    }
-    // circling sparks
-    if (u.orbit) {
-      const n = u.orbit, R = 26 + n * 2;
-      for (let i = 0; i < n; i++) {
-        const a = this.time * 2.6 + (i / n) * Math.PI * 2, ox = this.x + Math.cos(a) * R, oy = this.y - 10 + Math.sin(a) * R * 0.8;
-        for (const f of this.foes) if (f.orbT <= 0 && Math.hypot(f.x - ox, f.y - (KINDS[f.kind].fly ? 14 : 4) - oy) < KINDS[f.kind].r + 5) { f.orbT = 0.45; this.hurtFoe(f, 1, ox, oy, 40); }
-        for (const s of this.shots) if (s.kind === "spark" && Math.hypot(s.x - ox, s.y - oy) < 7) s.life = 0;
-      }
-    }
-    // light darts
-    if (u.darts) {
-      this.dartCd -= dt;
-      if (this.dartCd <= 0) {
-        this.dartCd = 1.7 * 0.9 ** u.darts;
-        const near = [...this.foes].filter((f) => f.popAt < 0).sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y)).slice(0, u.darts);
-        for (const f of near) {
-          if (Math.hypot(f.x - this.x, f.y - this.y) > 190) continue;
-          const tx = f.x, ty = f.y - (KINDS[f.kind].fly ? 14 : 5), sx = this.x, sy = this.y - 14, d = Math.hypot(tx - sx, ty - sy) || 1;
-          this.shots.push({ x: sx, y: sy, vx: ((tx - sx) / d) * 210, vy: ((ty - sy) / d) * 210, life: 1.1, kind: "dart" });
+    } else if (this.beam.t >= 0.05 && !this.beam.swung) {
+      // the Cutter sweeps an arc in front of him, and catches anything right on top of him
+      const a = this.swing;
+      this.beam.swung = true;
+      for (const f of this.foes) {
+        const dx = f.x - bx, dy = f.y - by, d = Math.hypot(dx, dy);
+        let da = Math.abs(Math.atan2(dy, dx) - a);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (d - KINDS[f.kind].r <= R && (da < 1.35 || d < 14)) {
+          this.hurtFoe(f, this.power, bx, by, 80);
+          this.fx.play("hit", f.x, f.y - 8, { flip: dx < 0, scale: 0.5 });
         }
       }
     }
+    if (this.beam.t > (henry ? 0.34 : 0.3)) this.beam.t = -1;
+  }
+
+  /** Circling Sparks: where each one is now. */
+  private orbitSpots(): { x: number; y: number; a: number }[] {
+    const L = this.run.ups.orbit;
+    if (!L) return [];
+    const gold = this.isGold("orbit"), n = (gold ? 8 : L) + this.run.ups.more;
+    const R = (gold ? 40 : 28 + 2 * n) * this.area, spin = gold ? 3.2 : 2.6;
+    return Array.from({ length: n }, (_, i) => {
+      const a = this.time * spin + (i / n) * Math.PI * 2;
+      return { x: this.x + Math.cos(a) * R, y: this.y - 10 + Math.sin(a) * R * 0.8, a };
+    });
+  }
+
+  private orbitHits(): void {
+    const gold = this.isGold("orbit"), reach = gold ? 9 : 6, dmg = this.power * (gold ? 2 : 1);
+    for (const o of this.orbitSpots()) {
+      for (const f of this.foes) {
+        if (f.cd.orb > 0 || f.popAt >= 0 || Math.hypot(f.x - o.x, this.mid(f) - o.y) >= KINDS[f.kind].r + reach) continue;
+        f.cd.orb = gold ? 0.25 : 0.45;
+        this.hurtFoe(f, dmg, o.x, o.y, 40);
+        this.fx.play("popGold", f.x, this.mid(f), { scale: 0.75 });
+      }
+      for (const s of this.shots) if (s.kind === "spark" && Math.hypot(s.x - o.x, s.y - o.y) < reach + 2) s.life = 0;
+    }
+  }
+
+  private darts(dt: number): void {
+    if ((this.dartCd -= dt) > 0) return;
+    const L = this.run.ups.darts, gold = this.isGold("darts");
+    this.dartCd = 1.6 * 0.92 ** L * this.quickK * (gold ? 0.5 : 1);
+    const near = this.nearestFoes(L + this.run.ups.more, 200);
+    for (const f of near) {
+      const tx = f.x, ty = this.mid(f), sx = this.x, sy = this.y - 14, d = Math.hypot(tx - sx, ty - sy) || 1;
+      this.shots.push({ x: sx, y: sy, vx: ((tx - sx) / d) * 230, vy: ((ty - sy) / d) * 230, life: 1.1, kind: "dart", pierce: gold ? 3 : 0, hit: new Set() });
+    }
+  }
+
+  /** Chain Zap: from him to the nearest critter, then on to the next one close by, and the next. */
+  private zap(dt: number): void {
+    if ((this.zapCd -= dt) > 0) return;
+    const L = this.run.ups.zap, gold = this.isGold("zap"), first = this.nearest(150);
+    if (!first) { this.zapCd = 0.3; return; }
+    this.zapCd = 2.8 * 0.92 ** L * this.quickK * (gold ? 0.7 : 1);
+    const jumps = (gold ? 12 : 1 + L) + this.run.ups.more * (gold ? 2 : 1), dmg = (1.5 + 0.3 * L) * this.power * (gold ? 2 : 1);
+    const pts = [{ x: this.x, y: this.y - 16 }], hit = new Set<Foe>();
+    let f: Foe | null = first;
+    while (f && hit.size < jumps) {
+      hit.add(f);
+      const at = { x: f.x, y: this.mid(f) }, from = pts[pts.length - 1];
+      // a jagged line, bent once or twice on the way
+      const steps = Math.max(2, Math.round(Math.hypot(at.x - from.x, at.y - from.y) / 16));
+      for (let i = 1; i < steps; i++) pts.push({ x: from.x + ((at.x - from.x) * i) / steps + rand(-5, 5), y: from.y + ((at.y - from.y) * i) / steps + rand(-5, 5) });
+      pts.push(at);
+      this.fx.play("zap", at.x, at.y, { scale: 0.75 });
+      this.hurtFoe(f, dmg, from.x, from.y, 30);
+      let next: Foe | null = null, bd = 75 * this.area;
+      for (const g of this.foes) {
+        if (g.popAt >= 0 || g.dead || hit.has(g)) continue;
+        const d = Math.hypot(g.x - f.x, g.y - f.y);
+        if (d < bd) { bd = d; next = g; }
+      }
+      f = next;
+    }
+    this.bolts.push({ pts, t: 0 });
+    this.c.sfx.crackle(0.14);
+  }
+
+  /** Crystal Song: notes spin out all round him. */
+  private song(dt: number): void {
+    if ((this.songCd -= dt) > 0) return;
+    const L = this.run.ups.song, gold = this.isGold("song");
+    this.songCd = 3.2 * this.quickK;
+    const n = (2 + L + this.run.ups.more) * (gold ? 2 : 1), a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < n; i++) {
+      const o = { x: this.x, y: this.y - 12, a: a0 + (i / n) * Math.PI * 2, r: 6 };
+      this.shots.push({ x: o.x, y: o.y, vx: 0, vy: 0, life: 1.9, kind: "note", o });
+    }
+    this.fx.play("notes", this.x, this.y - 26, { scale: 0.75 });
+    this.c.sfx.chime(pick([0, 2, 4, 7]), { gain: 0.12, length: 0.6 });
+  }
+
+  /** Frost Ring: everything close is frozen in a block of ice for a moment. */
+  private frost(dt: number): void {
+    if ((this.frostCd -= dt) > 0) return;
+    const L = this.run.ups.frost, gold = this.isGold("frost");
+    const R = (48 + 6 * L) * this.area * (gold ? 1.4 : 1);
+    const near = this.foes.filter((f) => f.popAt < 0 && Math.hypot(f.x - this.x, f.y - this.y) < R);
+    if (!near.length) { this.frostCd = 0.4; return; }
+    this.frostCd = (5 - 0.3 * L) * this.quickK * (gold ? 0.5 : 1);
+    this.pulses.push({ x: this.x, y: this.y - 8, r: R, t: 0 });
+    const hold = 1 + 0.25 * L + (gold ? 1 : 0);
+    near.forEach((f, i) => {
+      f.frozen = Math.max(f.frozen, hold);
+      this.hurtFoe(f, 0.5 * this.power, this.x, this.y, 0);
+      if (i < 14) this.fx.play("sparkle", f.x, this.mid(f), { scale: 0.75, delay: i * 0.02 });
+    });
+    this.c.sfx.chime(11, { gain: 0.16, length: 0.7 });
+  }
+
+  /** Warm Embers: a little flame wherever he has just been. */
+  private dropEmbers(): void {
+    if (Math.hypot(this.x - this.emberAt.x, this.y - this.emberAt.y) < 12) return;
+    this.emberAt = { x: this.x, y: this.y };
+    const L = this.run.ups.embers, gold = this.isGold("embers");
+    this.embers.push({ x: this.x + rand(-2, 2), y: this.y + rand(-1, 2), t: 0, life: (1.6 + 0.4 * L) * (gold ? 2 : 1), r: (6 + L) * this.area * (gold ? 1.6 : 1) });
+    if (this.embers.length > 90) this.embers.shift();
+  }
+
+  /** Bouncing Star: keeps the right number of stars in the air, sending a new one when one fades. */
+  private bounceStars(dt: number): void {
+    const L = this.run.ups.star, want = Math.ceil(L / 2) + this.run.ups.more + (this.isGold("star") ? 3 : 0);
+    if ((this.starCd -= dt) > 0 || this.shots.filter((s) => s.kind === "star").length >= want) return;
+    this.starCd = 0.9 * this.quickK;
+    const a = Math.random() * Math.PI * 2, sp = 140 + 12 * L;
+    this.shots.push({ x: this.x, y: this.y - 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 3 + 0.4 * L, kind: "star" });
+  }
+
+  /** Fireworks: aimed at the thickest crowd near him. */
+  private fireworks(dt: number): void {
+    if ((this.fwCd -= dt) > 0) return;
+    const near = this.foes.filter((f) => f.popAt < 0 && Math.hypot(f.x - this.x, f.y - this.y) < 170);
+    if (!near.length) { this.fwCd = 0.4; return; }
+    const L = this.run.ups.fireworks;
+    this.fwCd = 3.4 * 0.93 ** L * this.quickK;
+    const tries = near.length > 24 ? Array.from({ length: 24 }, () => pick(near)) : near;
+    let best = tries[0], most = -1;
+    for (const f of tries) {
+      let n = 0;
+      for (const g of near) if (Math.abs(g.x - f.x) < 30 && Math.abs(g.y - f.y) < 30) n++;
+      if (n > most) { most = n; best = f; }
+    }
+    const count = 1 + Math.floor(L / 3) + this.run.ups.more;
+    for (let k = 0; k < count; k++) {
+      const x1 = best.x + (k ? rand(-28, 28) : 0), y1 = best.y - 6 + (k ? rand(-20, 20) : 0);
+      this.rockets.push({ x0: this.x, y0: this.y - 16, x1, y1, t: -k * 0.12, dur: 0.5, small: false });
+    }
+    this.c.sfx.whoosh({ gain: 0.1, length: 0.4, from: 600, to: 1600 });
+  }
+
+  private burst(x: number, y: number, small: boolean): void {
+    const L = this.run.ups.fireworks, R = (22 + 3 * L) * this.area * (small ? 0.6 : 1), dmg = (3 + L) * this.power * (small ? 0.6 : 1);
+    this.fx.play("magic", x, y, { scale: Math.max(0.5, Math.round((R / 24) * 4) / 4) });
+    this.fx.play("sparkleRed", x, y, { scale: small ? 0.75 : 1.25 });
+    for (const f of this.foes) if (Math.hypot(f.x - x, this.mid(f) - y) < R + KINDS[f.kind].r) this.hurtFoe(f, dmg, x, y, 90);
+    if (this.sounds.pop <= 0) { this.c.sfx.pop(0.25); this.sounds.pop = 0.06; }
+    if (!small && this.isGold("fireworks"))
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.6;
+        this.rockets.push({ x0: x, y0: y, x1: x + Math.cos(a) * 40, y1: y + Math.sin(a) * 30, t: 0, dur: 0.3, small: true });
+      }
   }
 
   /** B: the Beacon flash, popping everything near and pushing the rest back. */
@@ -558,7 +852,7 @@ class HoldLight implements Level {
     if (this.flareCd > 0) return;
     const lv = this.run.ups.burst;
     this.flareCd = FLARE.cool - 1.6 * lv;
-    this.flareR = FLARE.r + 16 * lv;
+    this.flareR = (FLARE.r + 16 * lv) * this.area;
     this.flareT = 0;
     this.c.sfx.sample("htl_shine", 0.5);
     this.c.sfx.whoosh({ gain: 0.2 });
@@ -572,26 +866,76 @@ class HoldLight implements Level {
   }
 
   private updateShots(dt: number): void {
+    const u = this.run.ups, P = this.power;
+    const v = { x0: this.cam.x + 6, y0: this.cam.y + 10, x1: this.cam.x + VIEW.w - 6, y1: this.cam.y + VIEW.h - 6 };
     for (const s of this.shots) {
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
       s.life -= dt;
+      if (s.kind === "note" && s.o) {
+        s.o.r += 72 * dt;
+        s.o.a += 1.5 * dt;
+        s.x = s.o.x + Math.cos(s.o.a) * s.o.r;
+        s.y = s.o.y + Math.sin(s.o.a) * s.o.r * 0.8;
+      } else {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      }
+      if (s.kind === "star") {
+        // bounces off the edges of the screen
+        if ((s.x < v.x0 && s.vx < 0) || (s.x > v.x1 && s.vx > 0)) s.vx = -s.vx;
+        if ((s.y < v.y0 && s.vy < 0) || (s.y > v.y1 && s.vy > 0)) s.vy = -s.vy;
+      }
       if (s.life <= 0) continue;
-      if (s.kind === "dart") {
-        for (const f of this.foes) {
-          if (f.dead || f.popAt >= 0) continue;
-          if (Math.hypot(f.x - s.x, f.y - (KINDS[f.kind].fly ? 14 : 5) - s.y) < KINDS[f.kind].r + 3) {
-            this.hurtFoe(f, 1 + 0.25 * this.run.ups.bright, s.x - s.vx, s.y - s.vy, 50);
-            s.life = 0;
-            break;
-          }
+      if (s.kind === "spark") {
+        if (this.playing && this.invuln <= 0 && Math.hypot(s.x - this.x, s.y - (this.y - 12)) < 7) {
+          s.life = 0;
+          this.bump(s.x - s.vx, s.y - s.vy);
         }
-      } else if (this.playing && this.invuln <= 0 && Math.hypot(s.x - this.x, s.y - (this.y - 12)) < 7) {
-        s.life = 0;
-        this.bump(s.x - s.vx, s.y - s.vy);
+        continue;
+      }
+      for (const f of this.foes) {
+        if (f.dead || f.popAt >= 0) continue;
+        const reach = KINDS[f.kind].r + (s.kind === "dart" ? 3 : 6);
+        if (Math.abs(f.x - s.x) > reach || Math.abs(this.mid(f) - s.y) > reach || Math.hypot(f.x - s.x, this.mid(f) - s.y) >= reach) continue;
+        if (s.kind === "dart") {
+          if (s.hit?.has(f)) continue;
+          this.hurtFoe(f, (1 + 0.2 * u.darts) * P, s.x - s.vx, s.y - s.vy, 50);
+          this.fx.play("hitBlue", s.x, s.y, { scale: 0.75 });
+          if ((s.pierce ?? 0) > 0) { s.pierce!--; s.hit?.add(f); }
+          else { s.life = 0; break; }
+        } else if (s.kind === "note") {
+          if (f.cd.note > 0) continue;
+          f.cd.note = 0.5;
+          this.hurtFoe(f, (1 + 0.2 * u.song) * P, s.o?.x ?? s.x, s.o?.y ?? s.y, 40);
+          this.fx.play("popPink", f.x, this.mid(f), { scale: 0.6 });
+        } else if (s.kind === "star") {
+          if (f.cd.star > 0) continue;
+          f.cd.star = 0.35;
+          this.hurtFoe(f, (1.2 + 0.2 * u.star) * P, s.x - s.vx * 0.05, s.y - s.vy * 0.05, 60);
+          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.75 });
+        }
       }
     }
     this.shots = this.shots.filter((s) => s.life > 0);
+  }
+
+  /** Flames, zaps, frost rings and fireworks in flight. */
+  private updateLights(dt: number): void {
+    const gold = this.isGold("embers"), dmg = 0.6 * this.power * (gold ? 2 : 1);
+    for (const e of this.embers) {
+      e.t += dt;
+      for (const f of this.foes) {
+        if (f.cd.ember > 0 || f.popAt >= 0 || Math.abs(f.x - e.x) > e.r + 8 || Math.hypot(f.x - e.x, f.y - e.y) > e.r + KINDS[f.kind].r * 0.6) continue;
+        f.cd.ember = 0.4;
+        this.hurtFoe(f, dmg, e.x, e.y, 15);
+      }
+    }
+    this.embers = this.embers.filter((e) => e.t < e.life);
+    for (const b of this.bolts) b.t += dt;
+    this.bolts = this.bolts.filter((b) => b.t < 0.28);
+    for (const p of this.pulses) p.t += dt;
+    this.pulses = this.pulses.filter((p) => p.t < 0.45);
+    for (const r of this.rockets) if ((r.t += dt) >= r.dur) this.burst(r.x1, r.y1, r.small);
+    this.rockets = this.rockets.filter((r) => r.t < r.dur);
   }
 
   private updateMotes(dt: number): void {
@@ -635,18 +979,8 @@ class HoldLight implements Level {
   // --- picking a power ---------------------------------------------------------------------------------------------
 
   private offer(): void {
-    const open = UP_LIST.filter((u) => this.run.ups[u] < UPS[u].max);
-    const options: (UpId | "cake")[] = [];
-    const pool = [...open];
-    // the very first pick always offers sparks or darts, so it feels big
-    if (!this.run.ups.orbit && !this.run.ups.darts) {
-      const big = pick(["orbit", "darts"] as const);
-      options.push(big);
-      pool.splice(pool.indexOf(big), 1);
-    }
-    while (options.length < 3 && pool.length) options.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-    if (options.length < 3) options.push("cake");
-    this.choice = { options, at: 1, t: 0 };
+    this.choice = { options: cardsFor(this.run), at: 1, t: 0 };
+    if (this.choice.options.length < 3) this.choice.at = 0;
     this.c.sfx.sample("htl_levelup", 0.45);
   }
 
@@ -659,18 +993,18 @@ class HoldLight implements Level {
     if (input.pressed("left")) { ch.at = (ch.at + n - 1) % n; this.c.sfx.pop(0.12); }
     if (input.pressed("right")) { ch.at = (ch.at + 1) % n; this.c.sfx.pop(0.12); }
     if (!input.pressed("a")) return;
-    const id = ch.options[ch.at];
-    if (id === "cake") this.hearts = Math.min(this.heartsMax, this.hearts + 2);
-    else {
-      this.run.ups[id]++;
-      if (id === "heart") { this.heartsMax++; this.hearts = Math.min(this.heartsMax, this.hearts + 1); }
-      if (id === "burst") this.flareCd = Math.min(this.flareCd, 1);
-    }
+    const card = ch.options[ch.at];
+    takeCard(this.run, card);
+    if (card.id === "cake") this.hearts = Math.min(this.heartsMax, this.hearts + 2);
+    if (card.id === "heart") { this.heartsMax++; this.hearts = Math.min(this.heartsMax, this.hearts + 1); }
+    if (card.id === "burst") this.flareCd = Math.min(this.flareCd, 1);
+    if (card.id === "guard") this.guardT = 0;
     this.run.pending--;
     this.choice = null;
     this.invuln = Math.max(this.invuln, 0.8);
     if (!this.c.sfx.sample("htl_upgrade", 0.45)) this.c.sfx.chime(8, { gain: 0.2 });
-    this.fx.play("sparkle", this.x, this.y - 14);
+    this.fx.play(card.gold ? "flare" : "sparkle", this.x, this.y - 14, { scale: card.gold ? 1 : 1 });
+    if (card.gold) this.bannerSay(EVOS[card.id as Weapon].name + "!");
   }
 
   // --- the ends ----------------------------------------------------------------------------------------------------
@@ -732,6 +1066,7 @@ class HoldLight implements Level {
     g.drawImage(a.ground, cx, cy, VIEW.w, VIEW.h, cx, cy, VIEW.w, VIEW.h);
     this.drawMotes(g, true);
     this.drawShadows(g);
+    this.drawEmbers(g);
     this.fx.draw(g, true);
     this.drawBeamUnder(g);
     // scenery, critters and the boy, back to front
@@ -742,14 +1077,16 @@ class HoldLight implements Level {
     items.sort((p, q) => p.y - q.y);
     for (const it of items) it.draw();
     this.drawMotes(g, false);
-    this.drawSparks(g);
-    this.drawShots(g);
-    this.fx.draw(g);
-    // the storm and the dark, then the light, in screen px
+    // the storm and the dark, in screen px; then his lights and their glow, which the dark never dims
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawStorm(g, cx, cy);
     this.drawDark(g, cx, cy);
+    art();
+    this.drawLights(g);
+    this.fx.draw(g);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGlows(g, cx, cy);
+    this.drawBuild(g);
     this.drawFlashMeter(g);
     this.drawXpBar(g);
     if (this.endless) this.drawTimer(g);
@@ -815,6 +1152,25 @@ class HoldLight implements Level {
       g.drawImage(an.frames[fr], -ax, -ay);
     }
     g.restore();
+    if (f.frozen > 0) this.drawIce(g, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
+  }
+
+  /** A critter frozen by the Frost Ring sits in a block of ice that cracks away at the end. */
+  private drawIce(g: CanvasRenderingContext2D, x: number, y: number, r: number, left: number): void {
+    const s = Math.round(r * 1.5) + 3;
+    g.save();
+    g.globalAlpha = left < 0.4 && Math.floor(left * 20) % 2 ? 0.25 : 0.7;
+    g.fillStyle = "rgba(110,190,255,0.6)";
+    g.fillRect(x - s, y - s, s * 2, s * 2);
+    g.strokeStyle = "#3d8fd6";
+    g.strokeRect(x - s - 0.5, y - s - 0.5, s * 2 + 1, s * 2 + 1);
+    g.strokeStyle = "#eefaff";
+    g.lineWidth = 1;
+    g.strokeRect(x - s + 0.5, y - s + 0.5, s * 2 - 1, s * 2 - 1);
+    g.fillStyle = "#ffffff";
+    g.fillRect(x - s + 2, y - s + 2, 3, 1);
+    g.fillRect(x - s + 2, y - s + 3, 1, 2);
+    g.restore();
   }
 
   private drawBoy(g: CanvasRenderingContext2D): void {
@@ -828,29 +1184,45 @@ class HoldLight implements Level {
     drawHero(g, art[anim][frame], this.x, this.y, facing, { x: heroMid(art, anim), y: FEET.y }, blink ? 0.35 : 1);
   }
 
-  /** The Cutter's sweep and the lantern's ring, under the critters. */
+  /** The Cutter's sweep, the lantern's ring and the frost rings, on the snow under the critters. */
   private drawBeamUnder(g: CanvasRenderingContext2D): void {
+    g.save();
+    for (const p of this.pulses) {
+      const k = Math.min(1, p.t / 0.3);
+      g.globalAlpha = 1 - p.t / 0.45;
+      g.fillStyle = "rgba(120,200,255,0.25)";
+      g.beginPath();
+      g.ellipse(p.x, p.y, p.r * k, p.r * k * 0.8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "rgba(70,160,240,0.8)";
+      g.lineWidth = 5;
+      g.stroke();
+      g.strokeStyle = "#f0fbff";
+      g.lineWidth = 2;
+      g.stroke();
+    }
+    g.restore();
     if (this.beam.t < 0) return;
     const R = this.reach, x = this.x, y = this.y - 10;
     g.save();
     if (this.c.player === "henry") {
       const k = Math.min(1, this.beam.t / 0.3);
-      g.globalAlpha = 1 - k * 0.8;
-      g.strokeStyle = "#ffe9a8";
-      g.lineWidth = 2;
+      g.globalAlpha = 1 - k * 0.7;
+      g.fillStyle = "rgba(255,220,140,0.18)";
       g.beginPath();
       g.ellipse(x, y, R * k, R * k * 0.85, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "rgba(255,190,90,0.6)";
+      g.lineWidth = 6;
       g.stroke();
-      g.strokeStyle = "rgba(255,200,110,0.5)";
-      g.lineWidth = 4;
-      g.beginPath();
-      g.ellipse(x, y, Math.max(1, R * k - 3), Math.max(1, (R * k - 3) * 0.85), 0, 0, Math.PI * 2);
+      g.strokeStyle = "#fff2c4";
+      g.lineWidth = 2;
       g.stroke();
     } else {
       const k = Math.min(1, this.beam.t / 0.16), a = this.swing;
       g.globalAlpha = 1 - Math.max(0, (this.beam.t - 0.12) / 0.18);
       g.lineCap = "round";
-      for (const [w, col, r] of [[5, "rgba(255,120,80,0.45)", R - 4], [2, "#fff4e0", R - 2]] as const) {
+      for (const [w, col, r] of [[8, "rgba(255,110,70,0.45)", R - 5], [3, "#fff4e0", R - 2]] as const) {
         g.strokeStyle = col;
         g.lineWidth = w;
         g.beginPath();
@@ -861,40 +1233,130 @@ class HoldLight implements Level {
     g.restore();
   }
 
-  private drawSparks(g: CanvasRenderingContext2D): void {
-    const n = this.run.ups.orbit;
-    if (!n) return;
-    const R = 26 + n * 2;
-    for (let i = 0; i < n; i++) {
-      const a = this.time * 2.6 + (i / n) * Math.PI * 2, ox = Math.round(this.x + Math.cos(a) * R), oy = Math.round(this.y - 10 + Math.sin(a) * R * 0.8);
-      g.fillStyle = "#ffd36a";
-      g.fillRect(ox - 2, oy, 5, 1);
-      g.fillRect(ox, oy - 2, 1, 5);
-      g.fillStyle = "#fffbe8";
-      g.fillRect(ox - 1, oy - 1, 3, 3);
+  /** Warm Embers: little pixel flames flickering on the snow. */
+  private drawEmbers(g: CanvasRenderingContext2D): void {
+    for (const e of this.embers) {
+      const fade = Math.min(1, (e.life - e.t) / 0.5), s = Math.max(1, Math.round((e.r / 7) * fade * 2) / 2);
+      const x = Math.round(e.x), y = Math.round(e.y), f = Math.floor(this.time * 10 + e.x) % 3;
+      g.globalAlpha = Math.min(1, fade + 0.3);
+      g.fillStyle = "rgba(255,120,40,0.25)";
+      g.beginPath();
+      g.ellipse(x, y, e.r, e.r * 0.45, 0, 0, Math.PI * 2);
+      g.fill();
+      const px = (dx: number, dy: number, w: number, h: number) => g.fillRect(x + Math.round(dx * s), y + Math.round(dy * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)));
+      g.fillStyle = "#d8401c";
+      px(-3, -4, 6, 4); px(-2, -6 - f, 4, 2 + f);
+      g.fillStyle = "#ff9a2a";
+      px(-2, -4, 4, 3); px(-1, -6 - f, 2, 2 + f);
+      g.fillStyle = "#fff0a0";
+      px(-1, -3, 2, 2);
     }
+    g.globalAlpha = 1;
   }
 
-  private drawShots(g: CanvasRenderingContext2D): void {
+  /** His lights, drawn over the dark so they always shine: sparks, darts, notes, stars, zaps, fireworks, the shield. */
+  private drawLights(g: CanvasRenderingContext2D): void {
+    const icons = this.c.art.icons;
+    // Circling Sparks: round orbs of light with a fading tail and twinkling rays (unlike the motes' crosses)
+    const gold = this.isGold("orbit"), big = gold ? 1.5 : 1;
+    for (const o of this.orbitSpots()) {
+      const R = Math.hypot(o.x - this.x, (o.y - (this.y - 10)) / 0.8), dir = gold ? 3.2 : 2.6;
+      for (let k = 4; k >= 1; k--) {
+        const a = o.a - k * 0.09 * Math.sign(dir);
+        g.globalAlpha = 0.55 - k * 0.11;
+        g.fillStyle = "#ffcf5a";
+        g.beginPath();
+        g.arc(this.x + Math.cos(a) * R, this.y - 10 + Math.sin(a) * R * 0.8, (4.2 - k * 0.7) * big, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      const r = 4 * big, tw = this.time * 6 + o.a;
+      g.strokeStyle = "rgba(255,250,220,0.9)";
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let k = 0; k < 2; k++) {
+        const a = tw + (k * Math.PI) / 2, l = r + 3 + Math.sin(tw * 1.7) * 1.5;
+        g.moveTo(o.x - Math.cos(a) * l, o.y - Math.sin(a) * l);
+        g.lineTo(o.x + Math.cos(a) * l, o.y + Math.sin(a) * l);
+      }
+      g.stroke();
+      g.fillStyle = "#ffb627";
+      g.beginPath();
+      g.arc(o.x, o.y, r, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#fff6d8";
+      g.beginPath();
+      g.arc(o.x, o.y, r * 0.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
     for (const s of this.shots) {
       const x = Math.round(s.x), y = Math.round(s.y);
       if (s.kind === "dart") {
-        const d = Math.hypot(s.vx, s.vy) || 1;
-        g.strokeStyle = "rgba(255,230,160,0.8)";
-        g.lineWidth = 1;
+        // a bolt of light with a long tail
+        const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
+        g.lineCap = "round";
+        g.strokeStyle = "rgba(120,200,255,0.55)";
+        g.lineWidth = 4;
         g.beginPath();
-        g.moveTo(x - (s.vx / d) * 6, y - (s.vy / d) * 6);
+        g.moveTo(x - ux * 14, y - uy * 14);
         g.lineTo(x, y);
         g.stroke();
-        g.fillStyle = "#fffbe8";
-        g.fillRect(x - 1, y - 1, 2, 2);
+        g.strokeStyle = "#e8f7ff";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x - ux * 9, y - uy * 9);
+        g.lineTo(x, y);
+        g.stroke();
+        g.fillStyle = "#ffffff";
+        g.fillRect(x - 2, y - 2, 4, 4);
+      } else if (s.kind === "note" || s.kind === "star") {
+        const icon = s.kind === "note" ? icons.song : icons.star, k = 0.5;
+        const bob = s.kind === "note" ? Math.round(Math.sin(this.time * 8 + s.x) * 1.5) : 0;
+        g.globalAlpha = Math.min(1, s.life / 0.3);
+        g.drawImage(icon, Math.round(x - (icon.width * k) / 2), Math.round(y - (icon.height * k) / 2) + bob, icon.width * k, icon.height * k);
+        g.globalAlpha = 1;
       } else {
+        // a zapper's spark: his to dodge
         const p = Math.floor(this.time * 12) % 2;
         g.fillStyle = p ? "#ff7ad9" : "#b44dff";
-        g.fillRect(x - 2, y - 2, 4, 4);
+        g.fillRect(x - 3, y - 3, 6, 6);
         g.fillStyle = "#ffe6fb";
         g.fillRect(x - 1, y - 1, 2, 2);
       }
+    }
+    // Chain Zap: a crackling line, bright then gone
+    for (const b of this.bolts) {
+      g.globalAlpha = 1 - b.t / 0.28;
+      g.lineJoin = "round";
+      for (const [w, col] of [[5, "rgba(190,120,255,0.6)"], [2, "#fff8d0"]] as const) {
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.beginPath();
+        b.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+    // Fireworks: a rising rocket with sparks trailing
+    for (const r of this.rockets) {
+      if (r.t < 0) continue;
+      for (let k = 4; k >= 0; k--) {
+        const t = Math.max(0, r.t / r.dur - k * 0.06), x = r.x0 + (r.x1 - r.x0) * t, y = r.y0 + (r.y1 - r.y0) * t - Math.sin(t * Math.PI) * (r.small ? 10 : 34);
+        g.fillStyle = k ? `rgba(255,${150 + k * 20},90,${0.8 - k * 0.15})` : "#ffffff";
+        const s = k ? 2 : 3;
+        g.fillRect(Math.round(x) - 1, Math.round(y) - 1, s, s);
+      }
+    }
+    // the Guard Shield, when it's up: a soft bubble round him
+    if (this.run.ups.guard && this.guardT <= 0) {
+      g.globalAlpha = 0.55 + 0.2 * Math.sin(this.time * 4);
+      g.strokeStyle = "#9fe3ff";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.ellipse(this.x, this.y - 13, 13, 16, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.globalAlpha = 1;
     }
   }
 
@@ -1009,6 +1471,57 @@ class HoldLight implements Level {
       const s = m.big ? 44 : 26;
       g.drawImage(m.big || m.t < 0 ? a.warm : a.cool, mx - s / 2, my - s / 2, s, s);
     }
+    // a glow round every light he sends out
+    const glow = (img: HTMLCanvasElement, x: number, y: number, size: number, alpha: number) => {
+      const X2 = (x - cx) * S, Y2 = (y - cy) * S;
+      if (X2 < -size || X2 > VIEW.w * S + size || Y2 < -size || Y2 > VIEW.h * S + size) return;
+      g.globalAlpha = alpha;
+      g.drawImage(img, X2 - size / 2, Y2 - size / 2, size, size);
+    };
+    const gold = this.isGold("orbit");
+    for (const o of this.orbitSpots()) glow(a.warm, o.x, o.y, gold ? 110 : 80, 0.75);
+    for (const s of this.shots) {
+      if (s.kind === "dart") glow(a.cool, s.x, s.y, 70, 0.8);
+      else if (s.kind === "note") glow(a.pink, s.x, s.y, 70, 0.6);
+      else if (s.kind === "star") glow(a.warm, s.x, s.y, 90, 0.7);
+      else glow(a.pink, s.x, s.y, 50, 0.6);
+    }
+    for (const e of this.embers) glow(a.fire, e.x, e.y - 3, e.r * S * 3, 0.45 * Math.min(1, (e.life - e.t) / 0.5));
+    for (const r of this.rockets) if (r.t >= 0) {
+      const t = r.t / r.dur;
+      glow(a.warm, r.x0 + (r.x1 - r.x0) * t, r.y0 + (r.y1 - r.y0) * t - Math.sin(t * Math.PI) * (r.small ? 10 : 34), 60, 0.8);
+    }
+    for (const b of this.bolts) for (let i = 0; i < b.pts.length; i += 2) glow(a.pink, b.pts[i].x, b.pts[i].y, 60, 0.5 * (1 - b.t / 0.28));
+    for (const p of this.pulses) glow(a.cool, p.x, p.y, p.r * S * 2.4 * Math.min(1, p.t / 0.3), 0.4 * (1 - p.t / 0.45));
+    g.restore();
+  }
+
+  /** His build, top left under the hearts: each light power and boost he carries, with its level. */
+  private drawBuild(g: CanvasRenderingContext2D): void {
+    const owned = UP_LIST.filter((u) => this.run.ups[u] > 0);
+    if (!owned.length) return;
+    const size = 64, step = 74;
+    let x = 30;
+    const y = 122;
+    g.save();
+    g.imageSmoothingEnabled = false;
+    owned.forEach((u, i) => {
+      if (i > 0 && isWeapon(owned[i - 1]) && !isWeapon(u)) x += 22;
+      const gold = isWeapon(u) && this.isGold(u);
+      g.fillStyle = gold ? "rgba(120,80,10,0.8)" : "rgba(14,10,30,0.6)";
+      g.beginPath();
+      g.roundRect(x - 4, y - 4, size + 8, size + 22, 12);
+      g.fill();
+      if (gold) { g.strokeStyle = "#ffd36a"; g.lineWidth = 3; g.stroke(); }
+      g.drawImage(this.c.art.icons[u], x, y, size, size);
+      // a pip for each level
+      const L = this.run.ups[u], max = UPS[u].max, pw = (size - (max - 1) * 3) / max;
+      for (let k = 0; k < max; k++) {
+        g.fillStyle = k < L ? (gold ? "#ffe9a0" : "#ffd36a") : "rgba(255,255,255,0.18)";
+        g.fillRect(x + k * (pw + 3), y + size + 6, pw, 7);
+      }
+      x += step;
+    });
     g.restore();
   }
 
@@ -1109,13 +1622,14 @@ class HoldLight implements Level {
     g.globalAlpha = appear;
     g.fillText("Pick a new power!", 960, 150);
     const n = ch.options.length, w = 460, h = 600, gap = 50, x0 = 960 - (n * w + (n - 1) * gap) / 2;
-    ch.options.forEach((id, i) => {
+    ch.options.forEach((card, i) => {
+      const id = card.id, gold = !!card.gold;
       const on = i === ch.at;
       const x = x0 + i * (w + gap), y = 250 + (1 - appear) * 60 - (on ? 14 : 0);
       g.save();
       g.globalAlpha = appear;
-      g.fillStyle = on ? "rgba(58,40,22,0.96)" : "rgba(30,22,40,0.92)";
-      g.strokeStyle = on ? "#ffd36a" : "rgba(255,230,180,0.35)";
+      g.fillStyle = gold ? (on ? "rgba(120,82,16,0.97)" : "rgba(84,58,14,0.94)") : on ? "rgba(58,40,22,0.96)" : "rgba(30,22,40,0.92)";
+      g.strokeStyle = on || gold ? "#ffd36a" : "rgba(255,230,180,0.35)";
       g.lineWidth = on ? 8 : 3;
       if (on) { g.shadowColor = "rgba(255,200,90,0.8)"; g.shadowBlur = 40; }
       g.beginPath();
@@ -1127,28 +1641,33 @@ class HoldLight implements Level {
       const icon = a.icons[id], s = 210, ix = x + w / 2, iy = y + 160;
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = appear * (on ? 0.6 : 0.3);
-      g.drawImage(id === "orbit" || id === "magnet" || id === "darts" ? a.cool : a.warm, ix - 170, iy - 170, 340, 340);
+      g.drawImage(gold ? a.warm : id !== "cake" && isWeapon(id) ? a.cool : a.warm, ix - 170, iy - 170, 340, 340);
       g.globalCompositeOperation = "source-over";
       g.globalAlpha = appear;
       const pixel = icon.width <= 64;
       g.imageSmoothingEnabled = !pixel;
       const k = s / Math.max(icon.width, icon.height) * (pixel ? 0.8 : 1);
       g.drawImage(icon, ix - (icon.width * k) / 2, iy - (icon.height * k) / 2 + (on ? Math.sin(this.time * 4) * 6 : 0), icon.width * k, icon.height * k);
-      // name, level and words
-      const info = id === "cake" ? CAKE : UPS[id];
-      g.fillStyle = on ? "#ffe9a8" : "#f4e6c8";
-      g.font = `700 46px "Cinzel Variable", Georgia, serif`;
-      g.fillText(info.name, ix, y + 335);
-      if (id !== "cake") {
-        const lv = this.run.ups[id];
-        g.font = `600 30px "Alegreya Variable", Georgia, serif`;
-        g.fillStyle = "rgba(255,230,180,0.7)";
-        g.fillText(lv ? `Level ${lv} → ${lv + 1}` : "New!", ix, y + 385);
-      }
-      g.font = `500 36px "Alegreya Variable", Georgia, serif`;
+      // name, what kind it is, and words
+      const name = id === "cake" ? CAKE.name : gold ? EVOS[id as Weapon].name : UPS[id].name;
+      g.fillStyle = on || gold ? "#ffe9a8" : "#f4e6c8";
+      g.font = `700 ${name.length > 14 ? 40 : 46}px "Cinzel Variable", Georgia, serif`;
+      g.fillText(name, ix, y + 335);
+      g.font = `600 30px "Alegreya Variable", Georgia, serif`;
+      g.fillStyle = gold ? "#ffd36a" : "rgba(255,230,180,0.7)";
+      const lv = id === "cake" ? 0 : this.run.ups[id];
+      const kind = id === "cake" ? "A treat" : gold ? "Gold power!" : isWeapon(id) ? "Light power" : "Boost";
+      g.fillText(id === "cake" || gold ? kind : lv ? `${kind} · level ${lv + 1}` : `${kind} · new!`, ix, y + 385);
+      g.font = `500 34px "Alegreya Variable", Georgia, serif`;
       g.fillStyle = "#fff8ec";
-      const words = id === "cake" ? CAKE.text : (this.run.ups[id] === 0 && UPS[id].first) || UPS[id].text;
-      wrap(g, words, w - 60).forEach((line, k2) => g.fillText(line, ix, y + 450 + k2 * 44));
+      const words = id === "cake" ? CAKE.text : gold ? EVOS[id as Weapon].text : (lv === 0 && UPS[id].first) || UPS[id].text;
+      wrap(g, words, w - 60).forEach((line, k2) => g.fillText(line, ix, y + 440 + k2 * 42));
+      // a light power says which boost turns it gold, so a build can be planned
+      if (id !== "cake" && !gold && isWeapon(id)) {
+        g.font = `italic 500 28px "Alegreya Variable", Georgia, serif`;
+        g.fillStyle = "rgba(255,211,106,0.85)";
+        g.fillText(`Turns gold with ${UPS[EVOS[id].needs].name}`, ix, y + h - 34);
+      }
       g.restore();
     });
     g.globalAlpha = appear;
@@ -1316,26 +1835,26 @@ export const holdLight: MinigameDef<Art> = {
   sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing"],
 
   async load(image) {
-    const [heroes, fx, climb, sky, pickups, deco] = await Promise.all([
+    const [heroes, fx, climb, sky, pickups, deco, iconSheet] = await Promise.all([
       loadHeroes(image),
       loadFx(image),
       loadFoeSprites(image),
       loadSkyFoes(image),
       loadPickups(image),
       image("minigames/skybridge/tiles_deco"),
+      image("minigames/fx/pixel_icons"),
     ]);
     const { ground, scenery } = buildScenery(deco);
-    const icons: Record<UpId | "cake", Img> = {
-      bright: pickups.ward,
-      quick: pickups.quickfire,
-      orbit: pickups.twin,
-      darts: pickups.flare_shard,
-      feet: pickups.featherleaf,
-      magnet: frameOf(fx.gem, "gem"),
-      heart: frameOf(fx.heart, "heart", 9),
-      burst: pickups.beacon_ward,
-      cake: frameOf(fx.heart, "heart", 12),
+    // each power's picture from the 32 px item icon set; without the sheet, the shared pickup pictures stand in
+    const cell = ([col, row]: [number, number]): Img => {
+      const c = canvas(32, 32);
+      c.getContext("2d")!.drawImage(iconSheet as CanvasImageSource, col * 32, row * 32, 32, 32, 0, 0, 32, 32);
+      return c;
     };
+    const stand: Img[] = [pickups.ward, pickups.quickfire, pickups.twin, pickups.flare_shard, pickups.featherleaf, pickups.beacon_ward].filter(Boolean);
+    const icons = Object.fromEntries(
+      [...UP_LIST.map((u, i) => [u, iconSheet ? cell(UPS[u].icon) : stand[i % stand.length] ?? frameOf(fx.gem, "gem")]), ["cake", iconSheet ? cell(CAKE.icon) : frameOf(fx.heart, "heart", 12)]],
+    ) as Record<UpId | "cake", Img>;
     return {
       heroes,
       fx,
@@ -1347,6 +1866,8 @@ export const holdLight: MinigameDef<Art> = {
       icons,
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(170,215,255,0.85)", 128),
+      pink: softLight("rgba(230,150,255,0.85)", 128),
+      fire: softLight("rgba(255,140,60,0.85)", 128),
       puff: softLight("rgba(30,16,54,0.9)", 128),
       clock: clockIcon(),
       run: { start: null, end: null },

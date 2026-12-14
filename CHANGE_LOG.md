@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Hold the Light: builds, gold powers, and lights you can see (2026-12-14)
+
+From Ryan's first play: the darts and circling sparks were hard to see, Henry's lantern ring was too small, and he wants the build choices of a survivors game.
+- 19 powers instead of 8. Light powers fight by themselves: Circling Sparks, Light Darts, Chain Zap, Crystal Song (G-Mom's notes spinning out), Frost Ring (freezes critters in ice), Warm Embers (flames behind him), Bouncing Star, Fireworks (at the thickest crowd). Boosts help every light: Brighter (hits harder), Wider (reaches farther), Quicker, Swift Feet, Mote Magnet, Warm Heart, Beacon Burst, Lucky Clover (more motes and hearts), Guard Shield (blocks a bump, grows back), Sleepy Sand (critters slower), More Light (one more of everything). He carries 4 light powers and 5 boosts, so each run is its own build; things he has come up twice as often.
+- Gold powers: a full light power plus its partner boost (each light power's card says which) offers a gold card: Sun Ring, Star Shower, Sky Lightning, G-Mom's Song, Deep Freeze, Blazing Trail, Shooting Stars, Grand Finale.
+- Every light is drawn over the darkness with its own glow, and every hit shows a burst. Bigger darts with tails; the sparks are round orbs with tails (the gold motes kept their cross shape). His build shows top left, with a pip per level.
+- Henry's lantern ring reaches 64 (was 46) and pushes critters back harder; Tristan's sweep is drawn bolder.
+- Pictures: the 32 px item icon set as `drops/minigames/fx/pixel_icons.png`, and eight more effect strips from the Gigapack (`pixel_fx_{zap,magic,hitblue,sparkleg,sparkler,charge,shield,notes}.png`).
+- Tests: `npm test` (all games, story, sprites, sheets, check, svelte-check) passed. A bot played all four waves twice, picking cards at random, and won both runs; an Endless run with a maxed build kept the frame time low.
+
 ### Playtest build: all four branches together, Hold the Light, and an Android app (2026-12-14)
 
 From Ryan: build the whole game for playtesting on the Flip 2.

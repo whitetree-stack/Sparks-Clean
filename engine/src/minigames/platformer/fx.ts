@@ -17,6 +17,15 @@ export const FX = {
   warp: { w: 64, h: 64, n: 12 }, // sci-fi warp 003: back on the last safe spot
   alert: { w: 40, h: 40, n: 14 }, // symbol alert 001: a critter about to act
   heart: { w: 64, h: 64, n: 23 }, // round heart burst: a heart back
+  // Hold the Light's powers
+  zap: { w: 48, h: 48, n: 10 }, // lightning burst: Chain Zap landing
+  magic: { w: 48, h: 48, n: 10 }, // magic orb burst: a firework bursting
+  hitBlue: { w: 32, h: 32, n: 7, file: "hitblue" }, // small blue impact: a dart or star connecting
+  sparkleGreen: { w: 32, h: 32, n: 18, file: "sparkleg" },
+  sparkleRed: { w: 32, h: 32, n: 17, file: "sparkler" },
+  charge: { w: 48, h: 48, n: 12 }, // charge-up loop
+  shield: { w: 64, h: 64, n: 18 }, // shield up: the Guard Shield blocking a bump
+  notes: { w: 64, h: 64, n: 17 }, // music notes: the Crystal Song
   // Ryan's critter pops (pixel_fx_pop.png): the small bursts, one row per colour, from y 544
   popBlue: { w: 32, h: 32, n: 7, file: "pop", y: 544 },
   popGreen: { w: 32, h: 32, n: 7, file: "pop", y: 576 },
