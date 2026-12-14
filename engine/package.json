@@ -7,6 +7,7 @@
     "dev": "vite",
     "build:minigames": "MINIGAMES_PAGE=1 vite build --base ./ --outDir dist-minigames",
     "build:figures": "FIGURE_PAGE=1 vite build --base ./ --outDir dist-figures",
+    "build:htl-lab": "HTL_LAB_PAGE=1 vite build --base ./ --outDir dist-htl-lab",
     "build": "svelte-check && vite build",
     "preview": "vite preview",
     "tauri": "tauri",

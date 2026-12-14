@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Hold the Light: power lab page (2026-12-14)
+
+From Ryan: a page to look at all the attacks and upgrades without playing.
+- `htl-lab.html` (`npm run build:htl-lab`, out to `dist-htl-lab/`; pictures copied by hand like the other preview pages) runs the real game on a sandbox wave with no clock and no level-up cards. Its panel turns every light power and boost up and down, makes any light power gold, calls each family helper, sends critters of any kind, pages through every card (a card taken goes into the build), and switches Tristan/Henry, wave, speed and safe hearts. Move with keys, a pad, or by holding on the picture.
+- `holdLight.ts` exports `holdLightLab`, the tables the page lays out; nothing in the game changed.
+- Tests: `npm test` passed.
+
 ### Hold the Light: frozen critters turn icy blue (2026-12-14)
 
 From Ryan: Mom's ice should change the critters' colour so they look frozen, with no ice blocks.

@@ -19,6 +19,7 @@ private-words.txt
 .DS_Store
 engine/dist-minigames/
 engine/dist-figures/
+engine/dist-htl-lab/
 
 engine/android/.gradle/
 engine/android/build/

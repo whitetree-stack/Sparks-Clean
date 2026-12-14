@@ -2599,3 +2599,6 @@ export const holdLight: MinigameDef<Art> = {
 
   level: (context) => new HoldLight(context),
 };
+
+/** The tables the power lab page (htl-lab.html) lays out; the game itself doesn't use this. */
+export const holdLightLab = { WEAPONS, BOOSTS, UPS, EVOS, CAKE, HELPERS, HELPER_LIST, KIND_LIST, freshRun, copyRun };
