@@ -7,7 +7,7 @@ Newest first.
 Ryan's idea: pickups that call the family for a big attack across the whole screen.
 - About every 38 s (first at 22 s, never in a wave's last 12 s) a glowing picture lies on the snow near him for 18 s; an arrow at the screen's edge points to it when it's off screen. Running over it slides that family member in from the left with a line in a speech bubble, while the world nearly stops, then their help lands on every critter he can see.
 - Mom (a bell): her chimes ring out and every critter stands still for 4.5 s. "Here you go, Sheehan boys!" Uncle Ryan (a pine from the snowy tiles): stones come down on every critter. "Heads up, fellas!" Dad (a wrench): a warm blast of air sweeps the screen and blows them away. Aunt Kayla (a ball of yarn): yarn ties every critter up for 5.5 s. G-Mom (a carrot): her song fills every heart and pops the critters. Logan (his toy dump truck, drawn in pixels since he has no picture): three trucks zoom across, bowling critters over.
-- Ryan gave Mom's and Uncle Ryan's lines; Dad's, Kayla's, G-Mom's and Logan's are drafts for him to approve. Whether Mom freezes with chimes or ice is waiting on his answer (chimes for now, since her design has no ice).
+- Ryan gave Mom's and Uncle Ryan's lines and approved the drafts for Dad, Kayla, G-Mom and Logan. Whether Mom freezes with chimes or ice is waiting on his answer (chimes for now, since her design has no ice).
 - Tests: `npm test` passed; a bot played all four waves picking up every helper it could (2 to 3 a wave) and won.
 
 ### Hold the Light: builds, gold powers, and lights you can see (2026-12-14)
