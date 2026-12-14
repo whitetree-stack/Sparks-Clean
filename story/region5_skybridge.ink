@@ -293,7 +293,7 @@ And all across the realm, the colors came rushing back, and the dark melted away
 # sound: magic_shimmer
 # with: tristan, henry, gmom, logan, pipwick # face: logan cheering
 The bridge turned solid under their feet as the light came home to the realm.
-G-Mom came hurrying over, with Logan bouncing on her hip.
+G-Mom came hurrying over, with Logan bouncing along right beside her.
 # face: tristan cheering # face: henry cheering # face: pipwick happy
 G-Mom: YOU DID IT! My brave, wonderful boys! # face: cheering
 Pipwick: INCREDIBLE! ABSOLUTELY INCREDIBLE! # face: excited

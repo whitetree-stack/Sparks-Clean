@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Finale: Logan runs beside G-Mom (2026-12-14)
+
+Ryan agreed: now that Logan stands on stage, the finale narration has G-Mom hurrying over "with Logan bouncing along right beside her" instead of on her hip.
+- Tests: `npm test` passed.
+
 ### Logan on stage (2026-12-14)
 
 Ryan sent Logan's two pose sheets (neutral, happy, laughing; cheering, nervous, waving).
