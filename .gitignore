@@ -19,3 +19,8 @@ private-words.txt
 .DS_Store
 engine/dist-minigames/
 engine/dist-figures/
+
+engine/android/.gradle/
+engine/android/build/
+engine/android/app/build/
+engine/release-apk/
