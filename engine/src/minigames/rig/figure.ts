@@ -57,6 +57,8 @@ export interface FigureArt {
   /** The same heads with the eyes lowered, for talking to someone shorter; null when there are none. */
   headsDown: Record<Emotion | "blink", Img> | null;
   bodies: Partial<Record<Stance, Img>>;
+  /** The parts of a body drawn again over the head (a raised arm), cut by the loader from `BodyDef.front`. */
+  fronts?: Partial<Record<Stance, Img>>;
 }
 
 export interface BodyDef {
@@ -68,6 +70,11 @@ export interface BodyDef {
   lean?: number;
   /** Sizes this body against the others when the sheet drew them a little differently. */
   scale?: number;
+  /**
+   * A box of the body picture drawn again over the head, fading out along its bottom edge: an arm raised beside the
+   * head that the bigger story head would otherwise cover.
+   */
+  front?: { x: number; y: number; w: number; h: number };
 }
 
 export interface FigureDef {
@@ -266,8 +273,9 @@ export class FigureRig {
     g.imageSmoothingQuality = "high";
 
     // Bodies: the old stance stays under the new one until it is covered.
-    const drawBody = (s: Stance, alpha: number) => {
-      const b = d.bodies[s]!, img = a.bodies[s]!, k = b.scale ?? 1;
+    const drawBody = (s: Stance, alpha: number, pics = a.bodies) => {
+      const b = d.bodies[s]!, img = pics?.[s], k = b.scale ?? 1;
+      if (!img) return;
       g.globalAlpha = alpha;
       g.save();
       g.scale(sx, sy);
@@ -293,6 +301,13 @@ export class FigureRig {
     g.globalAlpha = 1;
     if (this.bones) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
     g.restore();
+
+    // Raised arms that belong in front of the head.
+    if (a.fronts) {
+      if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1 - this.body.fade, a.fronts);
+      drawBody(this.body.now, this.body.was ? this.body.fade : 1, a.fronts);
+      g.globalAlpha = 1;
+    }
     g.restore();
   }
 }

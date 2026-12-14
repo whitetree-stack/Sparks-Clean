@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Story figures: Henry (2026-12-14)
+
+- Henry is a figure too, from Ryan's four sheets (`henry_heads`, `henry_heads_down`, `henry_armor_stances_1/_2` in `tools/creatures.json`, measured in `figureDef.ts`). His head is as big on screen as Tristan's while he stands at 0.82 of his height, so he reads as the younger brother. His lantern hangs from his belt in every stance. Only the boys get figures (Ryan): everyone else keeps static sprites.
+- His cheering fist is the far arm, which his big head would hide, so a body can name a `front` box that is drawn again over the head with its lower edge faded.
+- The lowered-eyes heads may have their own scale (`headDown`), as Henry's sheet drew them about 1.4% bigger.
+- The preview page shows both boys facing and looking at each other; its first button switches to one boy alone.
+- Tests: `npm test` passed. In the browser, both boys were checked in all six stances, Henry's looks, and in the game (realm scene: Henry looks up at Tristan while he speaks, no errors).
+
 ### Story figures: new level heads, head lower on the neck (2026-12-12)
 
 - Ryan's new level-eyes head sheet for Tristan is in (`tristan_heads`, new pinned boxes). It draws the heads about 7% smaller than the lowered-eyes sheet, so each set has its own scale and neck point; the loader redraws the lowered-eyes heads to match the level ones (`headDown` in `figureDef.ts`, `refit`), so the rig treats both alike.

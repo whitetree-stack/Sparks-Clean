@@ -28,6 +28,26 @@ export const figureDefs: Record<string, FigureDef> = {
     blinks: ["neutral"],
     fallback: "relaxed",
   },
+  henry_armor: {
+    // Same recipe as Tristan. Henry's sheet drew the first two bodies a little taller than the rest (about 2.5%), and
+    // `foot.x` sits on the belt buckle. His lantern hangs from his belt, so it is part of each body.
+    bodies: {
+      relaxed: { foot: { x: 208, y: 719 }, neck: { x: 163, y: 12 } },
+      hips: { foot: { x: 258, y: 719 }, neck: { x: 205, y: 12 } },
+      // His raised fist is the far arm, and his big head would hide it, so the arm is drawn over the head.
+      cheer: { foot: { x: 244, y: 849 }, neck: { x: 203, y: 159 }, scale: 707 / 690, front: { x: 0, y: 0, w: 168, h: 150 } },
+      shrug: { foot: { x: 315, y: 704 }, neck: { x: 262, y: 13 }, scale: 707 / 691 },
+      startled: { foot: { x: 239, y: 704 }, neck: { x: 155, y: 13 }, scale: 707 / 691 },
+      crossed: { foot: { x: 222, y: 699 }, neck: { x: 163, y: 12 }, scale: 707 / 687 },
+    },
+    // Scaled so his head comes out as big on screen as Tristan's while he stands at 0.82 of his height (Ryan's
+    // earlier call for the stills), which gives him a younger boy's proportions. The lowered-eyes sheet drew the heads
+    // about 1.4% bigger.
+    head: { scale: 1.0, neck: { x: 180, y: 242 }, eyes: { x: 200, y: 174 } },
+    headDown: { scale: 0.986, neck: { x: 182, y: 244 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+  },
 };
 
 /** Which sheet holds which stance. */
@@ -42,6 +62,21 @@ function refit(img: Img, from: { scale: number; neck: Vec }, to: { scale: number
   const g = c.getContext("2d")!;
   g.imageSmoothingQuality = "high";
   g.drawImage(img, x, y, img.width * k, img.height * k);
+  return c;
+}
+
+/** Only the `front` box of a body picture, its bottom edge faded so the arm passes behind the head without a seam. */
+function frontOf(img: Img, box: { x: number; y: number; w: number; h: number }, fadePx = 40): Img {
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d")!;
+  g.drawImage(img, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+  g.globalCompositeOperation = "destination-out";
+  const end = box.y + box.h, grad = g.createLinearGradient(0, end - fadePx, 0, end);
+  grad.addColorStop(0, "rgba(0,0,0,0)");
+  grad.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = grad;
+  g.fillRect(box.x, end - fadePx, box.w, fadePx);
   return c;
 }
 
@@ -61,6 +96,7 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
     heads: set(heads),
     headsDown: down.every(Boolean) ? set(down, (img) => (def.headDown ? refit(img, def.headDown, def.head) : img)) : null,
     bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
+    fronts: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] && def.bodies[s]?.front ? [[s, frontOf(bodies[i]!, def.bodies[s]!.front!)]] : []))),
   };
   if (!art.bodies[def.fallback]) return null;
   return { art, def };

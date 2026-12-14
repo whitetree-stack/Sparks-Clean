@@ -1,5 +1,5 @@
-// Preview stage for the story rigs (npm run dev, then open /figure-preview.html). Needs the parts:
-// drops/creatures/tristan_heads.png and tristan_armor_stances_1/_2.png, then npm run drops.
+// Preview stage for the story rigs (npm run dev, then open /figure-preview.html). Needs each boy's parts in
+// drops/creatures/ (<who>_heads, <who>_heads_down, <who>_armor_stances_1/_2), then npm run drops.
 import { EMOTIONS, FigureRig, type Emotion } from "./figure";
 import { loadFigure } from "./figureDef";
 import type { Img } from "./spider";
@@ -36,10 +36,28 @@ function makeRoom() {
 }
 const room = makeRoom();
 
-const state = { auto: false, slow: false, autoAt: 0, autoIdx: 0, listener: "" };
+const state = { auto: false, slow: false, autoAt: 0, autoIdx: 0, listener: "", who: "both" as Who, flip: false, talk: false, bones: false };
 /** Stand-in listeners, by cast height (story/cast.json), to show where he looks. */
 const LISTENERS: Record<string, number> = { Henry: 0.82, Pipwick: 0.62, Dad: 1.2 };
-let rig: FigureRig | null = null;
+/** The boys, with their cast heights. */
+const BOYS = { tristan: { name: "Tristan", height: 1 }, henry: { name: "Henry", height: 0.82 } };
+type Boy = keyof typeof BOYS;
+type Who = Boy | "both";
+const rigs: Partial<Record<Boy, FigureRig>> = {};
+/** The rigs on stage now. */
+const shown = (): FigureRig[] => (state.who === "both" ? (["tristan", "henry"] as Boy[]) : [state.who]).flatMap((b) => (rigs[b] ? [rigs[b]!] : []));
+
+/** Stands the shown boys: one alone near the middle, or both facing each other. */
+function layout() {
+  const both = state.who === "both" && rigs.tristan && rigs.henry;
+  for (const [b, r] of Object.entries(rigs) as [Boy, FigureRig][]) {
+    // As tall as a story sprite: spriteSize 0.68 of the screen times cast height, feet near the bottom.
+    r.scale = (H * 0.66 * BOYS[b].height) / r.tall;
+    r.at = { x: W * (both ? (b === "tristan" ? 0.36 : 0.62) : 0.46), y: H * 0.8 };
+    r.flip = both ? b === "henry" : state.flip;
+    r.talking = state.talk; r.bones = state.bones;
+  }
+}
 
 const bar = document.getElementById("feelings")!;
 const buttons = new Map<Emotion, HTMLButtonElement>();
@@ -50,26 +68,27 @@ for (const e of EMOTIONS) {
   bar.append(b); buttons.set(e, b);
 }
 function feel(e: Emotion) {
-  rig?.feel(e);
+  for (const r of shown()) r.feel(e);
   for (const [k, b] of buttons) b.classList.toggle("on", k === e);
 }
 const toolButtons = document.querySelectorAll<HTMLButtonElement>(".tools button");
 function sync() {
   for (const b of toolButtons) {
     const c = b.dataset.cmd!;
-    b.classList.toggle("on", c === "auto" ? state.auto : c === "slow" ? state.slow : c === "talk" ? !!rig?.talking : c === "flip" ? !!rig?.flip : c === "look" ? !!state.listener : !!rig?.bones);
+    if (c === "who") { b.textContent = state.who === "both" ? "Both" : BOYS[state.who].name; continue; }
+    b.classList.toggle("on", c === "auto" ? state.auto : c === "slow" ? state.slow : c === "talk" ? state.talk : c === "flip" ? state.flip : c === "look" ? !!state.listener : state.bones);
   }
 }
 for (const b of toolButtons) b.onclick = () => {
   const c = b.dataset.cmd!;
-  if (!rig) return;
   if (c === "auto") { state.auto = !state.auto; state.autoAt = 0; }
   if (c === "slow") state.slow = !state.slow;
-  if (c === "talk") rig.talking = !rig.talking;
-  if (c === "flip") rig.flip = !rig.flip;
-  if (c === "bones") rig.bones = !rig.bones;
+  if (c === "talk") state.talk = !state.talk;
+  if (c === "flip") state.flip = !state.flip;
+  if (c === "bones") state.bones = !state.bones;
+  if (c === "who") { const all: Who[] = ["both", "tristan", "henry"]; state.who = all[(all.indexOf(state.who) + 1) % all.length]; }
   if (c === "look") { const names = ["", ...Object.keys(LISTENERS)]; state.listener = names[(names.indexOf(state.listener) + 1) % names.length]; b.textContent = state.listener ? `Look: ${state.listener}` : "Look: level"; }
-  sync();
+  layout(); sync();
 };
 
 let last = performance.now();
@@ -80,44 +99,51 @@ function frame(now: number) {
   g.fillStyle = "#000"; g.fillRect(0, 0, canvas.width, canvas.height);
   g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
   g.drawImage(room, 0, 0);
-  if (rig) {
+  const on = shown();
+  if (on.length) {
     if (state.auto) {
       state.autoAt -= dt;
       if (state.autoAt <= 0) {
         state.autoAt = 3.2;
         state.autoIdx = (state.autoIdx + 1) % EMOTIONS.length;
         feel(EMOTIONS[state.autoIdx]);
-        rig.talking = state.autoIdx % 2 === 0; sync();
+        // Alone he talks every other feeling; together they take turns.
+        on.forEach((r, i) => (r.talking = on.length > 1 ? state.autoIdx % 2 === i : state.autoIdx % 2 === 0));
       }
     }
     const h = LISTENERS[state.listener];
-    if (h) {
-      // The listener's eyes: as far below the floor line as their height says, a stage width away.
-      const mine = rig.at.y - rig.eyes.y;
-      const at = { x: W * 0.8, y: rig.at.y - mine * h };
-      rig.lookAt = at;
-      g.fillStyle = "rgba(255,230,180,0.18)"; g.beginPath(); g.arc(at.x, at.y, 26, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "rgba(255,230,180,0.85)"; g.beginPath(); g.arc(at.x, at.y, 6, 0, Math.PI * 2); g.fill();
-      g.font = "26px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(`${state.listener}'s eyes`, at.x, at.y - 40);
-    } else rig.lookAt = null;
-    rig.update(dt);
-    // a soft contact shadow under the boots
-    const sh = g.createRadialGradient(rig.at.x, rig.at.y, 4, rig.at.x, rig.at.y, 150);
-    sh.addColorStop(0, "rgba(0,0,0,0.45)"); sh.addColorStop(1, "rgba(0,0,0,0)");
-    g.save(); g.translate(rig.at.x, rig.at.y); g.scale(1, 0.16); g.translate(-rig.at.x, -rig.at.y);
-    g.fillStyle = sh; g.beginPath(); g.arc(rig.at.x, rig.at.y, 150, 0, Math.PI * 2); g.fill(); g.restore();
-    rig.draw(g);
+    for (const r of on) {
+      const other = on.find((o) => o !== r);
+      if (other) r.lookAt = other.eyes;
+      else if (h) {
+        // The listener's eyes: as far below the floor line as their height says, a stage width away.
+        const mine = r.at.y - r.eyes.y;
+        const at = { x: W * 0.8, y: r.at.y - mine * h };
+        r.lookAt = at;
+        g.fillStyle = "rgba(255,230,180,0.18)"; g.beginPath(); g.arc(at.x, at.y, 26, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "rgba(255,230,180,0.85)"; g.beginPath(); g.arc(at.x, at.y, 6, 0, Math.PI * 2); g.fill();
+        g.font = "26px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(`${state.listener}'s eyes`, at.x, at.y - 40);
+      } else r.lookAt = null;
+      r.update(dt);
+      // a soft contact shadow under the boots
+      const sh = g.createRadialGradient(r.at.x, r.at.y, 4, r.at.x, r.at.y, 150);
+      sh.addColorStop(0, "rgba(0,0,0,0.45)"); sh.addColorStop(1, "rgba(0,0,0,0)");
+      g.save(); g.translate(r.at.x, r.at.y); g.scale(1, 0.16); g.translate(-r.at.x, -r.at.y);
+      g.fillStyle = sh; g.beginPath(); g.arc(r.at.x, r.at.y, 150, 0, Math.PI * 2); g.fill(); g.restore();
+      r.draw(g);
+    }
   }
   requestAnimationFrame(frame);
 }
 
-loadFigure(image, "tristan", "armor").then((made) => {
+Promise.all((Object.keys(BOYS) as Boy[]).map(async (b) => {
+  const made = await loadFigure(image, b, "armor");
+  if (made) rigs[b] = new FigureRig(made.art, made.def);
+})).then(() => {
   const loading = document.getElementById("loading")!;
-  if (!made) { loading.textContent = "Tristan's parts are missing: the stance sheets are not in yet."; return; }
-  rig = new FigureRig(made.art, made.def);
-  // As tall as a story sprite: spriteSize 0.68 of the screen, feet near the bottom.
-  rig.scale = (H * 0.66) / rig.tall;
-  rig.at = { x: W * 0.46, y: H * 0.8 };
+  if (!rigs.tristan && !rigs.henry) { loading.textContent = "The boys' parts are missing: the sheets are not in yet."; return; }
+  if (!rigs.tristan || !rigs.henry) state.who = rigs.tristan ? "tristan" : "henry";
+  layout();
   document.body.classList.add("ready");
   feel("neutral"); sync();
 });

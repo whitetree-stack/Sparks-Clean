@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Story rig preview</title>
-<meta name="claude:search" content="A preview of a storybook game character, a boy in black-and-red armor, built from whole-body stances and swappable heads. Buttons switch between fifteen feelings: the face swaps and the body changes to a matching stance, with breathing, blinks and a talking nod. A dark stone hall sits behind him.">
+<meta name="claude:search" content="A preview of two storybook game characters, brothers in black-and-red and blue-and-gold armor, built from whole-body stances and swappable heads. Buttons switch between fifteen feelings: the face swaps and the body changes to a matching stance, with breathing, blinks and a talking nod. A dark stone hall sits behind them.">
 <style>
   :root { color-scheme: dark; --ink: #efe6d6; --dim: #a79d8c; --gold: #e8b45a; --panel: rgba(14, 12, 18, 0.8); }
   * { box-sizing: border-box; }
@@ -31,12 +31,13 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div class="loading" id="loading">Loading Tristan…</div>
+<div class="loading" id="loading">Loading the boys…</div>
 <div class="hud">
-  <h1>Story rig: Tristan</h1>
-  <p>Six stances, sixteen heads. Pick a feeling: the face swaps and the body changes stance. Talk adds the speaking nod; Auto walks through them all.</p>
+  <h1>Story rigs: Tristan and Henry</h1>
+  <p>Six stances and sixteen heads each. Pick a feeling: the faces swap and the bodies change stance. Together they look at each other; the first button shows one boy alone. Talk adds the speaking nod; Auto walks through them all.</p>
 </div>
 <div class="tools">
+  <button data-cmd="who">Both</button>
   <button data-cmd="auto">Auto</button>
   <button data-cmd="talk">Talk</button>
   <button data-cmd="look">Look: level</button>
