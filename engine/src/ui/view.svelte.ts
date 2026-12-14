@@ -3,6 +3,7 @@
 
 import type { GameOutcome, Placeholder, Said } from "../engine/director";
 import { DEFAULT_SETTINGS, type SaveFile, type Settings } from "../engine/saves";
+import type { Emotion } from "../minigames/rig/figure";
 
 /** The pages that open beside the menu. */
 export type Panel = "save" | "load" | "history" | "settings" | "extras";
@@ -99,6 +100,10 @@ export const view = $state({
     who: string; side: number;
     /** The filter that tints the sprite to the light of its picture (tints). */
     tint: string;
+    /** Where they stand, as fractions of the picture: x across the middle of the feet, top and height down. */
+    at: { x: number; top: number; height: number };
+    /** Drawn as a figure (src/ui/figures.ts) in this outfit and feeling instead of the still picture; null for the still. */
+    figure: { outfit: string; emotion: Emotion } | null;
     /** The shadows of the characters in front, drawn only on this one. */
     shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],

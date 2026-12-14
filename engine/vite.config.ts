@@ -95,9 +95,10 @@ export default defineConfig(() => {
     // A packaged Tauri app loads clips from its resources folder instead (see
     // tauri.conf.json), so they must not be copied into the bundle that gets
     // inlined into the executable.
-    copyPublicDir: !process.env.TAURI_ENV_PLATFORM && !process.env.MINIGAMES_PAGE,
-    // `npm run build:minigames`: only the minigames page, for a web preview (its pictures are copied by hand).
-    rollupOptions: process.env.MINIGAMES_PAGE ? { input: { minigames: resolve(import.meta.dirname, "minigames.html") } } : undefined,
+    copyPublicDir: !process.env.TAURI_ENV_PLATFORM && !process.env.MINIGAMES_PAGE && !process.env.FIGURE_PAGE,
+    // `npm run build:minigames` / `build:figures`: only that preview page, for the web (its pictures are copied by hand).
+    rollupOptions: process.env.MINIGAMES_PAGE ? { input: { minigames: resolve(import.meta.dirname, "minigames.html") } }
+      : process.env.FIGURE_PAGE ? { input: { figures: resolve(import.meta.dirname, "figure-preview.html") } } : undefined,
     // Single-file web playtests carry the font inside the page.
     assetsInlineLimit: process.env.VITE_CLIPS_IN_MEMORY ? 200_000 : 4096,
   },

@@ -3,12 +3,14 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder } from "../engine/director";
+import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue } from "../engine/director";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
 import { CANVAS, SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
 import { config } from "../config";
+import { emotionFor } from "../minigames/rig/figure";
+import { figureFor, loadFigures } from "./figures";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
@@ -50,6 +52,7 @@ export class StageUI implements DirectorUI {
     setInterval(() => {
       if (view.settings.debug) view.debug = this.debugText();
     }, 250);
+    loadFigures();
   }
 
   waitingForAdvance(active: boolean): void {
@@ -162,7 +165,7 @@ export class StageUI implements DirectorUI {
     for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
   }
 
-  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void {
+  sprites(list: SpriteCue[]): void {
     // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
     // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
     // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
@@ -179,9 +182,15 @@ export class StageUI implements DirectorUI {
     // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is `wide` as wide as tall).
     const { shift, drop } = SPRITE_SHADOW;
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
-    view.sprites = layered(list).map((s) => ({
+    view.sprites = layered(list).map((s) => {
+      // A figure keeps one canvas across changes of face (it shows the change itself); a still is a new picture.
+      const emotion = emotionFor(s.face || config.defaultFace);
+      const figure = emotion && figureFor(s.who, s.outfit) ? { outfit: s.outfit, emotion } : null;
+      return {
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
-      key: `${s.who}|${s.path}|${this.scene}`,
+      key: figure ? `${s.who}|figure:${s.outfit}|${this.scene}` : `${s.who}|${s.path}|${this.scene}`,
+      at: { x: s.x, top: s.top, height: s.height },
+      figure,
       who: s.who,
       side: s.x < 0.5 ? -1 : 1,
       tint,
@@ -206,7 +215,8 @@ export class StageUI implements DirectorUI {
         width: `${f.height * wide}cqh`,
         height: `${f.height * 100}cqh`,
       })),
-    }));
+      };
+    });
   }
 
   /** The room picture's average colour sets the sprites' tint (worked out once per picture). */

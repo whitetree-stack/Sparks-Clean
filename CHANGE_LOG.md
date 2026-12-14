@@ -278,6 +278,52 @@ Ryan picked Light Bounce for the conservatory's crystal match slot.
 - `Sfx.sustain` is a held note that rings until let go. Games can ask for the face-button diamond on the touch pad (`touchPad: "faces"`).
 - Art: `drops/sheets/crystals.png`, `drops/sheets/lantern_conservatory.png`, `drops/minigames/conservatory/frozen.png` and `thawed.png`, all from Ryan's PC.
 - Tests: `npm test` passed. A bot won all five verses (and verse 1 in easy mode, and verse 5 after a slip) with no page errors. A phone viewport check of the published preview tapped the face pad, with no errors or missing files.
+### Story figures: Henry (2026-12-14)
+
+- Henry is a figure too, from Ryan's four sheets (`henry_heads`, `henry_heads_down`, `henry_armor_stances_1/_2` in `tools/creatures.json`, measured in `figureDef.ts`). His head is as big on screen as Tristan's while he stands at 0.82 of his height, so he reads as the younger brother. His lantern hangs from his belt in every stance. Only the boys get figures (Ryan): everyone else keeps static sprites.
+- His cheering fist is the far arm, which his big head would hide, so a body can name a `front` outline that is cut cleanly and drawn again over the head. For Henry's cheer it traces the raised arm and its pauldron along the pauldron's rim (Ryan: a faded box didn't work).
+- The lowered-eyes heads may have their own scale (`headDown`), as Henry's sheet drew them about 1.4% bigger.
+- The preview page shows both boys facing and looking at each other; its first button switches to one boy alone.
+- Tests: `npm test` passed. In the browser, both boys were checked in all six stances, Henry's looks, and in the game (realm scene: Henry looks up at Tristan while he speaks, no errors).
+
+### Story figures: new level heads, head lower on the neck (2026-12-12)
+
+- Ryan's new level-eyes head sheet for Tristan is in (`tristan_heads`, new pinned boxes). It draws the heads about 7% smaller than the lowered-eyes sheet, so each set has its own scale and neck point; the loader redraws the lowered-eyes heads to match the level ones (`headDown` in `figureDef.ts`, `refit`), so the rig treats both alike.
+- Ryan said the head sat too high on the neck: it now sits about 17 px (body pixels) lower, with the jaw further down over the neck.
+- Tests: `npm test` passed. In the browser, all six stances and every look (level, Henry, Pipwick, Dad) were checked.
+
+### Story figures: long-necked bodies and neckless heads (2026-12-12)
+
+- Ryan re-rendered Tristan's sheets so the bodies end in a long bare neck and the heads have no neck. The head now simply sits over the neck's flat top and turns about a point behind the jaw, so the two no longer need to match. The neck taper and the faded neck bottom are gone (`feathered`, `taper`).
+- Remeasured in `figureDef.ts` and `tools/creatures.json` (new pinned boxes): neck tops, belt buckles and feet for all six stances, the head's pivot and eyes. Heights are evened on the neck top again (the second sheet is about 1.6% taller). The startled stance's neck is now upright, so its lean is dropped.
+- Tests: `npm test` passed. In the browser, all six stances were checked side by side (head heights match) and the neck join at every look (level, Henry, Pipwick, Dad): the jaw covers the neck top at every tilt.
+
+### Story figures on the stage, lowered-eyes heads, looking at the listener (2026-12-12)
+
+- The story stage draws a figure in place of the still sprites wherever one is ready: same box, tint and mirroring, on a canvas (`src/ui/figures.ts`, `use:figure` in `App.svelte`). The canvas stays across changes of face, so feelings flow from one to the next. The director now passes each sprite's outfit and face (`SpriteCue`). Faces a figure can't show (sleepy, waving, presenting...) and characters without figure art keep their stills, and cast shadows aren't drawn on figures. Story faces with no head of their own show as the nearest feeling (proud → determined, annoyed/offended/angry → frustrated, sad → worried, thinking/arms-crossed → skeptical, shrug → unsure).
+- Looking: a speaker looks at the nearest other character, and everyone else looks at the speaker. Someone clearly shorter brings in the lowered-eyes heads (`<who>_heads_down`, optional, Ryan's sheet for Tristan), which tip only a little more. Anyone level or taller gets the level heads, tipped (capped).
+- Every stance is scaled so the neck stands the same height above the feet (`scale` in `figureDef.ts`). Ryan saw Tristan's height change between poses: the second stance sheet drew him about 4% taller, and the wide cheering stance about 1.6% shorter. Checked side by side, the head tops and eye lines now match across all six stances.
+- Tristan's head is 27% bigger (head scale 0.85 → 1.08). Ryan said he looked like an adult and picked this from four sizes. His overall height is unchanged, so the body is a little smaller. The head's neck is then too thick for the body's, so the loader narrows it below the jaw to the stub's width (`taper` in `figureDef.ts`), easing in over a few rows.
+- Tests: `npm test` passed. In the browser, the game was played from the start to the realm, where Tristan appears as a figure among the placeholder sprites and looks at Pipwick while he speaks. The preview page was checked.
+
+### Story figures: stances instead of a limb rig (2026-12-12)
+
+The limb rig "still doesn't look right" (Ryan). So each outfit now gets six whole headless bodies (stances), and a head per feeling goes on top.
+
+- `FigureRig` (`engine/src/minigames/rig/figure.ts`) is rewritten. `FEELING` maps each feeling to a stance (relaxed, hips, cheer, shrug, startled, crossed) and a head tilt. A change of feeling crossfades the body with a small settle. The head crossfades and springs to the new neck point. The idle adds breathing, weight shift, head drift and blinks, and a talking nod runs while the character speaks. A few feelings get a kick (surprised jolts) or their own motion (laughing shake, cheering bounce).
+- Sheets: `tristan_armor_stances_1` (relaxed, hips, cheer) and `_2` (shrug, startled, crossed), 1x3, in `tools/creatures.json`. The limb sheet `tristan_armor_body` is removed. A stance without art falls back to relaxed.
+- Tests: `npm test` passed. Stances 1-3 were checked in the browser.
+
+### Story rigs: Tristan proof (2026-12-12)
+
+Ryan wants the story sprites as cutout rigs: one body per outfit, a head per feeling, body language per feeling, an idle, and smooth changes.
+
+- New `FigureRig` (`engine/src/minigames/rig/figure.ts`), a canvas rig in 3/4 view facing right, with the far arm behind the body and the near arm in front, coming out from under its shoulder plate. Each of the 15 feelings has a stance (arms, hand piece, lean, shoulders, head tilt). The joints spring toward the stance, the head crossfades, and the hands crossfade. Some feelings have their own motion (a fist pump, a laughing shake, a tremble, a head scratch) or a kick at the start (surprised jolts back). The idle adds breathing, weight shift, head drift and blinks on heads that have one. A talking nod runs while the character speaks.
+- `figureDef.ts`: measurements for `tristan_armor`, and `loadFigure`, which fades the bottom of each head's neck so it sinks into the collar.
+- Parts sheets `tristan_heads` (4x4) and `tristan_armor_body` (4x3) are in `tools/creatures.json`. Cuts there lift the near shoulder plate off the torso and trim the armor off the upper arms, because this first sheet draws it twice.
+- Preview page `figure-preview.html`, built with `npm run build:figures`.
+- Not wired into the story stage yet.
+- Tests: `npm test` passed. Every feeling was checked in the browser, with no page errors.
 
 ### Vine Blaster: smaller boys (2026-12-12)
 

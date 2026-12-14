@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story rig preview</title>
+<meta name="claude:search" content="A preview of two storybook game characters, brothers in black-and-red and blue-and-gold armor, built from whole-body stances and swappable heads. Buttons switch between fifteen feelings: the face swaps and the body changes to a matching stance, with breathing, blinks and a talking nod. A dark stone hall sits behind them.">
+<style>
+  :root { color-scheme: dark; --ink: #efe6d6; --dim: #a79d8c; --gold: #e8b45a; --panel: rgba(14, 12, 18, 0.8); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: fixed; left: 16px; top: 14px; max-width: min(520px, 60vw); pointer-events: none; text-shadow: 0 1px 3px #000; }
+  .hud h1 { margin: 0 0 2px; font-size: 18px; font-weight: 650; }
+  .hud p { margin: 0; color: var(--dim); font-size: 13px; }
+  .bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+         padding: 8px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 14px; max-width: calc(100vw - 16px); }
+  .tools { position: fixed; right: 12px; top: 12px; display: flex; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid #ffffff1a; border-radius: 12px; }
+  button { font: inherit; font-size: 13px; color: var(--ink); background: #ffffff10; border: 1px solid #ffffff22; border-radius: 9px; padding: 6px 10px; cursor: pointer; }
+  #feelings button { text-transform: capitalize; }
+  button:hover { background: #ffffff20; }
+  button.on { background: var(--gold); color: #1a1208; border-color: var(--gold); }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 20px; text-align: center; }
+  body.ready .loading { display: none; }
+  @media (max-width: 760px), (max-height: 520px) {
+    .hud p { display: none; } .hud h1 { font-size: 14px; }
+    .bar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; left: 6px; right: 6px; transform: none; bottom: 6px; padding: 5px; gap: 4px; scrollbar-width: none; }
+    button { font-size: 12px; padding: 5px 8px; white-space: nowrap; flex: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="loading" id="loading">Loading the boys…</div>
+<div class="hud">
+  <h1>Story rigs: Tristan and Henry</h1>
+  <p>Six stances and sixteen heads each. Pick a feeling: the faces swap and the bodies change stance. Together they look at each other; the first button shows one boy alone. Talk adds the speaking nod; Auto walks through them all.</p>
+</div>
+<div class="tools">
+  <button data-cmd="who">Both</button>
+  <button data-cmd="auto">Auto</button>
+  <button data-cmd="talk">Talk</button>
+  <button data-cmd="look">Look: level</button>
+  <button data-cmd="flip">Flip</button>
+  <button data-cmd="slow">Slow</button>
+  <button data-cmd="bones">Rig</button>
+</div>
+<div class="bar" id="feelings"></div>
+<script type="module" src="/src/minigames/rig/figurePreview.ts"></script>
+</body>
+</html>

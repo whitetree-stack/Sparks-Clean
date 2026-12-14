@@ -13,6 +13,7 @@
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import { figure } from "./figures";
   import type { MinigameHost } from "../game";
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
@@ -53,12 +54,20 @@
 <!-- The characters as sprites over the room's picture, tinted to its light (src/engine/sprites.mjs). -->
 <div class="sprites" aria-hidden="true">
   {#each view.sprites as sprite (sprite.key)}
+    {#if sprite.figure}
+      <!-- A figure: stances and a head per feeling, alive between lines (src/ui/figures.ts). -->
+      <canvas class="sprite" use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>
+    {:else}
     <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
       style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
       in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
       out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
+    {/if}
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
-    {#each sprite.shadows as shadow (shadow.key)}
+    {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
         style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
