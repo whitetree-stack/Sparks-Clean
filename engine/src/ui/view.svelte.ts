@@ -151,7 +151,8 @@ const share = (x: number) => Math.min(1, Math.max(0, x));
  */
 export function fadeIn(_node: Element, { delay = 0, duration = 260 }: { delay?: number; duration?: number } = {}) {
   const total = delay + duration;
-  return { duration: Math.max(1, total), css: (t: number) => `opacity: ${share((t * total - delay) / Math.max(1, duration))}` };
+  // Never quite 0 while waiting, so the browser paints it (and is ready) before it shows.
+  return { duration: Math.max(1, total), css: (t: number) => `opacity: ${Math.max(0.002, share((t * total - delay) / Math.max(1, duration)))}` };
 }
 
 /** Ease in and out, for someone walking off. */

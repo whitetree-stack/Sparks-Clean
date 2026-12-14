@@ -164,7 +164,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
 
   /** A still scene has no video frame to show: draw its picture and sprites instead (ui/thumbnail.ts). */
   async function withThumbnail(save: SaveFile): Promise<SaveFile> {
-    return save.thumbnail ? save : { ...save, thumbnail: await sceneThumbnail() };
+    if (save.thumbnail) return save;
+    // Let a change of sprites still waiting on its pictures reach the stage first (stage.ts: sprites).
+    await ui.settled();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return { ...save, thumbnail: await sceneThumbnail() };
   }
 
   // Serialize autosaves so an older checkpoint cannot overwrite a newer one

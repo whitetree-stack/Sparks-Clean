@@ -8,7 +8,7 @@ import { view } from "./view.svelte";
 const WIDTH = 320, HEIGHT = 180;
 
 /** Resolves with the loaded picture, or null if it fails or takes too long. Pictures on screen come from the cache. */
-function load(src: string, ms = 1500): Promise<HTMLImageElement | null> {
+function load(src: string, ms = 4000): Promise<HTMLImageElement | null> {
   const image = new Image();
   image.src = src;
   const ready = image.decode().then(() => image, () => null);

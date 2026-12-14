@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Face dissolve starts cleanly; thumbnails wait for the stage (2026-12-14)
+
+Found on the Flip 2.
+- A face dissolve sometimes showed the new face already half faded in on its first frame: its first paint through the tint filter cost a frame or two. The new face now waits 60 ms at an almost invisible opacity (0.002, so it is painted), then fades over 240 ms. The old face stays until the new one covers it (`spriteChangeFade` in `stage.ts`, `fadeIn` in `view.svelte.ts`).
+- The autosave made on Continue could miss a character whose picture was still decoding. A thumbnail now waits for any change of sprites still pending, then two frames, before it draws. Each picture gets up to 4 s to load (`settled()` in `stage.ts`, `withThumbnail` in `game.ts`).
+- Checked in a real Chromium 101 build: save, reload, Continue. The new autosave's thumbnail shows Tristan, Henry and Pipwick.
+- Tests: `npm test` passed.
+
 ### Still sprites: big faces settle, changes never pop (2026-12-14)
 
 Found on the Flip 2.

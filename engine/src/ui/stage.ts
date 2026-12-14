@@ -27,7 +27,9 @@ const DECODE_WAIT_MS = 350;
 
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
   const dip = config.spriteDipMs;
-  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 240, in: 240, delay: 0 };
+  // The new face starts a few frames late, nearly invisible: its first paint (a big picture through the tint filter)
+  // can take a frame or two on the Flip 2, which made the fade jump half way. The old one stays until it is covered.
+  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 300, in: 240, delay: 60 };
   if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
   return { out: 1, outDelay: 0, in: 1, delay: 0 };
 }
@@ -245,9 +247,15 @@ export class StageUI implements DirectorUI {
     const onScreen = new Set(view.sprites.map((s) => s.src));
     const waits = this.sceneChanged ? [] : list.filter((s) => !onScreen.has(assetUrl(s.path)) && !this.decoded.has(s.path)).map((s) => this.decode(s.path));
     if (!waits.length) return this.show(list);
-    void Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, DECODE_WAIT_MS))]).then(() => {
+    this.pending = Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, DECODE_WAIT_MS))]).then(() => {
       if (ticket === this.ticket) this.show(list);
     });
+  }
+
+  private pending: Promise<void> = Promise.resolve();
+  /** Resolves once a change of sprites waiting on its pictures is on the stage (for save thumbnails). */
+  settled(): Promise<void> {
+    return this.pending;
   }
 
   private show(list: SpriteCue[]): void {
