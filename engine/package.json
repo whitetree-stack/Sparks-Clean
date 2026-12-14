@@ -20,7 +20,8 @@
     "licenses": "node tools/licenses.mjs",
     "release": "node tools/release.mjs",
     "serve": "node tools/serve-build.mjs",
-    "privacy": "node tools/privacy-check.mjs"
+    "privacy": "node tools/privacy-check.mjs",
+    "apk": "node tools/apk.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
