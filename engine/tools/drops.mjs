@@ -23,6 +23,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, parse, relative, resolve, sep } from "node:path";
 import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
@@ -194,6 +195,9 @@ function seconds(path) {
   }
 }
 
+/** The loudest a peak may be after levelling, in dB, and the most a limiter may hold peaks down to reach a level. */
+const PEAK = -1, LIMIT_MOST = 6;
+
 /** How long the end of a loop blends into the music just before its start, so the jump back is never heard. */
 const LOOP_BLEND = 0.75;
 
@@ -204,7 +208,7 @@ const LOOP_BLEND = 0.75;
  */
 function cutGraph(track, length) {
   const from = Number(track?.from) || 0, to = Number(track?.to) || length, loop = Number(track?.loop) || 0;
-  const blend = Math.min(LOOP_BLEND, loop - from, (to - loop) / 4);
+  const blend = Math.min(track?.blend ?? LOOP_BLEND, loop - from, (to - loop) / 4);
   if (!track?.once && loop > from && blend > 0.05) {
     const at = (t) => t.toFixed(4);
     return `[0:a]asplit=3[a][b][c];`
@@ -244,12 +248,23 @@ for (const [kind, rules] of Object.entries(SOUND_KINDS)) {
     }
     if (DRY) { done.push(`${kind}/${drop.name}`); continue; }
 
+    // Work from a plain decoded copy: straight from some files (Ogg Vorbis among them) the Opus copy comes out a few
+    // milliseconds short, which would put a loop's end out of step with its start.
+    const plain = join(tmpdir(), `sparks-drop-${process.pid}.wav`);
+    const decoded = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", drop.path, "-vn", "-c:a", "pcm_f32le", plain]);
+    if (decoded.status !== 0) { failed.push(`${kind}/${drop.name}: ffmpeg could not read it`); continue; }
+
     const filters = rules.trim ? [TRIM] : [];
-    const m = measureLoudness(graph, drop.path, filters);
-    const target = `I=${rules.lufs}:TP=-1:LRA=11`;
+    const m = measureLoudness(graph, plain, filters);
     if (m && Number.isFinite(Number(m.input_i)) && Number(m.input_i) > -70) {
-      // Second pass with the measured values: one steady change of level, so the music keeps its own ups and downs.
-      filters.push(`loudnorm=${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`);
+      // One steady change of level, so the music keeps its own ups and downs and a loop's end and start match.
+      // (loudnorm's own second pass quietly switches to riding the level when a track is very dynamic.)
+      // Peaks the change would push past -1 dB are held down by a limiter, by at most LIMIT_MOST dB; a track that
+      // would need more comes out a little under its target instead.
+      const headroom = PEAK - Number(m.input_tp);
+      const gain = Math.min(rules.lufs - Number(m.input_i), headroom + LIMIT_MOST);
+      filters.push(`volume=${gain.toFixed(2)}dB`);
+      if (gain > headroom) filters.push(`alimiter=limit=${(10 ** (PEAK / 20)).toFixed(3)}:attack=5:release=100:level=0:latency=1`);
     } else if (m && Number.isFinite(Number(m.input_tp))) {
       // Too short or too quiet to measure loudness: bring its peak up to -3 dB instead.
       filters.push(`volume=${(-3 - Number(m.input_tp)).toFixed(1)}dB`);
@@ -257,8 +272,9 @@ for (const [kind, rules] of Object.entries(SOUND_KINDS)) {
       notes.push(`${kind}/${drop.name}: its loudness could not be measured, so it was brought in at its own level`);
     }
     const chain = filters.length ? filters.join(",") : "anull";
-    run(`${kind}/${drop.name}`, dest, ["-i", drop.path, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-ac", String(rules.channels), "-ar", "48000",
+    run(`${kind}/${drop.name}`, dest, ["-i", plain, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-ac", String(rules.channels), "-ar", "48000",
       "-c:a", "libopus", "-b:a", rules.bitrate, "-map_metadata", "-1"]);
+    try { unlinkSync(plain); } catch { /* already gone */ }
   }
 }
 

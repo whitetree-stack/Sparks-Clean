@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Smoother loops (2026-12-14)
+
+Ryan could hear the jump back in four loops: Clocktower, Conservatory, Sneaky and Tension.
+- New loop points, from a finder that compares 12 s of music around each point (harmony, tone and rhythm) and also matches loudness, which the first finder ignored. Clocktower and Sneaky now jump to the same beat at the same volume. Tension now loops after its opening hit instead of looping the whole file. The Conservatory piece never repeats itself exactly, so it loops between two matching quiet passages and blends for 3 s (`blend` in `sound-tracks.json`).
+- `npm run drops` levelled with ffmpeg's loudnorm, which quietly switches to riding the volume up and down on very dynamic music (the Conservatory, Library, Valley, realm and finale tracks). That made a loop's end quieter or louder than its start. It now makes one steady change of volume, with a limiter that holds peaks down by at most 6 dB.
+- Straight from some files (Ogg Vorbis among them) the game's copy came out about 10 ms short, which put a loop's end out of step with its start. drops now decodes each sound to a plain copy first; every loop now ends exactly where it should.
+- Tests: `npm test` passed. Ran `npm run drops` on all 55 picked files: every loop's end matches the music just before its start to within 0.2 ms, and every track lands within 0.2 LU of its target. Seam clips for the four tracks are on the listening page.
+
 ### Game sound and music (2026-12-13)
 
 From Ryan's audio library and his music picks. Approved as one change: the sound tag, loop points, levelling, the Effects slider, minigame music, one shared audio output, and pause and sleep handling.
