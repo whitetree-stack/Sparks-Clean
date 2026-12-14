@@ -27,6 +27,8 @@ const GHOST = { beat: 4, on: 2.6, warn: 0.6 };
 /** Gusts: calm, streaks as a warning, then the push. */
 const GUST = { calm: 2.6, warn: 0.8, blow: 1.8, push: 50 };
 const MOVER_SPEED = 30;
+/** The gate's columns stand this far either side of its middle (art px). */
+const GATE_GAP = 34;
 
 type PlankKind = "solid" | "cracked" | "ghost";
 
@@ -43,6 +45,11 @@ interface Art extends RunnerArt {
   /** One snowy plank tile lit gold, for the light planks. */
   ghostPlank: HTMLCanvasElement | null;
   beacon: HTMLCanvasElement;
+  /** The beacon shard as Ryan's pixel gem turned gold, and dark for an empty socket (null without the fx sheet). */
+  shard: HTMLCanvasElement | null;
+  shardDim: HTMLCanvasElement | null;
+  /** A snow-capped stone column cut from the tile sheet, for the beacon gate. */
+  column: HTMLCanvasElement | null;
   beaconGlow: HTMLCanvasElement;
   /** Ryan's critter sheets (skyFoes.ts). */
   foes: SkyFoeArt;
@@ -559,13 +566,18 @@ class Skybridge extends Runner<Art> {
     }
   }
 
-  /** The beacon gate: an arch with three sockets; `front` draws the light that goes over the hero. */
+  /**
+   * The beacon gate: two snow-capped stone columns from Ryan's tileset with three sockets hanging between them, lit gold
+   * one per shard; `front` draws the light that goes over the hero. Without the tiles: a drawn arch.
+   */
   private drawGate(g: CanvasRenderingContext2D, cx: number, cy: number, front: boolean): void {
     const gate = this.L.gate, a = this.c.art;
     const X = (gate.x - cx) * S, Y = (gate.y - cy) * S;
     if (X < -300 || X > VIEW.w * S + 300) return;
     const n = this.got.filter(Boolean).length, all = n === this.got.length;
     const nudge = this.gateNudge >= 0 ? Math.sin(this.gateNudge * 20) * (1.2 - this.gateNudge) * 6 : 0;
+    const col = a.column;
+    const top = col ? Y - col.height * S + 20 : Y - 190;
     if (front) {
       if (this.beam > 0.01) {
         g.save();
@@ -575,21 +587,61 @@ class Skybridge extends Runner<Art> {
         grad.addColorStop(0, "rgba(255,240,200,0)");
         grad.addColorStop(1, "rgba(255,240,200,0.6)");
         g.fillStyle = grad;
-        g.fillRect(X - 50, 0, 100, Y - 140);
-        g.drawImage(a.beaconGlow, X - 160, Y - 300, 320, 320);
+        g.fillRect(X - 50, 0, 100, top + 40);
+        g.drawImage(a.beaconGlow, X - 160, top - 110, 320, 320);
         g.restore();
       }
       return;
     }
-    // pillars and arch, gold and pale stone
     g.save();
-    g.translate(X + nudge, Y);
+    g.translate(Math.round(X + nudge), Math.round(Y));
     const glow = all ? 0.9 : 0.3 + 0.15 * Math.sin(this.time * 3);
     g.globalCompositeOperation = "lighter";
     g.globalAlpha = glow;
-    g.drawImage(a.beaconGlow, -150, -290, 300, 300);
+    g.drawImage(a.beaconGlow, -150, top - Y - 100, 300, 300);
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
+    if (col) {
+      // a sheet of light between the columns once every shard is home
+      if (all) {
+        const sheet = g.createLinearGradient(0, top - Y, 0, 0);
+        sheet.addColorStop(0, "rgba(255,244,210,0.75)");
+        sheet.addColorStop(1, "rgba(255,226,150,0.25)");
+        g.fillStyle = sheet;
+        g.fillRect(-GATE_GAP * S + (col.width * S) / 2, top - Y + 30, (GATE_GAP * 2 - col.width) * S, Y - top - 30);
+      }
+      for (const side of [-1, 1]) g.drawImage(col, Math.round(side * GATE_GAP - col.width / 2) * S, -col.height * S, col.width * S, col.height * S);
+    } else this.drawPlainArch(g);
+    // three sockets between the columns, lit one per shard
+    for (let i = 0; i < 3; i++) {
+      const sx = (i - 1) * 76, sy = top - Y + 70 + (i === 1 ? -22 : 0) + Math.sin(this.time * 2 + i) * 4;
+      if (i < n) {
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.drawImage(a.beaconGlow, sx - 60, sy - 60, 120, 120);
+        g.restore();
+      }
+      this.drawShard(g, sx, sy, 64, i < n ? 1 : 0);
+    }
+    g.restore();
+  }
+
+  /** A beacon shard centred on (x, y), `size` screen px: the gold pixel gem (or the drawn one); `lit` 0 is an empty socket. */
+  private drawShard(g: CanvasRenderingContext2D, x: number, y: number, size: number, lit = 1): void {
+    const a = this.c.art, img = lit ? a.shard ?? a.beacon : a.shardDim;
+    if (!img) {
+      g.fillStyle = "#3a2c1a";
+      g.beginPath();
+      g.arc(x, y, size / 5, 0, Math.PI * 2);
+      g.fill();
+      return;
+    }
+    const h = img === a.beacon ? size * 0.7 : size, w = (h * img.width) / img.height;
+    g.drawImage(img, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+  }
+
+  /** Without the tile sheet: pale gold pillars and an arch. */
+  private drawPlainArch(g: CanvasRenderingContext2D): void {
     const stone = g.createLinearGradient(-80, 0, 80, 0);
     stone.addColorStop(0, "#b99a62");
     stone.addColorStop(0.5, "#f3dfa8");
@@ -609,23 +661,6 @@ class Skybridge extends Runner<Art> {
     g.closePath();
     g.fill();
     g.stroke();
-    // three sockets round the arch, lit one per shard
-    for (let i = 0; i < 3; i++) {
-      const ang = Math.PI + ((i + 1) / 4) * Math.PI;
-      const sx = Math.cos(ang) * 62, sy = -190 + Math.sin(ang) * 62;
-      g.fillStyle = "#3a2c1a";
-      g.beginPath();
-      g.arc(sx, sy, 12, 0, Math.PI * 2);
-      g.fill();
-      if (i < n) {
-        g.save();
-        g.globalCompositeOperation = "lighter";
-        g.drawImage(a.beaconGlow, sx - 40, sy - 40, 80, 80);
-        g.restore();
-        g.drawImage(a.beacon, sx - 16, sy - 22, 32, 44);
-      }
-    }
-    g.restore();
   }
 
   private drawShards(g: CanvasRenderingContext2D, cx: number, cy: number): void {
@@ -637,25 +672,67 @@ class Skybridge extends Runner<Art> {
         const X = (this.body.x - cx) * S, Y = (this.body.y - 44 - cy) * S - t * 160;
         g.save();
         g.globalAlpha = 1 - t;
-        g.drawImage(a.beacon, X - 24, Y - 34, 48, 68);
+        this.drawShard(g, X, Y, 96);
         g.restore();
         return;
       }
-      const X = (s.x - cx) * S, Y = (s.y - cy) * S + Math.sin(this.time * 3 + i) * 8;
+      const X = (s.x - cx) * S, Y = (s.y - cy) * S + Math.round(Math.sin(this.time * 3 + i) * 2) * 4;
       if (X < -100 || X > VIEW.w * S + 100) return;
       g.save();
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = 0.6 + 0.2 * Math.sin(this.time * 4 + i);
       g.drawImage(a.beaconGlow, X - 75, Y - 75, 150, 150);
       g.restore();
-      g.drawImage(a.beacon, X - 24, Y - 34, 48, 68);
+      this.drawShard(g, X, Y, 96);
     });
   }
+
 }
 
 // --- pictures --------------------------------------------------------------------------------------------------------
 
 /** The candle stand before it's lit: darkened, its flames out of sight under the shade. */
+/** The pack's blue gem recoloured by brightness into the beacon's golds. */
+function goldGem(gem: Img): HTMLCanvasElement {
+  const c = canvas(gem.width, gem.height), g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(gem as CanvasImageSource, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  const ramp = [[74, 38, 10], [150, 84, 20], [222, 150, 40], [255, 210, 100], [255, 246, 214]];
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const l = (0.3 * px[i] + 0.55 * px[i + 1] + 0.15 * px[i + 2]) / 255;
+    const k = Math.min(ramp.length - 1, Math.floor(l * ramp.length));
+    [px[i], px[i + 1], px[i + 2]] = ramp[k];
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+/** An empty socket: the gem's shape in dark stone. */
+function socket(gem: HTMLCanvasElement): HTMLCanvasElement {
+  const c = canvas(gem.width, gem.height), g = c.getContext("2d")!;
+  g.drawImage(gem, 0, 0);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(34,30,40,0.85)";
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** A piece of the tile sheet, cropped to its drawn pixels. */
+function cutPiece(sheet: Img, x: number, y: number, w: number, h: number): HTMLCanvasElement | null {
+  const c = canvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(sheet as CanvasImageSource, x, y, w, h, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if (px[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+  if (x1 < 0) return null;
+  const out = canvas(x1 - x0 + 1, y1 - y0 + 1);
+  out.getContext("2d")!.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
 function dimmed(sheet: Img): HTMLCanvasElement {
   const c = canvas(sheet.width, sheet.height), g = c.getContext("2d")!;
   g.drawImage(sheet as CanvasImageSource, 0, 0);
@@ -782,8 +859,10 @@ export const skybridge: MinigameDef<Art> = {
     const bg = rest.slice(0, 5);
     const grass = rest.slice(5).filter((i): i is Img => !!i);
     const beacon = beaconShard();
-    const icon = canvas(80, 80);
-    icon.getContext("2d")!.drawImage(beacon, 18, 2, 44, 76);
+    const shard = fx.gem ? goldGem(fx.gem) : null;
+    const icon = canvas(80, 80), ig = icon.getContext("2d")!;
+    if (shard) { ig.imageSmoothingEnabled = false; ig.drawImage(shard, 0, 0, 80, 80); }
+    else ig.drawImage(beacon, 18, 2, 44, 76);
     return {
       heroes,
       tiles,
@@ -794,6 +873,9 @@ export const skybridge: MinigameDef<Art> = {
       candleDim: candle ? dimmed(candle) : null,
       ghostPlank: tiles ? lightPlank(tiles) : null,
       beacon,
+      shard,
+      shardDim: shard ? socket(shard) : null,
+      column: tiles ? cutPiece(tiles, 1087, 730, 66, 110) : null,
       beaconGlow: softLight("rgba(200,230,255,0.9)", 128),
       foes,
       lantern: lanternPost(),
