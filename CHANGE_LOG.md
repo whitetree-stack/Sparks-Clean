@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Continue thumbnail keeps still sprites; dissolve waits longer (2026-12-14)
+
+Found on the Flip 2.
+- The autosave written on Continue still missed Pipwick. His picture was loaded with `decode()`, which did not resolve for a sprite just put back on the stage in the device's WebView. The thumbnail now draws the picture already on the stage when it is loaded, and otherwise loads it with `onload`. It draws only each character's newest sprite. It logs `[thumbnail] who…; missing …` to the console for checks on the device (`thumbnail.ts`).
+- The face dissolve still began about a third of the way in on the device. The first paint of the new face trails the fade's clock by 60 to 80 ms. The new face now waits 200 ms at almost no opacity, then fades. The old face stays 440 ms (`spriteChangeFade`).
+- Checked in a real Chromium 101 build: save, reload, Continue. The log reads "tristan, pipwick, henry" and nothing is missing.
+- Tests: `npm test` passed.
+
 ### Face dissolve starts cleanly; thumbnails wait for the stage (2026-12-14)
 
 Found on the Flip 2.

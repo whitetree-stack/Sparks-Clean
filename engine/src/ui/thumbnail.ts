@@ -7,11 +7,20 @@ import { view } from "./view.svelte";
 
 const WIDTH = 320, HEIGHT = 180;
 
-/** Resolves with the loaded picture, or null if it fails or takes too long. Pictures on screen come from the cache. */
+/**
+ * The picture, loaded, or null if it fails or takes too long. A picture already on the stage is used as it is; any
+ * other is loaded by `onload`, not `decode()`, which did not resolve for sprites in the Flip 2's WebView.
+ */
 function load(src: string, ms = 4000): Promise<HTMLImageElement | null> {
+  const shown = [...document.querySelectorAll<HTMLImageElement>("#stage img")].find((i) => i.src === src && i.complete && i.naturalWidth);
+  if (shown) return Promise.resolve(shown);
   const image = new Image();
+  const ready = new Promise<HTMLImageElement | null>((done) => {
+    image.onload = () => done(image);
+    image.onerror = () => done(null);
+  });
   image.src = src;
-  const ready = image.decode().then(() => image, () => null);
+  if (image.complete && image.naturalWidth) return Promise.resolve(image);
   return Promise.race([ready, new Promise<null>((done) => setTimeout(() => done(null), ms))]);
 }
 
@@ -40,7 +49,10 @@ function tinted(source: CanvasImageSource, w: number, h: number, flip: boolean, 
 export async function sceneThumbnail(): Promise<string | null> {
   const picture = view.image;
   if (!picture) return null;
-  const sprites = view.sprites.filter((s) => !view.spriteLeaving.includes(s.who));
+  // The newest sprite of each character (an older face may still be fading out under it), less anyone walking off.
+  const newest = new Map<string, (typeof view.sprites)[number]>();
+  for (const s of view.sprites) if (!view.spriteLeaving.includes(s.who) && (newest.get(s.who)?.z ?? -1) < s.z) newest.set(s.who, s);
+  const sprites = [...newest.values()];
   const [room, ...stills] = await Promise.all([load(picture), ...sprites.map((s) => (s.figure ? null : load(s.src)))]);
   if (!room) return null;
   try {
@@ -58,14 +70,17 @@ export async function sceneThumbnail(): Promise<string | null> {
     const ratio = CANVAS.width / CANVAS.height;
     const figures = new Map<string, HTMLCanvasElement>();
     for (const el of document.querySelectorAll<HTMLCanvasElement>(".sprites canvas.sprite[data-who]")) figures.set(el.dataset.who!, el);
+    const missing: string[] = [];
     [...sprites.keys()].sort((a, b) => sprites[a].z - sprites[b].z).forEach((i) => {
       const s = sprites[i];
       const source = s.figure ? figures.get(s.who) : stills[i];
-      if (!source || !source.width) return;
+      if (!source || !source.width) return void missing.push(s.who);
       const h = s.at.height * HEIGHT, w = h * ratio;
       const rgb = view.tints.find((t) => t.id === s.tint)?.rgb;
       pen.drawImage(tinted(source, w, h, s.flip, rgb), s.at.x * WIDTH - w / 2, s.at.top * HEIGHT);
     });
+    // For checking on the device (chrome://inspect): who is in the thumbnail and who could not be drawn.
+    console.info(`[thumbnail] ${sprites.map((s) => s.who).join(", ") || "nobody"}${missing.length ? `; missing ${missing.join(", ")}` : ""}`);
     return canvas.toDataURL("image/jpeg", 0.75);
   } catch {
     return null; // the browser refused to read the pixels

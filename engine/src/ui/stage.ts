@@ -28,8 +28,8 @@ const DECODE_WAIT_MS = 350;
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
   const dip = config.spriteDipMs;
   // The new face starts a few frames late, nearly invisible: its first paint (a big picture through the tint filter)
-  // can take a frame or two on the Flip 2, which made the fade jump half way. The old one stays until it is covered.
-  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 300, in: 240, delay: 60 };
+  // takes up to about 150 ms on the Flip 2, which made the fade jump a third to half way. The old one stays until it is covered.
+  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 440, in: 240, delay: 200 };
   if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
   return { out: 1, outDelay: 0, in: 1, delay: 0 };
 }
