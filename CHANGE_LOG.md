@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Android: no white haze over the game (2026-12-14)
+
+On the Flip 2 the whole game looked washed out (black showed as grey 77; #2a1a0e as 106,95,87: a uniform ~30% white wash, UI included).
+- `MainActivity`: `web.setDefaultFocusHighlightEnabled(false)`. Android draws its default focus highlight over a view focused by the d-pad, and the game's WebView always holds the pad's focus. The shell is rebuilt by the android-shell workflow.
+- Tests: `npm test` passed (no web changes).
+
 ### Runs right on the Flip 2's WebView (Chrome 101) (2026-12-14)
 
 On Ryan's Flip 2 the story sprites came out huge and stuck to the left, and names sat halfway onto the dialogue box. Its Android System WebView is Chrome 101 and can't be updated, and the game used newer CSS.

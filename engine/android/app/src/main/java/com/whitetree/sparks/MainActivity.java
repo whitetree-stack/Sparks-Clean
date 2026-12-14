@@ -111,6 +111,9 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xff000000);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
+        // Android draws its default focus highlight (a see-through white wash, about 30%) over a view focused with the
+        // d-pad; the game view always has the pad's focus, so the whole game looked washed out on the Flip 2.
+        web.setDefaultFocusHighlightEnabled(false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
