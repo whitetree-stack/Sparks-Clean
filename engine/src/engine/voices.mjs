@@ -52,5 +52,5 @@ export function voiceFile(text, speaker) {
   return `${speaker || "narrator"}_${sha1(text).slice(0, 8)}`;
 }
 
-/** The players speak for themselves: their lines have no clips. */
-export const UNVOICED = ["tristan", "henry"];
+/** Cast ids whose lines have no clips. Everyone is voiced, Tristan and Henry included (Ryan, 2026-12-14). */
+export const UNVOICED = [];
