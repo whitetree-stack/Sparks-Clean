@@ -583,7 +583,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     };
     director.onError = fail;
     // Lets browser tests look inside: window.__director
-    if (import.meta.env.DEV) (window as unknown as { __director: Director }).__director = director;
+    if (import.meta.env.DEV) Object.assign(window, { __director: director, __view: view, __actions: actions });
 
     if (import.meta.env.VITE_CLIPS_IN_MEMORY) {
       const paths = clips.allFiles().map(({ setup, file }) => `clips/${setup}/${file}`);

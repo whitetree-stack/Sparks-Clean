@@ -94,6 +94,7 @@ export class Sfx {
     const t = ctx.currentTime + delay;
     // A bell: the note, a bright partial and a soft high shimmer, each fading at its own rate.
     for (const [mult, g, decay] of [[1, 1, 1], [2.76, 0.32, 0.45], [5.4, 0.12, 0.22]] as const) {
+      if (f * mult > ctx.sampleRate / 2.2) continue; // a high note's shimmer would be past hearing
       const osc = ctx.createOscillator();
       const amp = ctx.createGain();
       osc.type = "sine";

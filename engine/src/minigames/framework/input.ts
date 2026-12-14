@@ -37,6 +37,8 @@ export class Input {
   y = 0;
   /** True once a gamepad has been seen: the cards show pad buttons rather than keys. */
   padSeen = false;
+  /** Not polled yet. */
+  private fresh = true;
 
   private onKey = (event: KeyboardEvent, held: boolean) => {
     const button = KEYS[event.code];
@@ -107,6 +109,11 @@ export class Input {
       this.y = (this.down.has("down") ? 1 : 0) - (this.down.has("up") ? 1 : 0);
       const m = Math.hypot(this.x, this.y);
       if (m > 1) { this.x /= m; this.y /= m; }
+    }
+    // A button still held from before the game opened (the A that moved the story on) isn't a new press.
+    if (this.fresh) {
+      this.fresh = false;
+      this.before = new Set(this.down);
     }
   }
 
