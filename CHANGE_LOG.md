@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Hold the Light: Logan's big truck (2026-12-14)
+
+From Ryan: use his red-and-blue cargo truck picture for Logan's truck.
+- `drops/minigames/hold_light/pixel_truck.png` (84 x 46): Ryan's picture taken off its white background and brought back to its pixel grid (one colour per cell). The trucks drive through at 1:1 like the other pixel art, puff smoke from the stack, and hit along their whole length; the cut-in shows it 5x; the pickup picture is a 32 px copy. The little code-drawn dump truck stays as the stand-in if the picture is missing.
+- Tests: `npm test` passed.
+
 ### Hold the Light: new helper pictures for G-Mom, Aunt Kayla and Uncle Ryan (2026-12-14)
 
 From Ryan: G-Mom's pickup should be music notes, Kayla's a book, and Ryan's a leafy tree rather than a pine.

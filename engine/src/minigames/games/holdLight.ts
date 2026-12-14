@@ -186,6 +186,8 @@ interface Art {
   /** The family's pictures for their slide-in, and each one's pickup picture. */
   family: Partial<Record<Helper, Img>>;
   helpIcons: Record<Helper, Img>;
+  /** Logan's big truck (Ryan's pixel art, facing right), or the little code-drawn one. */
+  truck: Img;
   /** One of Uncle Ryan's falling stones. */
   stone: HTMLCanvasElement | null;
   /** The shared run: the state a level started from (for a retry) and the state the last won level ended with. */
@@ -1188,11 +1190,11 @@ class HoldLight implements Level {
         [0, 4, 7, 12].forEach((n, i) => this.c.sfx.chime(n, { gain: 0.22, length: 1.8, delay: i * 0.18 }));
         break;
       case "logan": {
-        // his big toy dump trucks come zooming through, honking, bowling critters over
+        // his big trucks come zooming through, honking, bowling critters over
         const rows = [this.y + 6, this.y - 80, this.y + 90];
         rows.forEach((y, i) => {
           const dir: 1 | -1 = i % 2 ? -1 : 1;
-          this.trucks.push({ x: dir > 0 ? c.x - 60 : c.x + VIEW.w + 60, y: clamp(y, c.y + 40, c.y + VIEW.h - 8), dir, t: -i * 0.4 });
+          this.trucks.push({ x: dir > 0 ? c.x - 90 : c.x + VIEW.w + 90, y: clamp(y, c.y + 40, c.y + VIEW.h - 8), dir, t: -i * 0.4 });
         });
         [0, 0.18].forEach((d) => this.c.sfx.chime(7, { gain: 0.25, length: 0.15, delay: d }));
         this.c.sfx.whoosh({ gain: 0.3, length: 1.2, from: 250, to: 600 });
@@ -1288,9 +1290,12 @@ class HoldLight implements Level {
       tr.t += dt;
       if (tr.t < 0) continue;
       tr.x += tr.dir * 360 * dt;
-      this.spray(tr.x - tr.dir * 28, tr.y, 1, { col: ["rgba(240,240,250,0.85)", "rgba(220,225,235,0.8)"], speed: [10, 30], dir: tr.dir > 0 ? Math.PI : 0, up: [5, 15], g: 0, life: [0.4, 0.7], size: [3, 7], kind: "puff" });
+      const half = (this.c.art.truck.width * truckScale(this.c.art.truck)) / 2;
+      this.spray(tr.x - tr.dir * (half - 2), tr.y, 1, { col: ["rgba(240,240,250,0.85)", "rgba(220,225,235,0.8)"], speed: [10, 30], dir: tr.dir > 0 ? Math.PI : 0, up: [5, 15], g: 0, life: [0.4, 0.7], size: [3, 7], kind: "puff" });
+      // smoke from the big rig's stack
+      if (half > 35 && Math.random() < 0.35) this.spray(tr.x + tr.dir * 11, tr.y - this.c.art.truck.height + 2, 1, { col: ["rgba(90,90,105,0.6)", "rgba(140,140,155,0.55)"], speed: [5, 15], dir: tr.dir > 0 ? Math.PI : 0, up: [25, 45], g: -20, life: [0.5, 0.8], size: [3, 6], kind: "puff" });
       for (const f of this.foes) {
-        if (f.popAt >= 0 || Math.abs(f.x - tr.x) > 24 || Math.abs(f.y - tr.y) > 22) continue;
+        if (f.popAt >= 0 || Math.abs(f.x - tr.x) > half || Math.abs(f.y - tr.y) > 22) continue;
         f.kx += tr.dir * 320;
         f.tumble = 0.8;
         this.hurtFoe(f, 8 * P, tr.x - tr.dir * 10, f.y, 0);
@@ -1298,7 +1303,7 @@ class HoldLight implements Level {
         this.shake = Math.min(8, this.shake + 1.2);
       }
     }
-    this.trucks = this.trucks.filter((tr) => tr.t < 0 || (tr.dir > 0 ? tr.x < c.x + VIEW.w + 80 : tr.x > c.x - 80));
+    this.trucks = this.trucks.filter((tr) => tr.t < 0 || (tr.dir > 0 ? tr.x < c.x + VIEW.w + 100 : tr.x > c.x - 100));
     for (const r of this.waves) r.t += dt;
     this.waves = this.waves.filter((r) => r.t < r.life);
     for (const p of this.parts) {
@@ -1388,18 +1393,18 @@ class HoldLight implements Level {
     // Logan's trucks, big, bouncing on their wheels
     for (const tr of this.trucks) {
       if (tr.t < 0) continue;
-      const img = this.c.art.helpIcons.logan, s = 3, bob = Math.round(Math.abs(Math.sin(tr.t * 22)) * 2);
+      const img = this.c.art.truck, s = truckScale(img), w = img.width * s, bob = Math.round(Math.abs(Math.sin(tr.t * 22)) * 2);
       g.save();
       g.translate(Math.round(tr.x), Math.round(tr.y) - bob);
       if (tr.dir < 0) g.scale(-1, 1);
       g.imageSmoothingEnabled = false;
       g.fillStyle = "rgba(30,25,40,0.3)";
-      g.fillRect(-img.width * 1.5, bob - 2, img.width * s, 4);
+      g.fillRect(-w / 2, bob - 2, w, 4);
       for (let i = 0; i < 4; i++) {
         g.fillStyle = "rgba(255,255,255,0.7)";
-        g.fillRect(-img.width * 1.5 - 14 - i * 10, -8 - i * 7, 10 - i * 2, 1);
+        g.fillRect(-w / 2 - 14 - i * 10, -8 - i * 7, 10 - i * 2, 1);
       }
-      g.drawImage(img, -img.width * 1.5, -img.height * s, img.width * s, img.height * s);
+      g.drawImage(img, -w / 2, -img.height * s, w, img.height * s);
       g.restore();
     }
     // the bits
@@ -1572,7 +1577,7 @@ class HoldLight implements Level {
       bubbleX = x + w * 0.9;
     } else {
       // Logan's truck, big
-      const img = this.c.art.helpIcons.logan, s = 12;
+      const img = this.c.art.truck, s = truckScale(img) * 5;
       g.imageSmoothingEnabled = false;
       g.globalAlpha = 1;
       const x = -img.width * s + k * (img.width * s + 60);
@@ -2474,7 +2479,18 @@ function bust(img: Img): HTMLCanvasElement {
   return out;
 }
 
-/** Logan's toy dump truck, in pixels (20 x 13). */
+/** Ryan's truck is drawn 1:1 like the other pixel art; the little stand-in truck (20 px) three times as big. */
+const truckScale = (img: Img) => (img.width < 40 ? 3 : 1);
+
+/** A smaller copy of a picture for an icon: smoothed down, then made crisp again, in a square canvas. */
+function shrink(img: Img, size: number): HTMLCanvasElement {
+  const c = canvas(size, size), g = c.getContext("2d", { willReadFrequently: true })!, h = Math.round((img.height * size) / img.width);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img as CanvasImageSource, 0, Math.round((size - h) / 2), size, h);
+  return outlined(c, [20, 20, 30]);
+}
+
+/** Logan's toy dump truck, in pixels (20 x 13): stands in when Ryan's truck picture is missing. */
 function toyTruck(): HTMLCanvasElement {
   const c = canvas(20, 13), g = c.getContext("2d")!;
   const r = (col: string, x: number, y: number, w: number, h: number) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -2574,7 +2590,7 @@ export const holdLight: MinigameDef<Art> = {
   sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing"],
 
   async load(image) {
-    const [heroes, fx, climb, sky, pickups, deco, iconSheet, ...faces] = await Promise.all([
+    const [heroes, fx, climb, sky, pickups, deco, iconSheet, bigTruck, ...faces] = await Promise.all([
       loadHeroes(image),
       loadFx(image),
       loadFoeSprites(image),
@@ -2582,6 +2598,7 @@ export const holdLight: MinigameDef<Art> = {
       loadPickups(image),
       image("minigames/skybridge/tiles_deco"),
       image("minigames/fx/pixel_icons"),
+      image("minigames/hold_light/pixel_truck"),
       ...HELPER_LIST.map((h) => (HELPERS[h].sprite ? image(HELPERS[h].sprite!) : Promise.resolve(null))),
     ]);
     const family: Art["family"] = {};
@@ -2600,7 +2617,7 @@ export const holdLight: MinigameDef<Art> = {
     const helpIcons = Object.fromEntries(
       HELPER_LIST.map((h) => {
         const ic = HELPERS[h].icon;
-        if (ic === "truck") return [h, toyTruck()];
+        if (ic === "truck") return [h, bigTruck ? shrink(bigTruck, 32) : toyTruck()];
         if (ic === "oak") return [h, oakTree()];
         if (ic === "notes") {
           // two beamed notes and a treble clef, from one frame of the Crystal Song's notes effect
@@ -2635,6 +2652,7 @@ export const holdLight: MinigameDef<Art> = {
       clock: clockIcon(),
       family,
       helpIcons,
+      truck: bigTruck ?? toyTruck(),
       stone,
       run: { start: null, end: null },
     };
