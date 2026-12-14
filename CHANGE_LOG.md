@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Still sprites: big faces settle, changes never pop (2026-12-14)
+
+Found on the Flip 2.
+- Pipwick and the other still sprites held a big face until their next line, about 14 s. Now, after 2.4 s, excited, laughing and cheering ease to happy, surprised to neutral, and scared to worried. A face the character lacks falls back to the default. The change dissolves (`STILL_EASE` in `stage.ts`), and the eased face holds until the script gives a new one.
+- A change of face sometimes popped in one frame, then faded the rest of the way. The new picture was still decoding when its fade began. A change now waits up to 350 ms for its picture to decode, so it fades in whole (`DECODE_WAIT_MS`). A change of room still goes with the room.
+- Checked in a browser: on "No time to waste!" Pipwick's excited face dissolves to happy at 2.4 s. The return to his proud face fades.
+- Tests: `npm test` passed.
+
 ### Sprites turn and change face smoothly (2026-12-14)
 
 Found on the Flip 2: turning to face a speaker and a still sprite's change of face both snapped in one frame.

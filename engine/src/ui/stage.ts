@@ -13,6 +13,18 @@ import { emotionFor } from "../minigames/rig/figure";
 import { figureFor, loadFigures } from "./figures";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
+/**
+ * Big faces on still sprites ease to a calmer one after a beat, as the figures do (rig/figure.ts: EASE); the first
+ * face here that the character has is used, else the default face. Ryan 2026-12-14: big expressions were held too long.
+ */
+const STILL_EASE: Record<string, string[]> = {
+  excited: ["happy"], laughing: ["happy"], cheering: ["happy"], surprised: ["neutral"], scared: ["worried", "nervous"],
+  angry: ["frustrated"],
+};
+const STILL_EASE_MS = 2400;
+/** The longest a change of face waits for its new picture to be decoded, so it can fade rather than pop. */
+const DECODE_WAIT_MS = 350;
+
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
   const dip = config.spriteDipMs;
   if (config.spriteChange === "dissolve") return { out: 1, outDelay: 240, in: 240, delay: 0 };
@@ -160,12 +172,85 @@ export class StageUI implements DirectorUI {
       image.decoding = "async";
       image.src = assetUrl(path);
       this.warmed.set(path, image);
+      image.decode().then(() => this.decoded.add(path), () => {});
     }
     // A few scenes' worth; older ones are let go.
     for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
   }
 
-  sprites(list: SpriteCue[]): void {
+  /** Sprite pictures known to be decoded, which can fade in at once. */
+  private decoded = new Set<string>();
+  /** The cues last given, so a calmed face can be put up without the director. */
+  private cues: SpriteCue[] = [];
+  /** Characters whose big still face has eased: from that picture to the calmer one, while the cue stays the same. */
+  private calmed = new Map<string, { from: string; to: string }>();
+  private calmTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Bumped by every change of sprites, so a change still waiting on a picture is dropped when a newer one comes. */
+  private ticket = 0;
+
+  private decode(path: string): Promise<void> {
+    let image = this.warmed.get(path);
+    if (!image) {
+      this.warmSprites([path]);
+      image = this.warmed.get(path)!;
+    }
+    return image.decode().then(() => void this.decoded.add(path), () => {});
+  }
+
+  /** The calmer picture for a big face, among the character's warmed sprites, or null. */
+  private calmerOf(s: SpriteCue): string | null {
+    const ways = STILL_EASE[s.face];
+    const m = /^(.*)_[^_/]+\.[a-z0-9]+$/i.exec(s.path);
+    if (!ways || !m) return null;
+    const files = [...this.warmed.keys()];
+    for (const face of [...ways, config.defaultFace]) {
+      const found = files.find((f) => f.startsWith(`${m[1]}_${face}.`));
+      if (found && found !== s.path) return found;
+    }
+    return null;
+  }
+
+  /** Starts the beat after which each still big face eases (STILL_EASE), and drops eases whose cue has changed. */
+  private settle(list: SpriteCue[]): void {
+    const live = new Set<string>();
+    for (const s of list) {
+      const calm = this.calmed.get(s.who);
+      if (calm && calm.from !== s.path) this.calmed.delete(s.who);
+      const figure = emotionFor(s.face || config.defaultFace) && figureFor(s.who, s.outfit);
+      if (figure || !STILL_EASE[s.face] || this.calmed.has(s.who)) continue;
+      const key = `${s.who}|${s.path}`;
+      live.add(key);
+      if (this.calmTimers.has(key)) continue;
+      this.calmTimers.set(key, setTimeout(() => {
+        this.calmTimers.delete(key);
+        const to = this.calmerOf(s);
+        if (!to || !this.cues.some((c) => c.who === s.who && c.path === s.path)) return;
+        this.calmed.set(s.who, { from: s.path, to });
+        this.sprites(this.cues);
+      }, STILL_EASE_MS));
+    }
+    for (const [key, timer] of this.calmTimers) if (!live.has(key)) { clearTimeout(timer); this.calmTimers.delete(key); }
+  }
+
+  sprites(cues: SpriteCue[]): void {
+    this.cues = cues;
+    this.settle(cues);
+    const list = cues.map((s) => {
+      const calm = this.calmed.get(s.who);
+      return calm ? { ...s, path: calm.to } : s;
+    });
+    // A new face fades in over the old one; if its picture is not decoded yet it would pop in partway through the
+    // fade (seen on the Flip 2), so the change waits for it, briefly. A new picture of the room takes them with it.
+    const ticket = ++this.ticket;
+    const onScreen = new Set(view.sprites.map((s) => s.src));
+    const waits = this.sceneChanged ? [] : list.filter((s) => !onScreen.has(assetUrl(s.path)) && !this.decoded.has(s.path)).map((s) => this.decode(s.path));
+    if (!waits.length) return this.show(list);
+    void Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, DECODE_WAIT_MS))]).then(() => {
+      if (ticket === this.ticket) this.show(list);
+    });
+  }
+
+  private show(list: SpriteCue[]): void {
     // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
     // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
     // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
