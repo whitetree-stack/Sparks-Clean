@@ -272,8 +272,20 @@ export class Host {
     this.last = performance.now();
   }
 
+  /** B on a card: back to the list from the arcade; in the story, the pause menu, whose last line skips the game. */
+  private back(): void {
+    if (this.o.mode === "arcade") {
+      this.skipped = true;
+      return this.finish();
+    }
+    this.ui.paused = true;
+    this.ui.menu = 0;
+    this.sfx.pop(0.15);
+  }
+
   /** The cards' own buttons, for touch. */
-  press(what: "a" | "x" | "y" | "start"): void {
+  press(what: "a" | "b" | "x" | "y" | "start"): void {
+    if (what === "b") return this.back();
     if (what === "start") {
       if (this.ui.paused) this.resume();
       else {
@@ -314,6 +326,13 @@ export class Host {
       this.ui.menu = 0;
       this.sfx.pop(0.15);
       level.draw(this.ctx, 0);
+      return;
+    }
+
+    // B on any card steps back: to the list from the arcade, to the pause menu in the story (which can skip).
+    if (this.ui.phase !== "play" && input.pressed("b")) {
+      this.back();
+      level.draw(this.ctx, dt * 0.5);
       return;
     }
 

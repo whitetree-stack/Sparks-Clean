@@ -2,6 +2,14 @@
 
 Newest first.
 
+### B leaves a minigame's cards (2026-12-14)
+
+Found on the Flip 2: a game opened from the Minigames page had no way back from its turn card.
+- B on any card (turn, stars, try again, done) now steps back: from the Minigames page it returns to the list; in the story it opens the pause menu, whose last line skips the game (`back()` in `host.svelte.ts`). Start still opens the pause menu everywhere, with "Back to the list" on the Minigames page.
+- The turn card shows a "B Back" button on the Minigames page, for touch too.
+- Checked in a browser: Book Catch from the Minigames page, B on the turn card returns to the list.
+- Tests: `npm test` passed.
+
 ### Readable "Save over this?" and minigame name ribbons (2026-12-14)
 
 Found on the Flip 2.

@@ -134,6 +134,7 @@
           <button class="pill go" onclick={() => host?.press("a")}>{@render glyph("A")} Ready!</button>
           <button class="pill" class:on={ui.easy} onclick={() => host?.press("y")}>{@render glyph("Y")} Easy mode: {ui.easy ? "on" : "off"}</button>
           <button class="pill" onclick={() => host?.press("x")}>{@render glyph("X")} Switch player</button>
+          {#if mode === "arcade"}<button class="pill" onclick={() => host?.press("b")}>{@render glyph("B")} Back</button>{/if}
         </div>
       </div>
     {:else if ui.phase === "won" && !ui.paused}
