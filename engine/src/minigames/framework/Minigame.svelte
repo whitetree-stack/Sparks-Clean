@@ -364,7 +364,7 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    translate: -50% -50%;
+    transform: translate(-50%, -50%);
     box-sizing: border-box;
     width: 1000px;
     padding: 44px 60px 40px;
@@ -535,7 +535,7 @@
     top: 50%;
     width: 40px;
     height: 40px;
-    translate: 0 -50%;
+    transform: translateY(-50%);
     background: var(--seal) center / contain no-repeat;
   }
 
@@ -602,5 +602,5 @@
   .tb.fx { right: 380px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(80 150 235 / 0.9); }
   .tb.fb { right: 40px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(220 60 50 / 0.9); }
   .tb.fa { right: 210px; bottom: 40px; box-shadow: inset 0 0 0 5px rgb(80 200 90 / 0.9); }
-  .tb.start { left: 50%; translate: -50% 0; bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
+  .tb.start { left: 50%; transform: translateX(-50%); bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
 </style>
