@@ -17,7 +17,17 @@ export const FX = {
   warp: { w: 64, h: 64, n: 12 }, // sci-fi warp 003: back on the last safe spot
   alert: { w: 40, h: 40, n: 14 }, // symbol alert 001: a critter about to act
   heart: { w: 64, h: 64, n: 23 }, // round heart burst: a heart back
-} as const;
+  // Ryan's critter pops (pixel_fx_pop.png): the small bursts, one row per colour, from y 544
+  popBlue: { w: 32, h: 32, n: 7, file: "pop", y: 544 },
+  popGreen: { w: 32, h: 32, n: 7, file: "pop", y: 576 },
+  popOrange: { w: 32, h: 32, n: 7, file: "pop", y: 608 },
+  popPink: { w: 32, h: 32, n: 7, file: "pop", y: 640 },
+  popRed: { w: 32, h: 32, n: 7, file: "pop", y: 672 },
+  popPurple: { w: 32, h: 32, n: 7, file: "pop", y: 704 },
+  popGold: { w: 32, h: 32, n: 7, file: "pop", y: 736 },
+} as const satisfies Record<string, { w: number; h: number; n: number; file?: string; y?: number }>;
+const fileOf = (n: FxName): string => ("file" in FX[n] ? (FX[n] as { file: string }).file : n);
+const rowOf = (n: FxName): number => ("y" in FX[n] ? (FX[n] as { y: number }).y : 0);
 export type FxName = keyof typeof FX;
 export type FxSheets = Partial<Record<FxName | "gem", Img>>;
 const FPS = 15;
@@ -25,7 +35,10 @@ const FPS = 15;
 /** Every sheet that's there, plus the blue gem icon (32 px, from the item icon set) for the Climb's light shard. */
 export async function loadFx(image: (name: string) => Promise<Img | null>): Promise<FxSheets> {
   const names = [...(Object.keys(FX) as FxName[]), "gem" as const];
-  const imgs = await Promise.all(names.map((n) => image(`minigames/fx/pixel_fx_${n}`)));
+  // several effects can share one sheet: load each file once
+  const files = new Map<string, Promise<Img | null>>();
+  const load = (f: string) => files.get(f) ?? files.set(f, image(`minigames/fx/pixel_fx_${f}`)).get(f)!;
+  const imgs = await Promise.all(names.map((n) => load(n === "gem" ? n : fileOf(n))));
   return Object.fromEntries(names.map((n, i) => [n, imgs[i]]).filter(([, i]) => i)) as FxSheets;
 }
 
@@ -71,7 +84,7 @@ export class FxPlayer {
       g.save();
       g.translate(Math.round(p.x), Math.round(p.y));
       if (p.flip) g.scale(-1, 1);
-      g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, 0, w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+      g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, rowOf(p.name), w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
       g.restore();
     }
   }

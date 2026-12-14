@@ -1,7 +1,7 @@
 // Skybridge Crossing (Region 5, the Skybridge with G-Mom): a side-view platformer from left to right across snowy
 // crags and old wooden bridges high in the mountains. Find the three beacon shards in each stretch and bring them to the beacon
 // gate at the far end. Cracked planks fall, light planks fade in and out, some planks float back and forth, gusts of
-// wind push sideways, and shadow creatures drift and prowl (B shoos them; a jump on a crawler's head pops it). Fall
+// wind push sideways, and critters fly, pace, hide and zap (skyFoes.ts: B shoos them, a jump on one's back pops it). Fall
 // into the chasm and you're back on the last safe footing, a heart down. G-Mom's lantern posts give a heart back.
 //
 // The boys are the same pixel heroes as The Climb, 4x; the world is Ryan's snowy pixel tileset at the same scale
@@ -18,6 +18,8 @@ import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed, type Track } from "./skybridgeLevels";
+import { loadSkyFoes, SkyFoes, type SkyFoeArt, type SkyFoeHost } from "./skyFoes";
+import type { FxName } from "../platformer/fx";
 
 const CRACK = { shake: 0.45, gone: 3.5 };
 /** Light planks: a 4 s beat, showing for the first 2.6 s (blinking in the last 0.6). */
@@ -42,8 +44,8 @@ interface Art extends RunnerArt {
   ghostPlank: HTMLCanvasElement | null;
   beacon: HTMLCanvasElement;
   beaconGlow: HTMLCanvasElement;
-  wisp: HTMLCanvasElement[];
-  crawler: HTMLCanvasElement[];
+  /** Ryan's critter sheets (skyFoes.ts). */
+  foes: SkyFoeArt;
   lantern: HTMLCanvasElement;
   cool: HTMLCanvasElement;
   vignette: Img;
@@ -70,25 +72,6 @@ interface Moving {
   t: number;
 }
 
-interface Wisp {
-  x: number;
-  y: number;
-  hx: number;
-  hy: number;
-  t: number;
-  away: number;
-}
-
-interface Crawler {
-  x: number;
-  y: number;
-  lo: number;
-  hi: number;
-  dir: 1 | -1;
-  away: number;
-  t: number;
-}
-
 class Skybridge extends Runner<Art> {
   hud: Hud;
 
@@ -96,8 +79,8 @@ class Skybridge extends Runner<Art> {
   private frags: Fragment[] = [];
   private fragAt = new Map<number, Fragment>();
   private moving: Moving[];
-  private wisps: Wisp[];
-  private crawlers: Crawler[];
+  private foes: SkyFoes;
+  private host: SkyFoeHost;
   private got: boolean[];
   private gotT: number[];
   private posts: { x: number; y: number; lit: number; used: boolean }[];
@@ -128,8 +111,8 @@ class Skybridge extends Runner<Art> {
       return { m, track, period, t };
     });
     L.grid.movers = this.moving.map((v) => v.m);
-    this.wisps = L.wisps.map((w, i) => ({ x: w.x, y: w.y, hx: w.x, hy: w.y, t: i * 1.7, away: 0 }));
-    this.crawlers = L.crawlers.map((k, i) => ({ x: k.x, y: k.y, lo: k.lo, hi: k.hi, dir: i % 2 ? -1 : 1, away: 0, t: 0 }));
+    this.foes = new SkyFoes(L.foes, c.art.foes);
+    this.host = this.foeHost();
     this.got = L.shards.map(() => false);
     this.gotT = L.shards.map(() => -1);
     this.posts = L.posts.map((p) => ({ ...p, lit: 0, used: false }));
@@ -138,7 +121,7 @@ class Skybridge extends Runner<Art> {
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: L.shards.length, icons: [c.art.icon], active: -1, note: "" };
     this.cam = this.camTarget();
     this.midY = Math.max(0, (L.grid.h * TILE - VIEW.h) / 2);
-    const keep = [L.start, L.gate, ...L.posts, ...L.shards, ...L.crawlers].map((p) => Math.floor(p.x / TILE));
+    const keep = [L.start, L.gate, ...L.posts, ...L.shards, ...L.foes].map((p) => Math.floor(p.x / TILE));
     if (c.art.tiles) this.terrain = drawSkyTerrain(L.grid, { sky: c.art.tiles, deco: c.art.deco }, keep);
     // grass on the rock tops, now and then
     const g = L.grid, rockAt = (x: number, y: number) => g.cells[y * g.w + x] === Cell.Rock;
@@ -195,8 +178,7 @@ class Skybridge extends Runner<Art> {
       this.startTool(input);
       if (this.toolOn) this.useTool();
       this.cracks(dt);
-      this.updateWisps(dt);
-      this.updateCrawlers(dt);
+      this.foes.update(dt, this.host);
       this.updatePosts(dt);
       this.updateShards();
       this.trackSafe();
@@ -305,59 +287,41 @@ class Skybridge extends Runner<Art> {
 
   private useTool(): void {
     // their bodies, the same boxes that hurt him
-    for (const w of this.wisps) if (w.away <= 0 && this.toolHits({ x0: w.x - 10, y0: w.y - 9, x1: w.x + 10, y1: w.y + 9 })) this.shoo(w, w.x, w.y);
-    for (const k of this.crawlers) if (k.away <= 0 && this.toolHits({ x0: k.x - 11, y0: k.y - 16, x1: k.x + 11, y1: k.y })) this.shoo(k, k.x, k.y - 8);
+    this.foes.hitWith((q) => this.toolHits(q), this.host);
   }
 
-  private shoo(thing: { away: number }, x: number, y: number): void {
-    thing.away = 6;
-    this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
-    if (!this.shooFx(x, y)) {
-      this.burst(x, y, 14, "70,50,110", 60, 0.7);
-      this.burst(x, y, 6, "255,240,200", 40, 0.4);
-    }
-  }
-
-  private updateWisps(dt: number): void {
-    const b = this.body;
-    for (const w of this.wisps) {
-      w.t += dt * this.speed;
-      if (w.away > 0) {
-        w.away -= dt;
-        if (w.away <= 0) this.effect("puff", w.hx, w.hy, () => this.burst(w.hx, w.hy, 8, "90,70,140", 30, 0.6));
-        continue;
-      }
-      // a lazy figure of eight round home
-      w.x = w.hx + 26 * Math.sin(w.t * 0.8);
-      w.y = w.hy + 12 * Math.sin(w.t * 1.6);
-      if (this.invuln <= 0 && !this.respawnAt && Math.abs(w.x - b.x) < 10 + P.w / 2 && w.y + 9 > b.y - P.h && w.y - 9 < b.y) this.hurt(false, w.x);
-    }
-  }
-
-  private updateCrawlers(dt: number): void {
-    const b = this.body;
-    for (const k of this.crawlers) {
-      if (k.away > 0) {
-        k.away -= dt;
-        if (k.away <= 0) this.effect("puff", k.x, k.y - 8, () => this.burst(k.x, k.y - 5, 8, "90,70,140", 30, 0.6));
-        continue;
-      }
-      k.t += dt;
-      k.x += k.dir * 26 * this.speed * dt;
-      if (k.x > k.hi) { k.x = k.hi; k.dir = -1; }
-      if (k.x < k.lo) { k.x = k.lo; k.dir = 1; }
-      if (this.invuln > 0 || this.respawnAt) continue;
-      const near = Math.abs(k.x - b.x) < 11 + P.w / 2;
-      // a jump on his head pops him
-      if (near && b.vy > 40 && b.y > k.y - 20 && b.y < k.y - 7) {
-        this.shoo(k, k.x, k.y - 8);
-        this.fx.play("stomp", k.x, k.y - 32);
-        b.vy = -240;
+  /** What the critters see of the game. */
+  private foeHost(): SkyFoeHost {
+    const me = this;
+    return {
+      get body() { return me.body; },
+      get grid() { return me.L.grid; },
+      get speed() { return me.speed; },
+      open: () => this.invuln <= 0 && !this.respawnAt && this.hurtT < 0,
+      hurt: (from) => this.hurt(false, from),
+      bounced: (x, y) => {
+        const b = this.body;
+        b.vy = -245;
         b.mode = "air";
+        this.fx.play("stomp", x, y - 20);
         this.c.sfx.pop(0.14);
-        continue;
-      }
-      if (near && b.y > k.y - 13 && b.y - P.h < k.y) this.hurt(false, k.x);
+      },
+      shooed: (x, y, pop) => this.shoo(x, y, pop),
+      home: (x, y) => this.effect("puff", x, y, () => this.burst(x, y, 8, "200,220,240", 30, 0.6)),
+      sound: (what) => {
+        if (what === "zap") this.c.sfx.chime(14, { gain: 0.06, length: 0.25 });
+        else this.c.sfx.crackle(what === "chomp" ? 0.12 : 0.07);
+      },
+    };
+  }
+
+  /** A critter sent home: a pop of colour (with the Cutter's hit first if it was the blade). */
+  private shoo(x: number, y: number, pop: FxName): void {
+    this.c.sfx.chime(9, { gain: 0.12, length: 0.4 });
+    this.shooFx(x, y, false);
+    if (!this.fx.play(pop, x, y, { delay: 0.04 }) && !this.fx.play("smoke", x, y - 6)) {
+      this.burst(x, y, 14, "120,190,110", 60, 0.7);
+      this.burst(x, y, 6, "255,240,200", 40, 0.4);
     }
   }
 
@@ -436,8 +400,8 @@ class Skybridge extends Runner<Art> {
     this.drawPostGlow(g, cx, cy);
     this.drawGate(g, cx, cy, false);
     this.drawWind(g, cx, cy);
-    this.drawShadows(g, cx, cy);
     art();
+    this.foes.draw(g, cx, cx + VIEW.w, this.time);
     this.drawToolFx(g);
     this.drawHero(g);
     this.drawDots(g);
@@ -563,33 +527,6 @@ class Skybridge extends Runner<Art> {
         g.fillRect(Math.round(x0 - cx) * S, Math.round(s.y - cy) * S, Math.round(s.len) * S, S);
       }
     g.restore();
-  }
-
-  private drawShadows(g: CanvasRenderingContext2D, cx: number, cy: number): void {
-    const a = this.c.art;
-    for (const w of this.wisps) {
-      if (w.away > 0) continue;
-      const f = a.wisp[Math.floor(this.time * 8 + w.hx) % a.wisp.length];
-      const X = (w.x - cx) * S, Y = (w.y - cy) * S;
-      if (X < -100 || X > VIEW.w * S + 100) continue;
-      const facing = Math.cos(w.t * 0.8) >= 0 ? 1 : -1;
-      g.save();
-      g.translate(X, Y);
-      g.scale(facing, 1);
-      g.drawImage(f, -f.width / 2, -f.height / 2);
-      g.restore();
-    }
-    for (const k of this.crawlers) {
-      if (k.away > 0) continue;
-      const f = a.crawler[Math.floor(k.t * 8) % a.crawler.length];
-      const X = (k.x - cx) * S, Y = (k.y - cy) * S;
-      if (X < -100 || X > VIEW.w * S + 100) continue;
-      g.save();
-      g.translate(X, Y);
-      g.scale(k.dir, 1);
-      g.drawImage(f, -f.width / 2, -f.height + 9);
-      g.restore();
-    }
   }
 
   /** G-Mom's lantern posts: iron candle stands, dim until he reaches them, then burning bright (art px). */
@@ -767,97 +704,6 @@ function beaconShard(): HTMLCanvasElement {
   return c;
 }
 
-/** A shadow wisp: a smoky dark blot with a wispy tail and two pale eyes. A few frames of the smoke curling. */
-function wispFrames(): HTMLCanvasElement[] {
-  return [0, 1, 2, 3].map((f) => {
-    const c = canvas(156, 117), g = c.getContext("2d")!;
-    g.scale(1.3, 1.3);
-    const blob = (x: number, y: number, r: number, a: number) => {
-      const grad = g.createRadialGradient(x, y, 0, x, y, r);
-      grad.addColorStop(0, `rgba(28,18,46,${a})`);
-      grad.addColorStop(0.6, `rgba(40,26,70,${a * 0.75})`);
-      grad.addColorStop(1, "rgba(40,26,70,0)");
-      g.fillStyle = grad;
-      g.beginPath();
-      g.arc(x, y, r, 0, Math.PI * 2);
-      g.fill();
-    };
-    // tail curling behind (to the left: the drawing faces right)
-    for (let i = 0; i < 6; i++) {
-      const t = i / 5;
-      blob(52 - t * 40, 46 + Math.sin(t * 5 + f * 1.6) * 8, 20 - t * 12, 0.85 - t * 0.5);
-    }
-    blob(64, 44, 28, 0.95);
-    blob(72, 38, 18, 0.9);
-    // eyes: pale violet-white, a little narrowed
-    for (const ex of [68, 82]) {
-      const eg = g.createRadialGradient(ex, 40, 0, ex, 40, 9);
-      eg.addColorStop(0, "rgba(255,240,255,1)");
-      eg.addColorStop(0.4, "rgba(210,170,255,0.8)");
-      eg.addColorStop(1, "rgba(160,110,255,0)");
-      g.fillStyle = eg;
-      g.fillRect(ex - 9, 31, 18, 18);
-      g.fillStyle = "rgba(255,255,255,0.95)";
-      g.beginPath();
-      g.ellipse(ex, 40, 4, 2.4, ex > 75 ? -0.25 : 0.25, 0, Math.PI * 2);
-      g.fill();
-    }
-    return c;
-  });
-}
-
-/** A shadow crawler: a low, lumpy shadow on four little legs, eyes glowing, smoke rising off its back. */
-function crawlerFrames(): HTMLCanvasElement[] {
-  return [0, 1, 2, 3].map((f) => {
-    const c = canvas(160, 116), g = c.getContext("2d")!;
-    g.scale(1.45, 1.45);
-    // legs, two pairs stepping
-    g.strokeStyle = "rgba(24,16,38,0.95)";
-    g.lineWidth = 7;
-    g.lineCap = "round";
-    const step = [0, 1, 0, -1][f];
-    for (const [x, ph] of [[34, 1], [46, -1], [66, -1], [78, 1]]) {
-      g.beginPath();
-      g.moveTo(x, 58);
-      g.lineTo(x + step * ph * 5, 74);
-      g.stroke();
-    }
-    const blob = (x: number, y: number, rx: number, ry: number, a: number) => {
-      const grad = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
-      grad.addColorStop(0, `rgba(26,16,42,${a})`);
-      grad.addColorStop(0.7, `rgba(36,24,62,${a * 0.85})`);
-      grad.addColorStop(1, "rgba(36,24,62,0)");
-      g.fillStyle = grad;
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-    };
-    blob(56, 50, 36, 18, 1);
-    blob(78, 44, 18, 15, 1);
-    // smoke puffs off the back
-    for (let i = 0; i < 3; i++) blob(36 + i * 14, 32 - ((f + i) % 4) * 3, 9, 9, 0.5);
-    // a faint violet edge where the sky light catches it, so it reads against the clouds
-    g.strokeStyle = "rgba(170,140,230,0.35)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(58, 47, 32, 14, 0, Math.PI * 1.05, Math.PI * 1.9);
-    g.stroke();
-    for (const ex of [80, 91]) {
-      const eg = g.createRadialGradient(ex, 42, 0, ex, 42, 9);
-      eg.addColorStop(0, "rgba(255,240,210,1)");
-      eg.addColorStop(0.45, "rgba(255,180,90,0.85)");
-      eg.addColorStop(1, "rgba(255,140,60,0)");
-      g.fillStyle = eg;
-      g.fillRect(ex - 9, 33, 18, 18);
-      g.fillStyle = "#fffaf0";
-      g.beginPath();
-      g.ellipse(ex, 42, 3.4, 2.2, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-    return c;
-  });
-}
-
 /** G-Mom's lantern post: a slim gold post with a lantern hanging from its crook. */
 function lanternPost(): HTMLCanvasElement {
   const c = canvas(70, 200), g = c.getContext("2d")!;
@@ -908,22 +754,23 @@ export const skybridge: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Find the three beacon shards and light the beacon gate."),
-  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a crawler's head to pop it.",
+  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite!",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for longer)"],
-    ["B", "Cutter / lantern: shoo shadows"],
+    ["B", "Cutter / lantern: shoo critters"],
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "The beacon shards are home and the bridge of light is open!",
 
   async load(image) {
     const dir = "minigames/skybridge/";
-    const [tiles, deco, heroes, fx, candle, ...rest] = await Promise.all([
+    const [tiles, deco, heroes, fx, foes, candle, ...rest] = await Promise.all([
       image(dir + "tiles_sky"),
       image(dir + "tiles_deco"),
       loadHeroes(image),
       loadFx(image),
+      loadSkyFoes(image),
       image(dir + "pixel_light2"),
       ...[1, 2, 3, 4, 5].map((i) => image(dir + "tiles_bg" + i)),
       ...["grassa1", "grassa2", "grassa3"].map((n) => image(dir + "pixel_" + n)),
@@ -944,8 +791,7 @@ export const skybridge: MinigameDef<Art> = {
       ghostPlank: tiles ? lightPlank(tiles) : null,
       beacon,
       beaconGlow: softLight("rgba(200,230,255,0.9)", 128),
-      wisp: wispFrames(),
-      crawler: crawlerFrames(),
+      foes,
       lantern: lanternPost(),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(220,240,255,0.8)", 128),

@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Skybridge Crossing: Ryan's critters replace the shadow creatures (2026-12-14)
+
+Ryan sent pixel sheets for Skybridge's enemies and pops. New `games/skyFoes.ts` cuts them and runs four critters, all shooed with B or popped by landing on their backs (a bounce, never a lost heart), each going off in a burst of its own colour and coming home after a while:
+- flapper (`s`, was the shadow wisp): a green flier on a figure-eight loop;
+- mite (`w`, was the shadow crawler): a red crawler pacing its ledge that rears up and snaps when he's right in front of it;
+- bush biter (`b`, new): a bush with eyes peeping out that jumps up, chomps toward him and hides again when he comes close (harmless while it's just a bush);
+- zapper (`z`, new): a floating eye that turns to him and fires a slow spark along its row; sparks stop at rock.
+Placed: a mite in stretch 1, two bush biters in stretch 2, a zapper in stretch 3, a biter and two zappers in stretch 4 (renamed "The Last Span"). Goals and the hint mention them. `fx.ts` effects can now share a sheet and use a row (`file`, `y`): seven colour pops from `pixel_fx_pop.png`. The code-drawn wisp and crawler are gone.
+- Tests: `npm test` (all of it, skybridge-test: every shard and gate still reachable); headroom lint; in-game checks that each kind acts (snap, chomp, spark hits him) and that a bounce pops every critter without hurting him.
+
 ### Skybridge Crossing: tile slices and placement checked against the sheet (2026-12-14)
 
 Ryan asked for the Skybridge tiles to be re-examined. Every piece was compared with the sheet, zoomed in with the walking line marked. The snow on the rock tops and floating ledges piled 4 px above the line, so feet sank into it: rock tops, ledges and the band under them are now drawn 4 px lower (`SNOW`), putting the snow's surface on the walking line. Planks moved 2 px lower for the same reason (`PLANK_RISE`, shared with the light planks), with their braces and brackets; the rounded end caps sat 2 px under the plank's snow and now line up; bare cracked planks sit on the line. Rock in the map's bottom row no longer grows icicles: it carries on down out of sight.
