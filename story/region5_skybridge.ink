@@ -9,8 +9,8 @@ VAR bedimurk_reached = true
 
 === region_5_skybridge ===
 // --- EXTERIOR: Arrival at the approach to the Skybridge ---
-// SOUND: portal_exit
-// SOUND: magic_shimmer
+# sound: portal_exit
+# sound: magic_shimmer
 # music: skybridge 2 # ambience: wind_high 2 # room: skybridge_outside # time: day # with: tristan, henry, pipwick # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves at the very edge of the sky.
 In front of them stretched an enormous bridge of shimmering light and ancient stone.
@@ -33,17 +33,17 @@ Tristan: Then let's go. We didn't come all this way to give up now. # face: dete
 Henry: Yeah! Let's finish this! # face: determined
 Pipwick: That's the spirit! But first, there's somebody waiting to see you. # face: proud
 Pipwick: Two somebodies, actually. One of them is rather... fast. # face: nervous
-// SOUND: lantern_glow
+# sound: lantern_glow
 # face: tristan neutral # face: henry neutral
 Pipwick led the way as the brothers stepped onto the ancient bridge.
 
 // --- On the Skybridge platform ---
-// SOUND: humming
+# sound: humming
 # room: skybridge # with: tristan, henry, pipwick # face: pipwick neutral
 As they got closer, they heard someone singing. It was a sweet, clear voice, floating out over the clouds.
 Tristan: Henry, listen. It's the song from the crystals! # face: surprised
 Henry: G-Mom's song! # face: excited
-// SOUND: truck_vroom
+# sound: truck_vroom
 Before they could say another word, something small came zooming across the platform, going "VROOOOM!"
 It was a little boy with a toy truck held high over his head, running as fast as his legs could go.
 Logan: Tristan! Henry! TRISTAN! HENRY!
@@ -114,15 +114,15 @@ The brothers stepped out onto the first piece of floating bridge, ready for the 
 
 // --- BEACON SHARD QUEST ---
 = skybridge_quest
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: skybridge # with: tristan, henry, pipwick # face: henry determined
 The piece of bridge bobbed gently in a sea of clouds and stars.
-// SOUND: enemy_hit
+# sound: boss_hit
 Shadowy shapes crept along the edges, their eyes glowing in the gloom.
 Tristan: There are shadow creatures everywhere... # face: determined
 Henry: And those shiny things must be the beacon shards! # face: excited
 Pipwick: Grab all three shards! And watch out for those shadows! # face: worried
-// SOUND: game_start
+# sound: game_start
 // Skybridge Crossing plays once this line is read, Tristan and Henry taking turns. It sets shards_collected.
 The brothers took a running start and leapt for the next piece of bridge. # game: skybridge shards_collected
 The boys leap from piece to piece, chasing off the shadows and gathering the shards of light.
@@ -142,23 +142,23 @@ Pipwick: Remember, wait for the light planks to come back, and a hop on a crawle
         -> skybridge_quest
 
 = skybridge_quest_victory
-// SOUND: shard_collect
+# sound: shard_collect
 # room: skybridge # with: tristan, henry, pipwick, gmom
 The last beacon shard clicked into place!
-// SOUND: beacon_activate
-// SOUND: magic_shimmer
+# sound: beacon_activate
+# sound: magic_shimmer
 A bridge of pure light stretched out in front of them, all the way to a dark platform far away.
 Logan: Big road!
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # music: tension 2
 On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes.
 # face: henry determined
 Tristan: There he is. # face: unsure
-// SOUND: boss_roar
+# sound: boss_roar # music: bedimurk 1
 Bedimurk turned toward them, squinting through his fingers.
 Bedimurk: YOU again! Ugh, it's so BRIGHT! You lit all the lanterns, didn't you?! # face: angry
 Bedimurk: Why can't you just leave things DARK, like they're supposed to be?! # face: pointing
 Henry: Because everybody needs the light! We're gonna stop you! # face: determined
-// SOUND: boss_attack
+# sound: boss_attack
 Bedimurk: Stop ME? I'm trying to make things FAIR! # face: angry
 Bedimurk: Everybody else gets to love the daytime! Picnics in the sunshine! Playing outside!
 Bedimurk: Well, if *I* can't enjoy the light, then NOBODY gets to! # face: pointing
@@ -182,7 +182,7 @@ Behind them, the four lanterns blazed, lending them all their light.
 Tristan: Ready, Henry? # face: determined
 Henry: Ready! I'll go first! # face: determined
 Tristan: And I'm right behind you. Together! # face: determined
-// SOUND: game_start
+# sound: game_start
 // MINIGAME: the push through Bedimurk's darkness goes here. It should set bedimurk_reached. Until it is rebuilt, this picture stands in.
 # with: nobody # picture: minigame_bedimurk_showdown
 Side by side, the brothers push their light through Bedimurk's darkness, one step at a time.
@@ -205,10 +205,10 @@ Pipwick: There are gaps in his darkness! Push through when you see one! # face: 
 
 // --- REACHING HIM ---
 = skybridge_victory
-// SOUND: magic_whoosh
+# sound: magic_whoosh
 # room: skybridge # with: tristan, henry, bedimurk
 With one last push, the brothers' light burst out across the platform!
-// SOUND: beacon_activate
+# sound: beacon_activate
 # face: bedimurk surprised
 The light swept over Bedimurk, and he stumbled backward with a yelp.
 Bedimurk: AAAH! Too bright! TOO BRIGHT!
@@ -219,7 +219,7 @@ All of a sudden, he didn't look scary at all. He just looked like a small, frigh
 Henry: Tristan... he's not fighting anymore. # face: unsure
 Bedimurk: Please make it stop. The light HURTS. It always, always hurts. # face: sad
 Bedimurk pressed his paws over his eyes, and his shoulders shook.
-Henry walked right up to him, slowly, and knelt down beside him.
+Henry walked right up to him, slowly, and knelt down beside him. # music: heartfelt 3
 Henry: Hey. It's okay. We're not gonna hurt you. # face: unsure
 Bedimurk: You're not? But I tried to wreck everything you love! # face: surprised
 Tristan knelt down on his other side, and opened his little red pouch.
@@ -243,13 +243,13 @@ The light from the four lanterns came swirling across the bridge, glowing gold a
 It spun around Bedimurk in a gentle circle, trying to take a shape. But it kept slipping apart, like sand through fingers.
 Pipwick: It's trying to make something, but it can't quite hold together! # face: worried
 Henry: Come on, come on... # face: determined
-// SOUND: truck_vroom
+# sound: truck_vroom
 Then Logan came toddling across the bridge on his walking feet, holding his truck out in front of him.
 He walked right up to Bedimurk and held out his truck.
 Logan: Don't be sad. You can hold my truck. It makes you happy.
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
 And Logan laughed, the biggest, happiest laugh in the whole realm.
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
 All at once, the light pulled together, and settled onto Bedimurk's nose as a pair of glasses, glowing as soft and warm as a sunrise.
 Bedimurk: Oh! What's... what's happening? # face: surprised
@@ -277,16 +277,16 @@ Bedimurk: Thank you, Luminari. And thank you, little one.
 He handed the truck back to Logan, very carefully.
 Logan: You're welcome!
 Bedimurk: You gave me something I've never had before. Hope. And friends who are awake when I am. # face: happy
-// SOUND: beacon_activate
+# sound: beacon_activate
 At the end of the bridge, the Great Beacon blazed to life, brighter than ever before.
-// SOUND: victory
+# sound: victory # music: finale 1
 The light from all five lanterns streamed together across the sky.
 And all across the realm, the colors came rushing back, and the dark melted away from every corner.
 -> skybridge_finale
 
 // --- FINALE ---
 = skybridge_finale
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # with: tristan, henry, gmom, pipwick
 The bridge turned solid under their feet as the light came home to the realm.
 G-Mom came hurrying over, with Logan bouncing on her hip.
@@ -308,7 +308,7 @@ G-Mom: That depends on whether the realm needs you again. # face: presenting
 G-Mom: But you'll see all of us at home, won't you? Aunt Kayla, Uncle Ryan, your mom, your dad.
 G-Mom: They won't remember any of this when they wake up. But they'll love you every bit as much.
 Pipwick: It's time, Luminari. Put your hands on the lantern, one last time. # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, now shining with the light of all five lanterns at once.
 Henry: Bye, Pipwick. Thanks for picking us. # face: smiling
 Pipwick: Thank YOU for coming. I couldn't have asked for better heroes. # face: sad
@@ -316,9 +316,9 @@ Pipwick: Or better friends. # face: happy
 Tristan: Bye, G-Mom. See you at home. # face: smiling
 G-Mom: Sooner than you think. Now off you go. # face: waving
 Logan: Bye-bye! Beep beep!
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 The brothers looked at each other one last time, then placed their hands on the lantern together.
-// SOUND: portal_enter
+# sound: portal_enter
 # with: nobody # picture: lantern_light
 Warm light wrapped all the way around them.
 They felt themselves lifting, floating, rising up through the clouds and the stars.
@@ -365,7 +365,7 @@ She caught the boys' eyes, and gave them the tiniest wink.
 G-Mom: Let them wake up, Lauren. They look like they've had quite the adventure. # face: neutral
 Mom: Adventure? They've been asleep all night! # face: skeptical
 G-Mom: The best adventures happen while we sleep, dear. # face: shrug
-// SOUND: lantern_glow
+# sound: lantern_glow
 For just a moment, the boys could have sworn they saw a little spark of light in her eyes.
 G-Mom: Now, come on down when you're ready. I brought a carrot cake. # face: happy
 Mom: For breakfast?! # face: surprised
@@ -411,7 +411,7 @@ Dad: Nope, I've got it! Don't need any help!
 Dad: ...Actually, Tristan, could you grab me that flashlight?
 Mom was telling everybody about the book she was reading, acting out all the best parts.
 And Logan was zooming his toy truck all over the floor, going "VROOOOM!"
-// SOUND: lantern_glow
+# sound: lantern_glow
 Then, just for a second, the truck's little headlights flickered with a soft golden glow.
 Logan: My truck did a spark!
 Tristan and Henry looked at Logan. Then they looked at G-Mom.

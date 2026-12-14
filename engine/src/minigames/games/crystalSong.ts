@@ -871,6 +871,7 @@ export const crystalSong: MinigameDef<Art> = {
     ...((i >= 3 ? [["2 at once", "press both crystals together"]] : []) as [string, string][]),
   ],
   doneText: "The crystals remember their song!",
+  music: "none", // the crystals' tune has to be heard on its own
 
   async load(image) {
     const [frozen, thawed, lanternFrozen, lanternLit, ...gems] = await Promise.all([

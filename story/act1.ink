@@ -27,7 +27,8 @@ Tristan: Dragon forever and ever. # face: sleepy
 -> thunder
 
 = thunder
-// SOUND: thunder (close). EFFECT: white flash and screen shake.
+// thunder (close). EFFECT: white flash and screen shake.
+# sound: thunder # music: bedroom_storm 1
 # wait: 0.5 # face: tristan surprised # face: henry surprised
 Henry: Whoa, did you hear that one?
 Tristan: It sounded like it hit the house!
@@ -43,7 +44,7 @@ A burst of blue smoke and the smell of cinnamon filled the room — followed by 
 -> pipwick_arrives
 
 = pipwick_arrives
-Pipwick: Oh dear heavens and half-lit lanterns! Wrong coordinates again!
+Pipwick: Oh dear heavens and half-lit lanterns! Wrong coordinates again! # music: prologue 2
 Pipwick: Terribly sorry, young citizens! I appear to have... ah... misfired my landing spell! # face: nervous
 Tristan: Wait, what?!
 Henry: It's a goblin! # face: worried
@@ -96,13 +97,13 @@ The glow brightened, spilling across the room like liquid sunlight.
 Pipwick: No! Wait! It's not—!
 In an instant, the light engulfed them all.
 # picture: none # with: nobody # music: stop 1 # ambience: stop 1
-// SOUND: whoosh
+# sound: magic_whoosh
 # clip: tunnel
 The world stretched, twisted, and turned inside out.
 -> the_realm
 
 = the_realm
-# room: realm_vista # time: day # wear: tristan armor # wear: henry armor # face: pipwick neutral
+# room: realm_vista # time: day # wear: tristan armor # wear: henry armor # face: pipwick neutral # music: realm_reveal 2 # ambience: wind_high 2
 When the light faded, the boys were no longer in their room.
 They found themselves in a strange land beneath a violet sky. Mountains drifted like islands. A giant moon glowed above.
 # with: pipwick

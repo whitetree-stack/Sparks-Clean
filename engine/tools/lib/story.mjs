@@ -17,6 +17,7 @@ export const CLIP_DIR = join(ASSET_DIR, "clips");
 export const MEDIA_DIRS = {
   music: "audio/music",
   ambience: "audio/ambience",
+  sfx: "audio/sfx",
   images: "images",
 };
 
@@ -89,8 +90,8 @@ export function listClipFiles(clipDir = CLIP_DIR) {
 }
 
 /**
- * Music, ambience and still images, each as a list of paths inside its own
- * folder: { music: ["morning.ogg"], ambience: ["rain.ogg"], images: [...] }.
+ * Music, ambience, sound effects and still images, each as a list of paths inside its own
+ * folder: { music: ["morning.ogg"], ambience: ["rain.ogg"], sfx: ["thunder.ogg"], images: [...] }.
  */
 export function listMedia(assetDir = ASSET_DIR) {
   const list = (folder, pattern) => {
@@ -109,12 +110,13 @@ export function listMedia(assetDir = ASSET_DIR) {
   return {
     music: list(MEDIA_DIRS.music, AUDIO_FILE),
     ambience: list(MEDIA_DIRS.ambience, AUDIO_FILE),
+    sfx: list(MEDIA_DIRS.sfx, AUDIO_FILE),
     images: list(MEDIA_DIRS.images, IMAGE_FILE),
   };
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "wait", "silent", "push", "unlock", "name", "game", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "unlock", "name", "game", "fade"];
 
 /**
  * Read the ink files as text and list what the script asks for: rooms, times of day, who appears in which outfit
@@ -123,7 +125,7 @@ export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "l
  */
 export function scanStory(storyDir = STORY_DIR, main = STORY_MAIN) {
   const scan = {
-    uses: [],          // { kind: "room" | "time" | "who" | "face" | "wear" | "picture" | "clip" | "music" | "ambience", value, file, line }
+    uses: [],          // { kind: "room" | "time" | "who" | "face" | "wear" | "picture" | "clip" | "music" | "ambience" | "sound", value, file, line }
     unlocks: [],       // { id, title, file, line }
     names: [],         // { variable, prompt, file, line }
     games: [],         // { id, variable, file, line }
@@ -166,6 +168,11 @@ function scanFile(file, storyDir, scan) {
       else if (key === "music" || key === "ambience") {
         const name = value.replace(/\s+\d+(\.\d+)?$/, "");
         if (name && name !== "stop") use(key, name);
+      } else if (key === "sound") {
+        const [name, volume] = value.split(/\s+/);
+        if (!name) scan.problems.push({ file, line, message: `"# sound:" needs the name of a sound, as in "# sound: thunder"` });
+        else if (volume !== undefined && !(Number(volume) >= 0 && Number(volume) <= 1)) scan.problems.push({ file, line, message: `"# sound: ${value}": the volume after the name is from 0 to 1, as in "# sound: thunder 0.5"` });
+        else use("sound", name);
       } else if (key === "with" || key === "enter" || key === "exit") people().forEach((who) => use("who", who));
       else if (key === "wear") {
         const [who, outfit] = value.split(/\s+/);

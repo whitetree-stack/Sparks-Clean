@@ -161,7 +161,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   /** Sounds and dust for what the body just did. */
   protected events(b: Body): void {
     const sfx = this.c.sfx;
-    if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); this.dust(b.x, b.y, 4); }
+    if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); sfx.sample("jump", 0.25); this.dust(b.x, b.y, 4); }
     if (b.kicked) { sfx.whoosh({ gain: 0.1, length: 0.25, from: 600, to: 1500 }); this.kickT = 0; this.dust(b.x + b.wallSide * 6, b.y - 14, 5); }
     if (b.doubled) {
       sfx.whoosh({ gain: 0.1, length: 0.3, from: 700, to: 1800 });

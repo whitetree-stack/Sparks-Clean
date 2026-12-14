@@ -8,7 +8,9 @@ export const config = {
   /** A picture there instead, by its name under assets/images ("pictures/title"), or "" for none. */
   titleImage: "pictures/title",
   /** Music for the title screen, by its name under assets/audio/music, or "" for none. */
-  titleMusic: "",
+  titleMusic: "title",
+  /** Music on the Minigames page, by its name under assets/audio/music, or "" for none. A game names its own track. */
+  arcadeMusic: "arcade",
 
   /** The ink variable that holds the player's own name; it sits on a tab above the choices. "" for no tab (the heroes are Tristan and Henry). */
   playerVariable: "",

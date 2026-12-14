@@ -265,6 +265,7 @@ class Climb extends Runner<Art> {
         r.used = true;
         this.hud.hearts = Math.min(this.hud.heartsMax, this.hud.hearts + 1);
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
+        this.c.sfx.sample("item_pickup", 0.35);
         for (let i = 0; i < 12; i++) this.dots.push({ x: r.x + rand(-10, 10), y: r.y - rand(0, 16), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, colour: "170,255,180", grav: -10 });
       }
     }
@@ -277,6 +278,7 @@ class Climb extends Runner<Art> {
       this.shards = 1;
       this.shardT = 0;
       this.c.sfx.chime(12, { gain: 0.2, length: 1.6 });
+      this.c.sfx.sample("shard_collect", 0.4);
     }
   }
 
@@ -482,6 +484,8 @@ export const climb: MinigameDef<Art> = {
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
+  music: "game_climb",
+  sounds: ["jump", "item_pickup", "shard_collect"],
 
   async load(image) {
     const [main, back, heroes, foeSprites] = await Promise.all([image("minigames/climb/tiles_main"), image("minigames/climb/tiles_back"), loadHeroes(image), loadFoeSprites(image)]);

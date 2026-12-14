@@ -349,6 +349,7 @@ class Skybridge extends Runner<Art> {
         p.used = true;
         if (this.hud.hearts < this.hud.heartsMax) this.hud.hearts++;
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
+        this.c.sfx.sample("lantern_glow", 0.3);
         this.burst(p.x, p.y - 30, 14, "255,214,140", 50, 0.9, -20);
       }
     }
@@ -362,6 +363,7 @@ class Skybridge extends Runner<Art> {
       this.gotT[i] = 0;
       this.hud.progress = this.got.filter(Boolean).length;
       this.c.sfx.chime(10 + this.hud.progress, { gain: 0.2, length: 1.4 });
+      this.c.sfx.sample("shard_collect", 0.4);
       this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8);
     });
   }
@@ -886,6 +888,8 @@ export const skybridge: MinigameDef<Art> = {
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "The beacon shards are home and the bridge of light is open!",
+  music: "skybridge",
+  sounds: ["jump", "shard_collect", "lantern_glow"],
 
   async load(image) {
     const [sky, cloudsMid, cloudsNear, planks, heroes] = await Promise.all([

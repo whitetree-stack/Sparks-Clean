@@ -7,8 +7,8 @@ VAR clock_cleared = true
 
 === region_4_clocktower ===
 // --- EXTERIOR: Arrival at the base of the Clocktower ---
-// SOUND: portal_exit
-// SOUND: magic_shimmer
+# sound: portal_exit
+# sound: magic_shimmer
 # music: clocktower 2 # ambience: clockwork 2 # room: clocktower_outside # time: day # with: tristan, henry, pipwick # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves at the foot of a dark, looming tower.
 An enormous clock face glowed at the very top, but its hands twitched back and forth, so nobody could tell what time it was.
@@ -26,7 +26,7 @@ Tristan: Like a song that keeps skipping? # face: unsure
 Pipwick: Exactly like that! # face: proud
 Henry: Time stuff makes my brain hurt. # face: skeptical
 Pipwick: Well, luckily the Guardian of Time is inside, and he's very good with broken things. # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 # face: henry neutral
 Pipwick stepped back as the boys pushed open the heavy brass doors.
 // --- INTERIOR: Inside the Clocktower ---
@@ -45,7 +45,7 @@ Dad: Almost got it... almost... come on, you little guy... # face: neutral
 # face: tristan confused
 Henry: Wait... is that...? # face: surprised
 Henry: DAD! # face: cheering
-// SOUND: tetris_drop
+# sound: tetris_drop
 # face: dad surprised
 The man set down his wrench with a careful CLINK, then turned around.
 Dad: No way. # face: surprised
@@ -103,7 +103,7 @@ Dad: Yep. He jammed acorns into the main gearbox. Took me two whole days to pick
 Dad: I had it handled, though. Pretty much. # face: neutral
 Pipwick: Did you, Guardian? # face: neutral
 Dad: ...Mostly handled. # face: laughing
-// SOUND: snoring
+# sound: snoring
 A strange, rumbly sound drifted down from somewhere behind the big gears.
 Henry: What's that noise? # face: surprised
 Dad: Oh, that? I've been hearing it for two days. I figured it was a bad blower motor in the walls. # face: neutral
@@ -151,12 +151,12 @@ The brothers stepped up to the wall of pegs, with a tray of brass gears between 
 
 // --- GEAR FIT ---
 = clocktower_gears
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad
 Dad gave the drive wheel a turn, and it spun all alone on its peg, waiting.
 Tristan: Okay, medium gears side by side. Here goes! # face: smiling
 Dad: Watch which ones start turning. If a gear's turning, you're on the right track.
-// SOUND: game_start
+# sound: game_start
 // Gear Fit plays once this line is read: eight walls, Tristan and Henry taking turns. It sets gears_aligned.
 Dad: You've got this. # game: gear_fit gears_aligned
 The boys hang gear after gear, until the turn runs all the way to the clock hands.
@@ -178,8 +178,8 @@ Pipwick: Remember, big gears bump, and little ones miss. Find the spacing that f
 = clocktower_gears_victory
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
 The last gear dropped onto its peg, and the whole wall began to turn!
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 Up above, the big gears started turning together, all in step.
 The jerky ticking smoothed out into a slow, steady beat.
 # face: henry cheering
@@ -205,13 +205,13 @@ Pipwick: Quick eyes, Luminari, and leave the cuckoos be! # face: proud
 
 // --- CUCKOO CHAOS ---
 = clocktower_cuckoos
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 # room: clocktower_inside # with: tristan, henry, dad # face: henry determined
 The cuckoo doors went still. Somewhere inside, something went chitter-chitter.
 Henry: My lantern's ready! # face: determined
 Tristan: Watch for the tails! # face: smiling
 Dad: Squirrels out, birds in. Here they come!
-// SOUND: game_start
+# sound: game_start
 // Cuckoo Chaos plays once this line is read, Tristan and Henry taking turns. It sets clock_cleared.
 The first little door flew open with a clack. # game: cuckoo_chaos clock_cleared
 The boys flash door after door until the last squirrel scampers off with his acorns.
@@ -232,11 +232,11 @@ Pipwick: The squirrels are getting cheeky! Give it another go whenever you're re
 
 // --- REGION VICTORY ---
 = clocktower_victory
-// SOUND: lantern_glow
+# sound: lantern_glow
 # room: clocktower_inside # with: tristan, henry, dad, pipwick
 The last squirrel scampered off, the acorns rattled free, and the clockwork picked up its beat!
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 The whole tower chimed as the Clockwork Beacon roared back to life!
 Every gear spun together, and the ticking settled into a steady, happy rhythm.
 It felt like time itself had let out a big sigh of relief.
@@ -266,17 +266,17 @@ Henry: We'll remember, Dad. # face: smiling
 Tristan: And we're gonna finish this. # face: determined
 Dad: I know you will. I'm really proud of you guys. # face: proud
 Pipwick: Time to move on, Luminari! # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, burning brighter now with the Clocktower's light.
 Dad looked up at the great clock one more time, all its gears ticking along together, and shook his head with a grin.
 Dad: They really don't make 'em like this anymore. # face: happy
 Dad squeezed them both in one more big, greasy hug.
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 Then the brothers placed their hands on the lantern together.
-// SOUND: portal_enter
+# sound: portal_enter
 The steady ticking of the clocktower carried them along as light filled the room.
 Dad: Love you guys. Go get 'em. # face: happy
-// SOUND: beacon_activate
+# sound: beacon_activate
 # with: nobody # picture: lantern_light
 ~ clocktower_complete = true
 // EFFECT: beacon celebration.

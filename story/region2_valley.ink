@@ -8,7 +8,7 @@ VAR vines_cleared = true
 === region_2_valley ===
 // Valley region music and ambient
 // --- EXTERIOR: Arrival at the Valley entrance ---
-// SOUND: portal_exit
+# sound: portal_exit
 # music: valley 2 # ambience: forest 2 # room: valley_edge # with: tristan, henry, pipwick # wait: 3.0 # face: tristan neutral # face: henry neutral # face: pipwick neutral
 The light faded, and the brothers found themselves at the edge of a forest unlike anything they'd ever seen.
 Towering trees of gleaming metal stretched toward a dark sky, their branches humming with faint electrical pulses.
@@ -91,7 +91,7 @@ Uncle Ryan: Yeah, she was a good one. Twenty years we went exploring together. #
 Pipwick: The vines are draining the Beacon's energy! If we don't act soon, the entire valley will go dark! # face: offended
 Pipwick: And when that happens, the creatures here get... grumpy. # face: frustrated
 Henry: Um... what kind of creatures? # face: unsure
-// SOUND: spider_roar
+# sound: spider_roar # music: tension 1
 # face: tristan surprised # face: henry surprised # face: ryan skeptical
 As if on cue, a chilling, inhuman sound echoed from somewhere in the forest.
 Uncle Ryan: Spiders, mostly. Giant metal spiders.
@@ -101,7 +101,7 @@ Tristan: Is EVERYTHING here out to get us? # face: neutral
 Pipwick: Not at all! The butterflies are quite friendly! # face: nervous
 Pipwick: When they're not on fire, that is. # face: happy
 ...
-Uncle Ryan: So here's the deal. The Beacon's way up there, all tangled up in those vines. # face: neutral
+Uncle Ryan: So here's the deal. The Beacon's way up there, all tangled up in those vines. # face: neutral # music: valley 3
 Uncle Ryan: And I can't get up there. I tried, but I got stuck in the very first knothole. # face: shrug
 Uncle Ryan: Turns out these trees weren't built for a guy my size.
 Henry: We could climb up there! # face: determined
@@ -179,7 +179,7 @@ Leaping from ledge to ledge, the boys climbed up through the hollow trunk, past 
 The vines attacked from all directions, their thorny tips reaching for the glowing Beacon.
 Tristan and Henry stood back to back, the Sparkfire Cutter humming with power.
 Tristan: Here they come!
-// SOUND: fireball
+# sound: fireball
 // Vine Blaster plays once this line is read: five waves, the brothers taking turns. It sets vines_cleared.
 Henry: I see them! Firing! # game: vine_blaster vines_cleared
 The Sparkfire Cutter flashed again and again as the boys drove the vines back from the Beacon.
@@ -197,14 +197,14 @@ Pipwick: We can try again whenever you're ready!
         -> valley_vine_blaster_intro
 
 = valley_victory
-// SOUND: magic_whoosh
+# sound: magic_whoosh
 With one final burst of energy, the Sparkfire Cutter sliced through the last of the vines.
-// SOUND: vine_destroy
+# sound: vine_destroy
 The dark tendrils withered and fell away, dissolving into ash before they hit the ground.
 Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight.
 Tristan tucked it into his pouch, next to the cracked goggles.
-// SOUND: beacon_activate
-// SOUND: victory
+# sound: beacon_activate
+# sound: victory
 The Ironwood Beacon blazed to life, its brilliant light flooding the valley below.
 # face: henry cheering
 Tristan: YES! WE DID IT! # face: cheering
@@ -234,17 +234,17 @@ Uncle Ryan: You faced something scary, and you didn't back down. That takes real
 Tristan: Thanks, Uncle Ryan. Will we get to see you again? # face: smiling
 Uncle Ryan: Here? Maybe. But back home? Definitely.
 Pipwick: Time to move on, Luminari! Touch the lantern whenever you're ready! # face: happy
-// SOUND: lantern_glow
+# sound: lantern_glow
 Pipwick held out his lantern, its light now burning stronger than before.
 Henry: Last one to the lantern... # face: smiling
 Tristan: ...is a roasted hippogriff! # face: laughing
-// SOUND: magic_shimmer
+# sound: magic_shimmer
 The brothers raced for the lantern and slapped their hands on it at the very same moment.
-// SOUND: portal_enter
+# sound: portal_enter
 The light enveloped them, warm and welcoming, as the Ironwood Valley faded from view.
 Uncle Ryan: Go get 'em, boys! And tell your Aunt Kayla I was careful! # face: waving
 Uncle Ryan: Mostly!
-// SOUND: beacon_activate
+# sound: beacon_activate
 // Mark Valley as complete
 # with: nobody # picture: lantern_light
 ~ valley_complete = true

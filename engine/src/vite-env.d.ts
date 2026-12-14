@@ -14,7 +14,7 @@ declare module "virtual:story" {
 
 declare module "virtual:media-manifest" {
   /** Sound and picture files found under assets/, as paths inside their own folder. */
-  const manifest: { music: string[]; ambience: string[]; images: string[] };
+  const manifest: { music: string[]; ambience: string[]; sfx: string[]; images: string[] };
   export default manifest;
 }
 

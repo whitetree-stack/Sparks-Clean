@@ -37,6 +37,10 @@ export interface HostOptions {
   mode: "story" | "arcade";
   /** Sound effects volume, 0 to 1. */
   volume(): number;
+  /** A recorded sound by name (assets/audio/sfx), as a URL, or null. */
+  soundUrl?(name: string): string | null;
+  /** Hand the music to this game's track; null gives it back. */
+  music?(name: string | null): void;
   onDone(result: GameResult): void;
 }
 
@@ -89,7 +93,10 @@ export class Host {
     this.ctx = o.canvas.getContext("2d", { alpha: false })!;
     o.canvas.width = W;
     o.canvas.height = H;
-    this.sfx = new Sfx(o.volume);
+    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null);
+    this.sfx.preload(o.def.sounds ?? []);
+    o.music?.(o.def.music ?? "");
+    document.addEventListener("visibilitychange", this.onHidden);
     this.ui.title = o.def.title;
     this.ui.levels = this.count;
     this.ui.doneText = o.def.doneText;
@@ -123,11 +130,21 @@ export class Host {
   }
 
   dispose(): void {
+    if (!this.alive) return;
     this.alive = false;
     cancelAnimationFrame(this.raf);
+    document.removeEventListener("visibilitychange", this.onHidden);
     this.input.dispose();
     this.sfx.dispose();
+    this.o.music?.(null);
   }
+
+  /** The lid shut or another app in front: a level being played waits under the pause menu. */
+  private onHidden = (): void => {
+    if (!document.hidden || this.ui.phase !== "play" || this.ui.paused) return;
+    this.ui.paused = true;
+    this.ui.menu = 0;
+  };
 
   // --- the flow --------------------------------------------------------------------------------------------------
 

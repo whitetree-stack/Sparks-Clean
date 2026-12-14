@@ -18,6 +18,7 @@
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
 //   # ambience: rain           the same for background sound
+//   # sound: thunder           a sound effect, once (assets/audio/sfx/thunder); "# sound: thunder 0.5" at half volume
 //   # wait: 1.5                a pause before the line
 //   # silent                   the line is a note for whoever reads the script; the player never sees it
 //   # push: 10                 a slow push in on the picture, over this many seconds
@@ -30,7 +31,7 @@ import type { Story } from "inkjs";
 import type { Config } from "../config";
 import type { ClipLibrary } from "./clips";
 import type { ClipPool, Playing } from "./clipPool";
-import type { MediaLibrary, SoundKind } from "./media";
+import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
@@ -63,6 +64,8 @@ interface Line {
   push?: number;
   music?: Cue;
   ambience?: Cue;
+  /** Sound effects, played as the line comes up. */
+  sounds?: { name: string; volume: number }[];
   unlock?: { id: string; title: string };
   /** After this line, ask the player for a name. */
   ask?: Ask;
@@ -312,6 +315,7 @@ export class Director {
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;
+    this.sound.setPaused(paused);
     if (paused) {
       this.stopClock();
       this.pool.pause();
@@ -405,6 +409,7 @@ export class Director {
       // Kept for the case where a name is asked for right before a choice.
       const start = this.story.state.toJson();
       const run = this.readRun();
+      this.sound.preload(run.lines.flatMap((line) => line.sounds?.map((s) => s.name) ?? []));
       this.state = "playing";
       await this.playLines(run.lines);
 
@@ -636,6 +641,12 @@ export class Director {
         case "ambience":
           line[key] = readCue(value);
           break;
+        case "sound": {
+          const [name, volume] = value.split(/\s+/);
+          if (name) (line.sounds ??= []).push({ name, volume: volume === undefined ? 1 : Math.max(0, Math.min(1, Number(volume) || 0)) });
+          else this.warnOnce("sound", `"# sound:" needs the name of a sound effect.`);
+          break;
+        }
         case "unlock": {
           const [, id, title] = value.match(/^(\S+)\s*(.*)$/) ?? [];
           if (id) line.unlock = { id, title: title || id };
@@ -672,6 +683,7 @@ export class Director {
       if (line.wait) await this.hold(line.wait * 1000);
       this.cue("music", line.music);
       this.cue("ambience", line.ambience);
+      for (const effect of line.sounds ?? []) this.sound.effect(effect.name, effect.volume);
       if (line.unlock) this.onUnlock(line.unlock.id, line.unlock.title);
 
       const shown = line.silent ? "" : line.text;
@@ -917,7 +929,7 @@ export class Director {
     }
   }
 
-  private cue(kind: SoundKind, cue: Cue | undefined): void {
+  private cue(kind: ChannelKind, cue: Cue | undefined): void {
     if (cue) this.sound.play(kind, cue.name, cue.fadeSeconds);
   }
 

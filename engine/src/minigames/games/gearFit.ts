@@ -843,6 +843,7 @@ export const gearFit: MinigameDef<Art> = {
     ...((i < 4 ? [["B", "a hint, in easy mode"]] : []) as [string, string][]),
   ],
   doneText: "Every clock in the tower is ticking again!",
+  music: "clocktower",
 
   async load(image) {
     const [wall, backdrop, small, medium, large, hands, stopped, lit] = await Promise.all([

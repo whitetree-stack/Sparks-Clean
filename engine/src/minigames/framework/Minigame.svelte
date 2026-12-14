@@ -16,6 +16,8 @@
     imageUrl,
     records,
     volume,
+    soundUrl = () => null,
+    music = () => {},
     onDone,
   }: {
     def: MinigameDef<unknown>;
@@ -24,6 +26,10 @@
     imageUrl: (name: string) => string | null;
     records: Records;
     volume: () => number;
+    /** A recorded sound by name, as a URL, or null. */
+    soundUrl?: (name: string) => string | null;
+    /** Hand the music to the game's own track; null gives it back. */
+    music?: (name: string | null) => void;
     onDone: (result: GameResult) => void;
   } = $props();
 
@@ -32,7 +38,7 @@
   const touch = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
 
   onMount(() => {
-    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, onDone });
+    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, soundUrl, music, onDone });
   });
   onDestroy(() => host?.dispose());
 

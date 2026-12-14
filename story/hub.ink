@@ -16,7 +16,7 @@ VAR clocktower_complete = false
 { beacons_lit() >= 4: -> finale | -> choose }
 
 = choose
-# room: crossroads # time: day # with: tristan, henry, pipwick # face: pipwick happy # face: tristan neutral # face: henry neutral
+# room: crossroads # time: day # with: tristan, henry, pipwick # face: pipwick happy # face: tristan neutral # face: henry neutral # music: hub 2 # ambience: forest 2
 { beacons_lit():
 - 1:
     Pipwick: Wonderful work in the library, Luminari! # face: happy
@@ -49,10 +49,10 @@ Pipwick: So, where should we go next? # face: proud
 Pipwick: Two lanterns shining bright! Can you feel it? The whole realm is waking up! # face: excited
 The signposts at the Crossroads glowed a little warmer than before, and the road under their feet sparkled.
 Henry: It's way brighter here now! # face: excited
-// SOUND: wind
+# sound: wind
 # face: tristan unsure
 Then a long shadow fell across the road.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1
 A raccoon in a midnight-blue robe stood in the middle of the path, squinting hard, with one paw held up against the glow.
 Pipwick: Eep! # face: nervous
 Pipwick ducked behind Henry so fast that his satchel spun around.
@@ -68,7 +68,7 @@ Tristan: ...Does it hurt your eyes? # face: unsure
 # face: bedimurk surprised
 Bedimurk looked at Tristan, and for just a second, he didn't look angry at all.
 Bedimurk: That's... that's none of your business! # face: angry
-# exit: bedimurk
+# exit: bedimurk # music: hub 3
 He spun around, robe swishing, and vanished into the shadows between the signposts.
 Henry: Hey! Come back! # face: frustrated
 Tristan: Did you see his face, Henry? He looked kind of sad. # face: unsure
@@ -105,7 +105,7 @@ Pipwick: Pinky promise. # face: happy
 
 // --- All four lanterns lit ---
 = finale
-# room: crossroads # time: day # with: tristan, henry, pipwick # face: pipwick happy # face: tristan neutral # face: henry neutral
+# room: crossroads # time: day # with: tristan, henry, pipwick # face: pipwick happy # face: tristan neutral # face: henry neutral # music: hub 2 # ambience: forest 2
 Pipwick: Luminari, you did it! # face: excited
 Pipwick: All four lanterns are lit, and every single one is shining! # face: proud
 Henry: YES! # face: cheering

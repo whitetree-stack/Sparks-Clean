@@ -6,7 +6,9 @@ import "@fontsource-variable/cinzel/wght.css";
 import "../ui/theme.css";
 import { mount } from "svelte";
 import mediaManifest from "virtual:media-manifest";
+import { config } from "../config";
 import { MediaLibrary } from "../engine/media";
+import { Sound } from "../engine/sound";
 import { assetUrl, initAssets } from "../shell/assets";
 import Arcade from "./framework/Arcade.svelte";
 import { readMemory } from "./framework/records";
@@ -30,6 +32,12 @@ async function start(): Promise<void> {
     const path = media.image(name);
     return path ? assetUrl(path) : null;
   };
+  const sound = new Sound((kind, name) => {
+    const path = media.sound(kind, name);
+    return path ? assetUrl(path) : null;
+  });
+  // The page's own music, and each game's while it plays (sound starts at the first press).
+  sound.play("music", config.arcadeMusic);
   let stored: unknown = null;
   try {
     stored = JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -47,6 +55,14 @@ async function start(): Promise<void> {
       saveMemory: () => localStorage.setItem(KEY, JSON.stringify(memory)),
       imageUrl,
       volume: () => 1,
+      soundUrl: (name: string) => {
+        const path = media.sound("sfx", name);
+        return path ? assetUrl(path) : null;
+      },
+      music: (name: string | null) => {
+        if (name === null) sound.play("music", config.arcadeMusic, 1);
+        else if (name) sound.play("music", name, 1);
+      },
       backdrop: imageUrl("minigames/book_catch/backdrop"),
     },
   });

@@ -52,6 +52,7 @@ for (const use of scan.uses) {
   else if (use.kind === "picture" && value !== "none" && !has("images", `pictures/${value}`)) want(`assets/images/pictures/${value}`, where);
   else if (use.kind === "clip" && !hasClip(use.value)) want(`assets/clips/${use.value.includes("/") ? use.value : `story/${use.value}`}`, where);
   else if ((use.kind === "music" || use.kind === "ambience") && !has(use.kind, use.value)) want(`assets/audio/${use.kind}/${use.value}`, where);
+  else if (use.kind === "sound" && !has("sfx", use.value)) want(`assets/audio/sfx/${use.value}`, where);
   else if (use.kind === "wear") {
     const [who, outfit] = value.split(" ");
     if (!(who in cast)) errors.push(`${where}: "${who}" is not in story/cast.json`);
