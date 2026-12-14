@@ -492,6 +492,9 @@ export class Director {
    */
   private restore(checkpoint: Checkpoint, mark: number): boolean {
     this.label = checkpoint.label;
+    // The line shown again beside the choice: everyone faces its speaker straight away, not from the next line.
+    this.speaking = this.speakerOf(checkpoint.label);
+    this.facing.clear();
     this.sound.play("music", checkpoint.music ?? "", 1);
     this.sound.play("ambience", checkpoint.ambience ?? "", 1);
     this.scene = copyScene({ ...emptyScene(this.cfg.defaultTime), ...checkpoint.scene });

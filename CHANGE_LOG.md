@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Flip 2 fixes: facing after Continue, long save captions (2026-12-14)
+
+Found on the device.
+- After Continue or Load, the line shown again beside the choice now sets who is speaking, so everyone faces them straight away instead of from the next line (`restore` in the director).
+- Save/Load cards: in Chrome 101 a long caption ran out of its card into the next. The caption is held to the card's width and cut with "…" (`Slots.svelte`).
+- Checked in a real Chromium 101 build (the WebView's version): the save cards, and a game saved, reloaded and continued, which faces the same as when it was saved.
+- Tests: `npm test` passed.
+
 ### Everyone turns to face whoever is speaking (2026-12-14)
 
 From Ryan: Tristan stood with his back to Pipwick while Pipwick talked.

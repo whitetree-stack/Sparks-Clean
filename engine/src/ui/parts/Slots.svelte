@@ -150,6 +150,10 @@
   .caption {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    /* Chrome 101 (the Flip 2's WebView) doesn't stretch it to the button's width, so long captions ran into the
+       next card: it is held to the card's width here. */
+    width: 100%;
     min-width: 0;
     padding: 0.3em 0.25em 0.5em;
     line-height: 1.3;
@@ -163,6 +167,8 @@
 
   .caption span,
   small {
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     font-size: 0.68em;
     font-weight: 700;
