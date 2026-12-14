@@ -88,6 +88,8 @@ export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72, w: 44, h: 30 }
 export class Foes {
   list: Foe[];
   seeds: Seed[] = [];
+  /** The imps' wind: streaks racing along the row, from the mouth to the far wall. */
+  private streaks: { x: number; y: number; len: number; vx: number; end: number; life: number; thick: number }[] = [];
   private grid: Grid;
 
   constructor(grid: Grid, spots: FoeSpot[]) {
@@ -155,6 +157,8 @@ export class Foes {
   }
 
   update(dt: number, host: FoeHost): void {
+    for (const s of this.streaks) { s.x += s.vx * dt; s.life -= dt; }
+    this.streaks = this.streaks.filter((s) => s.life > 0 && (s.vx > 0 ? s.x - s.len < s.end : s.x + s.len > s.end));
     const b = host.body;
     for (const f of this.list) {
       if (f.away > 0) {
@@ -241,7 +245,7 @@ export class Foes {
       f.phase = 1;
       f.timer = 0;
       f.dir = host.body.x >= f.x ? 1 : -1;
-      host.fx?.("alert", f.x, f.y - 30);
+      host.fx?.("alert", f.x, f.y - 24);
     } else if (f.phase === 1 && f.timer >= SPITTER.warn) {
       f.phase = 0;
       f.timer = 0;
@@ -279,7 +283,7 @@ export class Foes {
   private lurker(f: Foe, dt: number, host: FoeHost, b: Body): void {
     // 0 hiding, 1 twitching (the warning), 2 dropping, 3 hanging at the bottom, 4 reeling back up
     if (f.phase === 0) {
-      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; host.fx?.("alert", f.x, f.y + 24); }
+      if (Math.abs(b.x - f.hx) < 14 && b.y > f.hy && b.y - P.h < f.reach + 8) { f.phase = 1; f.timer = LURKER.twitch; host.fx?.("alert", f.x, f.y + 18); }
     } else if (f.phase === 1) {
       f.timer -= dt * host.speed;
       if (f.timer <= 0) { f.phase = 2; host.sound("drop"); }
@@ -304,16 +308,35 @@ export class Foes {
       f.phase = (f.phase + 1) % 3;
       f.timer = 0;
       if (f.phase === 2) host.sound("gust");
-      if (f.phase === 1) host.fx?.("alert", f.x + f.dir * (GUST.w / 2), f.y - 30);
+      if (f.phase === 1) host.fx?.("alert", f.x + f.dir * (GUST.w / 2), f.y - 24);
     }
-    if (f.phase >= 1 && Math.random() < dt * (f.phase === 2 ? 40 : 10)) {
-      // wind streaks along the row: thin at first, thick while blowing
-      const d = Math.random() * Math.abs(f.reach - f.x);
-      host.burst(f.x + f.dir * d, f.y + (Math.random() - 0.5) * TILE * 2.4, 1, "220,230,255", 0, f.phase === 2 ? 0.35 : 0.2);
+    // wind streaks racing along the row (Ryan: make it obvious): a few short wisps while it puffs up, then a rush of
+    // long ones from its mouth all the way to the far wall while it blows
+    const blowing = f.phase === 2;
+    if (f.phase >= 1 && Math.random() < dt * (blowing ? 34 : 8)) {
+      const mouth = f.x + f.dir * GUST.w * 0.8, len = blowing ? 14 + Math.random() * 18 : 6 + Math.random() * 6;
+      this.streaks.push({
+        x: mouth + f.dir * (blowing ? Math.random() * 30 : Math.random() * 12),
+        y: Math.round(f.y + (Math.random() - 0.5) * TILE * 2.2),
+        len, vx: f.dir * (blowing ? 260 + Math.random() * 80 : 90), end: f.reach, life: blowing ? 2 : 0.35,
+        thick: blowing && Math.random() < 0.4 ? 2 : 1,
+      });
     }
   }
 
   draw(g: CanvasRenderingContext2D, art: FoeArt, time: number): void {
+    // the wind first, so the imps sit over their own breath
+    for (const s of this.streaks) {
+      const a = Math.min(1, s.life * 4) * (s.thick > 1 ? 0.9 : 0.7);
+      const x0 = Math.round(s.vx > 0 ? s.x - s.len : s.x), w = Math.round(s.len);
+      g.fillStyle = `rgba(235,245,255,${a})`;
+      g.fillRect(x0, s.y, w, s.thick);
+      // a brighter head and a faint curl at the tail
+      g.fillStyle = `rgba(255,255,255,${a})`;
+      g.fillRect(s.vx > 0 ? x0 + w - 3 : x0, s.y, 3, s.thick);
+      g.fillStyle = `rgba(235,245,255,${a * 0.5})`;
+      g.fillRect(s.vx > 0 ? x0 - 3 : x0 + w, s.y - 1, 3, 1);
+    }
     const sp = art.sprites ?? {};
     for (const f of this.list) {
       if (f.away > 0) continue;

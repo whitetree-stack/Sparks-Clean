@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Platformers: smaller alerts, lantern flash behind Henry, clearer imp wind (2026-12-14)
+
+Ryan: the "!" alerts were too big, Henry's lantern flash should sit behind him, and the gust imps' wind was only tiny pixels. The alert now plays at half size (FxPlayer `scale`) and a little lower; effects can go on a layer behind the hero (`back`), used by the flash, its ring and the warm glow (`drawToolFx` now runs before `drawHero`); the imps blow long white streaks that race from the mouth to the far wall (a few short wisps while they puff up), drawn by `Foes` instead of single dots.
+- Tests: `npm test` (all of it); screenshots of a blowing imp, a half-size alert and the flash.
+
+### Skybridge Crossing: rebuilt on Ryan's snowy pixel tileset (2026-12-14)
+
+Ryan sent a full tileset (tiles, five parallax mountain layers, scenery, swaying grass, candle stands) to make Skybridge a proper platformer. New `platformer/skyTerrain.ts` draws snow-capped rock (lit faces, dark heart, icicles under floating rock, rock one row thick as a floating ledge), snowy bridges braced into the rock or hung from a bracket, old bare planks for the cracked ones, and scatters pines, dead trees, mounds and rubble on the rock tops (never by the shards, posts, gate or start); `drawBackdrop` lays out the mountain layers with their own horizontal and vertical parallax. Skybridge now draws its world in art px at 4x like the Climb: light planks are gold-lit snowy planks, G-Mom's lantern posts are candle stands (dim until reached), grass sways on the rock tops, and snow falls. The painted sky, clouds and planks are no longer used. All four stretches are rebuilt with shaped crags, floating islands, a pillar to climb, a chimney under cracked planks, a lift up a cliff and a hanging column to kick up past; `#` is now snowy rock. Art in drops/minigames/skybridge (`tiles_*` and `pixel_*`, lossless).
+- Tests: `npm test` (all of it; skybridge-test: every shard and gate reachable in all four); a headroom check (four clear rows over everything you stand on); screenshots of every stretch.
+
 ### Platformers: pixel effects from Ryan's effects pack (2026-12-13)
 
 Ryan: swap in the effects from the ideas page, without overusing pixel animations in the painted games. So far only in the pixel platformers. New `platformer/fx.ts` (FxPlayer, `loadFx`) plays one-shot strips at the pack's 15 fps in art px; the runner, the Climb and Skybridge use it, and every effect falls back to the old dots if its sheet is missing. Shooed critters vanish in smoke (with the Cutter's impact first when it was the blade) and come home in a puff; stomps flare a ground burst; Henry's lantern is a light burst and ring (the soft glow stays); the Climb's light shard is the pack's blue gem with a blue sparkle when taken (Skybridge's beacon shards keep their look and sparkle too); after a fall he arrives in a blue warp; a red "!" pops over a cobra rearing, a lurker twitching and an imp puffing up; moss rings and lantern posts give a heart burst. Sheets in drops/minigames/fx (`pixel_fx_*`, lossless). New CREDITS.md with the pack's credit line.

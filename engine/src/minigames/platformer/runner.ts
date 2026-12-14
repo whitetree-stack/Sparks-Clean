@@ -232,7 +232,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     this.c.sfx.whoosh({ gain: 0.12, length: 0.25, from: henry ? 900 : 300, to: henry ? 2200 : 1500 });
     if (henry) {
       const x = b.x + b.facing * 8, y = b.y - 20;
-      if (this.fx.play("flare", x, y)) this.fx.play("ring", x, y);
+      // behind him (Ryan): the light comes from the lantern in his hand
+      if (this.fx.play("flare", x, y, { back: true })) this.fx.play("ring", x, y, { back: true });
       else this.burst(x, y, 14, "255,214,130", 110, 0.45);
     }
     return true;
@@ -324,8 +325,9 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1);
   }
 
-  /** Henry's lantern flare: a soft burst of light. (Tristan's slash frames draw their own blade arc.) */
+  /** Henry's lantern flare, behind him: a soft burst of light and the pack's flash. Call before drawHero. */
   protected drawToolFx(g: CanvasRenderingContext2D): void {
+    this.fx.draw(g, true);
     if (this.tool.t < 0 || this.tool.kind === "slash") return;
     const b = this.body, k = this.tool.t / 0.32;
     g.save();

@@ -94,7 +94,8 @@ class Climb extends Runner<Art> {
         this.effect("stomp", x, y - 16, () => this.burst(x, y, 8, "255,240,200", 50, 0.35));
       },
       burst: (x, y, n, colour, speed, life, grav) => this.burst(x, y, n, colour, speed, life, grav),
-      fx: (what, x, y) => (what === "smoke" ? this.shooFx(x, y) : this.fx.play(what, x, y)),
+      // the "!" at half size (Ryan): a nudge, not a sign
+      fx: (what, x, y) => (what === "smoke" ? this.shooFx(x, y) : this.fx.play(what, x, y, { scale: what === "alert" ? 0.5 : 1 })),
       sound: (what) => {
         if (what === "spit") sfx.pop(0.07);
         else if (what === "hop") sfx.pop(0.05);
@@ -312,8 +313,8 @@ class Climb extends Runner<Art> {
     this.drawDroppers(g);
     this.drawSpiders(g);
     this.foes.draw(g, this.c.art.foes, this.time);
-    this.drawHero(g);
     this.drawToolFx(g);
+    this.drawHero(g);
     this.drawDots(g);
     g.restore();
     this.drawShard(g, cam);

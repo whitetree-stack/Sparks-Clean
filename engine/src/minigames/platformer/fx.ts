@@ -35,6 +35,9 @@ interface Playing {
   y: number;
   t: number;
   flip: boolean;
+  scale: number;
+  /** Drawn behind the hero (the lantern's flash). */
+  back: boolean;
 }
 
 /** Effects playing now, in art px. */
@@ -46,10 +49,13 @@ export class FxPlayer {
     return !!this.sheets[name];
   }
 
-  /** Play `name` centred on (x, y); `delay` s before it starts. False if its sheet is missing (use the fallback). */
-  play(name: FxName, x: number, y: number, opts: { flip?: boolean; delay?: number } = {}): boolean {
+  /**
+   * Play `name` centred on (x, y); `delay` s before it starts; `scale` 0.5 halves it (still crisp at 4x); `back` puts
+   * it behind the hero. False if its sheet is missing (use the fallback).
+   */
+  play(name: FxName, x: number, y: number, opts: { flip?: boolean; delay?: number; scale?: number; back?: boolean } = {}): boolean {
     if (!this.sheets[name]) return false;
-    this.list.push({ name, x, y, t: -(opts.delay ?? 0), flip: !!opts.flip });
+    this.list.push({ name, x, y, t: -(opts.delay ?? 0), flip: !!opts.flip, scale: opts.scale ?? 1, back: !!opts.back });
     return true;
   }
 
@@ -57,14 +63,15 @@ export class FxPlayer {
     this.list = this.list.filter((p) => (p.t += dt) * FPS < FX[p.name].n);
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** The effects in front of the hero, or (`back`) the ones behind him. */
+  draw(g: CanvasRenderingContext2D, back = false): void {
     for (const p of this.list) {
-      if (p.t < 0) continue;
-      const { w, h } = FX[p.name], f = Math.floor(p.t * FPS);
+      if (p.t < 0 || p.back !== back) continue;
+      const { w, h } = FX[p.name], f = Math.floor(p.t * FPS), dw = w * p.scale, dh = h * p.scale;
       g.save();
       g.translate(Math.round(p.x), Math.round(p.y));
       if (p.flip) g.scale(-1, 1);
-      g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, 0, w, h, -Math.round(w / 2), -Math.round(h / 2), w, h);
+      g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, 0, w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
       g.restore();
     }
   }
