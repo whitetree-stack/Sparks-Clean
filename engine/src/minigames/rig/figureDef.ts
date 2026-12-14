@@ -35,7 +35,16 @@ export const figureDefs: Record<string, FigureDef> = {
       relaxed: { foot: { x: 208, y: 719 }, neck: { x: 163, y: 12 } },
       hips: { foot: { x: 258, y: 719 }, neck: { x: 205, y: 12 } },
       // His raised fist is the far arm, and his big head would hide it, so the arm is drawn over the head.
-      cheer: { foot: { x: 244, y: 849 }, neck: { x: 203, y: 159 }, scale: 707 / 690, front: { x: 0, y: 0, w: 168, h: 150 } },
+      cheer: {
+        foot: { x: 244, y: 849 }, neck: { x: 203, y: 159 }, scale: 707 / 690,
+        // The raised arm and its pauldron, traced along the pauldron's rim where it meets the collar.
+        front: [
+          { x: 0, y: 0 }, { x: 170, y: 0 }, { x: 170, y: 186 }, { x: 173, y: 189 }, { x: 176, y: 191 }, { x: 173, y: 194 },
+          { x: 175, y: 197 }, { x: 176, y: 200 }, { x: 178, y: 203 }, { x: 179, y: 206 }, { x: 180, y: 209 }, { x: 181, y: 212 },
+          { x: 182, y: 215 }, { x: 184, y: 218 }, { x: 183, y: 222 }, { x: 183, y: 233 }, { x: 181, y: 236 }, { x: 180, y: 239 },
+          { x: 178, y: 242 }, { x: 174, y: 245 }, { x: 166, y: 250 }, { x: 160, y: 264 }, { x: 0, y: 264 },
+        ],
+      },
       shrug: { foot: { x: 315, y: 704 }, neck: { x: 262, y: 13 }, scale: 707 / 691 },
       startled: { foot: { x: 239, y: 704 }, neck: { x: 155, y: 13 }, scale: 707 / 691 },
       crossed: { foot: { x: 222, y: 699 }, neck: { x: 163, y: 12 }, scale: 707 / 687 },
@@ -65,18 +74,16 @@ function refit(img: Img, from: { scale: number; neck: Vec }, to: { scale: number
   return c;
 }
 
-/** Only the `front` box of a body picture, its bottom edge faded so the arm passes behind the head without a seam. */
-function frontOf(img: Img, box: { x: number; y: number; w: number; h: number }, fadePx = 40): Img {
+/** Only the part of a body picture inside the `front` outline, cut cleanly. */
+function frontOf(img: Img, outline: Vec[]): Img {
   const c = document.createElement("canvas");
   c.width = img.width; c.height = img.height;
   const g = c.getContext("2d")!;
-  g.drawImage(img, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
-  g.globalCompositeOperation = "destination-out";
-  const end = box.y + box.h, grad = g.createLinearGradient(0, end - fadePx, 0, end);
-  grad.addColorStop(0, "rgba(0,0,0,0)");
-  grad.addColorStop(1, "rgba(0,0,0,1)");
-  g.fillStyle = grad;
-  g.fillRect(box.x, end - fadePx, box.w, fadePx);
+  g.beginPath();
+  outline.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+  g.clip();
+  g.drawImage(img, 0, 0);
   return c;
 }
 

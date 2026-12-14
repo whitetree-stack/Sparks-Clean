@@ -57,7 +57,7 @@ export interface FigureArt {
   /** The same heads with the eyes lowered, for talking to someone shorter; null when there are none. */
   headsDown: Record<Emotion | "blink", Img> | null;
   bodies: Partial<Record<Stance, Img>>;
-  /** The parts of a body drawn again over the head (a raised arm), cut by the loader from `BodyDef.front`. */
+  /** The parts of a body drawn again over the head (a raised arm), cut out by the loader along `BodyDef.front`. */
   fronts?: Partial<Record<Stance, Img>>;
 }
 
@@ -71,10 +71,10 @@ export interface BodyDef {
   /** Sizes this body against the others when the sheet drew them a little differently. */
   scale?: number;
   /**
-   * A box of the body picture drawn again over the head, fading out along its bottom edge: an arm raised beside the
-   * head that the bigger story head would otherwise cover.
+   * An outline (body-picture pixels) of the part of the body drawn again over the head: an arm raised beside the head
+   * that the bigger story head would otherwise cover. Trace it along the part's own edge wherever the head can reach.
    */
-  front?: { x: number; y: number; w: number; h: number };
+  front?: Vec[];
 }
 
 export interface FigureDef {
