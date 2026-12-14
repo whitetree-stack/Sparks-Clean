@@ -270,8 +270,6 @@ Pipwick: Time to move on, Luminari! # face: happy
 Pipwick held out his lantern, burning brighter now with the Clocktower's light.
 Dad looked up at the great clock one more time, all its gears ticking along together, and shook his head with a grin.
 Dad: They really don't make 'em like this anymore. # face: happy
-Henry: Dad, you're gonna miss this clock more than you miss us! # face: laughing
-Dad: Not even close, bud. Come here. # face: laughing
 Dad squeezed them both in one more big, greasy hug.
 // SOUND: magic_shimmer
 Then the brothers placed their hands on the lantern together.
