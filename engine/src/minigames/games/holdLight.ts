@@ -1752,7 +1752,7 @@ class HoldLight implements Level {
     const bob = K.fly ? 12 + Math.sin(f.t * 4) * 2 : 0;
     const x = Math.round(f.x), y = Math.round(f.y - bob);
     if (!an) {
-      g.fillStyle = f.flash > 0 ? "#fff" : "#2a1d3a";
+      g.fillStyle = f.flash > 0 ? "#fff" : f.frozen > 0 && f.hold === "ice" ? "#9fd8ff" : "#2a1d3a";
       g.beginPath();
       g.arc(x, y - K.r, K.r, 0, Math.PI * 2);
       g.fill();
@@ -1776,42 +1776,30 @@ class HoldLight implements Level {
       g.translate(0, K.r);
     }
     if (f.flip) g.scale(-1, 1);
-    g.drawImage(an.frames[fr], -ax, -ay);
+    // frozen critters turn icy blue, flickering back to their own colours just before they thaw
+    const icy = f.frozen > 0 && f.hold === "ice" && !(f.frozen < 0.4 && Math.floor(f.frozen * 20) % 2);
+    g.drawImage(icy ? icyFrame(an.frames[fr]) : an.frames[fr], -ax, -ay);
     if (f.flash > 0) {
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = 0.7;
       g.drawImage(an.frames[fr], -ax, -ay);
     }
     g.restore();
-    if (f.frozen > 0) this.drawHold(g, f.hold, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
+    if (f.frozen > 0 && f.hold === "yarn") this.drawYarn(g, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
   }
 
-  /** A critter held still: a block of ice, or Aunt Kayla's yarn wound round it. */
-  private drawHold(g: CanvasRenderingContext2D, hold: Hold, x: number, y: number, r: number, left: number): void {
+  /** A critter tied up in Aunt Kayla's yarn. */
+  private drawYarn(g: CanvasRenderingContext2D, x: number, y: number, r: number, left: number): void {
     const s = Math.round(r * 1.5) + 3;
     g.save();
     g.globalAlpha = left < 0.4 && Math.floor(left * 20) % 2 ? 0.25 : 0.8;
-    if (hold === "yarn") {
-      g.lineWidth = 1.5;
-      for (let i = 0; i < 4; i++) {
-        g.strokeStyle = i % 2 ? "#e0a93a" : "#9b4fd0";
-        g.beginPath();
-        g.ellipse(x, y + (i - 1.5) * (s / 3), s * 0.95, s * 0.35, (i - 1.5) * 0.35, 0, Math.PI * 2);
-        g.stroke();
-      }
-      g.restore();
-      return;
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      g.strokeStyle = i % 2 ? "#e0a93a" : "#9b4fd0";
+      g.beginPath();
+      g.ellipse(x, y + (i - 1.5) * (s / 3), s * 0.95, s * 0.35, (i - 1.5) * 0.35, 0, Math.PI * 2);
+      g.stroke();
     }
-    g.fillStyle = "rgba(110,190,255,0.6)";
-    g.fillRect(x - s, y - s, s * 2, s * 2);
-    g.strokeStyle = "#3d8fd6";
-    g.strokeRect(x - s - 0.5, y - s - 0.5, s * 2 + 1, s * 2 + 1);
-    g.strokeStyle = "#eefaff";
-    g.lineWidth = 1;
-    g.strokeRect(x - s + 0.5, y - s + 0.5, s * 2 - 1, s * 2 - 1);
-    g.fillStyle = "#ffffff";
-    g.fillRect(x - s + 2, y - s + 2, 3, 1);
-    g.fillRect(x - s + 2, y - s + 3, 1, 2);
     g.restore();
   }
 
@@ -2433,6 +2421,28 @@ function frameOf(sheet: Img | undefined, name: "gem" | FxName, f = 0): HTMLCanva
   const out = canvas(w, h);
   out.getContext("2d")!.drawImage(sheet as CanvasImageSource, f * w, 0, w, h, 0, 0, w, h);
   return out;
+}
+
+/** A critter's frame recoloured icy blue (kept, so each frame is made once). */
+const ICY = new WeakMap<Img, HTMLCanvasElement>();
+function icyFrame(img: Img): HTMLCanvasElement {
+  let c = ICY.get(img);
+  if (c) return c;
+  c = canvas(img.width, img.height);
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img as CanvasImageSource, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    // keep the light and dark, swap the colour for a frosty blue ramp
+    const l = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255, k = 0.35 + l * 0.65;
+    px[i] = Math.round(30 + 225 * k * k);
+    px[i + 1] = Math.round(80 + 175 * k);
+    px[i + 2] = Math.round(150 + 105 * k);
+  }
+  g.putImageData(d, 0, 0);
+  ICY.set(img, c);
+  return c;
 }
 
 /** A family picture from the top of the head to the waist, fading out at the bottom, so the face shows big. */

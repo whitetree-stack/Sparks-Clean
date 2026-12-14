@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Hold the Light: frozen critters turn icy blue (2026-12-14)
+
+From Ryan: Mom's ice should change the critters' colour so they look frozen, with no ice blocks.
+- A frozen critter (Mom's blizzard or the Frost Ring) is drawn in an icy blue ramp of its own frame, still and flickering back to its colours just before it thaws; the ice blocks are gone. Each frame's blue copy is made once and kept.
+- Tests: `npm test` passed.
+
 ### Hold the Light: bigger family helpers, waist up (2026-12-14)
 
 From Ryan, after the first clip: the helpers' effects were rudimentary and underwhelming, and their pictures should be waist up so their faces show.
