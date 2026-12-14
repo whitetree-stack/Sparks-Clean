@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Clocktower: Dad admires the machinery, not the spookiness (2026-12-14)
+
+From Ryan: Dad isn't a metal-head and doesn't care for the creepy side of the tower; he loves its design, handmade workmanship and how the whole machine runs.
+- Out: the "old albums" line, "That is SO metal", and the "Rock on" salute goodbye.
+- In: Dad marvels that every gear was cut by hand and the whole tower runs off one big weight ("I've never seen one like this. It's beautiful."), and says the cobwebs could go. Told about the spiders, he wants to know how their legs work. His goodbye: "They really don't make 'em like this anymore," and Henry teases that he'll miss the clock more than them.
+- Conservatory: Mom's spider warning now says Dad would try to take one apart to see how it works.
+- Tests: story-test and the story check passed.
+
 ### Story rewrite, round 4: the Celestial Clocktower (2026-12-14)
 
 From the story review and Ryan's notes on Dad (Jeff).

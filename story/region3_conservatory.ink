@@ -245,9 +245,9 @@ Mom: I remember. And you proved it today. # face: neutral
 { valley_complete && not clocktower_complete:
     Mom: But please, when you see your father, don't tell him about the giant spiders. # face: worried
     Tristan: Why not? # face: confused
-    Mom: Because he'll think giant metal spiders are the coolest thing he's ever heard of, and he'll want to go see them for himself. # face: skeptical
-    Henry: Dad would LOVE giant spiders. # face: smiling
-    Tristan: He'd probably want one for a pet. # face: smiling
+    Mom: Because he'll want to go find out how giant metal spiders work, and he'll try to take one apart. # face: skeptical
+    Henry: Dad would LOVE giant metal spiders. # face: smiling
+    Tristan: He'd want to fix one up and keep it in the garage. # face: smiling
     Mom: That's exactly what I'm afraid of. # face: shrug
     ~ mom_warned_about_spiders = true
 - else:

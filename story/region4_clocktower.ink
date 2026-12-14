@@ -1,5 +1,5 @@
 // REGION 4: THE CELESTIAL CLOCKTOWER (Dad, the Guardian of Time)
-// Dad is the realm's version of the real Jeff: calm, kind and loving, a fix-it guy who insists on doing it himself, and a fan of all things dark and creepy, so he LOVES this tower.
+// Dad is the realm's version of the real Jeff: calm, kind and loving, a fix-it guy who insists on doing it himself. He doesn't care for the spooky side of the tower, but he loves its machinery: the design, the craftsmanship, and how the whole thing runs.
 // The boys catch Bedimurk napping in a nest of blankets behind the gears, where he hides from the daylight. He leaves behind eye covers made from acorn caps (his fourth clue).
 
 VAR gears_aligned = true
@@ -72,9 +72,10 @@ Dad: Okay, I want to hear everything. What did you guys see out there? # face: n
 Dad: Not bad for your first day saving a magical realm. # face: proud
 { valley_complete:
     Henry: And there were giant spiders inside the tree! Metal ones! # face: excited
-    Dad: Wait. Giant metal spiders? # face: surprised
-    Dad: ...That is SO metal. # face: laughing
-    Tristan: Dad! # face: laughing
+    Dad: Wait. Giant METAL spiders? # face: surprised
+    Dad: How do they even move? Are the legs on hinges, or some kind of spring, or... # face: neutral
+    Tristan: Dad! They were trying to GET us! # face: laughing
+    Dad: Right. Sorry. Very scary. I'm just curious how they work. # face: laughing
 }
 {
 - mom_warned_about_spiders:
@@ -87,10 +88,12 @@ Dad: Not bad for your first day saving a magical realm. # face: proud
 }
 Tristan: So what are you doing up here, Dad? You're covered in grease. # face: confused
 Dad: Are you kidding? Look at this place! # face: laughing
-Dad: Creaky stairs, cobwebs, a clock that ticks like a giant heartbeat... # face: happy
-Dad: It's like living inside the cover of one of my old albums. I love it.
+Dad: Every gear in here was cut by hand. Thousands of them, and every single one fits just right. # face: happy
+Dad: And the whole tower runs off ONE big weight, way down at the bottom. Somebody figured all of that out without a single computer.
+Dad: I've fixed a lot of machines, but I've never seen one like this. It's beautiful.
 Henry: See, Tristan? Dad thinks it's cool too! # face: excited
-Tristan: Of course he does. # face: skeptical
+Tristan: You think it's cool because of the gears, though, right? Not because it's spooky? # face: skeptical
+Dad: Spooky? Nah. The cobwebs could go. # face: laughing
 Dad: But we've got a real problem. See those gears up there? # face: worried
 Dad pointed up at the enormous machine that filled the whole tower.
 Gears of every size spun and clicked, but they jerked and stopped and started again, all out of step.
@@ -265,12 +268,13 @@ Dad: I know you will. I'm really proud of you guys. # face: proud
 Pipwick: Time to move on, Luminari! # face: happy
 // SOUND: lantern_glow
 Pipwick held out his lantern, burning brighter now with the Clocktower's light.
-Dad held up his hand in his favorite rock-and-roll salute, with his pointer finger and pinky sticking up.
-Dad: Rock on, boys. # face: laughing
-Henry: Rock on, Dad! # face: laughing
-Tristan: Rock on! # face: laughing
+Dad looked up at the great clock one more time, all its gears ticking along together, and shook his head with a grin.
+Dad: They really don't make 'em like this anymore. # face: happy
+Henry: Dad, you're gonna miss this clock more than you miss us! # face: laughing
+Dad: Not even close, bud. Come here. # face: laughing
+Dad squeezed them both in one more big, greasy hug.
 // SOUND: magic_shimmer
-Grinning, the brothers placed their hands on the lantern together.
+Then the brothers placed their hands on the lantern together.
 // SOUND: portal_enter
 The steady ticking of the clocktower carried them along as light filled the room.
 Dad: Love you guys. Go get 'em. # face: happy
