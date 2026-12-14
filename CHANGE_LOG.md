@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Hold the Light: bigger family helpers, waist up (2026-12-14)
+
+From Ryan, after the first clip: the helpers' effects were rudimentary and underwhelming, and their pictures should be waist up so their faces show.
+- The slide-in shows each family member from the head to the waist (cut from the story picture at load, fading out at the bottom), rising out of the bottom of the screen.
+- Every help lands with a flash in the helper's colour and a screen shake, and has its own show: Mom's blizzard (a cold wash, frost creeping in from the edges, swirling flakes and snow crystals, ice shards bursting from every critter as it freezes, the ice shattering when it thaws); Uncle Ryan's stones (falling at a slant with dust trails and growing shadows, thumping down with rings of dust, flying pebbles and shakes, and a big boulder on the thickest crowd); Dad's wall of warm air (a broad shimmering band with heat lines, streaks, leaves and sparks, critters tumbling head over heels); Aunt Kayla's yarn (glowing purple and gold strands lashing out to every critter before they're tied); G-Mom's song (golden rings rolling out, notes bursting all over the screen, hearts floating up, a warm glow); Logan's trucks (three times the size, bouncing, dust clouds, honking, critters bowled over in bursts of stars).
+- Tests: `npm test` passed; the bot played all four waves with helpers and won.
+
 ### Hold the Light: the family comes to help (2026-12-14)
 
 Ryan's idea: pickups that call the family for a big attack across the whole screen.

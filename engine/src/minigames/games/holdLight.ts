@@ -210,6 +210,8 @@ interface Foe {
   /** Held still (frozen or tied up) for this long. */
   frozen: number;
   hold: Hold;
+  /** Tumbling head over heels (blown by Dad's wind or bowled by a truck) for this long. */
+  tumble: number;
   /** Slime hop, zapper fire, imp blow: its own clock and phase. */
   act: number;
   phase: number;
@@ -234,6 +236,25 @@ interface Shot {
   o?: { x: number; y: number; a: number; r: number };
 }
 interface Ember { x: number; y: number; t: number; life: number; r: number }
+/** A little flying bit of a helper's effect, in art px with a height (z) above the snow. */
+interface Part {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  g: number;
+  t: number;
+  life: number;
+  size: number;
+  col: string;
+  kind: "dot" | "flake" | "shard" | "pebble" | "leaf" | "star" | "puff" | "img" | "note";
+  add: boolean;
+  img?: Img;
+  rot: number;
+  vr: number;
+}
 interface Rocket { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; small: boolean }
 interface Bolt { pts: { x: number; y: number }[]; t: number }
 
@@ -291,11 +312,18 @@ class HoldLight implements Level {
   private helpItem: { who: Helper; x: number; y: number; t: number } | null = null;
   private lastHelper: Helper | null = null;
   private cutIn: { who: Helper; t: number; done: boolean } | null = null;
-  private stones: { x: number; y: number; t: number }[] = [];
+  private stones: { x: number; y: number; t: number; big: boolean; rot: number }[] = [];
   private wind: { t: number; dir: 1 | -1; hit: Set<Foe> } | null = null;
   private trucks: { x: number; y: number; dir: 1 | -1; t: number }[] = [];
-  /** Seconds into Mom's blizzard (-1: none). */
+  private strands: { f: Foe; x0: number; y0: number; t: number; col: string; seed: number }[] = [];
+  private waves: { x: number; y: number; r: number; t: number; life: number; col: string; w: number }[] = [];
+  private parts: Part[] = [];
+  private timers: { t: number; run: () => void }[] = [];
+  private flash = { col: "#fff", t: -1, life: 0.3, a: 0 };
+  private shake = 0;
+  /** Seconds into Mom's blizzard and G-Mom's song (-1: none). */
   private blizzard = -1;
+  private songT = -1;
   private flareT = -1;
   private flareR = 0;
   private cam = { x: 0, y: 0 };
@@ -479,7 +507,7 @@ class HoldLight implements Level {
 
   private add(kind: Kind, at: { x: number; y: number }): Foe {
     const hp = KINDS[kind].hp * (1 + 0.15 * Math.min(this.stage, 8));
-    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
+    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", tumble: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
     this.foes.push(f);
     return f;
   }
@@ -493,9 +521,13 @@ class HoldLight implements Level {
         if ((f.popAt -= dt) < 0) this.pop(f, false);
         continue;
       }
+      f.tumble = Math.max(0, f.tumble - dt);
       if (f.frozen > 0) {
-        // frozen in a block of ice: still knocked about, but it can't move, act or bump him
-        f.frozen -= dt;
+        // frozen in a block of ice: still knocked about, but it can't move, act or bump him; the ice shatters at the end
+        if ((f.frozen -= dt) <= 0)
+          this.spray(f.x, f.y - KINDS[f.kind].r, 6, f.hold === "ice"
+            ? { col: ["#ffffff", "#bfe8ff", "#7cc4ff"], speed: [30, 80], up: [30, 80], g: 300, life: [0.4, 0.7], size: [1.5, 3], kind: "shard" }
+            : { col: ["#c77bff", "#ffcf4a"], speed: [20, 60], up: [20, 60], g: 300, life: [0.3, 0.6], size: [1, 2], kind: "dot" });
         f.x += f.kx * dt;
         f.y += f.ky * dt;
         f.kx *= Math.exp(-6 * dt);
@@ -1092,83 +1124,137 @@ class HoldLight implements Level {
   }
 
   private help(who: Helper): void {
-    const P = this.power, seen = this.onScreen();
+    const P = this.power, seen = this.onScreen(), c = this.cam;
+    this.flashScreen(HELPERS[who].colour, 0.55);
     switch (who) {
-      case "mom":
-        // a blizzard sweeps the snow and every critter freezes solid
+      case "mom": {
+        // a blizzard roars across the snow; every critter freezes solid in a burst of ice
         this.blizzard = 0;
+        this.shake = Math.max(this.shake, 5);
         for (let i = 0; i < 2; i++) this.pulses.push({ x: this.x, y: this.y - 8, r: 420, t: -i * 0.2 });
         seen.forEach((f, i) => {
+          const d = 0.25 + Math.hypot(f.x - this.x, f.y - this.y) / 500;
           f.frozen = Math.max(f.frozen, 4.5);
           f.hold = "ice";
           this.hurtFoe(f, 1 * P, this.x, this.y, 0);
-          if (i < 24) this.fx.play("sparkle", f.x, this.mid(f), { delay: Math.hypot(f.x - this.x, f.y - this.y) / 400 });
+          this.spray(f.x, f.y, 7, { col: ["#ffffff", "#bfe8ff", "#7cc4ff"], speed: [40, 110], up: [30, 90], g: 260, life: [0.5, 0.9], size: [2, 4], kind: "shard", delay: d, add: true });
+          if (i < 24) this.fx.play("sparkle", f.x, this.mid(f), { delay: d, scale: 1.25 });
         });
-        this.c.sfx.whoosh({ gain: 0.3, length: 1.6, from: 1200, to: 300 });
-        this.c.sfx.chime(9, { gain: 0.2, length: 1.4, delay: 0.15 });
+        this.c.sfx.whoosh({ gain: 0.35, length: 2, from: 1400, to: 250 });
+        this.c.sfx.chime(9, { gain: 0.2, length: 1.4, delay: 0.3 });
+        this.c.sfx.chime(12, { gain: 0.16, length: 1.4, delay: 0.45 });
         break;
-      case "ryan":
-        // stones come down all over, one on each critter and a few more besides
-        for (const [i, f] of seen.entries()) this.stones.push({ x: f.x + rand(-4, 4), y: f.y + rand(-3, 3), t: -i * 0.035 - rand(0, 0.2) });
-        for (let i = 0; i < 12; i++) this.stones.push({ x: this.cam.x + rand(20, VIEW.w - 20), y: this.cam.y + rand(40, VIEW.h - 20), t: -rand(0, 1) });
+      }
+      case "ryan": {
+        // a shower of stones comes down out of the sky, one on every critter, and a big one on the thickest crowd
+        seen.forEach((f, i) => this.stones.push({ x: f.x + rand(-4, 4), y: f.y + rand(-3, 3), t: -i * 0.04 - rand(0, 0.15), big: false, rot: rand(0, 6) }));
+        for (let i = 0; i < 14; i++) this.stones.push({ x: c.x + rand(20, VIEW.w - 20), y: c.y + rand(50, VIEW.h - 20), t: -rand(0, 1.1), big: false, rot: rand(0, 6) });
+        const crowd = seen.length ? seen.reduce((b, f) => (seen.filter((g) => Math.hypot(g.x - f.x, g.y - f.y) < 50).length > seen.filter((g) => Math.hypot(g.x - b.x, g.y - b.y) < 50).length ? f : b)) : null;
+        const at = crowd ?? { x: this.x + 80, y: this.y };
+        this.stones.push({ x: at.x, y: at.y, t: -1.25, big: true, rot: 0 });
+        this.c.sfx.whoosh({ gain: 0.25, length: 1.2, from: 900, to: 200 });
         break;
+      }
       case "dad":
-        // a big warm blast of air across the whole screen, the way the critters' side is
+        // a great wall of warm air rolls across the whole screen and tumbles the critters away
         this.wind = { t: 0, dir: seen.filter((f) => f.x > this.x).length >= seen.length / 2 ? 1 : -1, hit: new Set() };
-        this.c.sfx.whoosh({ gain: 0.35, length: 1.3, from: 200, to: 900 });
+        this.shake = Math.max(this.shake, 4);
+        this.c.sfx.whoosh({ gain: 0.45, length: 1.6, from: 150, to: 700 });
         break;
       case "kayla":
-        // crocheted yarn winds round every critter and ties it up
+        // strands of glowing yarn lash out from her side and wind round every critter
         seen.forEach((f, i) => {
-          f.frozen = Math.max(f.frozen, 5.5);
-          f.hold = "yarn";
-          this.hurtFoe(f, 2 * P, this.x, this.y, 0);
-          if (i < 20) this.fx.play("sparkleGreen", f.x, this.mid(f), { scale: 0.75, delay: i * 0.03 });
+          this.strands.push({ f, x0: c.x - 10, y0: c.y + VIEW.h * rand(0.45, 0.95), t: -i * 0.03, col: i % 2 ? "#ffcf4a" : "#c77bff", seed: rand(0, 6) });
         });
-        this.c.sfx.chime(2, { gain: 0.22, length: 0.9 });
+        this.c.sfx.whoosh({ gain: 0.2, length: 0.7, from: 600, to: 1800 });
+        this.c.sfx.chime(2, { gain: 0.22, length: 0.9, delay: 0.3 });
         break;
       case "gmom":
-        // her song: every heart back, and the critters near him pop
+        // her song: golden rings roll out, notes fill the air, every heart comes back and the critters pop
+        this.songT = 0;
         this.hearts = this.heartsMax;
-        this.fx.play("heart", this.x, this.y - 14);
-        this.fx.play("notes", this.x, this.y - 30);
-        for (const [i, f] of seen.entries()) {
-          this.hurtFoe(f, 4 * P, this.x, this.y, 120);
-          if (i < 10) this.fx.play("notes", f.x, this.mid(f) - 10, { scale: 0.5, delay: i * 0.05 });
-        }
+        for (let i = 0; i < 4; i++) this.waves.push({ x: this.x, y: this.y - 10, r: 360, t: -i * 0.22, life: 1, col: "#ffd36a", w: 6 });
+        this.fx.play("heart", this.x, this.y - 14, { scale: 1.5 });
+        for (let i = 0; i < 10; i++) this.spray(this.x + rand(-14, 14), this.y, 1, { img: this.c.art.icons.heart, speed: [5, 20], up: [40, 70], g: -10, life: [1.2, 1.8], size: [0.35, 0.5], kind: "img", delay: i * 0.08 });
+        seen.forEach((f, i) => {
+          const d = 0.15 + Math.hypot(f.x - this.x, f.y - this.y) / 350;
+          this.later(d, () => {
+            this.hurtFoe(f, 4 * P, this.x, this.y, 120);
+            this.spray(f.x, this.mid(f), 6, { col: ["#ffe9a0", "#ffd36a", "#ffffff"], speed: [30, 80], up: [10, 50], g: 120, life: [0.4, 0.7], size: [1, 3], add: true });
+          });
+          if (i < 12) this.fx.play("notes", f.x, this.mid(f) - 12, { scale: 0.75, delay: d });
+        });
         this.c.sfx.sample("htl_heart", 0.6);
-        this.c.sfx.chime(0, { gain: 0.25, length: 1.6 });
-        this.c.sfx.chime(4, { gain: 0.2, length: 1.6, delay: 0.2 });
-        this.c.sfx.chime(7, { gain: 0.2, length: 1.6, delay: 0.4 });
+        [0, 4, 7, 12].forEach((n, i) => this.c.sfx.chime(n, { gain: 0.22, length: 1.8, delay: i * 0.18 }));
         break;
       case "logan": {
-        // his toy truck zooms across, once along his row and twice more above and below
-        const rows = [this.y, this.y - 70, this.y + 70];
+        // his big toy dump trucks come zooming through, honking, bowling critters over
+        const rows = [this.y + 6, this.y - 80, this.y + 90];
         rows.forEach((y, i) => {
           const dir: 1 | -1 = i % 2 ? -1 : 1;
-          this.trucks.push({ x: dir > 0 ? this.cam.x - 30 : this.cam.x + VIEW.w + 30, y: clamp(y, this.cam.y + 30, this.cam.y + VIEW.h - 10), dir, t: -i * 0.35 });
+          this.trucks.push({ x: dir > 0 ? c.x - 60 : c.x + VIEW.w + 60, y: clamp(y, c.y + 40, c.y + VIEW.h - 8), dir, t: -i * 0.4 });
         });
-        this.c.sfx.whoosh({ gain: 0.25, length: 0.8, from: 300, to: 700 });
+        [0, 0.18].forEach((d) => this.c.sfx.chime(7, { gain: 0.25, length: 0.15, delay: d }));
+        this.c.sfx.whoosh({ gain: 0.3, length: 1.2, from: 250, to: 600 });
         break;
       }
     }
   }
 
+  /** A burst of little bits: ice, stones, sparks, dust, notes or hearts. They fly in art px, with height (z) above the snow. */
+  private spray(x: number, y: number, n: number, o: { col?: string[]; speed: [number, number]; up?: [number, number]; g?: number; life: [number, number]; size: [number, number]; kind?: Part["kind"]; add?: boolean; img?: Img; delay?: number; dir?: number }): void {
+    for (let i = 0; i < n && this.parts.length < 700; i++) {
+      const a = o.dir !== undefined ? o.dir + rand(-0.5, 0.5) : rand(0, Math.PI * 2), sp = rand(...o.speed);
+      this.parts.push({
+        x, y, z: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, vz: o.up ? rand(...o.up) : 0, g: o.g ?? 0,
+        t: -(o.delay ?? 0), life: rand(...o.life), size: rand(...o.size), col: o.col ? pick(o.col) : "#fff",
+        kind: o.kind ?? "dot", add: !!o.add, img: o.img, rot: rand(0, 6), vr: rand(-10, 10),
+      });
+    }
+  }
+
+  private later(delay: number, run: () => void): void {
+    this.timers.push({ t: delay, run });
+  }
+
+  private flashScreen(col: string, a: number): void {
+    this.flash = { col, t: 0, life: 0.45, a };
+  }
+
   private updateHelp(dt: number): void {
-    const P = this.power;
-    if (this.blizzard >= 0 && (this.blizzard += dt) > 1.8) this.blizzard = -1;
+    const P = this.power, c = this.cam;
+    this.shake = Math.max(0, this.shake - dt * 18);
+    if (this.flash.t >= 0 && (this.flash.t += dt) > this.flash.life) this.flash.t = -1;
+    if (this.blizzard >= 0) {
+      if ((this.blizzard += dt) > 2.4) this.blizzard = -1;
+      // snow driving through
+      for (let i = 0; i < 4; i++) this.spray(c.x + rand(-20, VIEW.w), c.y + rand(-10, VIEW.h), 1, { col: ["#ffffff", "#e6f6ff"], speed: [140, 220], dir: 0.35, life: [0.5, 0.9], size: [1, 3], kind: "flake" });
+    }
+    if (this.songT >= 0 && (this.songT += dt) > 2.4) this.songT = -1;
+    // golden notes bursting all over the screen while she sings
+    if (this.songT >= 0 && this.songT < 1.6 && Math.floor(this.songT * 20) !== Math.floor((this.songT - dt) * 20))
+      this.fx.play("notes", c.x + rand(30, VIEW.w - 30), c.y + rand(40, VIEW.h - 20), { scale: pick([0.75, 1, 1.25]) });
+    for (const tm of this.timers) if ((tm.t -= dt) <= 0) tm.run();
+    this.timers = this.timers.filter((tm) => tm.t > 0);
+    // Uncle Ryan's stones: fall for 0.6 s, then land with a thump, a ring of dust and flying pebbles
     for (const s of this.stones) {
       const was = s.t;
       s.t += dt;
-      if (was < 0.5 && s.t >= 0.5) {
-        // a stone lands
-        for (const f of this.foes) if (Math.hypot(f.x - s.x, f.y - s.y) < 16 + KINDS[f.kind].r) this.hurtFoe(f, 6 * P, s.x, s.y - 10, 60);
-        this.fx.play("stomp", s.x, s.y - 6);
-        this.fx.play("smoke", s.x, s.y - 4, { scale: 0.6 });
-        if (this.sounds.pop <= 0) { this.c.sfx.thud(0.18); this.sounds.pop = 0.05; }
+      s.rot += dt * 8;
+      if (was < 0.6 && s.t >= 0.6) {
+        const R = s.big ? 46 : 18;
+        for (const f of this.foes) if (Math.hypot(f.x - s.x, f.y - s.y) < R + KINDS[f.kind].r) this.hurtFoe(f, (s.big ? 14 : 6) * P, s.x, s.y - 10, s.big ? 160 : 60);
+        this.waves.push({ x: s.x, y: s.y, r: s.big ? 70 : 26, t: 0, life: s.big ? 0.7 : 0.45, col: "#c9b89a", w: s.big ? 5 : 3 });
+        this.spray(s.x, s.y, s.big ? 26 : 8, { col: ["#8a7a6a", "#a89884", "#6a5d52", "#d8ccb8"], speed: [30, s.big ? 160 : 90], up: [40, s.big ? 200 : 120], g: 420, life: [0.6, 1.1], size: [1.5, s.big ? 4 : 3], kind: "pebble" });
+        this.spray(s.x, s.y, s.big ? 14 : 5, { col: ["rgba(235,230,220,0.8)", "rgba(200,195,190,0.7)"], speed: [20, 60], up: [5, 25], g: 0, life: [0.5, 0.9], size: [5, s.big ? 14 : 8], kind: "puff" });
+        this.fx.play("stomp", s.x, s.y - 6, { scale: s.big ? 2 : 1 });
+        if (s.big) { this.fx.play("smoke", s.x, s.y - 10, { scale: 2 }); this.flashScreen("#fff4dc", 0.4); }
+        this.shake = Math.min(14, this.shake + (s.big ? 12 : 2.5));
+        if (this.sounds.pop <= 0 || s.big) { this.c.sfx.thud(s.big ? 0.5 : 0.2); this.sounds.pop = 0.05; }
       }
     }
-    this.stones = this.stones.filter((s) => s.t < 1.1);
+    this.stones = this.stones.filter((s) => s.t < 0.6);
+    // Dad's wind: the wall of warm air sweeps across, tumbling whatever it passes
     if (this.wind) {
       const w = this.wind;
       w.t += dt;
@@ -1177,29 +1263,271 @@ class HoldLight implements Level {
         if (w.hit.has(f) || f.popAt >= 0) continue;
         if ((w.dir > 0 && f.x < edge) || (w.dir < 0 && f.x > edge)) {
           w.hit.add(f);
-          f.kx += w.dir * 420;
+          f.kx += w.dir * 460;
+          f.tumble = 0.9;
           this.hurtFoe(f, 3 * P, f.x - w.dir * 10, f.y, 0);
         }
       }
-      if (w.t > 1.3) this.wind = null;
+      for (let i = 0; i < 5; i++) this.spray(edge + rand(-20, 20), c.y + rand(0, VIEW.h), 1, { col: ["#ffd9a0", "#fff2d8", "#ffb070"], speed: [200, 320], dir: w.dir > 0 ? 0 : Math.PI, up: [5, 30], g: 30, life: [0.3, 0.6], size: [1, 2.5], kind: i % 2 ? "dot" : "leaf", add: i % 2 === 0 });
+      if (w.t > 1.4) this.wind = null;
     }
+    // Aunt Kayla's yarn: each strand reaches its critter, then ties it up
+    for (const s of this.strands) {
+      const was = s.t;
+      s.t += dt;
+      if (was < 0.35 && s.t >= 0.35 && !s.f.dead && s.f.popAt < 0) {
+        s.f.frozen = Math.max(s.f.frozen, 5.5);
+        s.f.hold = "yarn";
+        this.hurtFoe(s.f, 2 * P, s.x0, s.y0, 0);
+        this.spray(s.f.x, this.mid(s.f), 6, { col: [s.col, "#ffffff"], speed: [30, 70], up: [10, 40], g: 100, life: [0.3, 0.6], size: [1, 2.5], add: true });
+      }
+    }
+    this.strands = this.strands.filter((s) => s.t < 0.8);
+    // Logan's trucks
     for (const tr of this.trucks) {
       tr.t += dt;
       if (tr.t < 0) continue;
-      tr.x += tr.dir * 330 * dt;
+      tr.x += tr.dir * 360 * dt;
+      this.spray(tr.x - tr.dir * 28, tr.y, 1, { col: ["rgba(240,240,250,0.85)", "rgba(220,225,235,0.8)"], speed: [10, 30], dir: tr.dir > 0 ? Math.PI : 0, up: [5, 15], g: 0, life: [0.4, 0.7], size: [3, 7], kind: "puff" });
       for (const f of this.foes) {
-        if (f.popAt >= 0 || Math.abs(f.x - tr.x) > 14 || Math.abs(f.y - tr.y) > 16) continue;
-        f.kx += tr.dir * 300;
+        if (f.popAt >= 0 || Math.abs(f.x - tr.x) > 24 || Math.abs(f.y - tr.y) > 22) continue;
+        f.kx += tr.dir * 320;
+        f.tumble = 0.8;
         this.hurtFoe(f, 8 * P, tr.x - tr.dir * 10, f.y, 0);
+        this.spray(f.x, this.mid(f), 5, { col: ["#ffe36a", "#ff9a3a", "#ffffff"], speed: [40, 100], dir: tr.dir > 0 ? -0.4 : Math.PI + 0.4, up: [40, 90], g: 300, life: [0.4, 0.7], size: [1.5, 3], kind: "star", add: true });
+        this.shake = Math.min(8, this.shake + 1.2);
       }
     }
-    this.trucks = this.trucks.filter((tr) => tr.t < 0 || (tr.dir > 0 ? tr.x < this.cam.x + VIEW.w + 40 : tr.x > this.cam.x - 40));
+    this.trucks = this.trucks.filter((tr) => tr.t < 0 || (tr.dir > 0 ? tr.x < c.x + VIEW.w + 80 : tr.x > c.x - 80));
+    for (const r of this.waves) r.t += dt;
+    this.waves = this.waves.filter((r) => r.t < r.life);
+    for (const p of this.parts) {
+      if ((p.t += dt) < 0) continue;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vz -= p.g * dt;
+      p.rot += p.vr * dt;
+      if (p.kind === "note") p.x += Math.sin(p.t * 3 + p.rot) * 20 * dt, p.z += 60 * dt;
+      if (p.g > 0 && p.z < 0) { p.z = 0; p.vz *= -0.35; p.vx *= 0.5; p.vy *= 0.5; }
+    }
+    this.parts = this.parts.filter((p) => p.t < p.life);
   }
 
   /** Where Dad's wind has got to across the screen. */
   private windEdge(): number {
-    const w = this.wind!, k = Math.min(1, w.t / 1.1);
-    return w.dir > 0 ? this.cam.x - 40 + k * (VIEW.w + 80) : this.cam.x + VIEW.w + 40 - k * (VIEW.w + 80);
+    const w = this.wind!, k = Math.min(1, w.t / 1.2);
+    return w.dir > 0 ? this.cam.x - 60 + k * (VIEW.w + 120) : this.cam.x + VIEW.w + 60 - k * (VIEW.w + 120);
+  }
+
+  /** Stones, yarn, trucks, rings and bits, in art px over the dark. */
+  private drawHelp(g: CanvasRenderingContext2D): void {
+    g.save();
+    // rings of dust where stones land, and G-Mom's golden rings
+    for (const r of this.waves) {
+      if (r.t < 0) continue;
+      const k = r.t / r.life, e = 1 - (1 - k) ** 2;
+      g.globalAlpha = (1 - k) * 0.9;
+      g.strokeStyle = r.col;
+      g.lineWidth = r.w * (1 - k * 0.6);
+      g.beginPath();
+      g.ellipse(r.x, r.y, Math.max(1, r.r * e), Math.max(1, r.r * e * 0.6), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    // falling stones: a growing shadow, a streak of dust behind, the stone turning as it drops
+    const rock = this.c.art.stone;
+    for (const s of this.stones) {
+      if (s.t < 0) continue;
+      const k = s.t / 0.6, h = (1 - k * k) * 260, sx = s.x - h * 0.45, sy = s.y - 8 - h, sz = s.big ? 3.4 : 1.6;
+      g.globalAlpha = 0.2 + 0.5 * k;
+      g.fillStyle = "rgba(30,25,40,0.7)";
+      g.beginPath();
+      g.ellipse(s.x, s.y, (3 + 6 * k) * sz, (1.5 + 2.5 * k) * sz, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 0.6;
+      const tail = g.createLinearGradient(sx, sy, sx - 30 * sz, sy - 60 * sz);
+      tail.addColorStop(0, "rgba(255,200,140,0.9)");
+      tail.addColorStop(1, "rgba(200,190,180,0)");
+      g.strokeStyle = tail;
+      g.lineWidth = 6 * sz;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(sx - 30 * sz, sy - 60 * sz);
+      g.stroke();
+      g.globalAlpha = 1;
+      if (rock) {
+        g.save();
+        g.translate(sx, sy);
+        g.rotate(s.rot);
+        g.imageSmoothingEnabled = true;
+        g.drawImage(rock, (-rock.width * sz) / 2, (-rock.height * sz) / 2, rock.width * sz, rock.height * sz);
+        g.restore();
+      }
+    }
+    // Aunt Kayla's yarn: a wavy glowing strand from the edge of the screen to each critter
+    for (const s of this.strands) {
+      if (s.t < 0) continue;
+      const k = Math.min(1, s.t / 0.35), fade = s.t > 0.55 ? 1 - (s.t - 0.55) / 0.25 : 1;
+      const tx = s.f.x, ty = this.mid(s.f);
+      g.globalAlpha = fade;
+      for (const [w, col] of [[4, "rgba(255,255,255,0.35)"], [2, s.col]] as const) {
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.beginPath();
+        for (let i = 0; i <= 24 * k; i++) {
+          const u = i / 24, x = s.x0 + (tx - s.x0) * u, y = s.y0 + (ty - s.y0) * u + Math.sin(u * 9 + s.seed + this.time * 6) * 10 * (1 - u);
+          if (i) g.lineTo(x, y);
+          else g.moveTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+    // Logan's trucks, big, bouncing on their wheels
+    for (const tr of this.trucks) {
+      if (tr.t < 0) continue;
+      const img = this.c.art.helpIcons.logan, s = 3, bob = Math.round(Math.abs(Math.sin(tr.t * 22)) * 2);
+      g.save();
+      g.translate(Math.round(tr.x), Math.round(tr.y) - bob);
+      if (tr.dir < 0) g.scale(-1, 1);
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = "rgba(30,25,40,0.3)";
+      g.fillRect(-img.width * 1.5, bob - 2, img.width * s, 4);
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = "rgba(255,255,255,0.7)";
+        g.fillRect(-img.width * 1.5 - 14 - i * 10, -8 - i * 7, 10 - i * 2, 1);
+      }
+      g.drawImage(img, -img.width * 1.5, -img.height * s, img.width * s, img.height * s);
+      g.restore();
+    }
+    // the bits
+    for (const p of this.parts) {
+      if (p.t < 0) continue;
+      const a = Math.min(1, (p.life - p.t) / (p.life * 0.4)), x = p.x, y = p.y - p.z;
+      g.globalAlpha = a;
+      g.globalCompositeOperation = p.add ? "lighter" : "source-over";
+      g.fillStyle = p.col;
+      switch (p.kind) {
+        case "dot": g.fillRect(Math.round(x - p.size / 2), Math.round(y - p.size / 2), Math.ceil(p.size), Math.ceil(p.size)); break;
+        case "flake": g.fillRect(Math.round(x), Math.round(y), Math.ceil(p.size), Math.ceil(p.size)); g.globalAlpha = a * 0.4; g.fillRect(Math.round(x - p.size * 4), Math.round(y - p.size * 1.4), Math.ceil(p.size * 4), 1); break;
+        case "shard":
+        case "pebble":
+        case "leaf":
+        case "star": {
+          g.save();
+          g.translate(x, y);
+          g.rotate(p.rot);
+          const s = p.size;
+          g.beginPath();
+          if (p.kind === "shard") { g.moveTo(0, -s * 1.8); g.lineTo(s * 0.7, 0); g.lineTo(0, s * 1.8); g.lineTo(-s * 0.7, 0); }
+          else if (p.kind === "star") { for (let i = 0; i < 8; i++) { const r = i % 2 ? s * 0.45 : s * 1.2, an = (i / 8) * Math.PI * 2; g.lineTo(Math.cos(an) * r, Math.sin(an) * r); } }
+          else if (p.kind === "leaf") g.ellipse(0, 0, s * 1.4, s * 0.6, 0, 0, Math.PI * 2);
+          else g.rect(-s / 2, -s / 2, s, s * 0.8);
+          g.fill();
+          g.restore();
+          break;
+        }
+        case "puff": g.beginPath(); g.arc(x, y, p.size * (0.6 + p.t / p.life), 0, Math.PI * 2); g.globalAlpha = a * 0.6; g.fill(); break;
+        case "img":
+        case "note": if (p.img) { const w = p.img.width * p.size, h = p.img.height * p.size; g.drawImage(p.img, x - w / 2, y - h / 2, w, h); } break;
+      }
+    }
+    g.globalCompositeOperation = "source-over";
+    g.restore();
+  }
+
+  /** Screen-wide effects over everything: the flash when help lands, Mom's blizzard, Dad's wall of warm air, G-Mom's glow. */
+  private drawHelpScreen(g: CanvasRenderingContext2D, cx: number): void {
+    const W = VIEW.w * S, H = VIEW.h * S;
+    g.save();
+    if (this.blizzard >= 0) {
+      const t = this.blizzard, a = Math.min(1, t / 0.25) * Math.min(1, (2.4 - t) / 0.6);
+      // a cold blue wash and frost creeping in from the edges
+      g.globalAlpha = a * 0.3;
+      g.fillStyle = "#cfeaff";
+      g.fillRect(0, 0, W, H);
+      const frost = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
+      frost.addColorStop(0, "rgba(255,255,255,0)");
+      frost.addColorStop(1, "rgba(235,248,255,0.95)");
+      g.globalAlpha = a * Math.min(1, t / 0.8);
+      g.fillStyle = frost;
+      g.fillRect(0, 0, W, H);
+      // big flakes and snow crystals swirling past
+      g.globalAlpha = a;
+      for (let i = 0; i < 220; i++) {
+        const sp = 700 + (i % 9) * 120, x = ((i * 397 + t * sp) % (W + 300)) - 150, y = ((i * 211 + t * sp * 0.42 + Math.sin(t * 3 + i) * 40) % (H + 200)) - 100;
+        const sz = 3 + (i % 5) * 3;
+        g.fillStyle = "#ffffff";
+        g.globalAlpha = a * 0.35;
+        g.fillRect(x - sz * 4, y - sz * 1.6, sz * 4, Math.max(2, sz / 2));
+        g.globalAlpha = a;
+        if (i % 11 === 0) {
+          // a snow crystal
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = 3;
+          g.beginPath();
+          for (let k = 0; k < 3; k++) {
+            const an = (k / 3) * Math.PI + t * 2;
+            g.moveTo(x - Math.cos(an) * sz * 2, y - Math.sin(an) * sz * 2);
+            g.lineTo(x + Math.cos(an) * sz * 2, y + Math.sin(an) * sz * 2);
+          }
+          g.stroke();
+        } else g.fillRect(x, y, sz, sz);
+      }
+    }
+    if (this.wind) {
+      // the wall of warm air: a broad shimmering band with heat lines running through it
+      const w = this.wind, X = (this.windEdge() - cx) * S, a = 1 - Math.max(0, (w.t - 1.1) / 0.3);
+      const band = g.createLinearGradient(X - w.dir * 420, 0, X + w.dir * 60, 0);
+      band.addColorStop(0, "rgba(255,200,130,0)");
+      band.addColorStop(0.75, "rgba(255,214,160,0.45)");
+      band.addColorStop(0.95, "rgba(255,250,235,0.75)");
+      band.addColorStop(1, "rgba(255,250,235,0)");
+      g.globalAlpha = a;
+      g.fillStyle = band;
+      g.fillRect(Math.min(X - w.dir * 420, X + w.dir * 60), 0, 480, H);
+      g.strokeStyle = "rgba(255,255,255,0.6)";
+      g.lineWidth = 3;
+      for (let i = 0; i < 7; i++) {
+        const lx = X - w.dir * (30 + i * 55);
+        g.beginPath();
+        for (let y = 0; y <= H; y += 24) {
+          const xx = lx + Math.sin(y * 0.02 + this.time * 14 + i) * 10;
+          if (y) g.lineTo(xx, y);
+          else g.moveTo(xx, y);
+        }
+        g.stroke();
+      }
+      for (let i = 0; i < 40; i++) {
+        const y = ((i * 173) % H) + Math.sin(i + this.time * 5) * 8, len = 120 + ((i * 61) % 160), x = X - w.dir * ((i * 97) % 380);
+        g.strokeStyle = i % 3 ? "rgba(255,245,230,0.85)" : "rgba(255,180,110,0.85)";
+        g.lineWidth = i % 2 ? 5 : 3;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x - w.dir * len, y);
+        g.stroke();
+      }
+    }
+    if (this.songT >= 0) {
+      const t = this.songT, a = Math.min(1, t / 0.3) * Math.min(1, (2.4 - t) / 0.8);
+      const X = (this.x - cx) * S, Y = (this.y - 14 - this.cam.y) * S;
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = a * 0.3;
+      const glow = g.createRadialGradient(X, Y, 20, X, Y, 900);
+      glow.addColorStop(0, "rgba(255,220,140,0.9)");
+      glow.addColorStop(1, "rgba(255,200,120,0)");
+      g.fillStyle = glow;
+      g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = "source-over";
+    }
+    if (this.flash.t >= 0) {
+      g.globalAlpha = this.flash.a * (1 - this.flash.t / this.flash.life);
+      g.fillStyle = this.flash.col;
+      g.fillRect(0, 0, W, H);
+    }
+    g.restore();
   }
 
   /** The picture on the snow, bobbing in a ring of light, blinking when it's about to go. */
@@ -1216,70 +1544,6 @@ class HoldLight implements Level {
     g.stroke();
     g.globalAlpha = 1;
     g.drawImage(icon, Math.round(it.x - icon.width / 2), Math.round(it.y - icon.height - 4) + bob);
-    g.restore();
-  }
-
-  /** Stones falling, the wind's streaks and Logan's truck, over the dark like his lights. */
-  private drawHelp(g: CanvasRenderingContext2D): void {
-    const rock = this.c.art.stone;
-    for (const s of this.stones) {
-      if (s.t < 0 || s.t > 0.5) continue;
-      const k = s.t / 0.5, y = s.y - 8 - (1 - k * k) * 220;
-      g.globalAlpha = 0.25 + 0.4 * k;
-      g.fillStyle = "rgba(30,30,50,0.6)";
-      g.beginPath();
-      g.ellipse(s.x, s.y, 3 + 5 * k, 1.5 + 2 * k, 0, 0, Math.PI * 2);
-      g.fill();
-      g.globalAlpha = 1;
-      if (rock) g.drawImage(rock, Math.round(s.x - rock.width / 2), Math.round(y - rock.height / 2));
-    }
-    if (this.wind) {
-      const w = this.wind, edge = this.windEdge();
-      g.save();
-      g.globalAlpha = 1 - Math.max(0, (w.t - 1) / 0.3);
-      for (let i = 0; i < 26; i++) {
-        const y = this.cam.y + 20 + i * 13 + Math.sin(i * 2.3) * 5, len = 40 + (i * 37) % 50, x = edge - w.dir * ((i * 53) % 70);
-        g.strokeStyle = i % 3 ? "rgba(255,240,220,0.85)" : "rgba(255,190,120,0.8)";
-        g.lineWidth = i % 2 ? 2 : 1;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x - w.dir * len, y);
-        g.stroke();
-      }
-      g.restore();
-    }
-    for (const tr of this.trucks) {
-      if (tr.t < 0) continue;
-      const img = this.c.art.helpIcons.logan;
-      g.save();
-      g.translate(Math.round(tr.x), Math.round(tr.y));
-      if (tr.dir < 0) g.scale(-1, 1);
-      // dust behind it
-      g.fillStyle = "rgba(240,240,250,0.7)";
-      for (let i = 1; i < 5; i++) g.fillRect(-14 - i * 7, -3 - ((i * 3 + Math.floor(this.time * 20)) % 4), 4, 3);
-      g.drawImage(img, -Math.round(img.width), -img.height * 2, img.width * 2, img.height * 2);
-      g.restore();
-    }
-  }
-
-  /** Mom's blizzard: a pale wash and snow driving across the screen. */
-  private drawBlizzard(g: CanvasRenderingContext2D): void {
-    const t = this.blizzard;
-    if (t < 0) return;
-    const a = Math.min(1, t / 0.2) * Math.min(1, (1.8 - t) / 0.5);
-    g.save();
-    g.globalAlpha = a * 0.35;
-    g.fillStyle = "#dff3ff";
-    g.fillRect(0, 0, VIEW.w * S, VIEW.h * S);
-    g.globalAlpha = a;
-    g.fillStyle = "#ffffff";
-    for (let i = 0; i < 160; i++) {
-      const sp = 900 + (i % 7) * 140, x = ((i * 397 + t * sp) % 2200) - 140, y = ((i * 211 + t * sp * 0.45) % 1240) - 80, sz = 4 + (i % 4) * 3;
-      g.fillRect(Math.round(x), Math.round(y), sz, sz);
-      g.globalAlpha = a * 0.4;
-      g.fillRect(Math.round(x - sz * 3), Math.round(y - sz * 1.4), sz * 3, Math.max(2, sz / 2));
-      g.globalAlpha = a;
-    }
     g.restore();
   }
 
@@ -1300,11 +1564,12 @@ class HoldLight implements Level {
     const pic = this.c.art.family[c.who];
     let bubbleX = 560;
     if (pic) {
-      const h = 640, w = (pic.width / pic.height) * h, x = -w + k * (w + 20);
+      // waist up, rising out of the bottom of the screen
+      const h = 620, w = Math.min(620, (pic.width / pic.height) * h), hh = (pic.height / pic.width) * w, x = -w + k * (w + 30);
       g.globalAlpha = 1;
       g.imageSmoothingEnabled = true;
-      g.drawImage(pic, x, 1080 - h + 30, w, h);
-      bubbleX = x + w * 0.78;
+      g.drawImage(pic, x, 1080 - hh, w, hh);
+      bubbleX = x + w * 0.9;
     } else {
       // Logan's truck, big
       const img = this.c.art.helpIcons.logan, s = 12;
@@ -1413,7 +1678,8 @@ class HoldLight implements Level {
 
   draw(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
-    const cx = Math.round(this.cam.x * S) / S, cy = Math.round(this.cam.y * S) / S;
+    const sh = this.shake > 0.3 ? this.shake : 0;
+    const cx = Math.round((this.cam.x + rand(-sh, sh) / S) * S) / S, cy = Math.round((this.cam.y + rand(-sh, sh) / S) * S) / S;
     const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
@@ -1443,7 +1709,7 @@ class HoldLight implements Level {
     this.fx.draw(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGlows(g, cx, cy);
-    this.drawBlizzard(g);
+    this.drawHelpScreen(g, cx);
     this.drawBuild(g);
     this.drawHelpArrow(g, cx, cy);
     this.drawFlashMeter(g);
@@ -1504,6 +1770,11 @@ class HoldLight implements Level {
     const ay = an.ay;
     g.save();
     g.translate(x, f.kind === "bat" || f.kind === "flapper" || f.kind === "zapper" || f.kind === "imp" ? y - 4 : y);
+    if (f.tumble > 0) {
+      g.translate(0, -K.r);
+      g.rotate(f.tumble * 14 * (f.kx >= 0 ? 1 : -1));
+      g.translate(0, K.r);
+    }
     if (f.flip) g.scale(-1, 1);
     g.drawImage(an.frames[fr], -ax, -ay);
     if (f.flash > 0) {
@@ -2164,6 +2435,35 @@ function frameOf(sheet: Img | undefined, name: "gem" | FxName, f = 0): HTMLCanva
   return out;
 }
 
+/** A family picture from the top of the head to the waist, fading out at the bottom, so the face shows big. */
+function bust(img: Img): HTMLCanvasElement {
+  const W = img.width, H = img.height, k = 4;
+  // find the figure from a quarter-size copy
+  const small = canvas(Math.ceil(W / k), Math.ceil(H / k)), sg = small.getContext("2d", { willReadFrequently: true })!;
+  sg.drawImage(img as CanvasImageSource, 0, 0, small.width, small.height);
+  const px = sg.getImageData(0, 0, small.width, small.height).data;
+  let top = small.height, bottom = 0;
+  for (let y = 0; y < small.height; y++)
+    for (let x = 0; x < small.width; x++)
+      if (px[(y * small.width + x) * 4 + 3] > 40) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+  if (bottom <= top) return img as HTMLCanvasElement;
+  const y0 = Math.max(0, top * k - 20), y1 = Math.min(H, Math.round((top + (bottom - top) * 0.5) * k));
+  let x0 = small.width, x1 = 0;
+  for (let y = Math.floor(y0 / k); y < y1 / k; y++)
+    for (let x = 0; x < small.width; x++)
+      if (px[(y * small.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  const cx0 = Math.max(0, x0 * k - 20), cx1 = Math.min(W, x1 * k + 20);
+  const out = canvas(cx1 - cx0, y1 - y0), og = out.getContext("2d")!;
+  og.drawImage(img as CanvasImageSource, cx0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  og.globalCompositeOperation = "destination-out";
+  const fade = og.createLinearGradient(0, out.height * 0.78, 0, out.height);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(1, "rgba(0,0,0,1)");
+  og.fillStyle = fade;
+  og.fillRect(0, out.height * 0.78, out.width, out.height * 0.22);
+  return out;
+}
+
 /** Logan's toy dump truck, in pixels (20 x 13). */
 function toyTruck(): HTMLCanvasElement {
   const c = canvas(20, 13), g = c.getContext("2d")!;
@@ -2233,7 +2533,7 @@ export const holdLight: MinigameDef<Art> = {
       ...HELPER_LIST.map((h) => (HELPERS[h].sprite ? image(HELPERS[h].sprite!) : Promise.resolve(null))),
     ]);
     const family: Art["family"] = {};
-    HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = faces[i]!; });
+    HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = bust(faces[i]!); });
     const { ground, scenery } = buildScenery(deco);
     // each power's picture from the 32 px item icon set; without the sheet, the shared pickup pictures stand in
     const cell = ([col, row]: [number, number]): Img => {
