@@ -65,7 +65,7 @@ Henry: We're the Luminari, and we're fixing all the lanterns! # face: determined
 Mom: Oh, I know all about the Luminari. Don't you know I know everything? # face: skeptical
 Mom: Besides, I've read every book of Luminari legends in this realm. Twice. # face: presenting
 Tristan: Wait, there are BOOKS about us? # face: surprised
-Mom: Well, about the Luminari of long ago. But I think you two are going to need a brand new one. # face: happy
+Mom: Well, about the Luminari of long ago. But I think you two are going to earn a brand new one. # face: happy
 Pipwick: Guardian Lauren! How wonderful to see you! # face: happy
 Pipwick: Your sons are the chosen heroes of the realm, and they've been doing magnificently! # face: proud
 Mom: Pipwick! It's been ages! # face: happy
@@ -81,19 +81,19 @@ Mom: I'm always proud of my boys. But I want to hear everything! # face: neutral
 { valley_complete:
     Mom: I'm sorry. Giant... spiders? # face: surprised
     Tristan: Metal ones! They were kind of gross. # face: neutral
-    Henry: They went clicky-clacky, clicky-clacky! But I wasn't scared. # face: smiling
+    Henry: They had fangs like the size of my arm! But I wasn't scared. # face: smiling
     Mom: Well, I'm scared enough for all three of us. # face: worried
-    Mom: I'm going to have a little talk with your Uncle Ryan about letting you climb into spider territory. # face: skeptical
+    Mom: I'm going to have a little chat with your Uncle Ryan about letting you climb into spider territory. # face: skeptical
 }
 { clocktower_complete:
     Tristan: And we saw Dad! He was fixing a giant clock. # face: smiling
     Mom: Of course he was. Did he let anybody help him? # face: skeptical
     Henry: Not at first! # face: smiling
-    Mom: That's my husband. # face: shrug
+    Mom: Yeah, well. That sounds right. # face: shrug
 }
 Tristan: And we saw Aunt Kayla in a library! # face: smiling
-Henry: She's the guardian there, and she speaks French! # face: excited
-Mom: Of course my sister got the library. All those languages! # face: happy
+Henry: She's the guardian there, and she knows everything about everything! # face: excited
+Mom: Of course your Aunt Kayla is the knowledge guardian. It's a perfect fit! # face: happy
 Mom: Oh, I'm so proud of you both. And also terrified. But mostly proud. # face: neutral
 Mom: But we can talk about all my mom feelings later. Right now, we have a problem. # face: worried
 Tristan: The crystals, right? Pipwick said they used to sing. # face: unsure
@@ -101,13 +101,13 @@ Mom: That's right. This used to be the most beautiful place in the whole realm. 
 Mom: Every crystal held its own note, and when they sang together, it was like the whole room was dancing.
 Mom: Then Bedimurk came through. # face: frustrated
 Henry: We saw him! He was sneaking out the side door! # face: determined
-Mom: He came back? That sneaky raccoon. # face: frustrated
+Mom: He came back? That sneaky raccoon. He ruins everything. # face: frustrated
 Mom: You know, the crystals glow brightest when they sing. And the brighter they glowed, the angrier he got.
 Mom: He kept one paw over his eyes the whole time, and he scratched at the crystals until they went quiet and dim. # face: worried
 Mom: Then he knocked everything over on his way out. I'm still finding muddy pawprints everywhere.
 Tristan: Another paw over his eyes... # face: unsure
 Henry: So now the crystals are broken? # face: unsure
-Mom: Not broken, Henry. Just mixed up. # face: neutral
+Mom: Thankfully they're not broken, Henry. Just mixed up. # face: neutral
 Mom: It's like a puzzle that got dumped on the floor. All the pieces are still here, they're just in the wrong places.
 Tristan: So how do we fix them? # face: smiling
 Mom: With light. Crystals sing when sunlight runs through them, and I've been trying to get it to them all by myself, but... # face: neutral
@@ -180,7 +180,7 @@ Mom: Just one more thing, I promise. They have their colors back, but they've fo
 A few soft notes chimed from the crystals, slow and unsure, like someone trying to remember how a song goes.
 # face: mom surprised
 Mom: Wait. I know this song. # face: surprised
-Mom: That's the song my mom used to sing to me when I was a little girl. Your G-Mom's song! # face: surprised
+Mom: That's the song G-Mom used to sing to me when I was a little girl. This is G-Mom's song! # face: surprised
 Henry: G-Mom's song? How do the crystals know it? # face: confused
 Mom: I have no idea. # face: shrug
 Pipwick: Curious! Very curious! No idea either! Shall we move along? # face: nervous
@@ -188,7 +188,7 @@ Tristan: ...Pipwick knows something. # face: skeptical
 Mom: Well, whatever the reason, I know every note. So here's what we'll do. # face: presenting
 Mom: The crystals will play a little bit of the song, and you two play it right back to them.
 Mom: Every time, the song gets a little bit longer, until they remember the whole thing.
-Mom: And I'll lead. Every good performance needs someone out front. # face: happy
+Mom: And I'll lead. # face: happy
 Mom stepped into the middle of the crystals, lifted her arms like a dancer waiting for the music to begin, and nodded to the boys.
 Henry: Okay, I'm ready! # face: determined
 Tristan: Let's wake these crystals up. # face: determined
@@ -239,9 +239,9 @@ High above, the Crystal Beacon blazed with brilliant light, and its song echoed 
 Mom pulled both boys into a long, warm hug, and her eyes were shining.
 Mom: I am so, so proud of you both. # face: happy
 Mom: You've grown up so much. You're real heroes now.
-Tristan: It's 'cause we stick together. Then we can do anything. # face: neutral
-Henry: Yeah! We don't fight alone, remember? # face: determined
-Mom: I remember. And you proved it today. # face: neutral
+Tristan: It's because we stick together. Then we can do anything. # face: neutral
+Henry: Yeah! Nobody can stop us. # face: determined
+Mom: You proved that today. # face: neutral
 { valley_complete && not clocktower_complete:
     Mom: But please, when you see your father, don't tell him about the giant spiders. # face: worried
     Tristan: Why not? # face: confused

@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Ryan's script edits (2026-12-15)
+
+- Ryan rewrote lines in the editable spoken script: 134 lines with new words and 52 with new delivery tags. The words are in the ink, the deliveries in `engine/tools/voice-tags.json`. A line with new words gets a new clip name, so the voice maker shows it as not made yet. Small spelling fixes on the way: "its own", "each other's", "thunderstorm".
+- Tests: `npm test` passed.
+
 ### The opening in bed (2026-12-15)
 
 - Ryan's shot plan for the first scene: a wide picture of both boys in bed (`pictures/bed_wide`), then medium close shots that cut to whoever is talking (`bed_tristan`, `bed_henry`, and `_happy` versions once they get excited), a wide of them laughing (`bed_wide_laughing`), and the thunder's white flash takes the pictures down so the boys are up on their feet as sprites. Placeholder `.svg` pictures until the painted ones arrive.
