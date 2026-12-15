@@ -114,6 +114,39 @@ export const figureDefs: Record<string, FigureDef> = {
     fallback: "relaxed",
     kit: kits.dad,
   },
+  gmom_everyday: {
+    // Her stances were drawn facing left and are flipped when cut (tools/creatures.json). Her gown hides her legs, so
+    // `foot.x` sits under the neck. Her heads come in two sheets of eight, drawn big (512 x 680 cells).
+    bodies: {
+      relaxed: { foot: { x: 241, y: 883 }, neck: { x: 241, y: 9 } },
+      presenting: { foot: { x: 259, y: 883 }, neck: { x: 259, y: 9 } },
+      proud: { foot: { x: 249, y: 883 }, neck: { x: 249, y: 9 } },
+      shrug: { foot: { x: 253, y: 889 }, neck: { x: 253, y: 10 }, scale: 874 / 879 },
+      waving: { foot: { x: 248, y: 889 }, neck: { x: 248, y: 11 }, scale: 874 / 878 },
+      crossed: { foot: { x: 257, y: 889 }, neck: { x: 257, y: 12 }, scale: 874 / 877 },
+    },
+    head: { scale: 0.36, neck: { x: 240, y: 410 }, eyes: { x: 370, y: 300 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.gmom,
+  },
+  mom_everyday: {
+    // Her gown hides her legs, so `foot.x` sits under the neck. Her heads come in two sheets of eight, with her long
+    // hair hanging behind: below the line under her jaw it is drawn behind the body (`hair`).
+    bodies: {
+      relaxed: { foot: { x: 197, y: 937 }, neck: { x: 197, y: 10 } },
+      presenting: { foot: { x: 188, y: 935 }, neck: { x: 188, y: 9 }, scale: 927 / 926 },
+      proud: { foot: { x: 201, y: 936 }, neck: { x: 201, y: 12 }, scale: 927 / 924 },
+      shrug: { foot: { x: 213, y: 933 }, neck: { x: 213, y: 10 }, scale: 927 / 923 },
+      waving: { foot: { x: 193, y: 933 }, neck: { x: 193, y: 10 }, scale: 927 / 923 },
+      crossed: { foot: { x: 195, y: 934 }, neck: { x: 195, y: 11 }, scale: 927 / 923 },
+    },
+    head: { scale: 0.48, neck: { x: 290, y: 310 }, eyes: { x: 360, y: 230 } },
+    hair: { below: [{ x: 215, y: 360 }, { x: 400, y: 405 }], tilt: 0.6 },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.mom,
+  },
 };
 
 

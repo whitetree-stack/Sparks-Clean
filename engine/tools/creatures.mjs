@@ -10,6 +10,8 @@
 // twin head is lined up on its head and only the mouth is kept (tools/lib/talk.mjs), into
 // assets/images/creatures/<sheet>_talk/<part>.png, so a figure can swap the two while it speaks.
 //
+// A sheet drawn facing left can say `"mirror": true`: it is flipped before it is cut.
+//
 // A set too big for one sheet comes in parts, <set>_1.png, <set>_2.png..., each with its own entry and `"into": "<set>"`,
 // so every part's pieces land in assets/images/creatures/<set>/. Their twins are <set>_talk_1.png and so on.
 //
@@ -77,6 +79,7 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
     try {
       const sheet = readPicture(path);
       cleanSheet(sheet.rgba);
+      if (spec.mirror) mirror(sheet);
       const found = findBoxes(sheet.rgba, sheet.width, sheet.height, spec.rows, spec.cols);
       const boxes = spec.boxes ?? found;
       if (!spec.boxes) report.notes.push(`creatures/${name}: no boxes in tools/creatures.json, so the rig's measurements may not fit. Found: ${JSON.stringify(found)}`);
@@ -101,6 +104,15 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
     }
   }
   return report;
+}
+
+/** Flips a sheet left to right in place, for one drawn facing the wrong way (`"mirror": true`; boxes are measured on the flipped sheet). */
+function mirror({ width, height, rgba }) {
+  for (let y = 0; y < height; y++) {
+    for (let l = y * width * 4, r = ((y + 1) * width - 1) * 4; l < r; l += 4, r -= 4) {
+      for (let c = 0; c < 4; c++) { const t = rgba[l + c]; rgba[l + c] = rgba[r + c]; rgba[r + c] = t; }
+    }
+  }
 }
 
 /** A part of a sheet with `grow` pixels more on every side; see-through where that runs off the sheet. */
@@ -128,6 +140,7 @@ function cutTwin(path, base, spec, assets, dry, report) {
   try {
     const sheet = readPicture(path);
     cleanSheet(sheet.rgba);
+    if (spec.mirror) mirror(sheet);
     let count = 0;
     spec.parts.forEach((part, i) => {
       if (!part || !spec.boxes[i]) return;

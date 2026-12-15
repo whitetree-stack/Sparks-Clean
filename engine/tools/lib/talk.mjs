@@ -182,7 +182,8 @@ export function mouthOnly(head, twin) {
   const out = new Uint8Array(head.pixels);
   for (let i = 0; i < w * h; i++) {
     // Fading out at the head's edge, where a twin on a background has that background mixed in.
-    const m = patch[i] * Math.min(1, Math.max(0, (head.pixels[i * 4 + 3] - 200) / 55));
+    // And wherever the twin itself is see-through (its jaw drawn a little higher than the head's).
+    const m = patch[i] * Math.min(1, Math.max(0, (head.pixels[i * 4 + 3] - 200) / 55)) * (moved[i * 4 + 3] / 255);
     if (m <= 0.002) continue;
     // Colour from the twin, but the outline always the head's: a twin may come on an opaque background.
     for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(head.pixels[i * 4 + c] * (1 - m) + moved[i * 4 + c] * m);

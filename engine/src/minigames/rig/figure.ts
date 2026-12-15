@@ -136,11 +136,11 @@ export interface FigureDef {
   head: { scale: number; neck: Vec; eyes: Vec };
   /**
    * Long hair (Mom, Kayla): the head picture carries hair down past the shoulders. Each head is drawn twice, whole
-   * behind the body and, in front of it, only above `below` (a line just under the chin, in the head picture's
-   * pixels), so the hair falls behind the neck, shoulders and back. `tilt` scales the head's tilt (under 1) so the
-   * hair doesn't swing much.
+   * behind the body and, in front of it, only above `below` (a line along the underside of the jaw, from below the
+   * ear to below the chin, in the head picture's pixels), so the neck comes out from under the jaw and the hair falls
+   * behind the neck, shoulders and back. `tilt` scales the head's tilt (under 1) so the hair doesn't swing much.
    */
-  hair?: { below: number; tilt: number };
+  hair?: { below: [Vec, Vec]; tilt: number };
   /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
   headDown?: { scale: number; neck: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
@@ -398,13 +398,21 @@ export class FigureRig {
 
     // Head on the neck, crossfading from the last face; `below` keeps only what is above that line of the head.
     const hs = d.head.scale, talk = (img: Img) => (this.mouth && a.talk?.get(img)) || img;
-    const drawHeads = (below?: number) => {
+    const drawHeads = (below?: [Vec, Vec]) => {
       g.save();
       g.translate(this.neckX.x * sx, this.neckY.x * sy);
       g.rotate(rad(this.neckLean.x + this.tilt.x * (d.hair?.tilt ?? 1)));
-      if (below !== undefined) {
+      if (below) {
+        // Everything above the line, which runs on far past the head both ways.
+        const at = (p: Vec) => ({ x: (p.x - d.head.neck.x) * hs, y: (p.y - d.head.neck.y) * hs });
+        const a = at(below[0]), b = at(below[1]), len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const ux = ((b.x - a.x) / len) * 1e4, uy = ((b.y - a.y) / len) * 1e4;
         g.beginPath();
-        g.rect(-1e4, -1e4, 2e4, 1e4 + (below - d.head.neck.y) * hs);
+        g.moveTo(a.x - ux, a.y - uy);
+        g.lineTo(b.x + ux, b.y + uy);
+        g.lineTo(b.x + ux, b.y + uy - 1e5);
+        g.lineTo(a.x - ux, a.y - uy - 1e5);
+        g.closePath();
         g.clip();
       }
       const drawHead = (img: Img, alpha: number) => {

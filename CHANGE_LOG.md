@@ -2,6 +2,14 @@
 
 Newest first.
 
+### G-Mom and Mom are figures (2026-12-15)
+
+- G-Mom's and Mom's heads (two sheets of eight each), their talking and lowered twins and both stance sheets are cut and measured (`tools/creatures.json`, `gmom_everyday` and `mom_everyday` in `figureDef.ts`). Their gowns hide their legs, so their bodies stand on the point under the neck.
+- G-Mom's stances came out facing left (Ryan): a sheet entry may now say `"mirror": true` and is flipped before it is cut (`tools/creatures.mjs`).
+- Mom's long hair: `hair.below` is now a line along the underside of the jaw (ear to chin) instead of a level line, so her neck comes out from under her jaw and her hair falls behind it.
+- Talking twins: the mouth patch also fades where the twin itself is see-through, which left dark crescents under some of G-Mom's chins (`tools/lib/talk.mjs`). G-Mom's lowered talking heads on a glowing background are masked by her lowered heads, as Ryan asked.
+- Tests: `npm test` passed. Checked on stage in the dev build: G-Mom on the Skybridge and Mom in the conservatory, turning to each speaker and using their lowered heads to look at the boys and Pipwick.
+
 ### Head sets in two sheets (2026-12-15)
 
 - Mom's, G-Mom's and Kayla's 16 heads now come as two sheets of 8 (`<who>_heads_1`/`_2`, 2048x1360, 4x2) so each face gets more pixels, and the same for their talking and lowered twins. A sheet entry in `tools/creatures.json` may say `"into": "<set>"` to cut its pieces into that set's folder, and a twin named `<set>_talk_<n>` is matched to `<set>_<n>` (`tools/creatures.mjs`).
