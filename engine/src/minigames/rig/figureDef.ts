@@ -80,12 +80,16 @@ export const figureDefs: Record<string, FigureDef> = {
     kit: BOYS,
   },
   pipwick_everyday: {
-    // Same recipe. `foot.x` is the gap between his legs (he wears no belt). The second and third bodies were drawn
+    // Same recipe. `foot.x` is the gap between his legs (he wears no belt). The proud and excited bodies were drawn
     // about 1% taller. His talking heads came on a background and are cut out with these heads (tools/lib/talk.mjs).
     bodies: {
       relaxed: { foot: { x: 216, y: 679 }, neck: { x: 216, y: 81 } },
       proud: { foot: { x: 224, y: 678 }, neck: { x: 228, y: 76 }, scale: 598 / 602 },
       excited: { foot: { x: 263, y: 678 }, neck: { x: 267, y: 74 }, scale: 598 / 604 },
+      // The second sheet drew him about 6% taller.
+      nervous: { foot: { x: 195, y: 645 }, neck: { x: 222, y: 10 }, scale: 598 / 635 },
+      presenting: { foot: { x: 199, y: 644 }, neck: { x: 206, y: 8 }, scale: 598 / 636 },
+      offended: { foot: { x: 237, y: 644 }, neck: { x: 240, y: 14 }, scale: 598 / 630 },
     },
     // His head sits low on his shoulders, as in his stills, so the neck point is high in the head and his jaw comes
     // down to the collar.

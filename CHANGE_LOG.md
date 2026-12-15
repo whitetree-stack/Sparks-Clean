@@ -6,6 +6,8 @@ Newest first.
 
 - Pipwick's heads and his first three bodies (relaxed, proud, excited) are cut and measured (`tools/creatures.json`, `pipwick_everyday` in `figureDef.ts`). His head sits low on his shoulders, as in his stills. His other three bodies (nervous, presenting, offended) come with his second stance sheet; until then those faces stand relaxed.
 - His talking heads came on a plain background (the image maker wouldn't draw them see-through), so the twin step now compares only the pixels inside the closed-mouth head's outline and always keeps that outline (`tools/lib/talk.mjs`). The closed-mouth heads are the mask.
+- His second stance sheet (nervous, presenting, offended) is cut and measured too; it drew him about 6% taller, so those bodies are scaled to match.
+- Long hair: a figure can set `hair` (`FigureDef` in `figure.ts`). Its heads are then drawn whole behind the body and again in front only above a line under the chin, so long hair falls behind the neck and shoulders; `hair.tilt` damps the head's tilt. For Mom and Kayla, whose head sheets will be portrait (Ryan's pick).
 - Tests: `npm test` passed. Checked on stage in the dev build: Pipwick stands as a figure beside the boys, turns to them, changes body with his face, and his mouth opens and shuts while his line types out.
 
 ### Talking figures, and figures for everyone (2026-12-15)

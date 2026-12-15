@@ -1504,5 +1504,34 @@
         686
       ]
     ]
+  },
+  "pipwick_everyday_stances_2": {
+    "rows": 1,
+    "cols": 3,
+    "parts": [
+      "nervous",
+      "presenting",
+      "offended"
+    ],
+    "boxes": [
+      [
+        37,
+        230,
+        441,
+        654
+      ],
+      [
+        515,
+        230,
+        460,
+        654
+      ],
+      [
+        1012,
+        230,
+        489,
+        654
+      ]
+    ]
   }
 }

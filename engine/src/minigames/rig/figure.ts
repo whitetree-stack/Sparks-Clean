@@ -134,6 +134,13 @@ export interface FigureDef {
    * top (the head turns about it), and the eyes.
    */
   head: { scale: number; neck: Vec; eyes: Vec };
+  /**
+   * Long hair (Mom, Kayla): the head picture carries hair down past the shoulders. Each head is drawn twice, whole
+   * behind the body and, in front of it, only above `below` (a line just under the chin, in the head picture's
+   * pixels), so the hair falls behind the neck, shoulders and back. `tilt` scales the head's tilt (under 1) so the
+   * hair doesn't swing much.
+   */
+  hair?: { below: number; tilt: number };
   /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
   headDown?: { scale: number; neck: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
@@ -388,26 +395,35 @@ export class FigureRig {
       g.drawImage(img, -b.foot.x * k, -b.foot.y * k, img.width * k, img.height * k);
       g.restore();
     };
+
+    // Head on the neck, crossfading from the last face; `below` keeps only what is above that line of the head.
+    const hs = d.head.scale, talk = (img: Img) => (this.mouth && a.talk?.get(img)) || img;
+    const drawHeads = (below?: number) => {
+      g.save();
+      g.translate(this.neckX.x * sx, this.neckY.x * sy);
+      g.rotate(rad(this.neckLean.x + this.tilt.x * (d.hair?.tilt ?? 1)));
+      if (below !== undefined) {
+        g.beginPath();
+        g.rect(-1e4, -1e4, 2e4, 1e4 + (below - d.head.neck.y) * hs);
+        g.clip();
+      }
+      const drawHead = (img: Img, alpha: number) => {
+        g.globalAlpha = alpha;
+        g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
+      };
+      const face = talk(this.blinking > 0 ? this.headOf("blink") : this.head.now);
+      if (this.head.was && this.head.fade < 1) drawHead(talk(this.head.was), 1);
+      drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
+      g.globalAlpha = 1;
+      if (this.bones && below === undefined) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    };
+
+    if (d.hair) drawHeads();
     if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1);
     drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1);
     g.globalAlpha = 1;
-
-    // Head on the neck, crossfading from the last face.
-    g.save();
-    g.translate(this.neckX.x * sx, this.neckY.x * sy);
-    g.rotate(rad(this.neckLean.x + this.tilt.x));
-    const hs = d.head.scale;
-    const drawHead = (img: Img, alpha: number) => {
-      g.globalAlpha = alpha;
-      g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
-    };
-    const talk = (img: Img) => (this.mouth && a.talk?.get(img)) || img;
-    const face = talk(this.blinking > 0 ? this.headOf("blink") : this.head.now);
-    if (this.head.was && this.head.fade < 1) drawHead(talk(this.head.was), 1);
-    drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
-    g.globalAlpha = 1;
-    if (this.bones) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
-    g.restore();
+    drawHeads(d.hair?.below);
 
     // Raised arms that belong in front of the head.
     if (a.fronts) {
