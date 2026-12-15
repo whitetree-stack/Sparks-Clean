@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Pipwick is a figure (2026-12-15)
+
+- Pipwick's heads and his first three bodies (relaxed, proud, excited) are cut and measured (`tools/creatures.json`, `pipwick_everyday` in `figureDef.ts`). His head sits low on his shoulders, as in his stills. His other three bodies (nervous, presenting, offended) come with his second stance sheet; until then those faces stand relaxed.
+- His talking heads came on a plain background (the image maker wouldn't draw them see-through), so the twin step now compares only the pixels inside the closed-mouth head's outline and always keeps that outline (`tools/lib/talk.mjs`). The closed-mouth heads are the mask.
+- Tests: `npm test` passed. Checked on stage in the dev build: Pipwick stands as a figure beside the boys, turns to them, changes body with his face, and his mouth opens and shuts while his line types out.
+
 ### Talking figures, and figures for everyone (2026-12-15)
 
 - Mouths move while a line is spoken. The voice clip's loudness is worked out as it starts (`loudness` in `sound.ts`), and the speaker's mouth opens on its loud parts and shuts in pauses and at the end (`src/ui/talk.ts`). A line with no clip yet chatters while its words type out.

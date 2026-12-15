@@ -3,6 +3,8 @@
 // head (a shift and a slight scale), the place where they differ most in the lower face is found, and that patch,
 // grown a little and feathered, is laid over the original head. The result is the original head with an open mouth,
 // pixel for pixel the same everywhere else, so swapping the two while a character talks moves nothing but the mouth.
+// The twin may come on a plain background (image generators sometimes refuse a see-through one): only the pixels
+// inside the head's own outline are compared, and the head's outline is kept, so the closed-mouth head is the mask.
 
 /** How far a twin may have drifted from its head, in pixels at full size, and how much it may have grown or shrunk. */
 export const TWIN = { reach: 24, scales: [0.96, 0.97, 0.98, 0.99, 1, 1.01, 1.02, 1.03, 1.04] };
@@ -34,10 +36,14 @@ function halve(values, w, h) {
   return { values: out, w: hw, h: hh };
 }
 
-/** How badly the twin, put at (ox, oy) and scaled by k, misses the head: the mean difference over the head's box. */
-function miss(head, hw, hh, twin, tw, th, k, ox, oy, box) {
+/**
+ * How badly the twin, put at (ox, oy) and scaled by k, misses the head: the mean difference over the head's solid
+ * pixels only, so a twin drawn on a background (a generator that won't make see-through pictures) lines up just as well.
+ */
+function miss(head, solid, hw, hh, twin, tw, th, k, ox, oy, box) {
   let sum = 0, n = 0;
   for (let y = box.y0; y < box.y1; y++) for (let x = box.x0; x < box.x1; x++) {
+    if (solid[y * hw + x] < 0.99) continue;
     sum += Math.abs(head[y * hw + x] - sample(twin, tw, th, x * k + ox, y * k + oy));
     n++;
   }
@@ -48,7 +54,10 @@ function miss(head, hw, hh, twin, tw, th, k, ox, oy, box) {
 export function lineUp(head, twin) {
   const h0 = { values: shade(head.pixels), w: head.width, h: head.height };
   const t0 = { values: shade(twin.pixels), w: twin.width, h: twin.height };
+  const s0 = new Float32Array(h0.w * h0.h);
+  for (let i = 0; i < s0.length; i++) s0[i] = head.pixels[i * 4 + 3] >= 200 ? 1 : 0;
   const h2 = halve(halve(h0.values, h0.w, h0.h).values, h0.w >> 1, h0.h >> 1);
+  const s2 = halve(halve(s0, h0.w, h0.h).values, h0.w >> 1, h0.h >> 1).values;
   const t2 = halve(halve(t0.values, t0.w, t0.h).values, t0.w >> 1, t0.h >> 1);
   // The twin is cut with a margin around the head's box, so its middle is a reach in.
   const cx = (twin.width - head.width) / 2, cy = (twin.height - head.height) / 2;
@@ -59,7 +68,7 @@ export function lineUp(head, twin) {
     // Scaling about the head's middle, then shifting.
     const bx = (cx + (head.width * (1 - k)) / 2) / 4, by = (cy + (head.height * (1 - k)) / 2) / 4;
     for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
-      const m = miss(h2.values, h2.w, h2.h, t2.values, t2.w, t2.h, k, bx + dx, by + dy, whole(h2.w, h2.h));
+      const m = miss(h2.values, s2, h2.w, h2.h, t2.values, t2.w, t2.h, k, bx + dx, by + dy, whole(h2.w, h2.h));
       if (m < best.miss) best = { k, ox: (bx + dx) * 4, oy: (by + dy) * 4, miss: m };
     }
   }
@@ -68,7 +77,7 @@ export function lineUp(head, twin) {
   for (const k of [fine.k - 0.005, fine.k, fine.k + 0.005]) {
     for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
       const ox = fine.ox + dx + (head.width * (fine.k - k)) / 2, oy = fine.oy + dy + (head.height * (fine.k - k)) / 2;
-      const m = miss(h0.values, h0.w, h0.h, t0.values, t0.w, t0.h, k, ox, oy, whole(h0.w, h0.h));
+      const m = miss(h0.values, s0, h0.w, h0.h, t0.values, t0.w, t0.h, k, ox, oy, whole(h0.w, h0.h));
       if (m < best.miss || best === fine) best = { k, ox, oy, miss: m };
     }
   }
@@ -172,9 +181,11 @@ export function mouthOnly(head, twin) {
   patch = blur(patch, w, h, Math.max(1, grow >> 1));
   const out = new Uint8Array(head.pixels);
   for (let i = 0; i < w * h; i++) {
-    const m = patch[i];
+    // Fading out at the head's edge, where a twin on a background has that background mixed in.
+    const m = patch[i] * Math.min(1, Math.max(0, (head.pixels[i * 4 + 3] - 200) / 55));
     if (m <= 0.002) continue;
-    for (let c = 0; c < 4; c++) out[i * 4 + c] = Math.round(head.pixels[i * 4 + c] * (1 - m) + moved[i * 4 + c] * m);
+    // Colour from the twin, but the outline always the head's: a twin may come on an opaque background.
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(head.pixels[i * 4 + c] * (1 - m) + moved[i * 4 + c] * m);
   }
   return { pixels: out, notes, fit: { k, ox, oy } };
 }

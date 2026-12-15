@@ -2,6 +2,26 @@ import { BOYS, familyKit, type FigureArt, type FigureDef, type Kit, type Vec } f
 import type { Img } from "./spider";
 
 /**
+ * Everyone else's heads and bodies, as the art prompts ask for them (Character figures: art prompts, 2026-12-15).
+ * A character becomes a figure once its sheets are cut and measured into `figureDefs`.
+ */
+const ADULT = familyKit(["relaxed", "presenting", "proud", "shrug", "waving", "crossed"],
+  { proud: "proud", cheering: "waving", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
+  { presenting: "presenting", shrug: "shrug", waving: "waving", "arms-crossed": "crossed" });
+export const kits: Record<string, Kit> = {
+  pipwick: familyKit(["relaxed", "proud", "excited", "nervous", "presenting", "offended"],
+    { proud: "proud", excited: "excited", cheering: "excited", nervous: "nervous", worried: "nervous", frustrated: "offended", angry: "offended" },
+    { presenting: "presenting" }),
+  mom: ADULT, dad: ADULT, gmom: ADULT, kayla: ADULT, ryan: ADULT,
+  bedimurk: familyKit(["relaxed", "pointing", "powerful", "defeated", "crossed", "startled"],
+    { sad: "defeated", surprised: "startled", nervous: "startled", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
+    { pointing: "pointing", powerful: "powerful", defeated: "defeated", "arms-crossed": "crossed" }),
+  logan: familyKit(["relaxed", "cheering", "waving", "shy", "zooming", "offering"],
+    { cheering: "cheering", excited: "zooming", nervous: "shy", worried: "shy" },
+    { waving: "waving", offering: "offering", zooming: "zooming", reaching: "offering" }),
+};
+
+/**
  * Measurements for the story figures' sheets (drops/creatures/<who>_heads.png, <who>_heads_down.png (the same heads
  * with lowered eyes, optional) and <who>_<outfit>_stances_1/_2.png,
  * cut by `npm run creatures`). Points are in each cut picture's own pixels. A regenerated sheet needs measuring again.
@@ -59,26 +79,21 @@ export const figureDefs: Record<string, FigureDef> = {
     fallback: "relaxed",
     kit: BOYS,
   },
-};
-
-/**
- * Everyone else's heads and bodies, as the art prompts ask for them (Character figures: art prompts, 2026-12-15).
- * A character becomes a figure once its sheets are cut and measured into `figureDefs`.
- */
-const ADULT = familyKit(["relaxed", "presenting", "proud", "shrug", "waving", "crossed"],
-  { proud: "proud", cheering: "waving", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
-  { presenting: "presenting", shrug: "shrug", waving: "waving", "arms-crossed": "crossed" });
-export const kits: Record<string, Kit> = {
-  pipwick: familyKit(["relaxed", "proud", "excited", "nervous", "presenting", "offended"],
-    { proud: "proud", excited: "excited", cheering: "excited", nervous: "nervous", worried: "nervous", frustrated: "offended", angry: "offended" },
-    { presenting: "presenting" }),
-  mom: ADULT, dad: ADULT, gmom: ADULT, kayla: ADULT, ryan: ADULT,
-  bedimurk: familyKit(["relaxed", "pointing", "powerful", "defeated", "crossed", "startled"],
-    { sad: "defeated", surprised: "startled", nervous: "startled", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
-    { pointing: "pointing", powerful: "powerful", defeated: "defeated", "arms-crossed": "crossed" }),
-  logan: familyKit(["relaxed", "cheering", "waving", "shy", "zooming", "offering"],
-    { cheering: "cheering", excited: "zooming", nervous: "shy", worried: "shy" },
-    { waving: "waving", offering: "offering", zooming: "zooming", reaching: "offering" }),
+  pipwick_everyday: {
+    // Same recipe. `foot.x` is the gap between his legs (he wears no belt). The second and third bodies were drawn
+    // about 1% taller. His talking heads came on a background and are cut out with these heads (tools/lib/talk.mjs).
+    bodies: {
+      relaxed: { foot: { x: 216, y: 679 }, neck: { x: 216, y: 81 } },
+      proud: { foot: { x: 224, y: 678 }, neck: { x: 228, y: 76 }, scale: 598 / 602 },
+      excited: { foot: { x: 263, y: 678 }, neck: { x: 267, y: 74 }, scale: 598 / 604 },
+    },
+    // His head sits low on his shoulders, as in his stills, so the neck point is high in the head and his jaw comes
+    // down to the collar.
+    head: { scale: 1.2, neck: { x: 185, y: 132 }, eyes: { x: 250, y: 88 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.pipwick,
+  },
 };
 
 
