@@ -5,6 +5,7 @@
 import type { ClipPool } from "../engine/clipPool";
 import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
 import { stageFx } from "./effects";
+import { stageTunnel } from "./tunnel";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
@@ -352,6 +353,11 @@ export class StageUI implements DirectorUI {
     stageFx.play(effect);
   }
 
+  tunnel(seconds: number): void {
+    if (seconds > 0) stageTunnel.start(seconds);
+    else stageTunnel.stop();
+  }
+
   life(spec: string): void {
     stageFx.setLife(spec);
   }
@@ -368,6 +374,7 @@ export class StageUI implements DirectorUI {
 
   clear(): void {
     stageFx.clear();
+    stageTunnel.stop(true);
     view.line = null;
     view.choices = [];
     view.ask = null;

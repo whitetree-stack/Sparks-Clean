@@ -27,6 +27,8 @@
 //   # burst: gold pipwick      a ring of light and sparks: a colour, and where (left, middle, right, or someone there)
 //   # sparkles: blue           sparkles drift down over the whole scene
 //   # smoke: blue middle       a puff of coloured smoke, placed like a burst
+//   # tunnel: 3                a fall down a tunnel of light, at full speed after 3 s; it lasts the line, and the next
+//                              line bursts it white and fades it away
 //   # unlock: map The old map  something for the Extras page: an id, then its title
 //   # name: player What's your name?   ask the player for a name; it is kept in that ink variable
 //   # game: book_catch         play a minigame (src/minigames/registry.ts); the story waits until it is done
@@ -89,6 +91,8 @@ interface Line {
   /** Seconds to hold before the line. */
   wait?: number;
   push?: number;
+  /** "# tunnel:": seconds to full speed. */
+  tunnel?: number;
   /** Shakes, flashes, bursts, sparkles and smoke, as the line comes up. */
   effects?: EffectCue[];
   music?: Cue;
@@ -190,6 +194,8 @@ export interface DirectorUI {
   push(seconds: number): void;
   /** A shake, flash, burst, sparkles or smoke. */
   effect(effect: StageEffect): void;
+  /** The tunnel of light: start it, reaching full speed after this many seconds; 0 bursts it white and fades it. */
+  tunnel(seconds: number): void;
   /** The place's own drifting life (config.ts: roomLife), or "" for none. */
   life(spec: string): void;
   toast(text: string): void;
@@ -266,6 +272,8 @@ export class Director {
   private spots = new Map<string, { x: number; y: number }>();
   /** The voice clip of the line waiting to be read on, to speak again after the pause menu. */
   private speakingLine = "";
+  /** The tunnel of light is showing (it ends on the next line). */
+  private tunnelOn = false;
   /** Set by stop(): the loop ends instead of playing on. */
   private halted = false;
 
@@ -411,6 +419,7 @@ export class Director {
       this.ui.sprites([]);
       this.sound.stopVoice();
       this.speakingLine = "";
+      this.tunnelOn = false;
       this.advanceNow = null;
       this.image = "";
       for (const apply of this.redirects.splice(0)) apply();
@@ -678,6 +687,9 @@ export class Director {
         case "push":
           line.push = Number(value) || 12;
           break;
+        case "tunnel":
+          line.tunnel = Number(value) || 3;
+          break;
         case "shake":
         case "flash":
         case "burst":
@@ -761,6 +773,16 @@ export class Director {
       this.cue("ambience", line.ambience);
       for (const effect of line.sounds ?? []) this.sound.effect(effect.name, effect.volume);
       if (line.unlock) this.onUnlock(line.unlock.id, line.unlock.title);
+
+      // The tunnel lasts its own line; the next one bursts it and fades it over the new scene.
+      if (this.tunnelOn) {
+        this.ui.tunnel(0);
+        this.tunnelOn = false;
+      }
+      if (line.tunnel) {
+        this.ui.tunnel(line.tunnel);
+        this.tunnelOn = true;
+      }
 
       const shown = line.silent ? "" : line.text;
       // Someone leaving on this line can still be the source of its effect ("# exit: pip # burst: gold pip").

@@ -16,6 +16,7 @@
   import { figure } from "./figures";
   import { Camera } from "./camera";
   import { effects } from "./effects";
+  import { tunnel } from "./tunnel";
   import type { MinigameHost } from "../game";
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
@@ -106,6 +107,8 @@
 </div>
 <!-- Shakes, flashes, bursts and each place's drifting life (src/ui/effects.ts), over the characters. -->
 {#if sceneEl}<canvas class="fx" aria-hidden="true" use:effects={sceneEl}></canvas>{/if}
+<!-- "# tunnel:": the fall into the realm, drawn in code (src/ui/tunnel.ts), over everything on the stage. -->
+<canvas class="fx" aria-hidden="true" use:tunnel></canvas>
 </div>
 <svg class="filters" aria-hidden="true">
   {#each view.tints as tint (tint.id)}

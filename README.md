@@ -47,6 +47,7 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# sound: thunder 0.8` | A sound effect, once, as the line shows (`audio/sfx/thunder`). The number is its volume, 0 to 1 (1 if left out). Put several on one line to layer them. |
 | `# wait: 1.5` | A pause before the line. |
 | `# push: 10` | A slow push in on the picture and the characters, over 10 seconds. It holds there until the picture changes. Between pushes the camera drifts slowly by itself (`cameraDrift` in `config.ts`). |
+| `# tunnel: 3` | A fall down a tunnel of light, drawn in code: rings of runes rush past, at full speed after 3 seconds. It lasts its line; the next line bursts it into white and fades it away over the new scene. |
 | `# shake: 0.6` | The scene shakes, from 0 (a tremble) to 1 (a quake). 0.6 if left out. |
 | `# flash: gold` | The screen flashes a colour, white if none is given. A strength from 0 to 1 may follow. |
 | `# burst: gold pipwick` | A ring of light with sparks flying out: a colour, and where: `left`, `middle`, `right`, or a character on screen (it comes from their chest). A strength may follow. |

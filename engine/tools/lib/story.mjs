@@ -118,7 +118,7 @@ export function listMedia(assetDir = ASSET_DIR) {
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "shake", "flash", "burst", "sparkles", "smoke", "unlock", "name", "game", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "tunnel", "shake", "flash", "burst", "sparkles", "smoke", "unlock", "name", "game", "fade"];
 /** The effect tags, and the words they take (src/engine/director.ts: readEffect, EFFECT_COLOURS). */
 export const EFFECT_TAGS = ["shake", "flash", "burst", "sparkles", "smoke"];
 export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
