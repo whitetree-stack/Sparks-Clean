@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Talking mouths made in code (2026-12-15)
+
+- The image maker keeps refusing the women's open-mouth sheets, so a head sheet can now say `"talk": "made"` in `tools/creatures.json`: its talking heads are made from the closed-mouth heads (`tools/lib/mouth.mjs`). The lips are found by colour, the line between them is traced, the lower lip is drawn down a little (the skin below gives way, so the chin and outline stay put) and the gap gets a dark mouth with a hint of upper teeth. Faces drawn open already are left as they are.
+- Tests: `npm test` passed. Tried on Mom's heads beside her real talking sheet, and cut from a test drop into a scratch folder.
+
 ### The boys' talking heads, Tristan's new lowered heads, Dad's lowered heads (2026-12-15)
 
 - Tristan's and Henry's talking twins (level and lowered) and Dad's lowered heads with their talking twin are cut (`tools/creatures.json`). Tristan's lowered heads were redrawn with his eyes fully open, on a new grid and about 2.6% bigger: re-measured (`headDown` in `figureDef.ts`).

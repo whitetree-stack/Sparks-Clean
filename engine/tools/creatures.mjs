@@ -10,6 +10,9 @@
 // twin head is lined up on its head and only the mouth is kept (tools/lib/talk.mjs), into
 // assets/images/creatures/<sheet>_talk/<part>.png, so a figure can swap the two while it speaks.
 //
+// A head sheet whose talking twin can't be generated can say `"talk": "made"`: its talking heads are then made in
+// code from the closed-mouth heads (tools/lib/mouth.mjs), into <set>_talk/.
+//
 // A sheet drawn facing left can say `"mirror": true`: it is flipped before it is cut.
 //
 // A set too big for one sheet comes in parts, <set>_1.png, <set>_2.png..., each with its own entry and `"into": "<set>"`,
@@ -24,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync 
 import { join, parse, resolve } from "node:path";
 import { checkCreatures, cleanSheet, crop, cutShape, despeckle, findBoxes, glowLayer } from "./lib/creatures.mjs";
 import { TWIN, mouthOnly } from "./lib/talk.mjs";
+import { madeMouth } from "./lib/mouth.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SPEC = join(import.meta.dirname, "creatures.json");
@@ -99,6 +103,7 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
       for (const { from, to, color } of spec.glows ?? []) pieces.set(to, glowLayer(pieces.get(from), color));
       for (const [part, picture] of pieces) writePicture(join(outDir, `${part}.png`), picture);
       report.done.push(`creatures/${name} -> ${pieces.size} parts`);
+      if (spec.talk === "made") madeTwins(pieces, `${spec.into ?? name}_talk`, assets, report);
     } catch (error) {
       report.failed.push(`creatures/${entry}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);
     }
@@ -125,6 +130,22 @@ function cropGrown(rgba, width, height, [bx, by, bw, bh], grow) {
     if (rgba[from + 3] > 8) pixels.set(rgba.subarray(from, from + 4), (y * w + x) * 4);
   }
   return { width: w, height: h, pixels };
+}
+
+/** Talking heads made in code from closed-mouth heads (`"talk": "made"`), for a set with no twin sheet. */
+function madeTwins(pieces, name, assets, report) {
+  const outDir = join(assets, "images", "creatures", name);
+  let count = 0;
+  for (const [part, picture] of pieces) {
+    if (part === "blink") continue;
+    const { pixels, notes, same } = madeMouth({ width: picture.width, height: picture.height, pixels: picture.pixels });
+    if (same) continue; // drawn open already
+    for (const note of notes) report.notes.push(`creatures/${name}: ${part}: ${note}`);
+    if (notes.length) continue;
+    writePicture(join(outDir, `${part}.png`), { width: picture.width, height: picture.height, pixels });
+    count++;
+  }
+  report.done.push(`creatures/${name} -> ${count} talking heads made in code`);
 }
 
 /** A head sheet's talking twin: each head again, with only the twin's open mouth laid over it. */
