@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The boys' talking heads, Tristan's new lowered heads, Dad's lowered heads (2026-12-15)
+
+- Tristan's and Henry's talking twins (level and lowered) and Dad's lowered heads with their talking twin are cut (`tools/creatures.json`). Tristan's lowered heads were redrawn with his eyes fully open, on a new grid and about 2.6% bigger: re-measured (`headDown` in `figureDef.ts`).
+- Tests: `npm test` passed. Every twin was looked over against its head; Tristan's lowered head was checked on his body against the level one.
+
 ### G-Mom and Mom are figures (2026-12-15)
 
 - G-Mom's and Mom's heads (two sheets of eight each), their talking and lowered twins and both stance sheets are cut and measured (`tools/creatures.json`, `gmom_everyday` and `mom_everyday` in `figureDef.ts`). Their gowns hide their legs, so their bodies stand on the point under the neck.

@@ -41,10 +41,10 @@ export const figureDefs: Record<string, FigureDef> = {
     },
     // The heads have no neck. `neck` is the point inside the head, behind the jaw, that sits on the body's neck top:
     // the jaw comes well down over the neck (Ryan: the head sat too high), so it also hides the neck's flat top at any
-    // tilt. Drawn 27% bigger than the bodies call for (Ryan: a child's proportions). The level heads' sheet drew them
-    // about 7% smaller than the lowered-eyes sheet, hence the two scales.
+    // tilt. Drawn 27% bigger than the bodies call for (Ryan: a child's proportions). The lowered-eyes sheet (redrawn
+    // 2026-12-15 with his eyes fully open) drew the heads about 2.6% bigger, hence the two scales.
     head: { scale: 1.16, neck: { x: 146, y: 195 }, eyes: { x: 190, y: 138 } },
-    headDown: { scale: 1.08, neck: { x: 155, y: 210 } },
+    headDown: { scale: 1.13, neck: { x: 152, y: 197 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: BOYS,
