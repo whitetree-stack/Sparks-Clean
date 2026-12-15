@@ -366,7 +366,7 @@ Henry: And Bedimurk's new glasses! # face: excited
 They looked at each other, both wondering the very same thing.
 # face: henry happy
 Tristan: We actually did it. # face: happy
-Henry: We saved the realm! # face: cheering
+Henry: We saved the realm! # face: excited
 Mom: Boys? Are you up? Everybody's here! # face: neutral
 # enter: mom # face: mom happy
 Mom poked her head in the door, looking completely normal.
@@ -407,7 +407,7 @@ The boys looked over at the little crystal in the window, sparkling away in the 
 G-Mom tucked her crystal back into her pocket.
 G-Mom: Now, this stays between us. Some adventures are meant to be secrets. # face: neutral
 Henry: We won't tell anybody! # face: happy
-Tristan: But will we ever get to go back? # face: unsure
+Tristan: But will we ever get to go back? # face: confused
 G-Mom: If the realm ever needs you again, Pipwick will find you. He always does. # face: presenting
 G-Mom: But for now, you've earned a rest. And a big slice of carrot cake. # face: happy
 Tristan: With the cream cheese frosting? # face: smiling

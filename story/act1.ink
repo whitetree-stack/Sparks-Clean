@@ -78,7 +78,7 @@ Pipwick: You were meant to receive this message through the proper channels, but
 
 = the_lantern
 Pipwick: Now, I mustn't waste any more time — darkness is already on my trail. # face: worried
-Henry: Wait, what darkness? # face: unsure
+Henry: Wait, what darkness? # face: confused
 Pipwick: Bedimurk. A raccoon in a robe who hates the light more than anything. He's been snuffing out lanterns all over the realm. # face: frustrated
 Pipwick: And he would very much like to snuff out mine. So I must— # face: nervous
 # burst: gold pipwick 0.6

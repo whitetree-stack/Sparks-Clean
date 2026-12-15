@@ -3,6 +3,7 @@
 // are in, or when they are missing, the character keeps the still sprites.
 
 import { CANVAS } from "../engine/sprites.mjs";
+import { config } from "../config";
 import { assetUrl } from "../shell/assets";
 import { FigureRig, type FigureArt, type FigureDef } from "../minigames/rig/figure";
 import { figureDefs, loadFigure } from "../minigames/rig/figureDef";
@@ -22,7 +23,7 @@ const image = (name: string) => new Promise<Img | null>((done) => {
 
 /** Starts loading every figure. */
 export function loadFigures(): void {
-  if (started) return;
+  if (started || !config.figures) return;
   started = true;
   for (const id of Object.keys(figureDefs)) {
     const cut = id.indexOf("_");

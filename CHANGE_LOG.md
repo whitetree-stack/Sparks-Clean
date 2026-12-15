@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Back to still sprites (2026-12-15)
+
+- Ryan: the figures look wrong; everyone goes back to one still sprite per face, and he will make new ones. `config.figures` (off) switches the figures off: they aren't loaded, so every character is drawn from its stills. The figure code and measurements stay, unused.
+- `tools/sheets.json` now lists every face the story asks for in each outfit: added Tristan and Henry `sad` (armor), Tristan `smiling` and Henry `excited` (pajamas), Kayla `surprised`, and a third Mom sheet (`shrug`, `waving`). Three lines that wore a face used only once in pajamas now use one already on the sheets (act1: Henry `confused`; skybridge: Henry `excited`, Tristan `confused`).
+- Tests: `npm test` passed.
+
 ### Women's heads sit lower, Uncle Ryan's head bigger (2026-12-15)
 
 - Ryan: the women's heads floated too high and Uncle Ryan's head looked too small. Mom's, Kayla's and G-Mom's heads now sit lower on the neck (`head.neck` in `figureDef.ts`); Uncle Ryan's head scale is 0.7 (was 0.64).

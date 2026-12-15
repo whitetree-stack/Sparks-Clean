@@ -32,6 +32,11 @@ export const config = {
    * fades in, spriteDipMs each way), or "dissolve" (the new fades in over the old).
    */
   spriteChange: "dissolve" as "cut" | "dip" | "dissolve",
+  /**
+   * Draw characters as figures (whole-body stances with a head per feeling, src/ui/figures.ts) where they have them.
+   * Off: everyone is drawn from still sprites, one picture per face (Ryan 2026-12-15).
+   */
+  figures: false,
   spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,

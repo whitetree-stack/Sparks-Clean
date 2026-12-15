@@ -13,12 +13,13 @@
   },
   "tristan_pajamas_2": {
     "rows": 1,
-    "cols": 3,
+    "cols": 4,
     "align": "bottom",
     "files": [
       "sprites/tristan_pajamas_scared",
       "sprites/tristan_pajamas_sleepy",
-      "sprites/tristan_pajamas_surprised"
+      "sprites/tristan_pajamas_surprised",
+      "sprites/tristan_pajamas_smiling"
     ]
   },
   "tristan_armor_1": {
@@ -56,12 +57,13 @@
   },
   "tristan_armor_4": {
     "rows": 1,
-    "cols": 3,
+    "cols": 4,
     "align": "bottom",
     "files": [
       "sprites/tristan_armor_surprised",
       "sprites/tristan_armor_unsure",
-      "sprites/tristan_armor_worried"
+      "sprites/tristan_armor_worried",
+      "sprites/tristan_armor_sad"
     ]
   },
   "henry_pajamas_1": {
@@ -86,12 +88,13 @@
   },
   "henry_pajamas_3": {
     "rows": 1,
-    "cols": 3,
+    "cols": 4,
     "align": "bottom",
     "files": [
       "sprites/henry_pajamas_sleepy",
       "sprites/henry_pajamas_surprised",
-      "sprites/henry_pajamas_worried"
+      "sprites/henry_pajamas_worried",
+      "sprites/henry_pajamas_excited"
     ]
   },
   "henry_armor_1": {
@@ -128,12 +131,13 @@
   },
   "henry_armor_4": {
     "rows": 1,
-    "cols": 3,
+    "cols": 4,
     "align": "bottom",
     "files": [
       "sprites/henry_armor_surprised",
       "sprites/henry_armor_unsure",
-      "sprites/henry_armor_worried"
+      "sprites/henry_armor_worried",
+      "sprites/henry_armor_sad"
     ]
   },
   "pipwick_everyday_1": {
@@ -232,12 +236,13 @@
   },
   "kayla_everyday_1": {
     "rows": 1,
-    "cols": 3,
+    "cols": 4,
     "align": "bottom",
     "files": [
       "sprites/kayla_everyday_neutral",
       "sprites/kayla_everyday_annoyed",
-      "sprites/kayla_everyday_cheering"
+      "sprites/kayla_everyday_cheering",
+      "sprites/kayla_everyday_surprised"
     ]
   },
   "kayla_everyday_2": {
@@ -270,6 +275,15 @@
       "sprites/mom_everyday_frustrated",
       "sprites/mom_everyday_presenting",
       "sprites/mom_everyday_cheering"
+    ]
+  },
+  "mom_everyday_3": {
+    "rows": 1,
+    "cols": 2,
+    "align": "bottom",
+    "files": [
+      "sprites/mom_everyday_shrug",
+      "sprites/mom_everyday_waving"
     ]
   },
   "dad_everyday_1": {
