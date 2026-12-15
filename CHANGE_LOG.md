@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Talking figures, and figures for everyone (2026-12-15)
+
+- Mouths move while a line is spoken. The voice clip's loudness is worked out as it starts (`loudness` in `sound.ts`), and the speaker's mouth opens on its loud parts and shuts in pauses and at the end (`src/ui/talk.ts`). A line with no clip yet chatters while its words type out.
+- A figure draws each head's talking twin while its mouth is open. A twin sheet is `drops/creatures/<sheet>_talk.png`, the same heads with open mouths. `npm run creatures` lines each twin head up on its head (a shift and slight scale) and keeps only the mouth, feathered in (`tools/lib/talk.mjs`), so nothing else moves.
+- Ryan chose figures for every character, not just the boys. The figure code now takes a kit per character: its heads, its six bodies, which body each face stands in, and gesture faces such as "presenting" as a head on a pose (`Kit`, `familyKit`, `showFace` in `figure.ts`; `kits` in `figureDef.ts`). Each character joins `figureDefs` once their sheets are cut and measured.
+- Tests: `npm test` passed. The twin step was checked on Tristan's real head sheet with a made-up twin (shifted, scaled 1%, mouths painted on): only the mouths changed.
+
 ### Bedimurk's motive: a hidden second half (2026-12-15)
 
 Ryan found the mystery too easy: the light hurting Bedimurk's eyes is plain by the second region. That stays the easy half, and a quieter trail now leads to the real reason: he's lonely, awake all night while the whole realm sleeps. Each clue looks like something else when it turns up. Lines agreed with Ryan one spot at a time.

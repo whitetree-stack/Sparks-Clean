@@ -11,7 +11,7 @@ import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
 import { CANVAS, SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
 import { config } from "../config";
-import { emotionFor } from "../minigames/rig/figure";
+import { showFace } from "../minigames/rig/figure";
 import { figureFor, loadFigures } from "./figures";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
@@ -220,7 +220,7 @@ export class StageUI implements DirectorUI {
     for (const s of list) {
       const calm = this.calmed.get(s.who);
       if (calm && calm.from !== s.path) this.calmed.delete(s.who);
-      const figure = emotionFor(s.face || config.defaultFace) && figureFor(s.who, s.outfit);
+      const figure = figureShows(s);
       if (figure || !STILL_EASE[s.face] || this.calmed.has(s.who)) continue;
       const key = `${s.who}|${s.path}`;
       live.add(key);
@@ -281,8 +281,7 @@ export class StageUI implements DirectorUI {
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
     view.sprites = layered(list).map((s) => {
       // A figure keeps one canvas across changes of face (it shows the change itself); a still is a new picture.
-      const emotion = emotionFor(s.face || config.defaultFace);
-      const figure = emotion && figureFor(s.who, s.outfit) ? { outfit: s.outfit, emotion } : null;
+      const figure = figureShows(s) ? { outfit: s.outfit, emotion: s.face || config.defaultFace } : null;
       return {
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
       key: figure ? `${s.who}|figure:${s.outfit}|${this.scene}` : `${s.who}|${s.path}|${this.scene}`,
@@ -424,4 +423,10 @@ export class StageUI implements DirectorUI {
 /** "*story/fireworks" -> "*fireworks": the folder is on the clip line already. */
 function shortName(slot: string): string {
   return slot[0] + slot.slice(slot.lastIndexOf("/") + 1).replace(/^[*~ ]/, "");
+}
+
+/** Whether a character is drawn as a figure: it has one in this outfit, and that figure can show this face. */
+function figureShows(s: SpriteCue): boolean {
+  const made = figureFor(s.who, s.outfit);
+  return !!made && !!showFace(made.def.kit, s.face || config.defaultFace);
 }

@@ -1,4 +1,4 @@
-import { EMOTIONS, STANCES, type FigureArt, type FigureDef, type Stance, type Vec } from "./figure";
+import { BOYS, familyKit, type FigureArt, type FigureDef, type Kit, type Vec } from "./figure";
 import type { Img } from "./spider";
 
 /**
@@ -27,6 +27,7 @@ export const figureDefs: Record<string, FigureDef> = {
     headDown: { scale: 1.08, neck: { x: 155, y: 210 } },
     blinks: ["neutral"],
     fallback: "relaxed",
+    kit: BOYS,
   },
   henry_armor: {
     // Same recipe as Tristan. Henry's sheet drew the first two bodies a little taller than the rest (about 2.5%), and
@@ -56,11 +57,30 @@ export const figureDefs: Record<string, FigureDef> = {
     headDown: { scale: 0.986, neck: { x: 182, y: 244 } },
     blinks: ["neutral"],
     fallback: "relaxed",
+    kit: BOYS,
   },
 };
 
-/** Which sheet holds which stance. */
-const SHEET: Record<Stance, 1 | 2> = { relaxed: 1, hips: 1, cheer: 1, shrug: 2, startled: 2, crossed: 2 };
+/**
+ * Everyone else's heads and bodies, as the art prompts ask for them (Character figures: art prompts, 2026-12-15).
+ * A character becomes a figure once its sheets are cut and measured into `figureDefs`.
+ */
+const ADULT = familyKit(["relaxed", "presenting", "proud", "shrug", "waving", "crossed"],
+  { proud: "proud", cheering: "waving", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
+  { presenting: "presenting", shrug: "shrug", waving: "waving", "arms-crossed": "crossed" });
+export const kits: Record<string, Kit> = {
+  pipwick: familyKit(["relaxed", "proud", "excited", "nervous", "presenting", "offended"],
+    { proud: "proud", excited: "excited", cheering: "excited", nervous: "nervous", worried: "nervous", frustrated: "offended", angry: "offended" },
+    { presenting: "presenting" }),
+  mom: ADULT, dad: ADULT, gmom: ADULT, kayla: ADULT, ryan: ADULT,
+  bedimurk: familyKit(["relaxed", "pointing", "powerful", "defeated", "crossed", "startled"],
+    { sad: "defeated", surprised: "startled", nervous: "startled", skeptical: "crossed", frustrated: "crossed", angry: "crossed" },
+    { pointing: "pointing", powerful: "powerful", defeated: "defeated", "arms-crossed": "crossed" }),
+  logan: familyKit(["relaxed", "cheering", "waving", "shy", "zooming", "offering"],
+    { cheering: "cheering", excited: "zooming", nervous: "shy", worried: "shy" },
+    { waving: "waving", offering: "offering", zooming: "zooming", reaching: "offering" }),
+};
+
 
 /** Redraws a head from another sheet so its size and neck point match `to`, and the rig can treat both sets alike. */
 function refit(img: Img, from: { scale: number; neck: Vec }, to: { scale: number; neck: Vec }): Img {
@@ -91,11 +111,13 @@ function frontOf(img: Img, outline: Vec[]): Img {
 export async function loadFigure(image: (name: string) => Promise<Img | null>, who: string, outfit: string): Promise<{ art: FigureArt; def: FigureDef } | null> {
   const def = figureDefs[`${who}_${outfit}`];
   if (!def) return null;
-  const faces = [...EMOTIONS, "blink"] as const;
+  const faces = [...def.kit.faces, "blink"];
+  const stances = def.kit.stances;
+  const sheetOf = (i: number) => (i < 3 ? 1 : 2);
   const [heads, down, bodies, headsTalk, downTalk] = await Promise.all([
     Promise.all(faces.map((f) => image(`creatures/${who}_heads/${f}`))),
     Promise.all(faces.map((f) => image(`creatures/${who}_heads_down/${f}`))),
-    Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
+    Promise.all(stances.map((s, i) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${sheetOf(i)}/${s}`) : Promise.resolve(null)))),
     Promise.all(faces.map((f) => image(`creatures/${who}_heads_talk/${f}`))),
     Promise.all(faces.map((f) => image(`creatures/${who}_heads_down_talk/${f}`))),
   ]);
@@ -113,8 +135,8 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
     heads: set(heads),
     headsDown,
     talk,
-    bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
-    fronts: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] && def.bodies[s]?.front ? [[s, frontOf(bodies[i]!, def.bodies[s]!.front!)]] : []))),
+    bodies: Object.fromEntries(stances.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
+    fronts: Object.fromEntries(stances.flatMap((s, i) => (bodies[i] && def.bodies[s]?.front ? [[s, frontOf(bodies[i]!, def.bodies[s]!.front!)]] : []))),
   };
   if (!art.bodies[def.fallback]) return null;
   return { art, def };

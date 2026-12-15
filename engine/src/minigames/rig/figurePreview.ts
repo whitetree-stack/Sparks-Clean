@@ -1,6 +1,8 @@
 // Preview stage for the story rigs (npm run dev, then open /figure-preview.html). Needs each boy's parts in
 // drops/creatures/ (<who>_heads, <who>_heads_down, <who>_armor_stances_1/_2), then npm run drops.
-import { EMOTIONS, FigureRig, type Emotion } from "./figure";
+import { BOYS as BOY_KIT, FigureRig, type Emotion } from "./figure";
+
+const EMOTIONS = BOY_KIT.faces;
 import { loadFigure } from "./figureDef";
 import type { Img } from "./spider";
 
