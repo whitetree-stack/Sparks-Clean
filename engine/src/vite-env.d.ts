@@ -39,4 +39,6 @@ declare module "virtual:story-cast" {
 interface ImportMetaEnv {
   /** Set to 1 for a single-file web playtest: clips are read into memory before playing. */
   readonly VITE_CLIPS_IN_MEMORY?: string;
+  /** Set to 1 by `npm run site`: the hosted web build for a TV browser (src/shell/site.ts). */
+  readonly VITE_SITE?: string;
 }

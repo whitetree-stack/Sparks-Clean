@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Play on an Xbox: a private website (2026-12-15)
+
+The game is going to Ryan's nephews as a website played in Edge on their Xbox, with the Xbox controller.
+- `npm run site` builds the hosted version into `engine/release-site/` (a web build with `VITE_SITE=1`, a `robots.txt`, the Cloudflare checks of 20,000 files and 25 MiB a file, and the privacy check). `-- --deploy` uploads it to Cloudflare Pages with Wrangler, under a project name made up once at random.
+- A password page in front of every file (`tools/site/_middleware.js`, a Pages Function). The password is the `SITE_PASSWORD` secret; the right one leaves a cookie for about a year. Without the secret the site is open to anyone with the address. Every file is sent with `noindex`; pictures and sound are kept by the browser for a day and refreshed quietly after.
+- In the hosted build only (`src/shell/site.ts`): Back (B on an Xbox) no longer leaves the game; a spare history entry takes it, and leaving asks first. Fullscreen at the first press the browser allows. The browser is asked to keep the saves. Edge is asked for the controller as a gamepad, not a pointer, and the pointer is hidden while the pad is in use.
+- Controller keys: where Edge sends the controller as keys (`GamepadA`, `GamepadDPadUp`...), the story and the minigames read them as the same buttons, only while the Gamepad API sees no controller (`padKeyAction` in `gamepad.ts`, `PAD_KEYS` in `input.ts`).
+- Checked: the site run locally with Wrangler: wrong password refused, right one lets every file through, files refused without it. In Chromium at 1920x1080 with an Xbox user agent: password page, title, the story moved on with a fake Xbox pad, Start opens the menu and B closes it, Back twice stays on the game, fullscreen on the first press, controller-as-keys moves the focus.
+- Tests: `npm test` passed.
+
 ### Voice lines get Eleven v4 audio tags (2026-12-14)
 
 - Every voiced line now has its own delivery for Eleven v4, in square-bracket audio tags (`[whispers, sleepy]`, `[sighs, exasperated]`, a second tag where the delivery turns mid-line), in place of the generic face moods. They live in `engine/tools/voice-tags.json` by clip name; `voice-sheet` puts them in a new `tagged` column. Tags never change a file name.

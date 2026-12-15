@@ -13,6 +13,10 @@
 //
 // Android sends the d-pad (and sometimes A and B) as key presses as well as gamepad buttons. A press that arrives
 // both ways within a moment is only acted on once: see `fromKeyboard`.
+//
+// Edge on an Xbox may hand the controller to the page as keys named "GamepadA", "GamepadDPadUp" and so on instead of
+// through the Gamepad API. Those keys are read as the same actions, but only while no gamepad shows up in the API, so
+// a press never counts twice: see `padKeyAction`.
 
 export type PadAction =
   | "up" | "down" | "left" | "right"
@@ -36,6 +40,32 @@ const SAME_PRESS_MS = 150;
 const KEY_FOR: Partial<Record<PadAction, string>> = {
   up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", confirm: "Enter", back: "Escape",
 };
+
+/** Edge's names for controller keys (Xbox), by action. The left stick arrives as the d-pad's keys' twins. */
+const PAD_KEYS: Record<string, PadAction> = {
+  GamepadA: "confirm", GamepadB: "back", GamepadX: "auto", GamepadY: "hide",
+  GamepadLeftShoulder: "history", GamepadRightShoulder: "skip", GamepadMenu: "menu",
+  GamepadDPadUp: "up", GamepadDPadDown: "down", GamepadDPadLeft: "left", GamepadDPadRight: "right",
+  GamepadLeftThumbstickUp: "up", GamepadLeftThumbstickDown: "down",
+  GamepadLeftThumbstickLeft: "left", GamepadLeftThumbstickRight: "right",
+};
+
+/** True when the Gamepad API can see a controller: then its keys are echoes and are ignored. */
+export function padConnected(): boolean {
+  for (const pad of navigator.getGamepads?.() ?? []) if (pad?.connected) return true;
+  return false;
+}
+
+/**
+ * The action a controller key stands for, when the controller only reaches the page as keys (Edge on an Xbox may do
+ * this). Null for any other key, or when the Gamepad API already reports the controller.
+ */
+export function padKeyAction(event: KeyboardEvent): PadAction | null {
+  const action = PAD_KEYS[event.key];
+  if (!action || padConnected()) return null;
+  document.documentElement.classList.add("pad");
+  return action;
+}
 
 const lastPad = new Map<string, number>();
 const lastKey = new Map<string, number>();

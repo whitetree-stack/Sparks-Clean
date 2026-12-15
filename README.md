@@ -100,6 +100,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 | `npm run creatures` | Cuts only the creature parts sheets (`npm run drops` does this too). |
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
+| `npm run site` | Builds the game as a private website for a TV browser (Edge on an Xbox) into `engine/release-site/`. `-- --deploy` puts it on Cloudflare Pages behind a password. See "On an Xbox" below. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
 | `npm run privacy` | Looks through what would be published for anything that identifies you. |
 
@@ -107,4 +108,14 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
-With a gamepad (the game is played on a Retroid Pocket Flip 2): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+
+## On an Xbox
+
+The game can be played in Microsoft Edge on an Xbox, with the Xbox controller, as a private website.
+
+1. Once: make a free Cloudflare account. Then, from `engine/`: `npm run site -- --deploy`. The first time, a browser opens to sign in to Cloudflare. The address is printed at the end (`https://sparks-<random>.pages.dev`; the name is kept in `release-site/project.txt`).
+2. Once: set the password, then upload again so it takes effect: `cd release-site`, `npx wrangler pages secret put SITE_PASSWORD --project-name <the project>`, then `npm run site -- --skip-build --deploy`. Case and spaces don't matter when it is typed. Until a password is set, anyone with the address can play.
+3. On the Xbox, open Edge, go to the address, type the password once (it is remembered for about a year), and pin the page to Home.
+
+In the hosted build (`src/shell/site.ts`): B never leaves the page (a spare history entry takes the browser's Back, and leaving asks first), the game goes fullscreen at the first press the browser allows, and the browser is asked to keep the saves. A controller that Edge hands over as keys (`GamepadA` and so on) works too. Saves live in that browser on that console.

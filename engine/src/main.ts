@@ -8,6 +8,7 @@ import "./ui/theme.css";
 import { mount } from "svelte";
 import { createGame, fail } from "./game";
 import App from "./ui/App.svelte";
+import { startSite } from "./shell/site";
 
 // The stage is laid out once at a fixed size and scaled to the window.
 const LANDSCAPE = { w: 1920, h: 1080 };
@@ -30,6 +31,7 @@ function fitStage(): void {
   stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
 }
 
+startSite(); // only in the hosted web build (Xbox)
 fitStage();
 window.addEventListener("resize", fitStage);
 

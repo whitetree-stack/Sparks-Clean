@@ -23,7 +23,8 @@
     "release": "node tools/release.mjs",
     "serve": "node tools/serve-build.mjs",
     "privacy": "node tools/privacy-check.mjs",
-    "apk": "node tools/apk.mjs"
+    "apk": "node tools/apk.mjs",
+    "site": "node tools/site.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

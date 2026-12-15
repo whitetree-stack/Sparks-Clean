@@ -23,7 +23,7 @@ import { Sound } from "./engine/sound";
 import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
 import { gameById } from "./minigames/registry";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
-import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
+import { fromKeyboard, padKeyAction, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
@@ -457,6 +457,12 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
 
   function onKey(event: KeyboardEvent): void {
     if (!fromKeyboard(event)) return; // the gamepad already sent this press
+    const padKey = padKeyAction(event); // an Xbox controller that reaches the page only as keys
+    if (padKey) {
+      event.preventDefault(); // B would otherwise take the browser back a page
+      if (!event.repeat || ["up", "down", "left", "right"].includes(padKey)) onPad(padKey);
+      return;
+    }
     if (view.minigame || view.arcade) return; // a minigame reads the keys itself
     const typing = event.target instanceof HTMLInputElement;
     const onButton = event.target instanceof HTMLButtonElement;
