@@ -4,6 +4,8 @@
 //   npm run site                 build into release-site/ and check it
 //   npm run site -- --deploy     build, then upload (the first time, `npx wrangler login` opens a browser to sign in)
 //   npm run site -- --skip-build --deploy    upload the last build again
+//   npm run site -- --itch       build for itch.io instead: release-site/itch.zip to upload as an HTML5 game
+//                                (itch takes at most 1,000 files and 500 MB; its own page password keeps it private)
 //
 // release-site/
 //     public/                  the game: index.html, the code, and every picture and sound from assets/
@@ -23,6 +25,7 @@ import { ROOT, STORY_DIR, STORY_MAIN, compileStory } from "./lib/story.mjs";
 const OUT = join(ROOT, "release-site");
 const PUBLIC = join(OUT, "public");
 const flags = new Set(process.argv.slice(2));
+const itch = flags.has("--itch");
 const onWindows = process.platform === "win32";
 
 function run(command, args, { cwd = ROOT, env = {}, allowFail = false } = {}) {
@@ -39,7 +42,8 @@ mkdirSync(OUT, { recursive: true });
 if (!flags.has("--skip-build")) {
   const { warnings } = compileStory(STORY_DIR, STORY_MAIN);
   for (const warning of warnings) console.warn(`[ink] ${warning}`);
-  run("npx", ["vite", "build", "--base", "/", "--outDir", PUBLIC, "--emptyOutDir"], { env: { VITE_SITE: "1" } });
+  // itch.io serves the game from a folder of its own, so every address must be relative there.
+  run("npx", ["vite", "build", "--base", itch ? "./" : "/", "--outDir", PUBLIC, "--emptyOutDir"], { env: { VITE_SITE: "1" } });
   // Search engines are asked to stay away (the password function says so on every file too).
   writeFileSync(join(PUBLIC, "robots.txt"), "User-agent: *\nDisallow: /\n");
 }
@@ -63,14 +67,32 @@ walk(PUBLIC);
 const total = files.reduce((sum, file) => sum + file.size, 0);
 const tooBig = files.filter((file) => file.size > 25 * 1024 * 1024);
 console.log(`\nrelease-site/public: ${files.length} files, ${(total / 1024 / 1024).toFixed(1)} MB`);
-if (files.length > 20_000) throw new Error("Cloudflare Pages takes at most 20,000 files.");
-if (tooBig.length) throw new Error(`Over Cloudflare's 25 MiB a file: ${tooBig.map((file) => file.path).join(", ")}`);
+if (itch) {
+  if (files.length > 1000) throw new Error(`itch.io takes at most 1,000 files in an HTML5 game; this has ${files.length}.`);
+  if (total > 500 * 1024 * 1024) throw new Error("itch.io takes at most 500 MB in an HTML5 game.");
+} else {
+  if (files.length > 20_000) throw new Error("Cloudflare Pages takes at most 20,000 files.");
+  if (tooBig.length) throw new Error(`Over Cloudflare's 25 MiB a file: ${tooBig.map((file) => file.path).join(", ")}`);
+}
 
 // 4. A last look for anything that could identify you.
 const clean = run("node", ["tools/privacy-check.mjs", PUBLIC], { allowFail: true }) === 0;
 if (!clean) {
   console.log("\nThe privacy check above found something. Sort that out before uploading.");
   process.exit(1);
+}
+
+if (itch) {
+  // Pictures and sound are compressed already; storing them is as small and much quicker.
+  const zip = join(OUT, "itch.zip");
+  rmSync(zip, { force: true });
+  if (onWindows) run("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path '${PUBLIC}\\*' -DestinationPath '${zip}'`]);
+  else run("zip", ["-qr", "-1", zip, "."], { cwd: PUBLIC });
+  console.log(`
+Built release-site/itch.zip. On itch.io: Upload new project, Kind of project "HTML", upload the zip and tick
+"This file will be played in the browser". Viewport 1920 x 1080, tick "Click to launch in fullscreen" and
+"Fullscreen button". Under Visibility, choose Restricted and set a password.`);
+  process.exit(0);
 }
 
 // 5. The project's name: random once, then kept.

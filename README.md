@@ -114,6 +114,10 @@ With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an 
 
 The game can be played in Microsoft Edge on an Xbox, with the Xbox controller, as a private website.
 
+On itch.io (the simplest): `npm run site -- --itch` writes `engine/release-site/itch.zip`. Make a new project of kind HTML, upload the zip and tick "This file will be played in the browser", set the viewport to 1920 x 1080, tick "Click to launch in fullscreen" and "Fullscreen button", and set Visibility to Restricted with a password. itch takes at most 1,000 files, so once the voices are in they need packing.
+
+On Cloudflare Pages, behind the game's own password page:
+
 1. Once: make a free Cloudflare account. Then, from `engine/`: `npm run site -- --deploy`. The first time, a browser opens to sign in to Cloudflare. The address is printed at the end (`https://sparks-<random>.pages.dev`; the name is kept in `release-site/project.txt`).
 2. Once: set the password, then upload again so it takes effect: `cd release-site`, `npx wrangler pages secret put SITE_PASSWORD --project-name <the project>`, then `npm run site -- --skip-build --deploy`. Case and spaces don't matter when it is typed. Until a password is set, anyone with the address can play.
 3. On the Xbox, open Edge, go to the address, type the password once (it is remembered for about a year), and pin the page to Home.
