@@ -41,6 +41,8 @@ export interface MinigameHost {
   soundUrl(name: string): string | null;
   /** Voices volume, 0 to 1. */
   voiceVolume(): number;
+  /** Settings > Touch buttons: the on-screen pad on a touch screen. */
+  touchButtons(): boolean;
   /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back. */
   music(name: string | null): void;
 }
