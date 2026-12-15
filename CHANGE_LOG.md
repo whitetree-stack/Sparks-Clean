@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Playtest fixes, phase 1 (2026-12-15)
+
+From Ryan's Iron Valley playtest.
+- Voice tags that a voice could read aloud (Tristan said "bossy big brother") are now sound words only: 148 lines retagged in `engine/tools/voice-tags.json` (`[whispers, bossy big-brother]` became `[whispers, stern]`; storytelling, pointing, small voice, know-it-all and the like are gone). `voice-test` now refuses any tag that names a person, a role or an action. The voice maker shows the changed lines as "Line changed".
+- The top-right buttons (Auto, Skip, Hide, Log, Menu) are reachable on the controller: up from the text reaches them, left and right walk them, down goes back. Each shows its pad button (Xbox names when an Xbox pad is in use).
+- The on-screen touch buttons in minigames are off unless "Touch buttons" is on in Settings. Previews keep them.
+- The Climb's story stretches 2 to 6 now have critters (rats, bats, cobras, slimes, gust imps), with goals that name them.
+- The opening tunnel is drawn in code: `# tunnel: 3` (rune rings rushing past, held until the next line, then a white burst). It replaces the missing `clips/story/tunnel` video.
+- Minigame music: a game's `music` can be a list, played one track per level (`trackFor` in `host.svelte.ts`), so long runs don't loop one track. Every game has 2 to 5 tracks; new tracks in `audio-drops/music`.
+- Tests: `npm test` passed; the tunnel checked in Chromium with Playwright (rings, burst, realm behind it).
+
 ### Play on an Xbox: a private website (2026-12-15)
 
 The game is going to Ryan's nephews as a website played in Edge on their Xbox, with the Xbox controller.
