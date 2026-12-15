@@ -98,6 +98,22 @@ export const figureDefs: Record<string, FigureDef> = {
     fallback: "relaxed",
     kit: kits.pipwick,
   },
+  dad_everyday: {
+    // Same recipe; `foot.x` is the gap between his legs. The second sheet drew him about 0.5% taller.
+    bodies: {
+      relaxed: { foot: { x: 175, y: 816 }, neck: { x: 180, y: 11 } },
+      presenting: { foot: { x: 182, y: 816 }, neck: { x: 176, y: 12 }, scale: 805 / 804 },
+      proud: { foot: { x: 221, y: 816 }, neck: { x: 215, y: 12 }, scale: 805 / 804 },
+      shrug: { foot: { x: 241, y: 821 }, neck: { x: 239, y: 12 }, scale: 805 / 809 },
+      waving: { foot: { x: 178, y: 820 }, neck: { x: 169, y: 12 }, scale: 805 / 808 },
+      crossed: { foot: { x: 140, y: 821 }, neck: { x: 131, y: 12 }, scale: 805 / 809 },
+    },
+    // A grown-up's head: about a sixth of his height.
+    head: { scale: 0.74, neck: { x: 120, y: 155 }, eyes: { x: 175, y: 105 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.dad,
+  },
 };
 
 

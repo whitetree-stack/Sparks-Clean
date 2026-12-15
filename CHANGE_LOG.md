@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Dad is a figure (2026-12-15)
+
+- Dad's heads, talking heads and both stance sheets (relaxed, presenting, proud; shrug, waving, crossed) are cut and measured (`tools/creatures.json`, `dad_everyday` in `figureDef.ts`). His head is drawn at about a sixth of his height, a grown-up's proportions.
+- Tests: `npm test` passed. Checked on stage in the dev build (clocktower, with the boys and Pipwick): he stands as a figure, turns to each speaker, and changes body with his face.
+
 ### Pipwick is a figure (2026-12-15)
 
 - Pipwick's heads and his first three bodies (relaxed, proud, excited) are cut and measured (`tools/creatures.json`, `pipwick_everyday` in `figureDef.ts`). His head sits low on his shoulders, as in his stills. His other three bodies (nervous, presenting, offended) come with his second stance sheet; until then those faces stand relaxed.
