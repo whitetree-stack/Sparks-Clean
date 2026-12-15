@@ -30,7 +30,6 @@ The game is going to Ryan's nephews as a website played in Edge on their Xbox, w
 - Checked in a real Chromium 101 build: Act 1 to the realm and the first scene of each region. Voices play on the narrator's and Pipwick's lines and stop on the boys'. Flash, orb burst, smoke, the lantern burst on Pipwick and the lantern-light push all show. No console errors.
 - Tests: `npm test` passed (story-test, voice-test, check, svelte-check).
 
-
 ### Hold the Light: impact splashes follow the hit (2026-12-14)
 
 - Ryan: a light dart's splash always sprayed to the left, wherever the critter was hit from. The effects player can now turn an effect (`angle` in `platformer/fx.ts`). A dart's splash turns to the dart's flight, a bouncing star's to its line onto the critter, and the lantern ring's to the line out from Henry (`holdLight.ts`). The sheet is drawn for a hit travelling right.
