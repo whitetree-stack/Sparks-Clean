@@ -141,6 +141,10 @@ Tristan: But why would a raccoon wear sunglasses? # face: confused
 Aunt Kayla: That's a really good question, and good questions are worth thinking about. # face: presenting
 Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues.
 She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside.
+Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two."
+Henry: He was reading about games? # face: confused
+Aunt Kayla: So that's who keeps borrowing it! It's been missing for months. # face: surprised
+Tristan: Maybe he's practicing so he can beat us. # face: skeptical
 Aunt Kayla: And this is for you, Henry. # face: presenting
 She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge.
 Aunt Kayla: Whoever goes first should carry a light.

@@ -83,6 +83,10 @@ Uncle Ryan: He's the worst. # face: neutral
 Uncle Ryan: Raccoons are nocturnal, so I'm surprised we saw him in the daylight...
 Tristan: He must have a reason to be out at this time. # face: unsure
 Uncle Ryan: I guess so. But he can't strangle the whole forest. # face: shrug
+Uncle Ryan: Funny thing, though. Most nights I hear him up in the treetops, talking away like he's chatting with somebody. # face: neutral
+Henry: Who's he talking to? # face: confused
+Uncle Ryan: That's the thing. Every time I shine a light up there, there's nobody but him. # face: shrug
+Tristan: Maybe he's got a helper who's really good at hiding. # face: unsure
 Henry: Can't you just chop the vines down? # face: skeptical
 Uncle Ryan: Oh, believe me, I've tried. Those vines are made of some kind of super tough metal. # face: neutral
 Uncle Ryan: I broke three axes, two saws, and my favorite machete trying to get through them. # face: sad

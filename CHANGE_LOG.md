@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Bedimurk's motive: a hidden second half (2026-12-15)
+
+Ryan found the mystery too easy: the light hurting Bedimurk's eyes is plain by the second region. That stays the easy half, and a quieter trail now leads to the real reason: he's lonely, awake all night while the whole realm sleeps. Each clue looks like something else when it turns up. Lines agreed with Ryan one spot at a time.
+- Library: a chewed book, "Games for Two", fell with the goggles; Kayla says it's been missing for months; Tristan guesses he's practicing to beat them.
+- Valley: Uncle Ryan hears him talking in the treetops at night, but nobody's ever there; Tristan guesses a hidden helper.
+- Clocktower: a chalk checkers board set up for two by his nest; Dad never saw anybody else; Henry pockets a pebble.
+- Crossroads: "Two of you. Of course there's two of you."
+- Finale: the two night-watchman lines are replaced by Henry's reveal with the pebble ("You just wanted somebody to be awake with you"), then Bedimurk offers to watch the lanterns and Pipwick offers Tuesday checkers.
+- 26 new voiced lines with their deliveries in `engine/tools/voice-tags.json`; the 2 replaced lines' entries removed.
+- Tests: `npm test` passed.
+
 ### Ryan's script edits (2026-12-15)
 
 - Ryan rewrote lines in the editable spoken script: 134 lines with new words and 52 with new delivery tags. The words are in the ink, the deliveries in `engine/tools/voice-tags.json`. A line with new words gets a new clip name, so the voice maker shows it as not made yet. Small spelling fixes on the way: "its own", "each other's", "thunderstorm".

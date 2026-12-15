@@ -2,7 +2,7 @@
 // The Crossroads only opens the way here once all four lanterns are lit, so the Ren'Py safety check is not needed.
 // G-Mom is the realm's version of the real Jo-Ann: devoted to her family above all, a singer, with a touch of good British manners.
 // Logan (2 and a half) is here too, with his toy truck. In the finale his laugh is the spark that turns the light into Bedimurk's glasses, and in the epilogue his truck glows: the next Luminari.
-// Tristan puts his four clues together, Pipwick keeps his promise to stand beside the boys, and G-Mom shares her secret at home.
+// Tristan puts his four clues together (the light hurts his eyes); then Henry finds the hidden half with the clocktower pebble (he's lonely, awake all night while everyone sleeps). Pipwick keeps his promise to stand beside the boys, and G-Mom shares her secret at home.
 
 VAR shards_collected = true
 VAR bedimurk_reached = true
@@ -275,8 +275,18 @@ Bedimurk: You'd let me help? After everything I did? # face: surprised
 G-Mom: That's how saying sorry works, dear. It isn't about being perfect. # face: neutral
 G-Mom: It's about trying to do better from now on.
 Bedimurk: Then I'll try. I'll try really, really hard. # face: thinking
-Bedimurk: I can look after the lanterns at night, while everybody else is asleep! Somebody should be awake for that! # face: happy
-Pipwick: A night watchman! Oh, I'd sleep SO much better. # face: happy
+Then Bedimurk looked up at the sky, and his ears drooped.
+Bedimurk: But I'm still a raccoon. I sleep all day, and I'm awake all night. # face: sad
+Bedimurk: And at night, everybody else is asleep. It's just me, all by myself.
+Henry reached into his pocket and pulled out the pebble from the clocktower.
+Henry: This is from your checkers game. You set it up for two, but nobody ever came to play. # face: unsure
+Henry: And you were talking in the trees at night, but there wasn't anybody there.
+Henry: You didn't really want it dark. You just wanted somebody to be awake with you. # face: sad
+Bedimurk: ...Every night. All night long. # face: sad
+Tristan: So that's why you had the game book! I thought you were practicing to beat us. # face: surprised
+Henry: I figured it out before you! # face: excited
+Bedimurk: Maybe... I could look after the lanterns at night, while everybody's asleep? Somebody should be awake for that. # face: thinking
+Pipwick: A night watchman! And I'll stay up with you on Tuesdays. Fair warning, though: I am VERY good at checkers. # face: proud
 G-Mom: And what do we say, when somebody helps us? # face: presenting
 Bedimurk: ...Thank you. # face: happy
 Bedimurk: Thank you, Luminari. And thank you, little one.

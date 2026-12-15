@@ -129,6 +129,10 @@ Henry: What are they for? # face: confused
 Tristan: I think he made them to cover his eyes. Like sunglasses, but out of acorns. # face: unsure
 Dad: Poor guy. Can you imagine never getting a good day's sleep? # face: worried
 Dad: Doesn't make it okay to jam my gears, though. # face: neutral
+Next to the blankets, somebody had drawn a checkers board on the floor in chalk, with little pebbles for pieces, all set up and ready to play.
+Henry: He's got a whole game set up! Who's he playing with? # face: confused
+Dad: Beats me. I've been up here two days, and I never saw anybody else. # face: neutral
+Henry picked up one of the pebbles and slipped it into his pocket, just because it was a nice one.
 Tristan put the acorn caps into his pouch with the other clues, and looked at them for a long moment.
 Tristan: How do we fix the clock? # face: unsure
 Dad: Okay. This is the fun part. # face: presenting
