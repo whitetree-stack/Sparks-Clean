@@ -60,6 +60,11 @@ const untaggedLines = rows.filter((r) => !tags[r.file.replace(/\.mp3$/, "")]).ma
 const changed = rows.filter((r) => { const t = tags[r.file.replace(/\.mp3$/, "")]; return t && untagged(t) !== r.line; }).map((r) => r.file);
 assert.deepEqual(changed, [], "tagged lines in voice-tags.json whose words differ from the script");
 if (untaggedLines.length) console.warn(`voice-test: ${untaggedLines.length} lines have no audio tags yet (tools/voice-tags.json): ${untaggedLines.slice(0, 5).join(", ")}`);
+// A tag must say how the line sounds. Eleven v4 reads out a tag that names a person, a role or an action ("bossy
+// big-brother" was spoken aloud on the Flip 2), so those words are refused here.
+const UNSPOKEN = /\b(brother|sister|teacher|coach|motherly|performer|know-it-all|storytelling|pointing|waving|shrugging|squinting|frowning|smiling|applauding|presenting|listening|copying|reading|counting|glancing|looking|peering|floating|glowing|swirling|bouncing|tattling|bragging|from|another room|subject|joke|race|himself|herself|eye-roll|left out|small voice|his|him|her|hands|head|together|it out|it over|it through|out loud|along|showing off|thinking|guessing|testing|checking)\b/i;
+const spoken = Object.entries(tags).flatMap(([name, text]) => [...text.matchAll(/\[([^\]]*)\]/g)].filter((m) => UNSPOKEN.test(m[1])).map((m) => `${name}: [${m[1]}]`));
+assert.deepEqual(spoken, [], "audio tags that describe a person or an action (the voice may read them out); use sound words");
 const stale = Object.keys(tags).filter((name) => !sheet.has(name));
 if (stale.length) console.warn(`voice-test: ${stale.length} entries in voice-tags.json are no longer in the script: ${stale.slice(0, 5).join(", ")}`);
 
