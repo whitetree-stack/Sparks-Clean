@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Hold the Light: impact splashes follow the hit (2026-12-14)
+
+- Ryan: a light dart's splash always sprayed to the left, wherever the critter was hit from. The effects player can now turn an effect (`angle` in `platformer/fx.ts`). A dart's splash turns to the dart's flight, a bouncing star's to its line onto the critter, and the lantern ring's to the line out from Henry (`holdLight.ts`). The sheet is drawn for a hit travelling right.
+- Power lab republished.
+- Tests: `npm test` passed.
+
 ### Continue thumbnail keeps still sprites; dissolve waits longer (2026-12-14)
 
 Found on the Flip 2.

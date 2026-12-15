@@ -758,7 +758,7 @@ class HoldLight implements Level {
         if (Math.hypot(f.x - bx, f.y - by) - KINDS[f.kind].r <= r) {
           this.beam.hit.add(f);
           this.hurtFoe(f, this.power, bx, by, 95);
-          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.6 });
+          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.6, angle: Math.atan2(this.mid(f) - by, f.x - bx) });
         }
       }
     } else if (this.beam.t >= 0.05 && !this.beam.swung) {
@@ -982,7 +982,8 @@ class HoldLight implements Level {
         if (s.kind === "dart") {
           if (s.hit?.has(f)) continue;
           this.hurtFoe(f, (1 + 0.2 * u.darts) * P, s.x - s.vx, s.y - s.vy, 50);
-          this.fx.play("hitBlue", s.x, s.y, { scale: 0.75 });
+          // The sheet's splash is drawn for a hit travelling right; turn it to the dart's own flight.
+          this.fx.play("hitBlue", s.x, s.y, { scale: 0.75, angle: Math.atan2(s.vy, s.vx) });
           if ((s.pierce ?? 0) > 0) { s.pierce!--; s.hit?.add(f); }
           else { s.life = 0; break; }
         } else if (s.kind === "note") {
@@ -994,7 +995,7 @@ class HoldLight implements Level {
           if (f.cd.star > 0) continue;
           f.cd.star = 0.35;
           this.hurtFoe(f, (1.2 + 0.2 * u.star) * P, s.x - s.vx * 0.05, s.y - s.vy * 0.05, 60);
-          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.75 });
+          this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.75, angle: Math.atan2(this.mid(f) - s.y, f.x - s.x) });
         }
       }
     }
