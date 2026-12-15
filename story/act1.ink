@@ -6,29 +6,30 @@
 # music: bedroom_soft_loop 1 # ambience: rain 1 # wait: 3
 A soft rain pattered against the window, where a little glass crystal from G-Mom hung on a string.
 The hum of a faraway thunderstorm filled the quiet little room.
-# with: tristan, henry # face: tristan sleepy # face: henry sleepy
+# with: tristan, henry # face: tristan sleepy # face: henry sleepy # picture: bed_wide
 Two brothers lay in their beds, drifting off to sleep.
 They listened to the wind blow through the trees outside.
-Tristan: Hey, Henry... are you asleep? # wait: 1
-Henry: I was, until you woke me up.
-Tristan: Okay, but I have to know. If five hippogriffs fought one dragon, who would win?
-Henry: The hippogriffs, duh. That's easy. # face: happy
-Tristan: No way! The dragon would just breathe fire on them, FWOOSH, and then they'd be five roasted hippogriffs.
-Henry: But there's FIVE of them, and they'd all go peck, peck, peck at it!
-Tristan: Dragons have scales like armor, though, so their beaks would just bounce right off. # face: happy
-Henry: Then they'd bite its wings so it can't fly anymore, and then the hippogriffs win!
-Tristan: Yeah, but dragons are super smart. I read about it in a book.
-Henry: Well, hippogriffs are smart too, and they never, ever give up. # face: happy
-Tristan: That's not even a real reason, Henry!
-# face: tristan laughing # face: henry laughing
+Tristan: Hey, Henry... are you asleep? # wait: 1 # picture: bed_tristan
+Henry: I was, until you woke me up. # picture: bed_henry
+Tristan: Okay, but I have to know. If five hippogriffs fought one dragon, who would win? # picture: bed_tristan
+Henry: The hippogriffs, duh. That's easy. # face: happy # picture: bed_henry_happy
+Tristan: No way! The dragon would just breathe fire on them, FWOOSH, and then they'd be five roasted hippogriffs. # picture: bed_tristan_happy
+Henry: But there's FIVE of them, and they'd all go peck, peck, peck at it! # picture: bed_henry_happy
+Tristan: Dragons have scales like armor, though, so their beaks would just bounce right off. # face: happy # picture: bed_tristan_happy
+Henry: Then they'd bite its wings so it can't fly anymore, and then the hippogriffs win! # picture: bed_henry_happy
+Tristan: Yeah, but dragons are super smart. I read about it in a book. # picture: bed_tristan_happy
+Henry: Well, hippogriffs are smart too, and they never, ever give up. # face: happy # picture: bed_henry_happy
+Tristan: That's not even a real reason, Henry! # picture: bed_tristan_happy
+# face: tristan laughing # face: henry laughing # picture: bed_wide_laughing
 They laughed softly, the kind of sleepy laughter that only happens right before drifting off.
-Henry: Hippogriffs forever and ever. # face: sleepy
-Tristan: Dragon forever and ever. # face: sleepy
+Henry: Hippogriffs forever and ever. # face: sleepy # picture: bed_henry
+Tristan: Dragon forever and ever. # face: sleepy # picture: bed_tristan
 -> thunder
 
 = thunder
 // thunder (close)
-# sound: thunder # music: bedroom_storm 1 # flash: white 0.9 # shake: 0.7
+// The flash is the cut: the pictures in bed come down, and the boys are up on their feet.
+# sound: thunder # music: bedroom_storm 1 # flash: white 0.9 # shake: 0.7 # picture: none
 # wait: 0.5 # face: tristan surprised # face: henry surprised
 Henry: Whoa, did you hear that one?
 Tristan: It sounded like it hit the house!

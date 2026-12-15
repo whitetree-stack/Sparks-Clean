@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The opening in bed (2026-12-15)
+
+- Ryan's shot plan for the first scene: a wide picture of both boys in bed (`pictures/bed_wide`), then medium close shots that cut to whoever is talking (`bed_tristan`, `bed_henry`, and `_happy` versions once they get excited), a wide of them laughing (`bed_wide_laughing`), and the thunder's white flash takes the pictures down so the boys are up on their feet as sprites. Placeholder `.svg` pictures until the painted ones arrive.
+- Tests: `npm test` passed.
+
 ### Playtest fixes, phase 1 (2026-12-15)
 
 From Ryan's Iron Valley playtest.
