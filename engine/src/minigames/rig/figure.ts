@@ -10,6 +10,7 @@
 // No DOM or framework code beyond a canvas: give it images and a 2D context. Rig units are body-picture pixels.
 
 import type { Img } from "./spider";
+import { jawLine } from "./jaw";
 
 export type Vec = { x: number; y: number };
 
@@ -137,10 +138,11 @@ export interface FigureDef {
   /**
    * Long hair (Mom, Kayla): the head picture carries hair down past the shoulders. The hair hangs in front of the
    * shoulders as in their reference sheets, except under the jaw, where the neck is: `behind` outlines that part of
-   * the picture (from the ear lobe along the underside of the jaw to the front of the chin, then straight down, in the
-   * head picture's pixels; `behindDown` for the lowered-eyes heads, which sit lower). That part is drawn behind the
-   * body, so the neck comes out from under the jaw; the rest of the head is drawn in front. `tilt` scales the head's
-   * tilt (under 1) so the hair doesn't swing much.
+   * the picture (from the ear lobe along the underside of the jaw to the front of the chin, then down to two bottom
+   * corners, in the head picture's pixels; `behindDown` for the lowered-eyes heads, which sit lower). That part is
+   * drawn behind the body, so the neck comes out from under the jaw; the rest of the head is drawn in front. The jaw
+   * part of the outline is only a guess: each picture's own jaw line is found in its pixels (jaw.ts, open mouths drop
+   * the chin) and used instead. `tilt` scales the head's tilt (under 1) so the hair doesn't swing much.
    */
   hair?: { behind: Vec[]; behindDown?: Vec[]; tilt: number };
   /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
@@ -422,7 +424,7 @@ export class FigureRig {
         const shown = talk(img);
         g.save();
         if (layer !== "all" && d.hair) {
-          const outline = (lowered.has(img) && d.hair.behindDown) || d.hair.behind;
+          const outline = jawOutline(shown, (lowered.has(img) && d.hair.behindDown) || d.hair.behind);
           g.beginPath();
           // Outside the outline: a huge box around it, filled even-odd.
           if (layer === "front") g.rect(-1e5, -1e5, 2e5, 2e5);
@@ -459,4 +461,14 @@ export class FigureRig {
     }
     g.restore();
   }
+}
+
+/**
+ * A hair outline (`FigureDef.hair`) with its jaw part replaced by the jaw line found in `img`: the jaw runs from the
+ * first point to the last but two, the last two are the bottom corners.
+ */
+function jawOutline(img: Img, guess: Vec[]): Vec[] {
+  const jaw = guess.slice(0, -2), ys = jaw.map((p) => p.y), span = jaw[jaw.length - 1].x - jaw[0].x;
+  const line = jawLine(img, jaw[0].x, jaw[jaw.length - 1].x, Math.min(...ys) - 0.6 * span, Math.max(...ys) + 0.25 * span);
+  return line ? [...line, ...guess.slice(-2)] : guess;
 }

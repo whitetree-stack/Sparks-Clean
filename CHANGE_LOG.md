@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Women's heads sit lower, Uncle Ryan's head bigger (2026-12-15)
+
+- Ryan: the women's heads floated too high and Uncle Ryan's head looked too small. Mom's, Kayla's and G-Mom's heads now sit lower on the neck (`head.neck` in `figureDef.ts`); Uncle Ryan's head scale is 0.7 (was 0.64).
+- Long hair: the line between the hair drawn behind the body and the head drawn in front is now found in each head picture (`src/minigames/rig/jaw.ts`: skin against golden hair, searched up from below), so it follows that face's own jaw, open mouths included. The fixed outline left a band of hair under the chin that lay over the collar once the heads came down; it is now only the fallback when a picture can't be read.
+- Tests: `npm test` passed. Every face, level and lowered, and talking was looked over in the preview.
+
 ### Figure heads re-fitted, long hair over the shoulders (2026-12-15)
 
 - Ryan: the heads sat wrong and the women looked broken. Every grown-up's head was measured again against the 3/4 view of their reference sheet (head height and chin height as parts of the whole figure). Mom's and G-Mom's heads were about a sixth too big, Dad's and Uncle Ryan's a little big, Bedimurk's far too big; Kayla's and G-Mom's sat too low on a short neck. New `head.scale` and `head.neck` in `figureDef.ts` (Uncle Ryan's head stays the same size on screen as Dad's).
