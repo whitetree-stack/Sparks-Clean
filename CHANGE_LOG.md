@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Dad's voice lines retagged (2026-12-15)
+
+- Ryan found Dad too soft and nurturing. His lines now read matter-of-fact and a little dry (`[matter-of-fact]`, `[dry, amused]`, `[deadpan]`, `[flat, unconvincing]`), with plain, understated sincerity for the proud and loving moments in place of `[warm, tender]`. 66 of his 69 lines changed in `engine/tools/voice-tags.json`; the words and file names are the same.
+- Tests: `npm test` passed (voice-test checks every tagged line minus its tags is the script's line).
+
 ### Voice clips end softly (2026-12-15)
 
 - Ryan found ElevenLabs clips often stop a few milliseconds early, mid-sound. `npm run drops` now ends every voice clip with a 15 ms fade and 0.15 s of quiet (`tail` in `SOUND_KINDS`), so a short ending can't click and lines don't crowd each other. The real fix is in the voice maker on his PC (a short pause sent after each line, an ending check with fresh takes); this only softens what slips through.
