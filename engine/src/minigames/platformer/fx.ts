@@ -58,6 +58,8 @@ interface Playing {
   t: number;
   flip: boolean;
   scale: number;
+  /** Turned by this many radians about its centre (a directional splash following what hit). */
+  angle: number;
   /** Drawn behind the hero (the lantern's flash). */
   back: boolean;
 }
@@ -73,11 +75,12 @@ export class FxPlayer {
 
   /**
    * Play `name` centred on (x, y); `delay` s before it starts; `scale` 0.5 halves it (still crisp at 4x); `back` puts
-   * it behind the hero. False if its sheet is missing (use the fallback).
+   * it behind the hero; `angle` turns it (radians, clockwise on screen). False if its sheet is missing (use the
+   * fallback).
    */
-  play(name: FxName, x: number, y: number, opts: { flip?: boolean; delay?: number; scale?: number; back?: boolean } = {}): boolean {
+  play(name: FxName, x: number, y: number, opts: { flip?: boolean; delay?: number; scale?: number; back?: boolean; angle?: number } = {}): boolean {
     if (!this.sheets[name]) return false;
-    this.list.push({ name, x, y, t: -(opts.delay ?? 0), flip: !!opts.flip, scale: opts.scale ?? 1, back: !!opts.back });
+    this.list.push({ name, x, y, t: -(opts.delay ?? 0), flip: !!opts.flip, scale: opts.scale ?? 1, back: !!opts.back, angle: opts.angle ?? 0 });
     return true;
   }
 
@@ -92,6 +95,7 @@ export class FxPlayer {
       const { w, h } = FX[p.name], f = Math.floor(p.t * FPS), dw = w * p.scale, dh = h * p.scale;
       g.save();
       g.translate(Math.round(p.x), Math.round(p.y));
+      if (p.angle) g.rotate(p.angle);
       if (p.flip) g.scale(-1, 1);
       g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, rowOf(p.name), w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
       g.restore();
