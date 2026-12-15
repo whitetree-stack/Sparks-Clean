@@ -13,6 +13,16 @@ The game is going to Ryan's nephews as a website played in Edge on their Xbox, w
 - Checked: the site run locally with Wrangler: wrong password refused, right one lets every file through, files refused without it. In Chromium at 1920x1080 with an Xbox user agent: password page, title, the story moved on with a fake Xbox pad, Start opens the menu and B closes it, Back twice stays on the game, fullscreen on the first press, controller-as-keys moves the focus.
 - Tests: `npm test` passed.
 
+### Dad's voice lines retagged (2026-12-15)
+
+- Ryan found Dad too soft and nurturing. His lines now read matter-of-fact and a little dry (`[matter-of-fact]`, `[dry, amused]`, `[deadpan]`, `[flat, unconvincing]`), with plain, understated sincerity for the proud and loving moments in place of `[warm, tender]`. 66 of his 69 lines changed in `engine/tools/voice-tags.json`; the words and file names are the same.
+- Tests: `npm test` passed (voice-test checks every tagged line minus its tags is the script's line).
+
+### Voice clips end softly (2026-12-15)
+
+- Ryan found ElevenLabs clips often stop a few milliseconds early, mid-sound. `npm run drops` now ends every voice clip with a 15 ms fade and 0.15 s of quiet (`tail` in `SOUND_KINDS`), so a short ending can't click and lines don't crowd each other. The real fix is in the voice maker on his PC (a short pause sent after each line, an ending check with fresh takes); this only softens what slips through.
+- Tests: `npm test` passed; the filter checked with ffmpeg on a cut-off clip (ends 151 ms of quiet, last 20 ms at -76 dB).
+
 ### Voice lines get Eleven v4 audio tags (2026-12-14)
 
 - Every voiced line now has its own delivery for Eleven v4, in square-bracket audio tags (`[whispers, sleepy]`, `[sighs, exasperated]`, a second tag where the delivery turns mid-line), in place of the generic face moods. They live in `engine/tools/voice-tags.json` by clip name; `voice-sheet` puts them in a new `tagged` column. Tags never change a file name.

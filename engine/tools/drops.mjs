@@ -183,7 +183,9 @@ const SOUND_KINDS = {
   ambience: { lufs: -26, channels: 2, bitrate: "64k", longest: 60 },
   sfx: { lufs: -18, channels: 1, bitrate: "64k", longest: 8, trim: true },
   // Speech sits a little above the music, which also dips under it while a line is spoken (src/engine/sound.ts).
-  voice: { lufs: -16, channels: 1, bitrate: "48k", longest: 30, trim: true },
+  // `tail`: a 15 ms fade and this many seconds of quiet at the end, so a line whose last sound came back cut short
+  // doesn't click and the next one doesn't crowd it.
+  voice: { lufs: -16, channels: 1, bitrate: "48k", longest: 30, trim: true, tail: 0.15 },
 };
 const TRACKS_FILE = new URL("../src/sound-tracks.json", import.meta.url);
 const TRACKS = JSON.parse(readFileSync(TRACKS_FILE, "utf8"));
@@ -275,6 +277,7 @@ for (const [kind, rules] of Object.entries(SOUND_KINDS)) {
     } else {
       notes.push(`${kind}/${drop.name}: its loudness could not be measured, so it was brought in at its own level`);
     }
+    if (rules.tail) filters.push(`areverse,afade=t=in:d=0.015,areverse,apad=pad_dur=${rules.tail}`);
     const chain = filters.length ? filters.join(",") : "anull";
     run(`${kind}/${drop.name}`, dest, ["-i", plain, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-ac", String(rules.channels), "-ar", "48000",
       "-c:a", "libopus", "-b:a", rules.bitrate, "-map_metadata", "-1"]);
