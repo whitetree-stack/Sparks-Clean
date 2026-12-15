@@ -6,6 +6,10 @@
 // pose...), made together so they match. The haze generators leave around see-through pictures is cleaned off.
 // Pieces stay .png: the rig scales and turns them, and the soft edges matter.
 //
+// A head sheet's talking twin, <sheet>_talk.png (the same heads with the mouths open), needs no entry of its own: each
+// twin head is lined up on its head and only the mouth is kept (tools/lib/talk.mjs), into
+// assets/images/creatures/<sheet>_talk/<part>.png, so a figure can swap the two while it speaks.
+//
 //   npm run creatures -- --dry     say what would happen and change nothing
 //
 // Needs ffmpeg and ffprobe on the PATH.
@@ -14,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { checkCreatures, cleanSheet, crop, cutShape, despeckle, findBoxes, glowLayer } from "./lib/creatures.mjs";
+import { TWIN, mouthOnly } from "./lib/talk.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SPEC = join(import.meta.dirname, "creatures.json");
@@ -51,6 +56,12 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
     const { name: raw, ext } = parse(entry);
     const name = raw.toLowerCase();
     if (!/^\.(png|webp)$/i.test(ext)) { report.notes.push(`creatures/${entry}: a parts sheet is a .png; left alone`); continue; }
+    const twinOf = name.endsWith("_talk") && !creatures[name] ? name.slice(0, -"_talk".length) : "";
+    if (twinOf) {
+      if (!creatures[twinOf]?.boxes) { report.notes.push(`creatures/${entry}: a talking twin of ${twinOf}, which is not measured in tools/creatures.json; left alone`); continue; }
+      cutTwin(join(dir, entry), name, twinOf, creatures[twinOf], assets, dry, report);
+      continue;
+    }
     const spec = creatures[name];
     if (!spec) { report.notes.push(`creatures/${entry}: not in tools/creatures.json; left alone`); continue; }
     const path = join(dir, entry), made = statSync(path).mtimeMs;
@@ -85,6 +96,49 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
     }
   }
   return report;
+}
+
+/** A part of a sheet with `grow` pixels more on every side; see-through where that runs off the sheet. */
+function cropGrown(rgba, width, height, [bx, by, bw, bh], grow) {
+  const w = bw + 2 * grow, h = bh + 2 * grow, pixels = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sx = bx - grow + x, sy = by - grow + y;
+    if (sx < 0 || sy < 0 || sx >= width || sy >= height) continue;
+    const from = (sy * width + sx) * 4;
+    if (rgba[from + 3] > 8) pixels.set(rgba.subarray(from, from + 4), (y * w + x) * 4);
+  }
+  return { width: w, height: h, pixels };
+}
+
+/** A head sheet's talking twin: each head again, with only the twin's open mouth laid over it. */
+function cutTwin(path, name, twinOf, spec, assets, dry, report) {
+  const outDir = join(assets, "images", "creatures", name), baseDir = join(assets, "images", "creatures", twinOf);
+  const parts = spec.parts.filter(Boolean);
+  const made = statSync(path).mtimeMs;
+  const outs = parts.map((p) => join(outDir, `${p}.png`));
+  const newest = Math.max(made, ...parts.map((p) => (existsSync(join(baseDir, `${p}.png`)) ? statSync(join(baseDir, `${p}.png`)).mtimeMs : 0)));
+  if (outs.every((out) => existsSync(out) && statSync(out).mtimeMs >= newest)) { report.same.push(`creatures/${name}`); return; }
+  if (dry) { report.done.push(`creatures/${name} -> ${parts.length} talking heads`); return; }
+  try {
+    const sheet = readPicture(path);
+    cleanSheet(sheet.rgba);
+    let count = 0;
+    spec.parts.forEach((part, i) => {
+      if (!part || !spec.boxes[i]) return;
+      const basePath = join(baseDir, `${part}.png`);
+      if (!existsSync(basePath)) { report.notes.push(`creatures/${name}: ${twinOf}/${part} is not cut yet`); return; }
+      const base = readPicture(basePath);
+      const head = { width: base.width, height: base.height, pixels: base.rgba };
+      const twin = cropGrown(sheet.rgba, sheet.width, sheet.height, spec.boxes[i], TWIN.reach);
+      const { pixels, notes } = mouthOnly(head, twin);
+      for (const note of notes) report.notes.push(`creatures/${name}: ${part}: ${note}`);
+      writePicture(join(outDir, `${part}.png`), { width: head.width, height: head.height, pixels });
+      count++;
+    });
+    report.done.push(`creatures/${name} -> ${count} talking heads`);
+  } catch (error) {
+    report.failed.push(`creatures/${name}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {

@@ -59,6 +59,11 @@ export interface FigureArt {
   bodies: Partial<Record<Stance, Img>>;
   /** The parts of a body drawn again over the head (a raised arm), cut out by the loader along `BodyDef.front`. */
   fronts?: Partial<Record<Stance, Img>>;
+  /**
+   * Each head's talking twin: the same picture with the mouth open (<who>_heads_talk, lined up on its head by
+   * `npm run creatures`), for any head that has one.
+   */
+  talk?: Map<Img, Img>;
 }
 
 export interface BodyDef {
@@ -154,6 +159,8 @@ export class FigureRig {
   /** Mirrored: faces screen left. */
   flip = false;
   talking = false;
+  /** The mouth is open this frame (src/ui/talk.ts): the head is drawn as its talking twin. */
+  mouth = false;
   /** Holds still apart from the stance (the player asked for less motion). */
   calm = false;
   /** Marks the neck point over the art. */
@@ -331,8 +338,9 @@ export class FigureRig {
       g.globalAlpha = alpha;
       g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
     };
-    const face = this.blinking > 0 ? this.headOf("blink") : this.head.now;
-    if (this.head.was && this.head.fade < 1) drawHead(this.head.was, 1);
+    const talk = (img: Img) => (this.mouth && a.talk?.get(img)) || img;
+    const face = talk(this.blinking > 0 ? this.headOf("blink") : this.head.now);
+    if (this.head.was && this.head.fade < 1) drawHead(talk(this.head.was), 1);
     drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
     g.globalAlpha = 1;
     if (this.bones) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }

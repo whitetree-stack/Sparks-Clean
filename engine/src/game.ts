@@ -20,6 +20,7 @@ import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
 import { audioOut } from "./engine/audioOut";
 import { Sound } from "./engine/sound";
+import { listenTo } from "./ui/talk";
 import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
 import { gameById } from "./minigames/registry";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
@@ -88,6 +89,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const path = media.sound(kind, name);
     return path && assetUrl(path);
   });
+  listenTo(sound);
 
   // Made in boot(), once it is known where the files come from.
   let pool!: ClipPool;

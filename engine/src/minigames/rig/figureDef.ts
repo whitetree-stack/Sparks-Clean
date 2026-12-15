@@ -92,16 +92,27 @@ export async function loadFigure(image: (name: string) => Promise<Img | null>, w
   const def = figureDefs[`${who}_${outfit}`];
   if (!def) return null;
   const faces = [...EMOTIONS, "blink"] as const;
-  const [heads, down, bodies] = await Promise.all([
+  const [heads, down, bodies, headsTalk, downTalk] = await Promise.all([
     Promise.all(faces.map((f) => image(`creatures/${who}_heads/${f}`))),
     Promise.all(faces.map((f) => image(`creatures/${who}_heads_down/${f}`))),
     Promise.all(STANCES.map((s) => (def.bodies[s] ? image(`creatures/${who}_${outfit}_stances_${SHEET[s]}/${s}`) : Promise.resolve(null)))),
+    Promise.all(faces.map((f) => image(`creatures/${who}_heads_talk/${f}`))),
+    Promise.all(faces.map((f) => image(`creatures/${who}_heads_down_talk/${f}`))),
   ]);
   if (heads.some((h) => !h)) return null;
   const set = (pics: (Img | null)[], fit = (img: Img) => img) => Object.fromEntries(faces.map((f, i) => [f, fit(pics[i]!)])) as FigureArt["heads"];
+  const lowered = (img: Img) => (def.headDown ? refit(img, def.headDown, def.head) : img);
+  const headsDown = down.every(Boolean) ? set(down, lowered) : null;
+  // A talking twin is drawn on its head's own canvas, so it is fitted the same way.
+  const talk = new Map<Img, Img>();
+  faces.forEach((f, i) => {
+    if (headsTalk[i]) talk.set(heads[i]!, headsTalk[i]!);
+    if (headsDown && downTalk[i]) talk.set(headsDown[f], lowered(downTalk[i]!));
+  });
   const art: FigureArt = {
     heads: set(heads),
-    headsDown: down.every(Boolean) ? set(down, (img) => (def.headDown ? refit(img, def.headDown, def.head) : img)) : null,
+    headsDown,
+    talk,
     bodies: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] ? [[s, bodies[i]!]] : []))),
     fronts: Object.fromEntries(STANCES.flatMap((s, i) => (bodies[i] && def.bodies[s]?.front ? [[s, frontOf(bodies[i]!, def.bodies[s]!.front!)]] : []))),
   };

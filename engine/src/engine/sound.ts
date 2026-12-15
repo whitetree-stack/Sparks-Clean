@@ -96,6 +96,8 @@ export class Sound {
   private voices = new Map<string, Promise<AudioBuffer | null>>();
   /** When the last line spoken ran to its end (performance.now()), for auto mode. */
   voiceEndedAt = 0;
+  /** The line being spoken: when it started (audio clock) and how loud it is, step by step (for talking mouths). */
+  private spoken: { start: number; loud: Float32Array } | null = null;
 
   /** @param urlFor the URL of a track or effect, or null if there is no such file */
   constructor(private urlFor: (kind: SoundKind, name: string) => string | null) {}
@@ -196,10 +198,12 @@ export class Sound {
       source.start();
       const speech = { source, gain };
       this.speech = speech;
+      this.spoken = { start: ctx.currentTime, loud: loudness(buffer) };
       this.duck(true);
       source.onended = () => {
         if (this.speech !== speech) return; // cut off
         this.speech = null;
+        this.spoken = null;
         this.voiceEndedAt = performance.now();
         this.duck(false);
       };
@@ -213,6 +217,7 @@ export class Sound {
     const speech = this.speech;
     const ctx = audioOut.context();
     this.speech = null;
+    this.spoken = null;
     this.duck(false);
     if (!speech || !ctx) return;
     const now = ctx.currentTime;
@@ -223,6 +228,17 @@ export class Sound {
     } catch {
       // already ended
     }
+  }
+
+  /**
+   * How loud the line being spoken is right now, about 0 (a pause) to 1 (its usual loud parts), or -1 when no clip is
+   * playing. Mouths open on it (src/ui/talk.ts).
+   */
+  loudness(): number {
+    const ctx = audioOut.context(), spoken = this.spoken;
+    if (!spoken || !ctx || this.paused) return -1;
+    const step = Math.floor((ctx.currentTime - spoken.start) / LOUD_STEP);
+    return step >= 0 && step < spoken.loud.length ? spoken.loud[step] : 0;
   }
 
   /** Whether a line is being spoken, or its clip is still on the way. */
@@ -409,4 +425,27 @@ export class Sound {
     }
     return this.effectsOut;
   }
+}
+
+/** Seconds per step of a clip's loudness: short enough for syllables, long enough to smooth over each sound wave. */
+const LOUD_STEP = 0.03;
+const louds = new WeakMap<AudioBuffer, Float32Array>();
+
+/** A clip's loudness, step by step, against its own usual loud parts (so a quiet whisper still moves the mouth). */
+function loudness(buffer: AudioBuffer): Float32Array {
+  const known = louds.get(buffer);
+  if (known) return known;
+  const data = buffer.getChannelData(0), size = Math.max(1, Math.round(buffer.sampleRate * LOUD_STEP));
+  const steps = new Float32Array(Math.ceil(data.length / size));
+  for (let i = 0; i < steps.length; i++) {
+    let sum = 0;
+    const end = Math.min(data.length, (i + 1) * size);
+    for (let j = i * size; j < end; j++) sum += data[j] * data[j];
+    steps[i] = Math.sqrt(sum / Math.max(1, end - i * size));
+  }
+  const heard = Array.from(steps).filter((v) => v > 0.003).sort((a, b) => a - b);
+  const usual = heard.length ? heard[Math.floor(heard.length * 0.85)] : 1;
+  for (let i = 0; i < steps.length; i++) steps[i] = Math.min(1.5, steps[i] / usual);
+  louds.set(buffer, steps);
+  return steps;
 }
