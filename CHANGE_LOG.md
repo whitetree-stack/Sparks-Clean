@@ -2,6 +2,11 @@
 
 Newest first.
 
+### Head sets in two sheets (2026-12-15)
+
+- Mom's, G-Mom's and Kayla's 16 heads now come as two sheets of 8 (`<who>_heads_1`/`_2`, 2048x1360, 4x2) so each face gets more pixels, and the same for their talking and lowered twins. A sheet entry in `tools/creatures.json` may say `"into": "<set>"` to cut its pieces into that set's folder, and a twin named `<set>_talk_<n>` is matched to `<set>_<n>` (`tools/creatures.mjs`).
+- Tests: `npm test` passed; a two-part set was cut from a test sheet (both halves of a twin landed in the set's talk folder).
+
 ### Dad is a figure (2026-12-15)
 
 - Dad's heads, talking heads and both stance sheets (relaxed, presenting, proud; shrug, waving, crossed) are cut and measured (`tools/creatures.json`, `dad_everyday` in `figureDef.ts`). His head is drawn at about a sixth of his height, a grown-up's proportions.

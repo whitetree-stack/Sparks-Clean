@@ -178,6 +178,7 @@ export function checkCreatures(creatures) {
   for (const [creature, spec] of Object.entries(creatures)) {
     if (creature.startsWith("//")) continue;
     if (!name.test(creature)) problems.push(`${creature}: names use lower-case letters, digits, "-" and "_"`);
+    if (spec.into !== undefined && !name.test(spec.into)) problems.push(`${creature}: "into" names a folder of pieces, a plain name`);
     const { rows, cols, parts, boxes, cuts = [], glows = [] } = spec;
     if (!(rows >= 1 && cols >= 1)) problems.push(`${creature}: needs rows and cols`);
     if (!Array.isArray(parts) || parts.length !== rows * cols) problems.push(`${creature}: ${rows} x ${cols} needs ${rows * cols} parts`);

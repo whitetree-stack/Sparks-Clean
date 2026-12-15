@@ -10,6 +10,9 @@
 // twin head is lined up on its head and only the mouth is kept (tools/lib/talk.mjs), into
 // assets/images/creatures/<sheet>_talk/<part>.png, so a figure can swap the two while it speaks.
 //
+// A set too big for one sheet comes in parts, <set>_1.png, <set>_2.png..., each with its own entry and `"into": "<set>"`,
+// so every part's pieces land in assets/images/creatures/<set>/. Their twins are <set>_talk_1.png and so on.
+//
 //   npm run creatures -- --dry     say what would happen and change nothing
 //
 // Needs ffmpeg and ffprobe on the PATH.
@@ -56,16 +59,18 @@ export function cutCreatures(drops, { dry = false, assets = join(ROOT, "assets")
     const { name: raw, ext } = parse(entry);
     const name = raw.toLowerCase();
     if (!/^\.(png|webp)$/i.test(ext)) { report.notes.push(`creatures/${entry}: a parts sheet is a .png; left alone`); continue; }
-    const twinOf = name.endsWith("_talk") && !creatures[name] ? name.slice(0, -"_talk".length) : "";
-    if (twinOf) {
+    // <sheet>_talk, or <sheet>_talk_<n> for a twin of a sheet split in parts (<sheet>_<n>).
+    const twin = creatures[name] ? null : /^(.+)_talk(_\d+)?$/.exec(name);
+    if (twin) {
+      const twinOf = twin[1] + (twin[2] ?? "");
       if (!creatures[twinOf]?.boxes) { report.notes.push(`creatures/${entry}: a talking twin of ${twinOf}, which is not measured in tools/creatures.json; left alone`); continue; }
-      cutTwin(join(dir, entry), name, twinOf, creatures[twinOf], assets, dry, report);
+      cutTwin(join(dir, entry), creatures[twinOf].into ?? twinOf, creatures[twinOf], assets, dry, report);
       continue;
     }
     const spec = creatures[name];
     if (!spec) { report.notes.push(`creatures/${entry}: not in tools/creatures.json; left alone`); continue; }
     const path = join(dir, entry), made = statSync(path).mtimeMs;
-    const outDir = join(assets, "images", "creatures", name);
+    const outDir = join(assets, "images", "creatures", spec.into ?? name);
     const outs = outputs(spec).map((p) => join(outDir, `${p}.png`));
     if (outs.every((out) => existsSync(out) && statSync(out).mtimeMs >= made)) { report.same.push(`creatures/${name}`); continue; }
     if (dry) { report.done.push(`creatures/${name} -> ${outs.length} parts`); continue; }
@@ -111,8 +116,9 @@ function cropGrown(rgba, width, height, [bx, by, bw, bh], grow) {
 }
 
 /** A head sheet's talking twin: each head again, with only the twin's open mouth laid over it. */
-function cutTwin(path, name, twinOf, spec, assets, dry, report) {
-  const outDir = join(assets, "images", "creatures", name), baseDir = join(assets, "images", "creatures", twinOf);
+function cutTwin(path, base, spec, assets, dry, report) {
+  const name = `${base}_talk`;
+  const outDir = join(assets, "images", "creatures", name), baseDir = join(assets, "images", "creatures", base);
   const parts = spec.parts.filter(Boolean);
   const made = statSync(path).mtimeMs;
   const outs = parts.map((p) => join(outDir, `${p}.png`));
@@ -126,7 +132,7 @@ function cutTwin(path, name, twinOf, spec, assets, dry, report) {
     spec.parts.forEach((part, i) => {
       if (!part || !spec.boxes[i]) return;
       const basePath = join(baseDir, `${part}.png`);
-      if (!existsSync(basePath)) { report.notes.push(`creatures/${name}: ${twinOf}/${part} is not cut yet`); return; }
+      if (!existsSync(basePath)) { report.notes.push(`creatures/${name}: ${base}/${part} is not cut yet`); return; }
       const base = readPicture(basePath);
       const head = { width: base.width, height: base.height, pixels: base.rgba };
       const twin = cropGrown(sheet.rgba, sheet.width, sheet.height, spec.boxes[i], TWIN.reach);
