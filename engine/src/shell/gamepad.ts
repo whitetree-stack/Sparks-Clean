@@ -1,7 +1,8 @@
 // Gamepad input, for handhelds such as the Retroid Pocket. Reads the standard gamepad mapping and turns buttons into
 // the same actions the keyboard has. Polled once a frame; a held direction repeats like a held key.
 //
-//   D-pad / left stick   move between buttons (left/right also nudge a volume slider)
+//   D-pad / left stick   move between buttons (left/right also nudge a volume slider); up from the text reaches the
+//                        reading bar (Auto, Skip, Hide, Log, Menu)
 //   A (bottom)           press the focused button, else go on to the next line
 //   B (right)            close the open panel or menu
 //   Start                open or close the menu
@@ -29,6 +30,8 @@ const BUTTONS: Record<number, PadAction> = {
   12: "up", 13: "down", 14: "left", 15: "right",
 };
 const HOLD_SKIP = 7;
+/** An Xbox controller's gamepad id (by name, XInput, or Microsoft's USB vendor id). */
+const XBOX = /xbox|xinput|045e/i;
 const DIRECTIONS = new Set<PadAction>(["up", "down", "left", "right"]);
 const STICK_DEADZONE = 0.55;
 const REPEAT_DELAY_MS = 380;
@@ -63,7 +66,7 @@ export function padConnected(): boolean {
 export function padKeyAction(event: KeyboardEvent): PadAction | null {
   const action = PAD_KEYS[event.key];
   if (!action || padConnected()) return null;
-  document.documentElement.classList.add("pad");
+  document.documentElement.classList.add("pad", "xbox"); // only Edge on an Xbox sends the controller as keys
   return action;
 }
 
@@ -105,6 +108,8 @@ export function watchGamepads(act: (action: PadAction) => void): void {
       pad.buttons.forEach((button, index) => {
         if (button.pressed && BUTTONS[index]) down.add(BUTTONS[index]);
       });
+      // Button names on screen follow the pad in hand: LB/RB on an Xbox controller, L1/R1 on a handheld.
+      if (pad.buttons.some((b) => b.pressed)) document.documentElement.classList.toggle("xbox", XBOX.test(pad.id));
       if (pad.buttons[HOLD_SKIP]?.pressed) skipNow = true;
       const [x = 0, y = 0] = pad.axes;
       if (y < -STICK_DEADZONE) down.add("up");

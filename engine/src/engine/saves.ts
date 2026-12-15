@@ -74,6 +74,8 @@ export interface Settings {
   textSpeed: number;
   /** How long auto mode waits after a line, as a multiple of the normal wait. */
   autoSpeed: number;
+  /** The minigames' on-screen pad on a touch screen. Off: the game is played with a controller. */
+  touchButtons: boolean;
 }
 
 export interface Persistent {
@@ -104,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   debug: import.meta.env.DEV,
   textSpeed: 22,
   autoSpeed: 1,
+  touchButtons: false,
 };
 
 export class SaveStore {

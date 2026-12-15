@@ -75,6 +75,7 @@
   {@render pick("Text speed", "textSpeed", textSpeeds)}
   {@render pick("Auto speed", "autoSpeed", autoSpeeds)}
   {@render pick("Fullscreen", "fullscreen", onOff)}
+  {@render pick("Touch buttons", "touchButtons", onOff)}
   {@render pick("Debug display", "debug", onOff)}
 </div>
 

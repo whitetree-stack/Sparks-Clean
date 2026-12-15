@@ -140,13 +140,14 @@
         {/if}
       </div>
       {#if view.ended}<Ended />{/if}
+      <!-- With a controller: up from the text reaches these, and each shows its own button (readingBar in game.ts). -->
       <div id="quick" aria-label="Reading controls">
-        <button class="pill" class:on={view.auto} aria-pressed={view.auto} title="Auto (A)" onclick={() => { view.auto = !view.auto; view.skipping = false; }}>Auto</button>
-        <button class="pill" class:on={view.skipping} aria-pressed={view.skipping} title="Skip read text (S, or hold Ctrl)" onclick={() => { view.skipping = !view.skipping; view.auto = false; }}>Skip</button>
-        <button class="pill" title="Hide the interface (H, or right-click)" onclick={() => (view.hidden = true)}>Hide</button>
-        <button class="pill" title="Read back (L, or wheel up)" onclick={() => { actions.openMenu(); actions.openPanel("history"); }}>Log</button>
+        <button class="pill" class:on={view.auto} aria-pressed={view.auto} title="Auto (A)" onclick={(e) => { view.auto = !view.auto; view.skipping = false; e.currentTarget.blur(); }}><span class="btn" data-pad="X" data-xbox="X" aria-hidden="true"></span>Auto</button>
+        <button class="pill" class:on={view.skipping} aria-pressed={view.skipping} title="Skip read text (S, or hold Ctrl)" onclick={(e) => { view.skipping = !view.skipping; view.auto = false; e.currentTarget.blur(); }}><span class="btn" data-pad="R1" data-xbox="RB" aria-hidden="true"></span>Skip</button>
+        <button class="pill" title="Hide the interface (H, or right-click)" onclick={(e) => { e.currentTarget.blur(); view.hidden = true; }}><span class="btn" data-pad="Y" data-xbox="Y" aria-hidden="true"></span>Hide</button>
+        <button class="pill" title="Read back (L, or wheel up)" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); actions.openPanel("history"); }}><span class="btn" data-pad="L1" data-xbox="LB" aria-hidden="true"></span>Log</button>
       </div>
-      <button id="menu-button" class="pill" onclick={actions.openMenu}>Menu</button>
+      <button id="menu-button" class="pill" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); }}><span class="btn" data-pad="Start" data-xbox="☰" aria-hidden="true"></span>Menu</button>
   {/if}
 {/if}
 
@@ -154,7 +155,7 @@
 {#if view.screen === "game" && playing}
   {#key view.minigame}
     <Minigame def={playing} mode="story" imageUrl={games.imageUrl} records={games.records()} volume={games.volume}
-      soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music}
+      soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music} touchButtons={games.touchButtons}
       onDone={(result) => actions.gameDone({ cleared: result.cleared, stars: result.stars })} />
   {/key}
 {/if}
@@ -163,7 +164,7 @@
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
-    soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
+    soundUrl={games.soundUrl} voiceVolume={games.voiceVolume} music={games.music} touchButtons={games.touchButtons} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
 {/if}
 
 {#if view.toast}
@@ -312,6 +313,21 @@
   }
 
   #quick .pill:hover { opacity: 1; transform: translateY(-2px); }
+
+  /* Each pill's controller button, shown only while a controller is in use (Xbox names on an Xbox pad). */
+  .pill .btn { display: none; }
+  :global(html.pad) .pill .btn {
+    display: inline-block;
+    min-width: 1.5em;
+    margin-right: 0.4em;
+    padding: 0 0.3em;
+    border-radius: 0.6em;
+    background: rgb(0 0 0 / 0.35);
+    font-size: 0.8em;
+    text-align: center;
+  }
+  :global(html.pad) .pill .btn::after { content: attr(data-pad); }
+  :global(html.pad.xbox) .pill .btn::after { content: attr(data-xbox); }
   #quick .pill.on { opacity: 1; background: var(--mint); animation: glow 1.4s ease-in-out infinite; }
 
   @keyframes glow {

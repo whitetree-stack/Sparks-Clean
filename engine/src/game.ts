@@ -401,6 +401,23 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     buttons[next].focus();
   }
 
+  /**
+   * The reading bar during a scene (Auto, Skip, Hide, Log, Menu, top right): up reaches it from the text, left and right
+   * walk along it, down goes back to the text. False when the bar isn't what the direction should move (a choice, the
+   * menu, the interface hidden), so the caller does its usual thing.
+   */
+  function readingBar(dir: "up" | "down" | "left" | "right"): boolean {
+    if (view.screen !== "game" || view.paused || view.hidden || view.ended || document.getElementById("choices")) return false;
+    const bar = [...document.querySelectorAll<HTMLElement>("#quick button, #menu-button")];
+    const at = bar.indexOf(document.activeElement as HTMLElement);
+    if (at === -1) {
+      if (dir !== "up" || bar.length === 0) return false;
+      bar[0].focus();
+    } else if (dir === "down") bar[at].blur();
+    else if (dir !== "up") bar[Math.min(bar.length - 1, Math.max(0, at + (dir === "right" ? 1 : -1)))].focus();
+    return true;
+  }
+
   /** What a gamepad button does: mostly the same as its keyboard key. */
   function onPad(action: PadAction): void {
     audioOut.wake();
@@ -411,6 +428,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const playing = view.screen === "game" && !view.paused;
 
     if (view.hidden && playing) return void (view.hidden = false);
+    if ((action === "up" || action === "down" || action === "left" || action === "right") && readingBar(action)) return;
     switch (action) {
       case "up":
       case "down":
@@ -424,7 +442,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       case "confirm":
-        if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended")) return focused.click();
+        if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended, #quick, #menu-button")) return focused.click();
         if (playing && view.choices.length === 0 && !view.ended) return press("Enter");
         return moveFocus(1); // nothing focused on a menu or at a choice: start at the first button
       case "back":
@@ -488,7 +506,9 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     if (key === "ArrowDown" || key === "ArrowUp") {
       if (typing) return;
       event.preventDefault();
-      moveFocus(key === "ArrowDown" ? 1 : -1);
+      if (!readingBar(key === "ArrowUp" ? "up" : "down")) moveFocus(key === "ArrowDown" ? 1 : -1);
+    } else if ((key === "ArrowLeft" || key === "ArrowRight") && !typing && readingBar(key === "ArrowLeft" ? "left" : "right")) {
+      event.preventDefault();
     } else if (key === "Escape") {
       if (view.panel) openPanel(null);
       else if (view.paused) closeMenu();
@@ -663,6 +683,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
       return path ? assetUrl(path) : null;
     },
     voiceVolume: () => settings.voiceVolume,
+    touchButtons: () => settings.touchButtons,
     music: gameMusic,
   };
 
