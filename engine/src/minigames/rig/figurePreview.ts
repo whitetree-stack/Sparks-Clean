@@ -57,7 +57,7 @@ function shrink(def: FigureDef, kb: number, kh: number, kd: number): FigureDef {
       ...b!, foot: p(b!.foot, kb), neck: p(b!.neck, kb), scale: (b!.scale ?? 1) / kb, front: b!.front?.map((v) => p(v, kb)),
     }])),
     head: { scale: def.head.scale / kh, neck: p(def.head.neck, kh), eyes: p(def.head.eyes, kh) },
-    hair: def.hair && { ...def.hair, below: [p(def.hair.below[0], kh), p(def.hair.below[1], kh)] },
+    hair: def.hair && { ...def.hair, behind: def.hair.behind.map((v) => p(v, kh)), behindDown: def.hair.behindDown?.map((v) => p(v, kd)) },
     headDown: def.headDown ? { scale: def.headDown.scale / kd, neck: p(def.headDown.neck, kd) } : kd !== kh ? { scale: def.head.scale / kd, neck: p(def.head.neck, kd) } : undefined,
   };
 }

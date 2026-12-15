@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Figure heads re-fitted, long hair over the shoulders (2026-12-15)
+
+- Ryan: the heads sat wrong and the women looked broken. Every grown-up's head was measured again against the 3/4 view of their reference sheet (head height and chin height as parts of the whole figure). Mom's and G-Mom's heads were about a sixth too big, Dad's and Uncle Ryan's a little big, Bedimurk's far too big; Kayla's and G-Mom's sat too low on a short neck. New `head.scale` and `head.neck` in `figureDef.ts` (Uncle Ryan's head stays the same size on screen as Dad's).
+- Long hair: the old straight cut along the jaw left a hard diagonal edge across the face and hid all the hair behind the body. `FigureDef.hair` is now a `behind` outline (plus `behindDown` for the lowered heads): only the hair inside it (the part behind the neck) is drawn behind the body, everything else in front, so the hair falls over the shoulders as in the reference sheets.
+- Tests: `npm test` passed. Every character, pose and listener was looked over in the preview (zoomed on necks and hair) and compared with the reference sheets.
+
 ### Figure preview for everyone (2026-12-15)
 
 - `figure-preview.html` (`npm run build:figures`) now shows every character with a figure, one at a time or everyone in a row at their cast heights. Faces and poses can be picked apart, Talk makes the mouths chatter as if a voice were playing, Look adds a listener (someone shorter brings in the lowered-eyes heads), Hold stops poses settling and big faces easing.

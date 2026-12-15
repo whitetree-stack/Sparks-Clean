@@ -135,12 +135,14 @@ export interface FigureDef {
    */
   head: { scale: number; neck: Vec; eyes: Vec };
   /**
-   * Long hair (Mom, Kayla): the head picture carries hair down past the shoulders. Each head is drawn twice, whole
-   * behind the body and, in front of it, only above `below` (a line along the underside of the jaw, from below the
-   * ear to below the chin, in the head picture's pixels), so the neck comes out from under the jaw and the hair falls
-   * behind the neck, shoulders and back. `tilt` scales the head's tilt (under 1) so the hair doesn't swing much.
+   * Long hair (Mom, Kayla): the head picture carries hair down past the shoulders. The hair hangs in front of the
+   * shoulders as in their reference sheets, except under the jaw, where the neck is: `behind` outlines that part of
+   * the picture (from the ear lobe along the underside of the jaw to the front of the chin, then straight down, in the
+   * head picture's pixels; `behindDown` for the lowered-eyes heads, which sit lower). That part is drawn behind the
+   * body, so the neck comes out from under the jaw; the rest of the head is drawn in front. `tilt` scales the head's
+   * tilt (under 1) so the hair doesn't swing much.
    */
-  hair?: { below: [Vec, Vec]; tilt: number };
+  hair?: { behind: Vec[]; behindDown?: Vec[]; tilt: number };
   /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
   headDown?: { scale: number; neck: Vec };
   /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
@@ -408,42 +410,46 @@ export class FigureRig {
       g.restore();
     };
 
-    // Head on the neck, crossfading from the last face; `below` keeps only what is above that line of the head.
+    // Head on the neck, crossfading from the last face. With long hair, `layer` draws only the part under the jaw
+    // ("back", before the body) or everything else ("front").
     const hs = d.head.scale, talk = (img: Img) => (this.mouth && a.talk?.get(img)) || img;
-    const drawHeads = (below?: [Vec, Vec]) => {
+    const lowered = new Set<Img>(a.headsDown ? Object.values(a.headsDown) : []);
+    const drawHeads = (layer: "all" | "back" | "front") => {
       g.save();
       g.translate(this.neckX.x * sx, this.neckY.x * sy);
       g.rotate(rad(this.neckLean.x + this.tilt.x * (d.hair?.tilt ?? 1)));
-      if (below) {
-        // Everything above the line, which runs on far past the head both ways.
-        const at = (p: Vec) => ({ x: (p.x - d.head.neck.x) * hs, y: (p.y - d.head.neck.y) * hs });
-        const a = at(below[0]), b = at(below[1]), len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const ux = ((b.x - a.x) / len) * 1e4, uy = ((b.y - a.y) / len) * 1e4;
-        g.beginPath();
-        g.moveTo(a.x - ux, a.y - uy);
-        g.lineTo(b.x + ux, b.y + uy);
-        g.lineTo(b.x + ux, b.y + uy - 1e5);
-        g.lineTo(a.x - ux, a.y - uy - 1e5);
-        g.closePath();
-        g.clip();
-      }
       const drawHead = (img: Img, alpha: number) => {
+        const shown = talk(img);
+        g.save();
+        if (layer !== "all" && d.hair) {
+          const outline = (lowered.has(img) && d.hair.behindDown) || d.hair.behind;
+          g.beginPath();
+          // Outside the outline: a huge box around it, filled even-odd.
+          if (layer === "front") g.rect(-1e5, -1e5, 2e5, 2e5);
+          outline.forEach((p, i) => {
+            const x = (p.x - d.head.neck.x) * hs, y = (p.y - d.head.neck.y) * hs;
+            if (i) g.lineTo(x, y); else g.moveTo(x, y);
+          });
+          g.closePath();
+          g.clip("evenodd");
+        }
         g.globalAlpha = alpha;
-        g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
+        g.drawImage(shown, -d.head.neck.x * hs, -d.head.neck.y * hs, shown.width * hs, shown.height * hs);
+        g.restore();
       };
-      const face = talk(this.blinking > 0 ? this.headOf("blink") : this.head.now);
-      if (this.head.was && this.head.fade < 1) drawHead(talk(this.head.was), 1);
+      const face = this.blinking > 0 ? this.headOf("blink") : this.head.now;
+      if (this.head.was && this.head.fade < 1) drawHead(this.head.was, 1);
       drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
       g.globalAlpha = 1;
-      if (this.bones && below === undefined) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
+      if (this.bones && layer !== "back") { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
       g.restore();
     };
 
-    if (d.hair) drawHeads();
+    if (d.hair) drawHeads("back");
     if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1);
     drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1);
     g.globalAlpha = 1;
-    drawHeads(d.hair?.below);
+    drawHeads(d.hair ? "front" : "all");
 
     // Raised arms that belong in front of the head.
     if (a.fronts) {

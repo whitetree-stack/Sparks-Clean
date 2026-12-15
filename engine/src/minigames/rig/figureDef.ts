@@ -109,7 +109,7 @@ export const figureDefs: Record<string, FigureDef> = {
       crossed: { foot: { x: 140, y: 821 }, neck: { x: 131, y: 12 }, scale: 805 / 809 },
     },
     // A grown-up's head: about a sixth of his height.
-    head: { scale: 0.74, neck: { x: 120, y: 155 }, eyes: { x: 175, y: 105 } },
+    head: { scale: 0.69, neck: { x: 116, y: 186 }, eyes: { x: 175, y: 105 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.dad,
@@ -125,14 +125,14 @@ export const figureDefs: Record<string, FigureDef> = {
       waving: { foot: { x: 248, y: 889 }, neck: { x: 248, y: 11 }, scale: 874 / 878 },
       crossed: { foot: { x: 257, y: 889 }, neck: { x: 257, y: 12 }, scale: 874 / 877 },
     },
-    head: { scale: 0.36, neck: { x: 240, y: 410 }, eyes: { x: 370, y: 300 } },
+    head: { scale: 0.34, neck: { x: 292, y: 478 }, eyes: { x: 370, y: 300 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.gmom,
   },
   mom_everyday: {
     // Her gown hides her legs, so `foot.x` sits under the neck. Her heads come in two sheets of eight, with her long
-    // hair hanging behind: below the line under her jaw it is drawn behind the body (`hair`).
+    // hair: what hangs under her jaw is drawn behind the neck (`hair`), the rest over her shoulders.
     bodies: {
       relaxed: { foot: { x: 197, y: 937 }, neck: { x: 197, y: 10 } },
       presenting: { foot: { x: 188, y: 935 }, neck: { x: 188, y: 9 }, scale: 927 / 926 },
@@ -141,14 +141,20 @@ export const figureDefs: Record<string, FigureDef> = {
       waving: { foot: { x: 193, y: 933 }, neck: { x: 193, y: 10 }, scale: 927 / 923 },
       crossed: { foot: { x: 195, y: 934 }, neck: { x: 195, y: 11 }, scale: 927 / 923 },
     },
-    head: { scale: 0.48, neck: { x: 290, y: 310 }, eyes: { x: 360, y: 230 } },
-    hair: { below: [{ x: 215, y: 360 }, { x: 400, y: 405 }], tilt: 0.6 },
+    head: { scale: 0.41, neck: { x: 283, y: 363 }, eyes: { x: 360, y: 230 } },
+    hair: {
+      behind: [{ x: 218, y: 372 }, { x: 240, y: 394 }, { x: 290, y: 420 }, { x: 340, y: 430 }, { x: 382, y: 430 },
+        { x: 412, y: 414 }, { x: 440, y: 392 }, { x: 452, y: 680 }, { x: 180, y: 680 }],
+      behindDown: [{ x: 214, y: 380 }, { x: 240, y: 404 }, { x: 290, y: 430 }, { x: 340, y: 448 }, { x: 385, y: 452 },
+        { x: 415, y: 437 }, { x: 450, y: 402 }, { x: 462, y: 680 }, { x: 178, y: 680 }],
+      tilt: 0.6,
+    },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.mom,
   },
   kayla_everyday: {
-    // Like Mom: a gown, so `foot.x` sits under the neck, and long hair that hangs behind the body below her jaw. The
+    // Like Mom: a gown, so `foot.x` sits under the neck, and long hair behind her neck and over her shoulders. The
     // second stance sheet drew her about 0.8% taller.
     bodies: {
       relaxed: { foot: { x: 178, y: 907 }, neck: { x: 178, y: 15 } },
@@ -158,8 +164,14 @@ export const figureDefs: Record<string, FigureDef> = {
       waving: { foot: { x: 193, y: 909 }, neck: { x: 193, y: 10 }, scale: 892 / 899 },
       crossed: { foot: { x: 176, y: 909 }, neck: { x: 176, y: 10 }, scale: 892 / 899 },
     },
-    head: { scale: 0.48, neck: { x: 290, y: 335 }, eyes: { x: 340, y: 215 } },
-    hair: { below: [{ x: 215, y: 345 }, { x: 370, y: 385 }], tilt: 0.6 },
+    head: { scale: 0.48, neck: { x: 290, y: 368 }, eyes: { x: 340, y: 215 } },
+    hair: {
+      behind: [{ x: 210, y: 325 }, { x: 235, y: 362 }, { x: 280, y: 394 }, { x: 330, y: 410 }, { x: 375, y: 412 },
+        { x: 405, y: 394 }, { x: 425, y: 372 }, { x: 440, y: 680 }, { x: 175, y: 680 }],
+      behindDown: [{ x: 205, y: 320 }, { x: 240, y: 352 }, { x: 285, y: 387 }, { x: 335, y: 412 }, { x: 380, y: 424 },
+        { x: 410, y: 407 }, { x: 428, y: 388 }, { x: 442, y: 680 }, { x: 178, y: 680 }],
+      tilt: 0.6,
+    },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.kayla,
@@ -176,7 +188,7 @@ export const figureDefs: Record<string, FigureDef> = {
       waving: { foot: { x: 200, y: 852 }, neck: { x: 200, y: 9 }, scale: 845 / 843 },
       crossed: { foot: { x: 187, y: 853 }, neck: { x: 187, y: 9 }, scale: 845 / 844 },
     },
-    head: { scale: 0.69, neck: { x: 120, y: 175 }, eyes: { x: 150, y: 125 } },
+    head: { scale: 0.64, neck: { x: 118, y: 189 }, eyes: { x: 150, y: 125 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.ryan,
@@ -193,7 +205,7 @@ export const figureDefs: Record<string, FigureDef> = {
       offering: { foot: { x: 211, y: 721 }, neck: { x: 213, y: 10 }, scale: 646 / 713 },
     },
     // A toddler's big head, set low so hardly any neck shows.
-    head: { scale: 0.95, neck: { x: 125, y: 152 }, eyes: { x: 170, y: 140 } },
+    head: { scale: 1.05, neck: { x: 125, y: 152 }, eyes: { x: 170, y: 140 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.logan,
@@ -209,7 +221,7 @@ export const figureDefs: Record<string, FigureDef> = {
       crossed: { foot: { x: 281, y: 614 }, neck: { x: 278, y: 7 }, scale: 589 / 607 },
       startled: { foot: { x: 301, y: 614 }, neck: { x: 282, y: 7 }, scale: 589 / 607 },
     },
-    head: { scale: 0.9, neck: { x: 130, y: 172 }, eyes: { x: 215, y: 130 } },
+    head: { scale: 0.72, neck: { x: 130, y: 172 }, eyes: { x: 215, y: 130 } },
     blinks: ["neutral"],
     fallback: "relaxed",
     kit: kits.bedimurk,
