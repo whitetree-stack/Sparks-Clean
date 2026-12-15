@@ -43,8 +43,8 @@ export interface MinigameHost {
   voiceVolume(): number;
   /** Settings > Touch buttons: the on-screen pad on a touch screen. */
   touchButtons(): boolean;
-  /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back. */
-  music(name: string | null): void;
+  /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back; `next` changes to another of the game's tracks. */
+  music(name: string | null, next?: boolean): void;
 }
 
 /** Show an error on screen instead of leaving a dead window. */
@@ -325,7 +325,15 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
    * A minigame's own track takes over the music and quiets the ambience; null gives back what played before. A
    * channel the story has changed in the meantime is left alone.
    */
-  function gameMusic(name: string | null): void {
+  function gameMusic(name: string | null, next = false): void {
+    if (next) {
+      // The next level's track, crossfaded; one not in the game yet leaves the current one playing.
+      const last = takenOver[takenOver.length - 1];
+      if (!last || !name || name === "none" || !media.sound("music", name)) return;
+      sound.play("music", name, 2);
+      last.set.music = sound.current("music");
+      return;
+    }
     if (name === null) {
       const last = takenOver.pop();
       if (!last) return;

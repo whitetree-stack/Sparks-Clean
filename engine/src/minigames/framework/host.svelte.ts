@@ -41,8 +41,8 @@ export interface HostOptions {
   soundUrl?(name: string): string | null;
   /** Voices volume, 0 to 1, for the spoken clips a game plays ("voice/<name>"). */
   voiceVolume?(): number;
-  /** Hand the music to this game's track; null gives it back. */
-  music?(name: string | null): void;
+  /** Hand the music to this game's track; null gives it back. `next`: change to another track of the game's own. */
+  music?(name: string | null, next?: boolean): void;
   onDone(result: GameResult): void;
 }
 
@@ -97,7 +97,7 @@ export class Host {
     o.canvas.height = H;
     this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null, o.voiceVolume);
     this.sfx.preload(o.def.sounds ?? []);
-    o.music?.(o.def.music ?? "");
+    o.music?.(this.trackFor(o.from ?? 0));
     document.addEventListener("visibilitychange", this.onHidden);
     this.ui.title = o.def.title;
     this.ui.levels = this.count;
@@ -155,10 +155,17 @@ export class Host {
     return (level - (this.o.from ?? 0)) % 2 === 0 ? this.first : other;
   }
 
+  /** The game's track for a level: a list of tracks takes turns, one level each. */
+  private trackFor(level: number): string {
+    const music = this.o.def.music ?? "";
+    return typeof music === "string" ? music : (music[level % music.length] ?? "");
+  }
+
   /** Set up the level and show whose turn it is. */
   private turn(): void {
     const { def } = this.o;
     const level = this.ui.level;
+    if (Array.isArray(def.music)) this.o.music?.(this.trackFor(level), true);
     this.ui.player = this.playerFor(level);
     this.ui.easy = this.o.records.easy(this.ui.player);
     this.ui.levelName = def.levelName(level);

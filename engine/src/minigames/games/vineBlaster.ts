@@ -1070,7 +1070,7 @@ export const vineBlaster: MinigameDef<Art> = {
     ...((i >= 3 ? [["A", "hold, then let go: big shot"]] : []) as [string, string][]),
   ],
   doneText: "The Ironwood Beacon is free!",
-  music: "game_vine_blaster",
+  music: ["game_vine_blaster", "game_vine_blaster_2", "game_vine_blaster", "game_vine_blaster_2", "game_vine_blaster_boss"],
   sounds: ["fire_weapon_shoot", "vine_destroy"],
 
   async load(image) {

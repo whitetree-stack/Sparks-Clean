@@ -33,7 +33,7 @@
     /** Voices volume, 0 to 1. */
     voiceVolume?: () => number;
     /** Hand the music to a game's own track; null gives it back. */
-    music?: (name: string | null) => void;
+    music?: (name: string | null, next?: boolean) => void;
     /** Whether a touch screen gets the on-screen pad in the games. */
     touchButtons?: () => boolean;
     /** A picture behind the list. */

@@ -34,7 +34,7 @@
     /** Voices volume, 0 to 1. */
     voiceVolume?: () => number;
     /** Hand the music to the game's own track; null gives it back. */
-    music?: (name: string | null) => void;
+    music?: (name: string | null, next?: boolean) => void;
     /** Whether a touch screen gets the on-screen pad (the game's Settings; previews keep it). */
     touchButtons?: () => boolean;
     onDone: (result: GameResult) => void;

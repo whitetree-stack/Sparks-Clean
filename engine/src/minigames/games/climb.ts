@@ -502,7 +502,7 @@ export const climb: MinigameDef<Art> = {
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
-  music: "game_climb",
+  music: ["game_climb", "game_climb_2", "game_climb_3"],
   sounds: ["jump", "item_pickup", "shard_collect"],
 
   async load(image) {

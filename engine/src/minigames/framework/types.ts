@@ -76,8 +76,12 @@ export interface MinigameDef<Art = unknown> {
    * the stick with the diamond.
    */
   touchPad?: "stick" | "faces" | "stickFaces";
-  /** The game's own music, by its name under assets/audio/music; "none" for quiet. Without one, what was playing carries on. */
-  music?: string;
+  /**
+   * The game's own music, by its name under assets/audio/music; "none" for quiet. Without one, what was playing carries
+   * on. A list takes turns, a new track each level (Ryan found one track for six stretches of The Climb grating); a
+   * track not in the game yet is passed over.
+   */
+  music?: string | string[];
   /** Recorded sounds the game plays (assets/audio/sfx), loaded before the first level. */
   sounds?: string[];
   /** Load the pictures; `image(name)` gives a picture under assets/images, or null if it is missing. */

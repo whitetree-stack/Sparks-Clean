@@ -2607,7 +2607,7 @@ export const holdLight: MinigameDef<Art> = {
     ["◀ ▶ + A", "pick a new power"],
   ],
   doneText: "The shadows are gone. The light holds!",
-  music: "bedimurk",
+  music: ["bedimurk", "game_hold_light_2", "game_vine_blaster_2"],
   sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing", ...HELPER_LIST.map(shoutOf)],
 
   async load(image) {
