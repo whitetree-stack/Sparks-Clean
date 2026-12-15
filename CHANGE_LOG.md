@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Figure preview for everyone (2026-12-15)
+
+- `figure-preview.html` (`npm run build:figures`) now shows every character with a figure, one at a time or everyone in a row at their cast heights. Faces and poses can be picked apart, Talk makes the mouths chatter as if a voice were playing, Look adds a listener (someone shorter brings in the lowered-eyes heads), Hold stops poses settling and big faces easing.
+- The web copy can carry its pictures shrunk and packed, one picture per set (`images/atlas.json` + `images/atlas/<set>.webp`); the preview shrinks the measurements to match.
+- `FigureRig` gained `hold` and `pose(stance)` for this page; the game does not use them.
+- Tests: `npm test` passed. The page was checked in a browser, from the dev server and from the packed build.
+
 ### Kayla, Uncle Ryan, Logan and Bedimurk are figures (2026-12-15)
 
 - Their heads, talking twins (and the grown-ups' lowered heads) and both stance sheets are cut and measured (`tools/creatures.json`, `kayla_everyday`, `ryan_everyday`, `logan_everyday` and `bedimurk_robe` in `figureDef.ts`). Kayla's long hair falls behind her body like Mom's.

@@ -223,6 +223,10 @@ export class FigureRig {
   bones = false;
   /** Whose eyes he looks at, in screen pixels (a shorter listener tips his chin down), or null to look level. */
   lookAt: Vec | null = null;
+  /** Keeps the pose and face asked for: no settling back to relaxed, no easing to a calmer face (preview page). */
+  hold = false;
+  /** A stance chosen apart from the face (preview page), or null for the one the face brings. */
+  private pinned: Stance | null = null;
 
   /** The story face asked for. */
   emotion: Emotion = "neutral";
@@ -327,13 +331,21 @@ export class FigureRig {
     this.since = 0;
     if (r.face !== this.face) this.head = { now: this.headOf(r.face), was: this.head.now, fade: 0 };
     this.want = this.face = r.face;
-    const s = r.stance;
+    const s = this.pinned ?? r.stance;
     if (s !== this.body.now) {
       this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
       if (!this.calm) this.squash.v += 0.35;
     }
     const kick = this.calm ? undefined : KICK[r.face];
     if (kick) { this.bob.v += kick.bob ?? 0; this.squash.v += kick.squash ?? 0; }
+  }
+
+  /** Stands in one stance whatever the face, until `pose(null)` gives the body back to the face. */
+  pose(stance: Stance | null): void {
+    this.pinned = stance && this.art.bodies[stance] && this.def.bodies[stance] ? stance : null;
+    const s = this.pinned ?? this.shown(this.emotion).stance;
+    this.since = 0;
+    if (s !== this.body.now) this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
   }
 
   update(dt: number): void {
@@ -343,12 +355,12 @@ export class FigureRig {
     const t = this.time, calm = this.calm;
     // After a beat the gesture settles back to relaxed and a big face eases to a calmer one.
     const relaxed = this.stanceFor(this.def.kit.faces[0]), hold = HOLD[this.body.now] ?? HOLD_OTHER;
-    if (hold && this.body.now !== relaxed && this.since > hold && this.body.fade >= 1) {
+    if (hold && !this.hold && !this.pinned && this.body.now !== relaxed && this.since > hold && this.body.fade >= 1) {
       this.body = { now: relaxed, was: this.body.now, fade: 0, ms: FADE.settle };
       if (!calm) this.squash.v += 0.12;
     }
     const ease = EASE[this.face];
-    if (ease && this.face === this.want && this.since > ease.after && this.head.fade >= 1) {
+    if (ease && !this.hold && this.face === this.want && this.since > ease.after && this.head.fade >= 1) {
       this.face = ease.to;
       this.head = { now: this.headOf(this.face), was: this.head.now, fade: 0 };
     }
