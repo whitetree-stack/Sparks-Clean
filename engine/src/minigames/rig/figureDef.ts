@@ -147,6 +147,73 @@ export const figureDefs: Record<string, FigureDef> = {
     fallback: "relaxed",
     kit: kits.mom,
   },
+  kayla_everyday: {
+    // Like Mom: a gown, so `foot.x` sits under the neck, and long hair that hangs behind the body below her jaw. The
+    // second stance sheet drew her about 0.8% taller.
+    bodies: {
+      relaxed: { foot: { x: 178, y: 907 }, neck: { x: 178, y: 15 } },
+      presenting: { foot: { x: 189, y: 907 }, neck: { x: 189, y: 15 } },
+      proud: { foot: { x: 210, y: 908 }, neck: { x: 210, y: 15 }, scale: 892 / 893 },
+      shrug: { foot: { x: 232, y: 909 }, neck: { x: 232, y: 10 }, scale: 892 / 899 },
+      waving: { foot: { x: 193, y: 909 }, neck: { x: 193, y: 10 }, scale: 892 / 899 },
+      crossed: { foot: { x: 176, y: 909 }, neck: { x: 176, y: 10 }, scale: 892 / 899 },
+    },
+    head: { scale: 0.48, neck: { x: 290, y: 335 }, eyes: { x: 340, y: 215 } },
+    hair: { below: [{ x: 215, y: 345 }, { x: 370, y: 385 }], tilt: 0.6 },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.kayla,
+  },
+  ryan_everyday: {
+    // Uncle Ryan is the biggest grown-up (story/cast.json gives him more height than Dad), but his head stays the
+    // size of the other grown-ups' heads on screen: a smaller head scale makes up for the taller figure. His cloak
+    // hides the gap between his legs, so `foot.x` sits under the neck.
+    bodies: {
+      relaxed: { foot: { x: 208, y: 855 }, neck: { x: 208, y: 10 } },
+      presenting: { foot: { x: 199, y: 853 }, neck: { x: 199, y: 9 }, scale: 845 / 844 },
+      proud: { foot: { x: 231, y: 854 }, neck: { x: 231, y: 9 } },
+      shrug: { foot: { x: 221, y: 853 }, neck: { x: 221, y: 9 }, scale: 845 / 844 },
+      waving: { foot: { x: 200, y: 852 }, neck: { x: 200, y: 9 }, scale: 845 / 843 },
+      crossed: { foot: { x: 187, y: 853 }, neck: { x: 187, y: 9 }, scale: 845 / 844 },
+    },
+    head: { scale: 0.69, neck: { x: 120, y: 175 }, eyes: { x: 150, y: 125 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.ryan,
+  },
+  logan_everyday: {
+    // `foot.x` is the gap between his boots. The second sheet drew him about 10% bigger; one scale for the whole sheet
+    // keeps the leaning "zooming" pose from growing.
+    bodies: {
+      relaxed: { foot: { x: 170, y: 826 }, neck: { x: 180, y: 180 } },
+      cheering: { foot: { x: 173, y: 827 }, neck: { x: 163, y: 180 } },
+      waving: { foot: { x: 188, y: 827 }, neck: { x: 185, y: 180 } },
+      shy: { foot: { x: 203, y: 721 }, neck: { x: 201, y: 7 }, scale: 646 / 713 },
+      zooming: { foot: { x: 174, y: 719 }, neck: { x: 241, y: 21 }, scale: 646 / 713 },
+      offering: { foot: { x: 211, y: 721 }, neck: { x: 213, y: 10 }, scale: 646 / 713 },
+    },
+    // A toddler's big head, set low so hardly any neck shows.
+    head: { scale: 0.95, neck: { x: 125, y: 152 }, eyes: { x: 170, y: 140 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.logan,
+  },
+  bedimurk_robe: {
+    // His robe hides his legs; `foot.x` is the gap between his feet. His tail is part of every body. The second sheet
+    // drew him about 3% taller.
+    bodies: {
+      relaxed: { foot: { x: 226, y: 596 }, neck: { x: 228, y: 7 } },
+      pointing: { foot: { x: 154, y: 596 }, neck: { x: 153, y: 7 } },
+      powerful: { foot: { x: 212, y: 597 }, neck: { x: 209, y: 10 }, scale: 589 / 587 },
+      defeated: { foot: { x: 273, y: 614 }, neck: { x: 311, y: 7 }, scale: 589 / 607 },
+      crossed: { foot: { x: 281, y: 614 }, neck: { x: 278, y: 7 }, scale: 589 / 607 },
+      startled: { foot: { x: 301, y: 614 }, neck: { x: 282, y: 7 }, scale: 589 / 607 },
+    },
+    head: { scale: 0.9, neck: { x: 130, y: 172 }, eyes: { x: 215, y: 130 } },
+    blinks: ["neutral"],
+    fallback: "relaxed",
+    kit: kits.bedimurk,
+  },
 };
 
 

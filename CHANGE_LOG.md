@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Kayla, Uncle Ryan, Logan and Bedimurk are figures (2026-12-15)
+
+- Their heads, talking twins (and the grown-ups' lowered heads) and both stance sheets are cut and measured (`tools/creatures.json`, `kayla_everyday`, `ryan_everyday`, `logan_everyday` and `bedimurk_robe` in `figureDef.ts`). Kayla's long hair falls behind her body like Mom's.
+- Some of Kayla's talking sheets came from another image maker as JPGs on white, at another size. The cutter now keys a twin like that (a JPG, or one whose boxes don't fit) by its corner colour, finds each head, and scales it onto the matching closed-mouth head before taking its mouth (`tools/creatures.mjs`).
+- Uncle Ryan stands taller than the other grown-ups (`story/cast.json`: height 1.3, Dad 1.2), as Ryan asked, while a smaller head scale keeps his head the same size on screen as Dad's.
+- Logan's first stance sheet drew four bodies; the three that match the poses are used until the new take (truck at his tummy for cheering) arrives.
+- Tests: `npm test` passed. Checked on stage in the dev build: Kayla in the library, Uncle Ryan in the valley, Bedimurk in the library, Logan on the Skybridge.
+
 ### Talking mouths made in code (2026-12-15)
 
 - The image maker keeps refusing the women's open-mouth sheets, so a head sheet can now say `"talk": "made"` in `tools/creatures.json`: its talking heads are made from the closed-mouth heads (`tools/lib/mouth.mjs`). The lips are found by colour, the line between them is traced, the lower lip is drawn down a little (the skin below gives way, so the chin and outline stay put) and the gap gets a dark mouth with a hint of upper teeth. Faces drawn open already are left as they are.
