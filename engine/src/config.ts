@@ -33,10 +33,15 @@ export const config = {
    */
   spriteChange: "dissolve" as "cut" | "dip" | "dissolve",
   /**
-   * Draw characters as figures (whole-body stances with a head per feeling, src/ui/figures.ts) where they have them.
-   * Off: everyone is drawn from still sprites, one picture per face (Ryan 2026-12-15).
+   * Who is drawn as a figure (whole-body stances with a head per feeling, src/ui/figures.ts) where they have one; everyone
+   * else is drawn from still sprites, one picture per face. Ryan 2026-12-16: the boys keep their figures.
    */
-  figures: false,
+  figures: ["tristan", "henry"] as string[],
+  /**
+   * A still looks down (its <face>_down sprite, when there is one) at whoever it faces when they are shorter than this
+   * part of its own height (story/cast.json), the way the figures lower their eyes.
+   */
+  lookDownBelow: 0.9,
   spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,

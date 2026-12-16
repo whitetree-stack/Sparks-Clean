@@ -23,10 +23,11 @@ const image = (name: string) => new Promise<Img | null>((done) => {
 
 /** Starts loading every figure. */
 export function loadFigures(): void {
-  if (started || !config.figures) return;
+  if (started) return;
   started = true;
   for (const id of Object.keys(figureDefs)) {
     const cut = id.indexOf("_");
+    if (!config.figures.includes(id.slice(0, cut))) continue;
     void loadFigure(image, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
   }
 }

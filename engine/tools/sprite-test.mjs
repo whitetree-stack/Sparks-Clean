@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, SPRITE_FIT, facings, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, SPRITE_FIT, facings, fitSprite, layered, lookTargets, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -46,6 +46,8 @@ assert.equal(mirrored(0.8, "right"), false, "# look: right wins");
   assert.deepEqual(facings(who(0)), [false, true, true, true], "the speaker on the left faces right; everyone else faces left to them");
   assert.deepEqual(facings([0.2, 0.45, 0.6, 0.8].map((x, i) => ({ x, speaking: i === 1 }))), [false, false, true, true], "a speaker in the middle faces the nearest other character; the rest face the speaker");
   assert.deepEqual(facings(who(2, { 0: { look: "right" } })), [false, false, true, true], "# look still wins");
+  assert.deepEqual(lookTargets([0.2, 0.45, 0.6, 0.8].map((x, i) => ({ x, speaking: i === 1 }))), [1, 2, 1, 1], "listeners look at the speaker; the speaker at the nearest other character");
+  assert.deepEqual(lookTargets([{ x: 0.3, speaking: false }, { x: 0.7, speaking: false }]), [null, null], "with nobody speaking, nobody is looked at");
   assert.deepEqual(facings(at.map((x, i) => ({ x, before: i % 2 === 0 }))), [true, false, true, false], "on narration they keep the way they faced");
   assert.deepEqual(facings([{ x: 0.3 }, { x: 0.7 }]), [false, true], "at first: toward the middle");
   assert.deepEqual(facings([{ x: 0.7, speaking: true }]), [true], "someone alone keeps facing the middle");

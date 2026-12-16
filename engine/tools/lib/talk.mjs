@@ -190,3 +190,49 @@ export function mouthOnly(head, twin) {
   }
   return { pixels: out, notes, fit: { k, ox, oy } };
 }
+
+/**
+ * A whole-body still with the mouth of its talking twin (the same still drawn again with the mouth open, as cut from
+ * the twin sheet): { pixels, notes }, the still's size. Only the head is compared: the top `head` part of the still's
+ * height (the crown to just under the chin). The twin is first brought to the still's size and place by its figure's
+ * height and the middle of its head, then `mouthOnly` lines the heads up exactly.
+ */
+export function mouthOntoStill(still, twin, head = 0.18) {
+  const box = (img) => {
+    const { width: w, height: h, pixels } = img;
+    let y0 = -1, y1 = -1;
+    for (let y = 0; y < h && y0 < 0; y++) for (let x = 0; x < w; x++) if (pixels[(y * w + x) * 4 + 3] > 128) { y0 = y; break; }
+    for (let y = h - 1; y >= 0 && y1 < 0; y--) for (let x = 0; x < w; x++) if (pixels[(y * w + x) * 4 + 3] > 128) { y1 = y; break; }
+    if (y0 < 0) return null;
+    // The middle of the head: the solid columns of the top tenth of the figure.
+    let sum = 0, n = 0, x0 = w, x1 = -1;
+    const crown = y0 + Math.max(1, Math.round((y1 - y0) * 0.1));
+    for (let y = y0; y <= crown; y++) for (let x = 0; x < w; x++) if (pixels[(y * w + x) * 4 + 3] > 128) { sum += x; n++; }
+    const headBottom = y0 + Math.round((y1 - y0) * head);
+    for (let y = y0; y <= headBottom; y++) for (let x = 0; x < w; x++) if (pixels[(y * w + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    return { y0, y1, mid: sum / n, x0, x1, headBottom };
+  };
+  const a = box(still), b = box(twin);
+  if (!a || !b) return { pixels: still.pixels, notes: ["empty picture"] };
+  // The still's head, cut out.
+  const hx = a.x0, hy = a.y0, hw = a.x1 - a.x0 + 1, hh = a.headBottom - a.y0 + 1;
+  const crop = { width: hw, height: hh, pixels: new Uint8Array(hw * hh * 4) };
+  for (let y = 0; y < hh; y++) crop.pixels.set(still.pixels.subarray(((hy + y) * still.width + hx) * 4, ((hy + y) * still.width + hx + hw) * 4), y * hw * 4);
+  // The twin, scaled by the figures' heights about the head's middle and crown, onto a canvas TWIN.reach bigger each way.
+  const k = (b.y1 - b.y0) / (a.y1 - a.y0), r = TWIN.reach;
+  const w = hw + 2 * r, h = hh + 2 * r, pixels = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const fx = b.mid + (hx - r + x - a.mid) * k, fy = b.y0 + (hy - r + y - a.y0) * k;
+    const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
+    if (ix < 0 || iy < 0 || ix + 1 >= twin.width || iy + 1 >= twin.height) continue;
+    const o = (y * w + x) * 4;
+    for (let c = 0; c < 4; c++) {
+      const at = (xx, yy) => twin.pixels[(yy * twin.width + xx) * 4 + c];
+      pixels[o + c] = Math.round((at(ix, iy) * (1 - ax) + at(ix + 1, iy) * ax) * (1 - ay) + (at(ix, iy + 1) * (1 - ax) + at(ix + 1, iy + 1) * ax) * ay);
+    }
+  }
+  const { pixels: mouth, notes } = mouthOnly(crop, { width: w, height: h, pixels });
+  const out = new Uint8Array(still.pixels);
+  for (let y = 0; y < hh; y++) out.set(mouth.subarray(y * hw * 4, (y + 1) * hw * 4), ((hy + y) * still.width + hx) * 4);
+  return { pixels: out, notes };
+}

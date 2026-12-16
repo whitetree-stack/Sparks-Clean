@@ -4,6 +4,7 @@
 //   drops/rooms/<room>.png, <room>_<time>.png      ->  assets/images/rooms/<name>.webp
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
+//                                                      (and its twins: <name>_down, <name>_talk, <name>_down_talk)
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png tile sheets and pixel_<name>.png sprite sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
@@ -41,7 +42,8 @@ const LARGEST = { width: 2880, height: 1620 };
 
 const PICTURE = /\.(png|jpe?g|webp)$/i, VIDEO = /\.(mp4|mov|mkv|webm)$/i, SOUND = /\.(mp3|wav|ogg|flac|m4a)$/i;
 const NAME = /^[a-z0-9][a-z0-9_-]*$/;
-const SPRITE = /^([a-z][a-z0-9]*)_([a-z0-9-]+)_([a-z0-9-]+)$/;
+// <who>_<outfit>_<face>, and its twins looking down (_down) and talking (_talk, _down_talk).
+const SPRITE = /^([a-z][a-z0-9]*)_([a-z0-9-]+)_([a-z0-9-]+)(?:_down)?(?:_talk)?$/;
 
 const done = [], same = [], notes = [], failed = [];
 
@@ -155,7 +157,8 @@ for (const drop of files("sprites", PICTURE)) {
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
-  const { scale, x, y, anchored } = fitSprite(drop.name, m, ANCHORS);
+  // A talking twin is its still with another mouth, so it is placed exactly as the still is.
+  const { scale, x, y, anchored } = fitSprite(drop.name.replace(/_talk$/, ""), m, ANCHORS);
   if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
   const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",

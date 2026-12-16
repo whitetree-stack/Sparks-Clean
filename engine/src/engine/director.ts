@@ -42,7 +42,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { facings, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { facings, lookTargets, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -167,6 +167,8 @@ export interface CastEntry {
 /** One character on screen: their sprite picture, where they stand, and the outfit and face it shows. */
 export interface SpriteCue {
   who: string; outfit: string; face: string; path: string; x: number; flip: boolean; top: number; height: number;
+  /** The same still with the mouth open (<sprite>_talk), shown while the character speaks; absent when there is none. */
+  talk?: string;
 }
 
 /** What the director needs from the screen. */
@@ -931,14 +933,20 @@ export class Director {
     // Listeners face whoever is speaking; the speaker faces the nearest other character (sprites.mjs: facings).
     const flips = facings(shown.map((member, i) => ({ x: spots[i], look: member.look, speaking: member.who === this.speaking, before: this.facing.get(member.who) })));
     this.facing = new Map(shown.map((member, i) => [member.who, flips[i]]));
+    const heightOf = (who: string) => this.cast[who]?.height ?? 1;
+    const looks = lookTargets(shown.map((member, i) => ({ x: spots[i], speaking: member.who === this.speaking })));
     const list = shown.flatMap((member, i) => {
-      const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      let sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      // Facing someone shorter, a still lowers its eyes (<sprite>_down), as the figures do.
+      const at = looks[i];
+      if (sprite && at !== null && heightOf(shown[at].who) < this.cfg.lookDownBelow * heightOf(member.who) && this.made(`${sprite}_down`)) sprite = `${sprite}_down`;
       const file = sprite ? this.media.image(sprite) : null;
+      const talk = sprite ? this.media.image(`${sprite}_talk`) ?? undefined : undefined;
       if (!file) {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));

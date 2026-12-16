@@ -14,6 +14,7 @@
   import Subtitle from "./parts/Subtitle.svelte";
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
+  import { talking } from "./talk";
   import { Camera } from "./camera";
   import { effects } from "./effects";
   import { tunnel } from "./tunnel";
@@ -89,6 +90,13 @@
       style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
       in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
       out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
+      {#if sprite.talk}
+        <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
+        <img class="sprite" src={sprite.talk} alt="" use:talking={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+          style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
+          in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+          out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
+      {/if}
     {/if}
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
     {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}

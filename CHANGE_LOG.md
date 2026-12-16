@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The boys keep their figures; the others' stills look down and talk (2026-12-16)
+
+- Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).
+- A still looks down at someone shorter: facing a character under `config.lookDownBelow` (0.9) of its own cast height, it shows `<sprite>_down` when there is one. Whom it faces follows the figures' rule (`lookTargets` in `src/engine/sprites.mjs`: listeners look at the speaker, the speaker at the nearest other character).
+- A still talks: its `<sprite>_talk` (or `_down_talk`) twin is laid over it and shown while the mouth is open, by the same voice loudness the figures use (`talking` in `src/ui/talk.ts`, App.svelte).
+- Sheets: a sprite sheet's twins `<sheet>_down`, `<sheet>_talk` and `<sheet>_down_talk` in `drops/sheets/` are cut into the same files with that suffix (`tools/sheets.mjs`). A talking twin gives only its mouths: each is lined up on its closed-mouth sprite by the head (`mouthOntoStill` in `tools/lib/talk.mjs`) and laid over it, so the two match pixel for pixel elsewhere; `npm run drops` places a talking sprite exactly where its still goes.
+- Tests: `npm test` passed (new `lookTargets` cases in sprite-test). Tried with stand-in sheets made from Mom's figure art (twins drawn 3% bigger and shifted): the talking sprites came out with only the mouth changed and the same outline; in the dev build Mom looked down at the boys, and her talking sprite sat exactly over her still and flickered with the mouth.
+
 ### Back to still sprites (2026-12-15)
 
 - Ryan: the figures look wrong; everyone goes back to one still sprite per face, and he will make new ones. `config.figures` (off) switches the figures off: they aren't loaded, so every character is drawn from its stills. The figure code and measurements stay, unused.

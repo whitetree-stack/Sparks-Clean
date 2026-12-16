@@ -35,3 +35,22 @@ export function mouthOpen(who: string, now = performance.now()): boolean {
   if (want !== isOpen && now - changedAt >= MOUTH.hold) { isOpen = want; changedAt = now; }
   return isOpen;
 }
+
+/**
+ * `use:talking={who}` on a still's talking twin, laid exactly over the still (App.svelte): shows it while `who`'s
+ * mouth is open. Visibility, not opacity, so the still's own fades still apply to it.
+ */
+export function talking(img: HTMLElement, first: string) {
+  let who = first, frame = 0;
+  const tick = (now: number) => {
+    const open = mouthOpen(who, now);
+    if ((img.style.visibility === "visible") !== open) img.style.visibility = open ? "visible" : "hidden";
+    frame = requestAnimationFrame(tick);
+  };
+  img.style.visibility = "hidden";
+  frame = requestAnimationFrame(tick);
+  return {
+    update(next: string) { who = next; },
+    destroy() { cancelAnimationFrame(frame); },
+  };
+}

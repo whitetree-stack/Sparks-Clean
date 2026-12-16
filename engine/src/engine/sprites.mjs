@@ -59,6 +59,23 @@ export function facings(people) {
   });
 }
 
+/**
+ * Whom each character looks at: listeners at the speaker, the speaker at the nearest other character (as `facings`
+ * turns them); null with nobody speaking or nobody else there. Indexes into `people`.
+ * @param {{ x: number, speaking: boolean }[]} people
+ * @returns {(number | null)[]}
+ */
+export function lookTargets(people) {
+  const speaker = people.findIndex((p) => p.speaking);
+  return people.map((p, i) => {
+    if (speaker < 0 || people.length < 2) return null;
+    if (i !== speaker) return speaker;
+    let best = -1;
+    people.forEach((q, j) => { if (j !== i && (best < 0 || Math.abs(q.x - p.x) < Math.abs(people[best].x - p.x))) best = j; });
+    return best;
+  });
+}
+
 /** How far a sprite may leave the floor to keep its face in place: up (floating) and down, in canvas pixels. */
 export const SPRITE_FIT = { float: 40, sink: CANVAS.height - CANVAS.feet };
 
