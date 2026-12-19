@@ -1029,7 +1029,7 @@ export const cuckooChaos: MinigameDef<Art> = {
     ...(((STAGES[i]?.doors ?? 4) === 8 ? [["◀ ▲ ▼ ▶", "flash the left doors"]] : []) as [string, string][]),
   ],
   doneText: "Every squirrel is shooed, the acorns are out of the gears, and the cuckoo sings the hour in peace!",
-  music: "arcade",
+  music: ["arcade", "game_cuckoo_chaos_2", "game_book_catch_2"],
 
   async load(image) {
     const want = (name: string) => image(`minigames/cuckoo_chaos/${name}`).then((img) => (img ? trimmed(img) : null));

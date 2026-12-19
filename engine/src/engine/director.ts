@@ -22,6 +22,13 @@
 //   # wait: 1.5                a pause before the line
 //   # silent                   the line is a note for whoever reads the script; the player never sees it
 //   # push: 10                 a slow push in on the picture, over this many seconds
+//   # shake: 0.6               the scene shakes, from 0 (a tremble) to 1 (a quake)
+//   # flash: gold              the screen flashes a colour (white if none); a strength from 0 to 1 may follow
+//   # burst: gold pipwick      a ring of light and sparks: a colour, and where (left, middle, right, or someone there)
+//   # sparkles: blue           sparkles drift down over the whole scene
+//   # smoke: blue middle       a puff of coloured smoke, placed like a burst
+//   # tunnel: 3                a fall down a tunnel of light, at full speed after 3 s; it lasts the line, and the next
+//                              line bursts it white and fades it away
 //   # unlock: map The old map  something for the Extras page: an id, then its title
 //   # name: player What's your name?   ask the player for a name; it is kept in that ink variable
 //   # game: book_catch         play a minigame (src/minigames/registry.ts); the story waits until it is done
@@ -35,7 +42,8 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { facings, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { facings, lookTargets, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
 interface Cue {
@@ -51,6 +59,27 @@ type Staging =
   | { do: "face"; who: string; face: string }
   | { do: "look"; who: string; look: "left" | "right" | "auto" };
 
+/** Colours the effect tags know by name (src/ui/effects.ts draws them; tools/lib/story.mjs checks the script). */
+export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
+const PLACES: Record<string, number> = { left: 0.25, middle: 0.5, centre: 0.5, center: 0.5, right: 0.75 };
+
+/** A magic moment from a tag, before it is placed: where is left, middle, right or a cast id. */
+interface EffectCue {
+  kind: StageEffect["kind"];
+  colour: string;
+  where: string;
+  strength: number;
+}
+
+/** A magic moment on screen. x and y are fractions of the picture; strength is 0 to 1. */
+export interface StageEffect {
+  kind: "shake" | "flash" | "burst" | "sparkles" | "smoke";
+  colour: string;
+  x: number;
+  y: number;
+  strength: number;
+}
+
 /** One line of the script: what to show and what to say. */
 interface Line {
   text: string;
@@ -62,6 +91,10 @@ interface Line {
   /** Seconds to hold before the line. */
   wait?: number;
   push?: number;
+  /** "# tunnel:": seconds to full speed. */
+  tunnel?: number;
+  /** Shakes, flashes, bursts, sparkles and smoke, as the line comes up. */
+  effects?: EffectCue[];
   music?: Cue;
   ambience?: Cue;
   /** Sound effects, played as the line comes up. */
@@ -134,6 +167,8 @@ export interface CastEntry {
 /** One character on screen: their sprite picture, where they stand, and the outfit and face it shows. */
 export interface SpriteCue {
   who: string; outfit: string; face: string; path: string; x: number; flip: boolean; top: number; height: number;
+  /** The same still with the mouth open (<sprite>_talk), shown while the character speaks; absent when there is none. */
+  talk?: string;
 }
 
 /** What the director needs from the screen. */
@@ -159,6 +194,12 @@ export interface DirectorUI {
   warmSprites(paths: string[]): void;
   /** Push slowly in on the picture now showing, over this many seconds. */
   push(seconds: number): void;
+  /** A shake, flash, burst, sparkles or smoke. */
+  effect(effect: StageEffect): void;
+  /** The tunnel of light: start it, reaching full speed after this many seconds; 0 bursts it white and fades it. */
+  tunnel(seconds: number): void;
+  /** The place's own drifting life (config.ts: roomLife), or "" for none. */
+  life(spec: string): void;
   toast(text: string): void;
   ended(onRestart: () => void): void;
   /** Take everything the story put on screen back off. */
@@ -229,6 +270,12 @@ export class Director {
   /** Who is speaking the current line (cast id, "" for narration), and which way each character last faced. */
   private speaking = "";
   private facing = new Map<string, boolean>();
+  /** Where each character on screen stands (fractions of the picture), for effects aimed at them. */
+  private spots = new Map<string, { x: number; y: number }>();
+  /** The voice clip of the line waiting to be read on, to speak again after the pause menu. */
+  private speakingLine = "";
+  /** The tunnel of light is showing (it ends on the next line). */
+  private tunnelOn = false;
   /** Set by stop(): the loop ends instead of playing on. */
   private halted = false;
 
@@ -325,6 +372,8 @@ export class Director {
     } else {
       if (this.running) this.startClock();
       this.pool.resume();
+      // The line on screen is spoken again from its start (the pause cut it off).
+      if (this.state === "reading" && this.label && this.speakingLine) this.sound.say(this.speakingLine);
     }
   }
 
@@ -370,6 +419,9 @@ export class Director {
       this.armCancel();
       this.ui.clear();
       this.ui.sprites([]);
+      this.sound.stopVoice();
+      this.speakingLine = "";
+      this.tunnelOn = false;
       this.advanceNow = null;
       this.image = "";
       for (const apply of this.redirects.splice(0)) apply();
@@ -637,6 +689,16 @@ export class Director {
         case "push":
           line.push = Number(value) || 12;
           break;
+        case "tunnel":
+          line.tunnel = Number(value) || 3;
+          break;
+        case "shake":
+        case "flash":
+        case "burst":
+        case "sparkles":
+        case "smoke":
+          (line.effects ??= []).push(this.readEffect(key, value));
+          break;
         case "wait":
           line.wait = Number(value) || 0;
           break;
@@ -676,6 +738,26 @@ export class Director {
     return line;
   }
 
+  /** "# burst: gold pipwick 0.8": a colour, a place or someone there, and a strength, each optional, in any order. */
+  private readEffect(kind: EffectCue["kind"], value: string): EffectCue {
+    const effect: EffectCue = { kind, colour: "white", where: "middle", strength: kind === "shake" ? 0.6 : 0.7 };
+    for (const word of value.toLowerCase().split(/\s+/).filter(Boolean)) {
+      if (/^\d*\.?\d+$/.test(word)) effect.strength = Math.max(0, Math.min(1, Number(word)));
+      else if (EFFECT_COLOURS.includes(word)) effect.colour = word;
+      else if (word in PLACES || word in this.cast) effect.where = word;
+      else this.warnOnce(`${kind} ${word}`, `"# ${kind}: ${value}": "${word}" is not a colour (${EFFECT_COLOURS.join(", ")}), a place (left, middle, right) or someone in story/cast.json.`);
+    }
+    return effect;
+  }
+
+  /** Put a tag's effect on screen: at a place, or over the chest of the character named, if they are there. */
+  private playEffect(cue: EffectCue, stood: Map<string, { x: number; y: number }>): void {
+    const spot = this.spots.get(cue.where) ?? stood.get(cue.where);
+    const x = spot?.x ?? PLACES[cue.where] ?? 0.5;
+    const y = spot?.y ?? 0.5;
+    this.ui.effect({ kind: cue.kind, colour: cue.colour, x, y, strength: cue.strength });
+  }
+
   private warnOnce(key: string, message: string): void {
     if (this.warned.has(key)) return;
     this.warned.add(key);
@@ -685,14 +767,28 @@ export class Director {
   // --- playing -----------------------------------------------------------
 
   private async playLines(lines: Line[]): Promise<void> {
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
+      // The next lines' voices load while this one is read.
+      this.sound.preloadVoices(lines.slice(index, index + 3).map((next) => this.voiceOf(next)));
       if (line.wait) await this.hold(line.wait * 1000);
       this.cue("music", line.music);
       this.cue("ambience", line.ambience);
       for (const effect of line.sounds ?? []) this.sound.effect(effect.name, effect.volume);
       if (line.unlock) this.onUnlock(line.unlock.id, line.unlock.title);
 
+      // The tunnel lasts its own line; the next one bursts it and fades it over the new scene.
+      if (this.tunnelOn) {
+        this.ui.tunnel(0);
+        this.tunnelOn = false;
+      }
+      if (line.tunnel) {
+        this.ui.tunnel(line.tunnel);
+        this.tunnelOn = true;
+      }
+
       const shown = line.silent ? "" : line.text;
+      // Someone leaving on this line can still be the source of its effect ("# exit: pip # burst: gold pip").
+      const stood = this.spots;
       const dipMs = this.stage(line);
       if (shown) {
         this.label = line.text;
@@ -711,8 +807,15 @@ export class Director {
         this.ui.subtitle("");
         await this.hold(dipMs / 2);
       }
+      for (const effect of line.effects ?? []) this.playEffect(effect, stood);
       this.ui.subtitle(shown, lineId(line));
-      if (shown) await this.waitForAdvance();
+      if (shown) {
+        this.speakingLine = this.voiceOf(line);
+        this.sound.say(this.speakingLine);
+        await this.waitForAdvance();
+        this.speakingLine = "";
+        this.sound.stopVoice();
+      } else if (line.effects?.length && !line.staging.length) await this.hold(500); // a beat to see it
       else if (line.staging.length || line.clip) await this.hold(700); // a beat to see the change
       if (line.clip) this.ui.placeholder(null);
     }
@@ -784,6 +887,11 @@ export class Director {
     return false;
   }
 
+  /** The name of a line's voice clip (assets/audio/voice; tools/voice-sheet.mjs lists them all), or "" for none. */
+  private voiceOf(line: Line): string {
+    return line.silent || !line.text ? "" : voiceFile(line.text, this.speakerOf(line.text));
+  }
+
   /** The cast id of the character speaking a line ("Pip: Hello" -> "pip"), or "". */
   private speakerOf(text: string): string {
     const colon = text.indexOf(": ");
@@ -813,6 +921,7 @@ export class Director {
       this.drawn = { room, time };
       this.ui.image(path, dipMs ? undefined : this.cfg.shotDissolveMs, dipMs || undefined);
       this.ui.placeholder(name && !path ? { title: "Missing picture", detail: `assets/images/${name}`, text: "" } : null);
+      this.ui.life(picture || !room ? "" : this.cfg.roomLife[`${room}_${time}`] ?? this.cfg.roomLife[room] ?? "");
     }
     // A full picture has nobody in front of it.
     const shown = picture ? [] : cast;
@@ -824,18 +933,26 @@ export class Director {
     // Listeners face whoever is speaking; the speaker faces the nearest other character (sprites.mjs: facings).
     const flips = facings(shown.map((member, i) => ({ x: spots[i], look: member.look, speaking: member.who === this.speaking, before: this.facing.get(member.who) })));
     this.facing = new Map(shown.map((member, i) => [member.who, flips[i]]));
+    const heightOf = (who: string) => this.cast[who]?.height ?? 1;
+    const looks = lookTargets(shown.map((member, i) => ({ x: spots[i], speaking: member.who === this.speaking })));
     const list = shown.flatMap((member, i) => {
-      const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      let sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      // Facing someone shorter, a still lowers its eyes (<sprite>_down), as the figures do.
+      const at = looks[i];
+      if (sprite && at !== null && heightOf(shown[at].who) < this.cfg.lookDownBelow * heightOf(member.who) && this.made(`${sprite}_down`)) sprite = `${sprite}_down`;
       const file = sprite ? this.media.image(sprite) : null;
+      const talk = sprite ? this.media.image(`${sprite}_talk`) ?? undefined : undefined;
       if (!file) {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));
     this.ui.sprites(list);
+    // Where each character's chest is, for effects aimed at them ("# burst: gold pipwick").
+    this.spots = new Map(list.map((s) => [s.who, { x: s.x, y: s.top + s.height * 0.4 }]));
     return dipMs;
   }
 
@@ -848,6 +965,7 @@ export class Director {
     if (this.paused) this.pool.pause();
     this.ui.swapped({ state: this.state, clip, swapMs: playing.swapMs });
     this.ui.subtitle(shown, clip);
+    if (shown) this.sound.say(voiceFile(shown, this.speakerOf(shown)));
     const skipped = await this.untilDoneOrSkipped(playing, this.seen.has(clip));
     if (!skipped && !this.seen.has(clip)) {
       this.seen.add(clip);

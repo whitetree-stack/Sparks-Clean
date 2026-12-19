@@ -21,7 +21,7 @@ VAR clocktower_complete = false
 - 1:
     Pipwick: Wonderful work in the library, Luminari! # face: happy
     Pipwick: Welcome to the Crossroads. Every road in the realm starts right here.
-    Henry: There are so many signs! # face: excited
+    Henry: There are so many ways to go... # face: excited
     Pipwick: Three of these roads lead to lanterns that have gone dark, and you can go in whatever order you like. # face: proud
 - 2:
     -> bedimurk_on_the_road
@@ -52,13 +52,15 @@ Henry: It's way brighter here now! # face: excited
 # sound: wind
 # face: tristan unsure
 Then a long shadow fell across the road.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1 # push: 14
 A raccoon in a midnight-blue robe stood in the middle of the path, squinting hard, with one paw held up against the glow.
 Pipwick: Eep! # face: nervous
 Pipwick ducked behind Henry so fast that his satchel spun around.
 Bedimurk: So. You're the ones lighting everything up. # face: arms-crossed
 Henry stepped right up in front of everybody and held his lantern high.
 Henry: Yeah, we are! And we're gonna light up ALL of them! # face: determined
+Bedimurk looked from Henry to Tristan, and back again.
+Bedimurk: Two of you. Of course there's two of you. # face: sad
 Bedimurk flinched away from the lantern and pulled his hood down low.
 Bedimurk: Of course you are. Everybody just LOVES the light. # face: angry
 Bedimurk: Did anybody ever stop and ask if everyone likes it this bright? # face: sad
@@ -67,15 +69,15 @@ For a moment, nobody said anything.
 Tristan: ...Does it hurt your eyes? # face: unsure
 # face: bedimurk surprised
 Bedimurk looked at Tristan, and for just a second, he didn't look angry at all.
-Bedimurk: That's... that's none of your business! # face: angry
+Bedimurk: I don't need to answer your questions! # face: angry
 # exit: bedimurk # music: hub 3
 He spun around, robe swishing, and vanished into the shadows between the signposts.
-Henry: Hey! Come back! # face: frustrated
+Henry: Hey! Get back here! # face: frustrated
 Tristan: Did you see his face, Henry? He looked kind of sad. # face: unsure
 Henry: He looked kind of mean. # face: skeptical
-Tristan: Maybe he's both. # face: unsure
+Tristan: Maybe he's mean because he's sad... # face: unsure
 Pipwick: Is he gone? Is he really gone? # face: nervous
-Henry: Pipwick, you can come out now. # face: smiling
+Henry: Yes Pipwick, you can come out now. # face: smiling
 Pipwick: I was never IN, thank you very much. I was simply... standing behind you. Very bravely. # face: offended
 -> pick_a_road
 
@@ -95,12 +97,12 @@ Henry: You were just scared, Pipwick. That's okay. # face: smiling
 Henry: Everybody gets scared sometimes. Even me! Well, not very much. But sometimes!
 Tristan: And you still came and found us, all by yourself. That was really brave. # face: smiling
 Pipwick: You... you really think so? # face: sad
-Tristan: You crash-landed in our bedroom with a broken spell. That's super brave. # face: laughing
+Tristan: You crash-landed in our bedroom in the middle of a thunderstorm. That's super brave. # face: laughing
 Pipwick sniffed, wiped his nose on his sleeve, and stood back up as tall as a very short gremlin can stand.
 Pipwick: Right. Well. Thank you, Luminari. # face: proud
 Pipwick: And the next time Bedimurk shows up, I'll stand beside you. Not behind you. BESIDE you. # face: proud
 Henry: Pinky promise? # face: smiling
-Pipwick: Pinky promise. # face: happy
+Pipwick: Indeed, pinky promise. # face: happy
 -> pick_a_road
 
 // --- All four lanterns lit ---
@@ -108,7 +110,7 @@ Pipwick: Pinky promise. # face: happy
 # room: crossroads # time: day # with: tristan, henry, pipwick # face: pipwick happy # face: tristan neutral # face: henry neutral # music: hub 2 # ambience: forest 2
 Pipwick: Luminari, you did it! # face: excited
 Pipwick: All four lanterns are lit, and every single one is shining! # face: proud
-Henry: YES! # face: cheering
+Henry: Let's gooo! # face: cheering
 Pipwick: But we're not finished yet. Bedimurk has gone to the Eternal Skybridge. # face: worried
 Pipwick: He's trying to put out the very last light in the realm, the Great Beacon itself.
 Tristan held his clue pouch tight. The cracked goggles, the scrap of robe, the crystal chip, the acorn caps on their string.
@@ -131,7 +133,7 @@ Pipwick: Are you ready? # face: neutral
     -> ready
 
 === travel(-> region) ===
-# picture: lantern_light
+# picture: lantern_light # sparkles: gold 0.5 # push: 8
 Pipwick's lantern glowed bright, and the world dissolved into light...
 # picture: none
 -> region

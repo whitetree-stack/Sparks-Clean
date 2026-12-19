@@ -9,6 +9,7 @@ export function layered<T extends { x: number }>(list: T[]): (T & { depth: numbe
 export const SPRITE_SHADOW: { shift: number; drop: number; blur: number; opacity: number };
 export const SPRITE_EXIT: { ms: number; distance: number };
 export function mirrored(x: number, look?: "left" | "right" | "auto"): boolean;
+export function lookTargets(people: { x: number; speaking: boolean }[]): (number | null)[];
 export function facings(people: { x: number; look?: "left" | "right"; speaking?: boolean; before?: boolean }[]): boolean[];
 export const SPRITE_FIT: { float: number; sink: number };
 export function fitSprite(name: string, m: { top: number; feet: number; middle: number },

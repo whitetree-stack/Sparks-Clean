@@ -17,7 +17,9 @@
     imageUrl,
     volume,
     soundUrl = () => null,
+    voiceVolume = () => 1,
     music = () => {},
+    touchButtons = () => true,
     backdrop = null,
     onClose = null,
   }: {
@@ -28,8 +30,12 @@
     volume: () => number;
     /** A recorded sound by name, as a URL, or null. */
     soundUrl?: (name: string) => string | null;
+    /** Voices volume, 0 to 1. */
+    voiceVolume?: () => number;
     /** Hand the music to a game's own track; null gives it back. */
-    music?: (name: string | null) => void;
+    music?: (name: string | null, next?: boolean) => void;
+    /** Whether a touch screen gets the on-screen pad in the games. */
+    touchButtons?: () => boolean;
     /** A picture behind the list. */
     backdrop?: string | null;
     /** Shows a "Back" line and B closes the page. */
@@ -93,7 +99,7 @@
 </script>
 
 {#if playing}
-  <Minigame def={playing.def} mode="arcade" from={playing.from} {imageUrl} {records} {volume} {soundUrl} {music} onDone={() => (playing = null)} />
+  <Minigame def={playing.def} mode="arcade" from={playing.from} {imageUrl} {records} {volume} {soundUrl} {voiceVolume} {music} {touchButtons} onDone={() => (playing = null)} />
 {:else}
   <div class="arcade" style:background-image={backdrop ? `url('${backdrop}')` : null} in:fade={{ duration: 200 }}>
     <div class="card page">

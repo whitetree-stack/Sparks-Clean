@@ -46,7 +46,13 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# ambience: rain` | The same, for background sound. |
 | `# sound: thunder 0.8` | A sound effect, once, as the line shows (`audio/sfx/thunder`). The number is its volume, 0 to 1 (1 if left out). Put several on one line to layer them. |
 | `# wait: 1.5` | A pause before the line. |
-| `# push: 10` | A slow push in on the picture, over 10 seconds. |
+| `# push: 10` | A slow push in on the picture and the characters, over 10 seconds. It holds there until the picture changes. Between pushes the camera drifts slowly by itself (`cameraDrift` in `config.ts`). |
+| `# tunnel: 3` | A fall down a tunnel of light, drawn in code: rings of runes rush past, at full speed after 3 seconds. It lasts its line; the next line bursts it into white and fades it away over the new scene. |
+| `# shake: 0.6` | The scene shakes, from 0 (a tremble) to 1 (a quake). 0.6 if left out. |
+| `# flash: gold` | The screen flashes a colour, white if none is given. A strength from 0 to 1 may follow. |
+| `# burst: gold pipwick` | A ring of light with sparks flying out: a colour, and where: `left`, `middle`, `right`, or a character on screen (it comes from their chest). A strength may follow. |
+| `# sparkles: blue` | Sparkles drift down over the whole scene. |
+| `# smoke: blue middle` | A puff of coloured smoke, placed like a burst. |
 | `# unlock: kite The red kite` | Adds something to the Extras page: an id, then its title. |
 | `# name: player What's your name?` | Asks the player for a name and keeps it in that ink variable (`VAR player = ""`). |
 | `# game: book_catch` | Plays a minigame (`engine/src/minigames/registry.ts`) once the line it is on has been read; put it at the end of that line. The story waits until the game is done. Nothing can block it, because a level that goes wrong is tried again. |
@@ -55,12 +61,14 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 
 Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 
+The effect colours are white, gold, blue, green, red, purple, silver and pink. Each place also has a little life of its own drawn over it (dust, fireflies, glints, motes, drifting pages, snow or embers), set per room in `roomLife` in `config.ts`. Nothing shakes or drifts when the system asks for less motion.
+
 ## Pictures
 
 - **Sprites** are named `<who>_<outfit>_<face>`, for example `pip_everyday_happy.png`, with a see-through background and the whole figure in the picture. Every character needs at least `<who>_everyday_neutral`. A face or outfit that is not made falls back to the neutral face, then the everyday outfit.
 - **Rooms** are named for the place, with the time of day after it if there is more than one: `garden.png`, `garden_evening.png`. Wide pictures, 16:9.
 - **Full pictures** go in `drops/pictures/` under any name.
-- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size. Each cell is one figure with any loose bits beside it, so an arm or tail that reaches past a neighbour still comes out whole and clean; if two figures touch, it falls back to the empty space between them, then an even split, and says so. A flat background colour is cut away if the sheet isn't see-through.
+- **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size. Each cell is one figure with any loose bits beside it, so an arm or tail that reaches past a neighbour still comes out whole and clean; if two figures touch, it falls back to the empty space between them, then an even split, and says so. A flat background colour is cut away if the sheet isn't see-through. A sprite sheet can have twins in the same layout: `<sheet>_down.png` (the characters looking down, shown when they face someone shorter), `<sheet>_talk.png` and `<sheet>_down_talk.png` (mouths open, shown while they speak). Only the mouth is taken from a talking twin and laid over its closed-mouth sprite, so the two swap without anything else moving.
 - **Minigame pictures** go in `drops/minigames/<game>/<name>.png` (backdrops, cloud layers, and the objects the sheets make). They come in as `assets/images/minigames/<game>/<name>.webp`, still see-through.
 
 Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/`, `drops/ambience/` or `drops/sfx/`, then run `npm run drops` from `engine/`. Sprites stand on the same floor line. A character's sprites are lined up on their faces, so swapping faces in a scene doesn't make the head jump: `engine/tools/sprite-anchors.json` records where each sprite's face is and how big it is drawn next to the neutral sprite. A sprite drawn again needs measuring again (ask Claude). Until then it is scaled from head to feet and centred on its feet, and `npm run drops` says so.
@@ -71,7 +79,9 @@ Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigame
 - `npm run drops` levels them so nothing is suddenly loud or quiet (music and effects to -18 LUFS, background sound to -26) with one steady change of volume, so the music keeps its own loud and soft parts, trims silence off effects, and makes small Ogg Opus files for the phone.
 - `engine/src/sound-tracks.json` says how each track loops. `loop` and `to` are seconds in the original file: it plays to `to`, then goes back to `loop`, and drops blends the last 0.75 s into the moment before `loop` so the jump isn't heard (`blend` sets a longer one, for music that never quite repeats). `once: true` plays a track once and stops (a reveal that shouldn't repeat). `from` and `to` cut an effect short. A track with no entry loops whole. Changing an entry brings that track in again on the next `npm run drops`.
 - Minigames play their own music (`music` in the game's definition, named `game_<name>` so far) and go back to the story's music afterwards. The arcade plays `arcadeMusic` from `config.ts`.
-- Settings has a level each for Videos, Music, Ambience and Effects. Effects covers `# sound:` and the minigames' sounds.
+- **Voices** go in `drops/voice/`, one file per spoken line, named as the voice sheet names them: `<who>_<8 letters>.mp3`, such as `pipwick_3ed454b5.mp3`, or `narrator_...` for narration. The 8 letters are the start of the SHA-1 of the line exactly as the game shows it (with the `Name: ` in front), so a line whose words change needs a new clip; the old one is simply not used. `npm run voice-sheet -- --out <folder>` writes the sheet: every voiced line with its file name, who says it, the scene and the lines around it. Each line's delivery for Eleven v4 (audio tags such as `[whispers, sleepy]`) is kept in `engine/tools/voice-tags.json` by file name and goes in the sheet's `tagged` column; the tags never change the file name, and `npm test` checks a tagged line still has the same words. Everyone is voiced, Tristan and Henry included. A line with no clip is read in silence. `npm run drops` levels voices to -16 LUFS, makes them mono, and ends each with a short fade and 0.15 s of quiet.
+- A spoken line plays as it comes up and stops when you move on; music and background sound dip under it. Auto-play waits for the voice to finish. Hold the Light's family helpers shout their line from the same folder.
+- Settings has a level each for Voices, Videos, Music, Ambience and Effects. Effects covers `# sound:` and the minigames' sounds.
 - Music dims under the menu, and everything stops when the game goes to the background (the handheld sleeps or you switch apps). A minigame pauses itself too.
 
 ### Minigame creatures
@@ -83,6 +93,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 | Command | What it does |
 |---|---|
 | `npm run dev` | Play in the browser while you work. |
+| `npm run voice-sheet -- --out <folder>` | Writes the voice sheet: a CSV of every voiced line with the file name its clip needs, and one CSV per voice. |
 | `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
@@ -90,6 +101,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 | `npm run creatures` | Cuts only the creature parts sheets (`npm run drops` does this too). |
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
+| `npm run site` | Builds the game as a private website for a TV browser (Edge on an Xbox) into `engine/release-site/`. `-- --deploy` puts it on Cloudflare Pages behind a password. See "On an Xbox" below. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
 | `npm run privacy` | Looks through what would be published for anything that identifies you. |
 
@@ -97,4 +109,18 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
-With a gamepad (the game is played on a Retroid Pocket Flip 2): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+
+## On an Xbox
+
+The game can be played in Microsoft Edge on an Xbox, with the Xbox controller, as a private website.
+
+On itch.io (the simplest): `npm run site -- --itch` writes `engine/release-site/itch.zip`. Make a new project of kind HTML, upload the zip and tick "This file will be played in the browser", set the viewport to 1920 x 1080, tick "Click to launch in fullscreen" and "Fullscreen button", and set Visibility to Restricted with a password. itch takes at most 1,000 files, so once the voices are in they need packing.
+
+On Cloudflare Pages, behind the game's own password page:
+
+1. Once: make a free Cloudflare account. Then, from `engine/`: `npm run site -- --deploy`. The first time, a browser opens to sign in to Cloudflare. The address is printed at the end (`https://sparks-<random>.pages.dev`; the name is kept in `release-site/project.txt`).
+2. Once: set the password, then upload again so it takes effect: `cd release-site`, `npx wrangler pages secret put SITE_PASSWORD --project-name <the project>`, then `npm run site -- --skip-build --deploy`. Case and spaces don't matter when it is typed. Until a password is set, anyone with the address can play.
+3. On the Xbox, open Edge, go to the address, type the password once (it is remembered for about a year), and pin the page to Home.
+
+In the hosted build (`src/shell/site.ts`): B never leaves the page (a spare history entry takes the browser's Back, and leaving asks first), the game goes fullscreen at the first press the browser allows, and the browser is asked to keep the saves. A controller that Edge hands over as keys (`GamepadA` and so on) works too. Saves live in that browser on that console.

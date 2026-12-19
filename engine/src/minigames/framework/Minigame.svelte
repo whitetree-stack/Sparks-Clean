@@ -18,7 +18,9 @@
     records,
     volume,
     soundUrl = () => null,
+    voiceVolume = () => 1,
     music = () => {},
+    touchButtons = () => true,
     onDone,
   }: {
     def: MinigameDef<unknown>;
@@ -29,8 +31,12 @@
     volume: () => number;
     /** A recorded sound by name, as a URL, or null. */
     soundUrl?: (name: string) => string | null;
+    /** Voices volume, 0 to 1. */
+    voiceVolume?: () => number;
     /** Hand the music to the game's own track; null gives it back. */
-    music?: (name: string | null) => void;
+    music?: (name: string | null, next?: boolean) => void;
+    /** Whether a touch screen gets the on-screen pad (the game's Settings; previews keep it). */
+    touchButtons?: () => boolean;
     onDone: (result: GameResult) => void;
   } = $props();
 
@@ -39,7 +45,7 @@
   const touch = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
 
   onMount(() => {
-    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, soundUrl, music, onDone });
+    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, soundUrl, voiceVolume, music, onDone });
   });
   onDestroy(() => host?.dispose());
 
@@ -180,7 +186,7 @@
       </div>
     {/if}
 
-    {#if touch && ui.phase === "play" && !ui.paused}
+    {#if touch && touchButtons() && ui.phase === "play" && !ui.paused}
       <div class="touch" aria-hidden="true">
         {#if def.touchPad !== "faces"}
           <div class="stick" role="slider" aria-valuenow={0} tabindex="-1" bind:this={stickEl}

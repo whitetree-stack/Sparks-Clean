@@ -2,7 +2,7 @@
 // The Crossroads only opens the way here once all four lanterns are lit, so the Ren'Py safety check is not needed.
 // G-Mom is the realm's version of the real Jo-Ann: devoted to her family above all, a singer, with a touch of good British manners.
 // Logan (2 and a half) is here too, with his toy truck. In the finale his laugh is the spark that turns the light into Bedimurk's glasses, and in the epilogue his truck glows: the next Luminari.
-// Tristan puts his four clues together, Pipwick keeps his promise to stand beside the boys, and G-Mom shares her secret at home.
+// Tristan puts his four clues together (the light hurts his eyes); then Henry finds the hidden half with the clocktower pebble (he's lonely, awake all night while everyone sleeps). Pipwick keeps his promise to stand beside the boys, and G-Mom shares her secret at home.
 
 VAR shards_collected = true
 VAR bedimurk_reached = true
@@ -53,13 +53,13 @@ Logan crashed into Henry's legs and held up his truck so they could both see it.
 Logan: Look! My truck! It goes SO fast! # face: happy
 Tristan: Whoa, it's a really cool truck, Logan. # face: smiling
 # enter: gmom # face: gmom happy
-G-Mom: Logan, dear, what did we say about running on the bridge?
-Logan: ...Walking feet. # face: nervous
-G-Mom: Walking feet. Thank you, Logan. # face: happy
+G-Mom: Logan, what did we say about running on the bridge?
+Logan: ...just walk. # face: nervous
+G-Mom: Walking feet, that's right. Thank you, Logan. # face: happy
 Henry: G-MOM! # face: cheering
 G-Mom: There they are! My Sheehan boys! # face: cheering
 G-Mom: Come here, both of you, and let me get a good look at you. # face: happy
-She pulled them into a hug and held on tight, the way only a grandma can.
+She pulled them into a hug and held on tight.
 Tristan: G-Mom, what are you doing here? And how did Logan get here? # face: confused
 G-Mom: The same way you did, dear. The lantern brought him. # face: presenting
 G-Mom: And he hasn't stopped running since. # face: shrug
@@ -67,16 +67,16 @@ Logan: Big road! Big, BIG road! # face: cheering
 Logan pointed out at the glowing Skybridge, bouncing up and down.
 Henry: He thinks the bridge is a road! # face: laughing
 # face: logan laughing
-G-Mom: Everything is a road to Logan, at the moment. # face: happy
+G-Mom: Well, everything is a road to Logan, at the moment. # face: happy
 # face: logan neutral
 Pipwick: Guardian Jo-Ann! It's an honor, as always. # face: happy
-G-Mom: Pipwick, dear. You look tired. Are you eating properly? # face: worried
+G-Mom: Hello, Pipwick. You look tired. Are you eating properly? # face: worried
 Pipwick: I... well... mostly crackers, Guardian. # face: nervous
 G-Mom: That won't do at all. # face: frustrated
 Pipwick: Your grandsons have been extraordinary! Four lanterns, all shining! # face: proud
 G-Mom: Of course they have. I never had a single doubt. # face: happy
 G-Mom: I've been watching you both from up here. The library, the valley, the conservatory, the clocktower... # face: presenting
-G-Mom: You faced every one of them with courage and kindness, and I couldn't be prouder.
+G-Mom: You faced every one of them with courage and kindness, and I couldn't be more proud.
 Tristan: Thanks, G-Mom. But we're not done yet. # face: neutral
 Henry: Bedimurk's still out there, and the Great Beacon is still dark. # face: unsure
 G-Mom: Yes. That poor, unhappy raccoon. # face: worried
@@ -84,25 +84,25 @@ G-Mom: He's gone all the way to the far end of the bridge, and he's pulling ever
 G-Mom: I've tried talking to him, you know. He won't listen to a word. # face: frustrated
 G-Mom: He thinks the only way he'll ever be happy is if the whole world is dark.
 Tristan: I don't think he's happy at all. # face: unsure
-G-Mom: No, dear. I don't think so either. # face: neutral
+G-Mom: No, T. I don't think so either. # face: neutral
 G-Mom: To get to him, you'll have to cross the bridge. But he's broken it into pieces.
 G-Mom: The pieces are floating out there in the sky, held together by little threads of light.
 Tristan: So we have to jump across floating pieces of bridge? # face: confused
 G-Mom: Jump, and dodge the shadow creatures, and pick up three shards of light to build the path back up. # face: presenting
 Henry: That sounds really hard. # face: unsure
 G-Mom: It is hard. But you two have done hard things before. # face: neutral
-G-Mom: Tristan, we both know you've been up against bigger and badder things before, and you fought for months without giving up. # face: presenting
+G-Mom: We've overcome so much in this realm, and even more in the real world. What could possibly stop us now? # face: presenting
 Tristan stood up a little straighter.
-G-Mom: And Henry, you're always the first one through the door, no matter what's waiting on the other side. # face: presenting
+G-Mom: You two are brave and never back down, no matter what you're up against. # face: presenting
 Henry: Even if it's a dragon! # face: determined
-Tristan: And if it's a dragon, I'll bring five hippogriffs. # face: smiling
-Henry: Ha! Now you're on MY side! # face: laughing
-G-Mom: And this time, you've got each other. You always will. # face: happy
+Tristan: Yeah, maybe we could even beat a dragon. # face: smiling
+Henry: Oh yeah, now you get it! # face: laughing
+G-Mom: And you've got each other. You always will. # face: happy
 Tristan: She's right. We can do this. # face: determined
 Henry: Together! # face: determined
 Logan: Together! # face: cheering
 Pipwick: Splendid! So here's the plan. # face: excited
-Pipwick: Cross the broken bridge, look out for the shadows, and gather all three beacon shards. # face: happy
+Pipwick: Cross the broken bridge, look out for the creatures, and gather all three beacon shards. # face: happy
 Pipwick: Once you've got all three, the path to Bedimurk will open right up. # face: proud
 G-Mom: Logan and I will stay right here and keep the light burning for as long as we can. # face: neutral
 # face: logan happy
@@ -158,7 +158,7 @@ Logan: Big road! # face: cheering
 On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes.
 # face: henry determined
 Tristan: There he is. # face: unsure
-# sound: boss_roar # music: bedimurk 1
+# sound: boss_roar # music: bedimurk 1 # shake: 0.5 # push: 12
 Bedimurk turned toward them, squinting through his fingers.
 Bedimurk: YOU again! Ugh, it's so BRIGHT! You lit all the lanterns, didn't you?! # face: angry
 Bedimurk: Why can't you just leave things DARK, like they're supposed to be?! # face: pointing
@@ -208,7 +208,7 @@ Pipwick: There are gaps in his darkness! Push through when you see one! # face: 
 // --- REACHING HIM ---
 = skybridge_victory
 # sound: magic_whoosh
-# room: skybridge # with: tristan, henry, bedimurk
+# room: skybridge # with: tristan, henry, bedimurk # flash: white 0.8 # burst: gold bedimurk 0.9
 With one last push, the brothers' light burst out across the platform!
 # sound: beacon_activate
 # face: bedimurk surprised
@@ -241,6 +241,7 @@ Tristan: My glasses help me see better. What if you had glasses, too? Special on
 Bedimurk: Glasses? For a raccoon? # face: thinking
 # enter: pipwick # enter: gmom
 Pipwick: Luminari, look! The four lanterns! # face: excited
+# sparkles: gold 0.6
 The light from the four lanterns came swirling across the bridge, glowing gold and blue and green and silver.
 It spun around Bedimurk in a gentle circle, trying to take a shape. But it kept slipping apart, like sand through fingers.
 Pipwick: It's trying to make something, but it can't quite hold together! # face: worried
@@ -253,8 +254,9 @@ Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
 # face: logan laughing
 And Logan laughed, the biggest, happiest laugh in the whole realm.
-# sound: magic_shimmer
+# sound: magic_shimmer # burst: gold logan 0.4
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
+# burst: gold bedimurk 0.7 # sparkles: gold 0.5
 All at once, the light pulled together, and settled onto Bedimurk's nose as a pair of glasses, glowing as soft and warm as a sunrise.
 Bedimurk: Oh! What's... what's happening? # face: surprised
 Bedimurk opened his eyes. All the way, for the very first time.
@@ -273,8 +275,18 @@ Bedimurk: You'd let me help? After everything I did? # face: surprised
 G-Mom: That's how saying sorry works, dear. It isn't about being perfect. # face: neutral
 G-Mom: It's about trying to do better from now on.
 Bedimurk: Then I'll try. I'll try really, really hard. # face: thinking
-Bedimurk: I can look after the lanterns at night, while everybody else is asleep! Somebody should be awake for that! # face: happy
-Pipwick: A night watchman! Oh, I'd sleep SO much better. # face: happy
+Then Bedimurk looked up at the sky, and his ears drooped.
+Bedimurk: But I'm still a raccoon. I sleep all day, and I'm awake all night. # face: sad
+Bedimurk: And at night, everybody else is asleep. It's just me, all by myself.
+Henry reached into his pocket and pulled out the pebble from the clocktower.
+Henry: This is from your checkers game. You set it up for two, but nobody ever came to play. # face: unsure
+Henry: And you were talking in the trees at night, but there wasn't anybody there.
+Henry: You didn't really want it dark. You just wanted somebody to be awake with you. # face: sad
+Bedimurk: ...Every night. All night long. # face: sad
+Tristan: So that's why you had the game book! I thought you were practicing to beat us. # face: surprised
+Henry: I figured it out before you! # face: excited
+Bedimurk: Maybe... I could look after the lanterns at night, while everybody's asleep? Somebody should be awake for that. # face: thinking
+Pipwick: A night watchman! And I'll stay up with you on Tuesdays. Fair warning, though: I am VERY good at checkers. # face: proud
 G-Mom: And what do we say, when somebody helps us? # face: presenting
 Bedimurk: ...Thank you. # face: happy
 Bedimurk: Thank you, Luminari. And thank you, little one.
@@ -323,7 +335,7 @@ Logan: Bye-bye! Beep beep! # face: waving
 # sound: magic_shimmer
 The brothers looked at each other one last time, then placed their hands on the lantern together.
 # sound: portal_enter
-# with: nobody # picture: lantern_light
+# with: nobody # picture: lantern_light # flash: gold 0.6 # sparkles: gold 0.6 # push: 20
 Warm light wrapped all the way around them.
 They felt themselves lifting, floating, rising up through the clouds and the stars.
 And all around them, they could hear the voices of everyone they loved...
@@ -339,7 +351,7 @@ And then... everything was quiet.
 
 // --- EPILOGUE ---
 = game_epilogue
-# room: bedroom # time: day # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas
+# room: bedroom # time: day # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas # push: 20
 ...
 Tristan opened his eyes slowly.
 He was in his own bed. The storm was gone, and bright morning sunshine was pouring in through the window.
@@ -354,7 +366,7 @@ Henry: And Bedimurk's new glasses! # face: excited
 They looked at each other, both wondering the very same thing.
 # face: henry happy
 Tristan: We actually did it. # face: happy
-Henry: We saved the realm! # face: cheering
+Henry: We saved the realm! # face: excited
 Mom: Boys? Are you up? Everybody's here! # face: neutral
 # enter: mom # face: mom happy
 Mom poked her head in the door, looking completely normal.
@@ -368,12 +380,12 @@ Henry stopped, because G-Mom had appeared in the doorway behind Mom.
 She caught the boys' eyes, and gave them the tiniest wink.
 G-Mom: Let them wake up, Lauren. They look like they've had quite the adventure. # face: neutral
 Mom: Adventure? They've been asleep all night! # face: skeptical
-G-Mom: The best adventures happen while we sleep, dear. # face: shrug
+G-Mom: Well I think sometimes dreaming is the best kind of adventure. # face: shrug
 # sound: lantern_glow
 For just a moment, the boys could have sworn they saw a little spark of light in her eyes.
 G-Mom: Now, come on down when you're ready. I brought a carrot cake. # face: happy
 Mom: For breakfast?! # face: surprised
-G-Mom: It has carrots in it. # face: shrug
+G-Mom: It's healthy! It has carrots in it. # face: shrug
 # exit: mom
 Mom laughed and headed back downstairs. G-Mom came in and sat down on the edge of Tristan's bed.
 She glanced at the door to make sure nobody was listening, then leaned in close.
@@ -395,7 +407,7 @@ The boys looked over at the little crystal in the window, sparkling away in the 
 G-Mom tucked her crystal back into her pocket.
 G-Mom: Now, this stays between us. Some adventures are meant to be secrets. # face: neutral
 Henry: We won't tell anybody! # face: happy
-Tristan: But will we ever get to go back? # face: unsure
+Tristan: But will we ever get to go back? # face: confused
 G-Mom: If the realm ever needs you again, Pipwick will find you. He always does. # face: presenting
 G-Mom: But for now, you've earned a rest. And a big slice of carrot cake. # face: happy
 Tristan: With the cream cheese frosting? # face: smiling
@@ -403,8 +415,8 @@ G-Mom: Would I make it any other way? # face: happy
 
 # room: living_room # with: nobody
 The whole family was gathered in the living room downstairs.
-Uncle Ryan ducked under the doorway on his way in, just like always.
-Uncle Ryan: Morning, boys! You two look like you climbed a mountain in your sleep.
+Uncle Ryan ducked under the doorway on his way in.
+Uncle Ryan: Morning, fellas! You two look like you climbed a mountain in your sleep.
 Aunt Kayla was curled up on the couch with her crochet hook, working on a little red pouch with a black drawstring.
 Henry: Aunt Kayla! What are you making?
 Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head.
@@ -412,9 +424,9 @@ Aunt Kayla: I was thinking one for Tristan in red and black, and something in bl
 The brothers looked at each other, and tried very hard not to grin.
 In the kitchen, Dad was lying on his back under the sink with a wrench, fixing a drip that nobody else had even noticed.
 Dad: Nope, I've got it! Don't need any help!
-Dad: ...Actually, Tristan, could you grab me that flashlight?
+Dad: ...Actually, Tristan, could you grab me that crescent wrench?
 Mom was telling everybody about the book she was reading, acting out all the best parts.
-And Logan was zooming his toy truck all over the floor, going "VROOOOM!"
+And Logan was zooming his toy truck all over the floor.
 # sound: lantern_glow
 Then, just for a second, the truck's little headlights flickered with a soft golden glow.
 Logan: My truck did a spark!

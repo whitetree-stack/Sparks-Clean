@@ -841,7 +841,7 @@ export const skybridge: MinigameDef<Art> = {
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "The beacon shards are home and the bridge of light is open!",
-  music: "skybridge",
+  music: ["skybridge", "game_skybridge_2"],
   sounds: ["jump", "shard_collect", "lantern_glow"],
 
   async load(image) {

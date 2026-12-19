@@ -3,13 +3,15 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue } from "../engine/director";
+import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
+import { stageFx } from "./effects";
+import { stageTunnel } from "./tunnel";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
 import { CANVAS, SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
 import { config } from "../config";
-import { emotionFor } from "../minigames/rig/figure";
+import { showFace } from "../minigames/rig/figure";
 import { figureFor, loadFigures } from "./figures";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
@@ -167,8 +169,11 @@ export class StageUI implements DirectorUI {
 
   /** Sprite pictures loaded ahead, held so the browser keeps them decoded (director.ts: render). */
   private warmed = new Map<string, HTMLImageElement>();
+  /** Talking twins (<sprite>_talk) known to exist. Not loaded ahead: a still's twin loads with it (App.svelte). */
+  private twins = new Set<string>();
   warmSprites(paths: string[]): void {
     for (const path of paths) {
+      if (/_talk\.[a-z0-9]+$/i.test(path)) { this.twins.add(path); continue; }
       if (this.warmed.has(path)) continue;
       const image = new Image();
       image.decoding = "async";
@@ -177,7 +182,7 @@ export class StageUI implements DirectorUI {
       image.decode().then(() => this.decoded.add(path), () => {});
     }
     // A few scenes' worth; older ones are let go.
-    for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
+    for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 72))) this.warmed.delete(key);
   }
 
   /** Sprite pictures known to be decoded, which can fade in at once. */
@@ -202,14 +207,21 @@ export class StageUI implements DirectorUI {
   /** The calmer picture for a big face, among the character's warmed sprites, or null. */
   private calmerOf(s: SpriteCue): string | null {
     const ways = STILL_EASE[s.face];
-    const m = /^(.*)_[^_/]+\.[a-z0-9]+$/i.exec(s.path);
+    // <who>_<outfit>_<face>, maybe looking down (_down), then the file's extension.
+    const m = /^(.*)_[a-z0-9-]+(_down)?\.[a-z0-9]+$/i.exec(s.path);
     if (!ways || !m) return null;
     const files = [...this.warmed.keys()];
     for (const face of [...ways, config.defaultFace]) {
-      const found = files.find((f) => f.startsWith(`${m[1]}_${face}.`));
+      const found = files.find((f) => f.startsWith(`${m[1]}_${face}${m[2] ?? ""}.`));
       if (found && found !== s.path) return found;
     }
     return null;
+  }
+
+  /** A warmed still's talking twin (<sprite>_talk), if it has one. */
+  private twinOf(path: string): string | undefined {
+    const stem = path.replace(/\.[a-z0-9]+$/i, "");
+    return [...this.twins].find((f) => f.startsWith(`${stem}_talk.`));
   }
 
   /** Starts the beat after which each still big face eases (STILL_EASE), and drops eases whose cue has changed. */
@@ -218,7 +230,7 @@ export class StageUI implements DirectorUI {
     for (const s of list) {
       const calm = this.calmed.get(s.who);
       if (calm && calm.from !== s.path) this.calmed.delete(s.who);
-      const figure = emotionFor(s.face || config.defaultFace) && figureFor(s.who, s.outfit);
+      const figure = figureShows(s);
       if (figure || !STILL_EASE[s.face] || this.calmed.has(s.who)) continue;
       const key = `${s.who}|${s.path}`;
       live.add(key);
@@ -239,7 +251,7 @@ export class StageUI implements DirectorUI {
     this.settle(cues);
     const list = cues.map((s) => {
       const calm = this.calmed.get(s.who);
-      return calm ? { ...s, path: calm.to } : s;
+      return calm ? { ...s, path: calm.to, talk: this.twinOf(calm.to) } : s;
     });
     // A new face fades in over the old one; if its picture is not decoded yet it would pop in partway through the
     // fade (seen on the Flip 2), so the change waits for it, briefly. A new picture of the room takes them with it.
@@ -279,8 +291,7 @@ export class StageUI implements DirectorUI {
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
     view.sprites = layered(list).map((s) => {
       // A figure keeps one canvas across changes of face (it shows the change itself); a still is a new picture.
-      const emotion = emotionFor(s.face || config.defaultFace);
-      const figure = emotion && figureFor(s.who, s.outfit) ? { outfit: s.outfit, emotion } : null;
+      const figure = figureShows(s) ? { outfit: s.outfit, emotion: s.face || config.defaultFace } : null;
       return {
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
       key: figure ? `${s.who}|figure:${s.outfit}|${this.scene}` : `${s.who}|${s.path}|${this.scene}`,
@@ -290,6 +301,8 @@ export class StageUI implements DirectorUI {
       side: s.x < 0.5 ? -1 : 1,
       tint,
       src: assetUrl(s.path),
+      // Its talking twin, shown over it while the mouth is open (App.svelte, src/ui/talk.ts).
+      talk: !figure && s.talk ? assetUrl(s.talk) : "",
       left: at(s.x * 100, -s.height * half),
       flip: s.flip,
       top: at(0, s.top * 100),
@@ -347,6 +360,19 @@ export class StageUI implements DirectorUI {
     view.imagePush = motion(1) ? seconds : 0;
   }
 
+  effect(effect: StageEffect): void {
+    stageFx.play(effect);
+  }
+
+  tunnel(seconds: number): void {
+    if (seconds > 0) stageTunnel.start(seconds);
+    else stageTunnel.stop();
+  }
+
+  life(spec: string): void {
+    stageFx.setLife(spec);
+  }
+
   ended(onRestart: () => void): void {
     this.onRestart = onRestart;
     view.ended = true;
@@ -358,6 +384,8 @@ export class StageUI implements DirectorUI {
   }
 
   clear(): void {
+    stageFx.clear();
+    stageTunnel.stop(true);
     view.line = null;
     view.choices = [];
     view.ask = null;
@@ -407,4 +435,10 @@ export class StageUI implements DirectorUI {
 /** "*story/fireworks" -> "*fireworks": the folder is on the clip line already. */
 function shortName(slot: string): string {
   return slot[0] + slot.slice(slot.lastIndexOf("/") + 1).replace(/^[*~ ]/, "");
+}
+
+/** Whether a character is drawn as a figure: it has one in this outfit, and that figure can show this face. */
+function figureShows(s: SpriteCue): boolean {
+  const made = figureFor(s.who, s.outfit);
+  return !!made && !!showFace(made.def.kit, s.face || config.defaultFace);
 }

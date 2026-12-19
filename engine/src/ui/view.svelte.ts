@@ -93,7 +93,7 @@ export const view = $state({
   imageDip: false,
   /** The characters' sprites over the picture: position and size as fractions of the picture. */
   sprites: [] as {
-    key: string; src: string; left: string; top: string; width: string; height: string; z: number;
+    key: string; src: string; talk: string; left: string; top: string; width: string; height: string; z: number;
     /** Drawn mirrored, to face left (every sprite is drawn facing right). */
     flip: boolean;
     /** Who it is, and the side they leave by: -1 left, 1 right (the nearer edge). */

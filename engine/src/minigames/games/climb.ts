@@ -1,7 +1,8 @@
 // The Climb (Region 2, Ironwood Valley): a side-view platformer up the inside of a hollow metal tree, one screen wide
 // and many tall. Run, jump (hold A to go higher), slide down walls and kick off them, grab ledges and pull up. Thorny
 // crystal spikes, iron spiders bobbing on their threads, scrap falling from above and crumbling rock stand in the way,
-// and past the story's six stretches more critters (climbFoes.ts); moss rings give back a heart. Reach the light at the top.
+// and rats, bats, cobras, spiked slimes and gust imps (climbFoes.ts), one new kind per story stretch from the second on;
+// moss rings give back a heart. Reach the light at the top.
 //
 // Everything is drawn at the pixel art's own size and blown up 4x (480 x 270 art pixels on screen), from Ryan's tile
 // sheets and the boys' old-build animation sheets. The rules are in ../platformer/physics.ts; the maps in climbLevels.ts.
@@ -491,7 +492,7 @@ export const climb: MinigameDef<Art> = {
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Climb to the light at the top."),
   hint: (i) =>
-    i < STORY_STRETCHES
+    i < 2
       ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
       : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
   controls: () => [
@@ -501,7 +502,7 @@ export const climb: MinigameDef<Art> = {
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
-  music: "game_climb",
+  music: ["game_climb", "game_climb_2", "game_climb_3"],
   sounds: ["jump", "item_pickup", "shard_collect"],
 
   async load(image) {

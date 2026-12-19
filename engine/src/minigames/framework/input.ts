@@ -12,6 +12,7 @@
 //   Start               Escape, P             pause
 //
 // A press that Android sends both as a key and as a pad button lands in the same merged state, so it counts once.
+// Edge on an Xbox may send the controller as keys ("GamepadA", "GamepadDPadUp"...) instead; they land there too.
 
 export type Button = "a" | "b" | "x" | "y" | "l1" | "r1" | "l2" | "r2" | "start" | "up" | "down" | "left" | "right";
 
@@ -20,6 +21,13 @@ const KEYS: Record<string, Button> = {
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   Space: "a", Enter: "a", NumpadEnter: "a", KeyJ: "a", Backspace: "b", KeyK: "b", KeyU: "x", KeyI: "y",
   KeyQ: "l1", KeyE: "r1", Digit1: "l2", ShiftLeft: "r2", ShiftRight: "r2", KeyL: "r2", Escape: "start", KeyP: "start",
+};
+/** Edge's controller keys (Xbox), read by `event.key`. The left stick comes as the d-pad. */
+const PAD_KEYS: Record<string, Button> = {
+  GamepadA: "a", GamepadB: "b", GamepadX: "x", GamepadY: "y", GamepadLeftShoulder: "l1", GamepadRightShoulder: "r1",
+  GamepadLeftTrigger: "l2", GamepadRightTrigger: "r2", GamepadMenu: "start",
+  GamepadDPadUp: "up", GamepadDPadDown: "down", GamepadDPadLeft: "left", GamepadDPadRight: "right",
+  GamepadLeftThumbstickUp: "up", GamepadLeftThumbstickDown: "down", GamepadLeftThumbstickLeft: "left", GamepadLeftThumbstickRight: "right",
 };
 const DEAD = 0.22;
 
@@ -41,7 +49,7 @@ export class Input {
   private fresh = true;
 
   private onKey = (event: KeyboardEvent, held: boolean) => {
-    const button = KEYS[event.code];
+    const button = KEYS[event.code] ?? PAD_KEYS[event.key];
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();

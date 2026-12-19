@@ -63,6 +63,8 @@ export interface Settings {
   ambienceVolume: number;
   /** Sound effects: the story's "# sound:" and the minigames' sounds. */
   effectsVolume: number;
+  /** The voiced lines, in the story and the minigames. */
+  voiceVolume: number;
   /** 1 is normal size. */
   subtitleScale: number;
   fullscreen: boolean;
@@ -72,6 +74,8 @@ export interface Settings {
   textSpeed: number;
   /** How long auto mode waits after a line, as a multiple of the normal wait. */
   autoSpeed: number;
+  /** The minigames' on-screen pad on a touch screen. Off: the game is played with a controller. */
+  touchButtons: boolean;
 }
 
 export interface Persistent {
@@ -96,11 +100,13 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.7,
   ambienceVolume: 0.7,
   effectsVolume: 0.8,
+  voiceVolume: 1,
   subtitleScale: 1,
   fullscreen: false,
   debug: import.meta.env.DEV,
   textSpeed: 22,
   autoSpeed: 1,
+  touchButtons: false,
 };
 
 export class SaveStore {

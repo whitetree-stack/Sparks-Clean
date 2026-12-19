@@ -830,7 +830,7 @@ export const lightBounce: MinigameDef<Art> = {
     ...((i < 3 ? [["B", "a hint, in easy mode"]] : []) as [string, string][]),
   ],
   doneText: "Every flower in the conservatory is blooming!",
-  music: "conservatory",
+  music: ["conservatory", "game_light_bounce_2", "game_light_bounce_3"],
 
   async load(image) {
     const [frozen, thawed, prism, ice, aFrozen, aOpen, bFrozen, bOpen] = await Promise.all([

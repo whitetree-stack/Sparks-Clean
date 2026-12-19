@@ -4,12 +4,15 @@
 //   drops/rooms/<room>.png, <room>_<time>.png      ->  assets/images/rooms/<name>.webp
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
+//                                                      (and its twins: <name>_down, <name>_talk, <name>_down_talk)
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png tile sheets and pixel_<name>.png sprite sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg, levelled (see SOUND below)
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
 //   drops/sfx/<name>.mp3|wav|ogg                   ->  assets/audio/sfx/<name>.ogg, mono, silence trimmed
+//   drops/voice/<speaker>_<hash>.mp3|wav|m4a       ->  assets/audio/voice/<name>.ogg, mono, silence trimmed (the voice
+//                                                      sheet names each clip: npm run voice-sheet)
 //   drops/creatures/<name>.png                     ->  assets/images/creatures/<name>/<part>.png (tools/creatures.json)
 //
 // A file is brought in again only when it is newer than what the game has. Names are lower-case letters, digits,
@@ -39,7 +42,8 @@ const LARGEST = { width: 2880, height: 1620 };
 
 const PICTURE = /\.(png|jpe?g|webp)$/i, VIDEO = /\.(mp4|mov|mkv|webm)$/i, SOUND = /\.(mp3|wav|ogg|flac|m4a)$/i;
 const NAME = /^[a-z0-9][a-z0-9_-]*$/;
-const SPRITE = /^([a-z][a-z0-9]*)_([a-z0-9-]+)_([a-z0-9-]+)$/;
+// <who>_<outfit>_<face>, and its twins looking down (_down) and talking (_talk, _down_talk).
+const SPRITE = /^([a-z][a-z0-9]*)_([a-z0-9-]+)_([a-z0-9-]+)(?:_down)?(?:_talk)?$/;
 
 const done = [], same = [], notes = [], failed = [];
 
@@ -153,7 +157,8 @@ for (const drop of files("sprites", PICTURE)) {
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
-  const { scale, x, y, anchored } = fitSprite(drop.name, m, ANCHORS);
+  // A talking twin is its still with another mouth, so it is placed exactly as the still is.
+  const { scale, x, y, anchored } = fitSprite(drop.name.replace(/_talk$/, ""), m, ANCHORS);
   if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
   const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",
@@ -180,6 +185,10 @@ const SOUND_KINDS = {
   music: { lufs: -18, channels: 2, bitrate: "96k", longest: 150 },
   ambience: { lufs: -26, channels: 2, bitrate: "64k", longest: 60 },
   sfx: { lufs: -18, channels: 1, bitrate: "64k", longest: 8, trim: true },
+  // Speech sits a little above the music, which also dips under it while a line is spoken (src/engine/sound.ts).
+  // `tail`: a 15 ms fade and this many seconds of quiet at the end, so a line whose last sound came back cut short
+  // doesn't click and the next one doesn't crowd it.
+  voice: { lufs: -16, channels: 1, bitrate: "48k", longest: 30, trim: true, tail: 0.15 },
 };
 const TRACKS_FILE = new URL("../src/sound-tracks.json", import.meta.url);
 const TRACKS = JSON.parse(readFileSync(TRACKS_FILE, "utf8"));
@@ -271,6 +280,7 @@ for (const [kind, rules] of Object.entries(SOUND_KINDS)) {
     } else {
       notes.push(`${kind}/${drop.name}: its loudness could not be measured, so it was brought in at its own level`);
     }
+    if (rules.tail) filters.push(`areverse,afade=t=in:d=0.015,areverse,apad=pad_dur=${rules.tail}`);
     const chain = filters.length ? filters.join(",") : "anull";
     run(`${kind}/${drop.name}`, dest, ["-i", plain, "-filter_complex", `${graph};[cut]${chain}[out]`, "-map", "[out]", "-ac", String(rules.channels), "-ar", "48000",
       "-c:a", "libopus", "-b:a", rules.bitrate, "-map_metadata", "-1"]);

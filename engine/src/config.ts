@@ -32,6 +32,16 @@ export const config = {
    * fades in, spriteDipMs each way), or "dissolve" (the new fades in over the old).
    */
   spriteChange: "dissolve" as "cut" | "dip" | "dissolve",
+  /**
+   * Who is drawn as a figure (whole-body stances with a head per feeling, src/ui/figures.ts) where they have one; everyone
+   * else is drawn from still sprites, one picture per face. Ryan 2026-12-16: the boys keep their figures.
+   */
+  figures: ["tristan", "henry"] as string[],
+  /**
+   * A still looks down (its <face>_down sprite, when there is one) at whoever it faces when they are shorter than this
+   * part of its own height (story/cast.json), the way the figures lower their eyes.
+   */
+  lookDownBelow: 0.9,
   spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,
@@ -65,6 +75,36 @@ export const config = {
     living_room: 0.85,
   } as Record<string, number>,
   spriteRise: 0.35,
+  /**
+   * A little life in each place, drawn over the picture (src/ui/effects.ts): dust, fireflies, glints, motes, pages,
+   * snow or embers, optionally with a colour ("dust blue"). Keyed by "<room>_<time>" or the room; a room not listed has
+   * none, and nor does a full picture.
+   */
+  roomLife: {
+    bedroom_night: "dust blue",
+    bedroom: "dust",
+    realm_vista: "motes",
+    realm_closeup: "motes",
+    realm_cliff: "motes",
+    library_outside: "motes",
+    library_inside: "pages",
+    crossroads: "motes",
+    valley_edge: "fireflies",
+    valley: "fireflies",
+    valley_canopy: "fireflies",
+    conservatory_outside: "glints",
+    conservatory_outside_dark: "glints blue",
+    conservatory_inside: "glints",
+    conservatory_inside_dark: "glints blue",
+    clocktower_outside: "dust",
+    clocktower_hall: "dust",
+    clocktower_inside: "embers",
+    skybridge_outside: "motes",
+    skybridge: "motes silver",
+    living_room: "dust",
+  } as Record<string, string>,
+  /** The camera drifts slowly over each picture (a few percent, over half a minute), as if held by hand. */
+  cameraDrift: true,
   /** How far sprites take on the room picture's colour and brightness: 0 as drawn, 1 fully. */
   spriteTint: 0.25,
 

@@ -217,3 +217,9 @@ body {
 html.pad .pill:focus {
   background: var(--mint);
 }
+
+/* Edge on an Xbox may draw a pointer for the controller; while the pad is in use, hide it. */
+html.pad,
+html.pad * {
+  cursor: none;
+}

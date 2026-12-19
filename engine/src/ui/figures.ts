@@ -3,10 +3,12 @@
 // are in, or when they are missing, the character keeps the still sprites.
 
 import { CANVAS } from "../engine/sprites.mjs";
+import { config } from "../config";
 import { assetUrl } from "../shell/assets";
 import { FigureRig, type FigureArt, type FigureDef } from "../minigames/rig/figure";
 import { figureDefs, loadFigure } from "../minigames/rig/figureDef";
 import type { Img } from "../minigames/rig/spider";
+import { mouthOpen } from "./talk";
 import { motion, view } from "./view.svelte";
 
 const ready = new Map<string, { art: FigureArt; def: FigureDef }>();
@@ -25,6 +27,7 @@ export function loadFigures(): void {
   started = true;
   for (const id of Object.keys(figureDefs)) {
     const cut = id.indexOf("_");
+    if (!config.figures.includes(id.slice(0, cut))) continue;
     void loadFigure(image, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
   }
 }
@@ -77,6 +80,7 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
     rig.calm = motion(1) === 0;
     rig.feel(sprite.figure!.emotion);
     rig.talking = view.line?.who === sprite.who && !view.choices.length;
+    rig.mouth = mouthOpen(sprite.who, now);
     rig.lookAt = target(canvas, sprite, rig);
     rig.update((now - last) / 1000);
     last = now;

@@ -18,6 +18,7 @@ export const MEDIA_DIRS = {
   music: "audio/music",
   ambience: "audio/ambience",
   sfx: "audio/sfx",
+  voice: "audio/voice",
   images: "images",
 };
 
@@ -111,12 +112,17 @@ export function listMedia(assetDir = ASSET_DIR) {
     music: list(MEDIA_DIRS.music, AUDIO_FILE),
     ambience: list(MEDIA_DIRS.ambience, AUDIO_FILE),
     sfx: list(MEDIA_DIRS.sfx, AUDIO_FILE),
+    voice: list(MEDIA_DIRS.voice, AUDIO_FILE),
     images: list(MEDIA_DIRS.images, IMAGE_FILE),
   };
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "unlock", "name", "game", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "tunnel", "shake", "flash", "burst", "sparkles", "smoke", "unlock", "name", "game", "fade"];
+/** The effect tags, and the words they take (src/engine/director.ts: readEffect, EFFECT_COLOURS). */
+export const EFFECT_TAGS = ["shake", "flash", "burst", "sparkles", "smoke"];
+export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
+const EFFECT_PLACES = ["left", "middle", "centre", "center", "right"];
 
 /**
  * Read the ink files as text and list what the script asks for: rooms, times of day, who appears in which outfit
@@ -182,6 +188,13 @@ function scanFile(file, storyDir, scan) {
       else if (key === "look") {
         if (!/^([a-z][a-z0-9_-]*\s+)?(left|right|auto)$/i.test(value)) scan.problems.push({ file, line, message: `"# look:" is left, right or auto, for the speaker or a character: "# look: left", "# look: mo right"` });
         else if (/\s/.test(value)) use("who", value.split(/\s+/)[0]);
+      }
+      else if (EFFECT_TAGS.includes(key)) {
+        for (const word of value.toLowerCase().split(/\s+/).filter(Boolean)) {
+          if (/^\d*\.?\d+$/.test(word)) {
+            if (Number(word) > 1) scan.problems.push({ file, line, message: `"# ${key}: ${value}": a strength is from 0 to 1` });
+          } else if (!EFFECT_COLOURS.includes(word) && !EFFECT_PLACES.includes(word)) use("who", word);
+        }
       }
       else if (key === "unlock") {
         const [, id, title] = value.match(/^(\S+)\s*(.*)$/) ?? [];

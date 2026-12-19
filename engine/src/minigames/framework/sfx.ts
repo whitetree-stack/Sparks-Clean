@@ -2,7 +2,7 @@
 // need no files and are always in tune. Soft and rounded, nothing harsh: this is a game for children.
 //
 // A game can also play a recorded sound by name (assets/audio/sfx), on top of these: sample("vine_destroy"). One that
-// is not in the game yet is simply not heard.
+// is not in the game yet is simply not heard. A spoken clip is "voice/<name>" (assets/audio/voice), at the voices volume.
 
 import { audioOut } from "../../engine/audioOut";
 
@@ -12,6 +12,7 @@ const SCALE = [0, 2, 4, 7, 9];
 export class Sfx {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
+  private voiceOut: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   /** Recorded sounds by name: decoded, still loading, or null when there is no such file. */
   private samples = new Map<string, AudioBuffer | Promise<AudioBuffer | null> | null>();
@@ -19,8 +20,13 @@ export class Sfx {
   /**
    * @param volume  the effects volume, 0 to 1
    * @param soundUrl a recorded sound by name, as a URL, or null if the game has no such file
+   * @param voiceVolume the voices volume, 0 to 1, for "voice/<name>" clips
    */
-  constructor(private volume: () => number, private soundUrl: (name: string) => string | null = () => null) {}
+  constructor(
+    private volume: () => number,
+    private soundUrl: (name: string) => string | null = () => null,
+    private voiceVolume: () => number = () => 1,
+  ) {}
 
   private ready(): AudioContext | null {
     if (!this.ctx) {
@@ -30,6 +36,8 @@ export class Sfx {
       if (!this.ctx || !into) return null;
       this.out = this.ctx.createGain();
       this.out.connect(into);
+      this.voiceOut = this.ctx.createGain();
+      this.voiceOut.connect(this.ctx.destination);
       const n = this.ctx.sampleRate;
       this.noise = this.ctx.createBuffer(1, n, n);
       const data = this.noise.getChannelData(0);
@@ -37,6 +45,7 @@ export class Sfx {
     }
     if (this.ctx.state === "suspended") audioOut.wake();
     this.out!.gain.value = 0.55 * this.volume();
+    this.voiceOut!.gain.value = this.voiceVolume();
     return this.ctx;
   }
 
@@ -57,7 +66,7 @@ export class Sfx {
     const amp = ctx.createGain();
     src.buffer = buffer;
     amp.gain.value = gain;
-    src.connect(amp).connect(this.out!);
+    src.connect(amp).connect(name.startsWith("voice/") ? this.voiceOut! : this.out!);
     src.start();
     return true;
   }

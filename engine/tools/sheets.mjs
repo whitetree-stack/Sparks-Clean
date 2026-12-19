@@ -7,6 +7,16 @@
 // becomes, left to right, top to bottom; null throws a cell away. Every cell of a sheet is cut to the same size, so
 // states of one object line up. A sheet should have a see-through background; a flat colour is keyed out instead.
 //
+// A sprite sheet can have twins with the same layout, cut into the same files with a suffix:
+//
+//   <sheet>_down.png       the same characters looking down (at someone shorter)  ->  <file>_down.png
+//   <sheet>_talk.png       the same, mouths open                                  ->  <file>_talk.png
+//   <sheet>_down_talk.png  looking down, mouths open                              ->  <file>_down_talk.png
+//
+// A _down twin is cut like any sheet. A talking twin never comes back exactly the same, so only its mouths are taken:
+// each is laid over the closed-mouth sprite it matches (tools/lib/talk.mjs), which must be cut first, so swapping the
+// two while a character speaks moves nothing but the mouth.
+//
 //   npm run sheets -- --dry     say what would happen and change nothing
 //
 // Needs ffmpeg and ffprobe on the PATH.
@@ -15,6 +25,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { checkSheets, clearSpecks, cutCells, findCells, solidMask } from "./lib/sheets.mjs";
+import { mouthOntoStill } from "./lib/talk.mjs";
+
+/** How far down a character's still the head reaches (crown to just under the chin), as a part of its height. */
+const HEAD = { pipwick: 0.42, logan: 0.28, tristan: 0.22, henry: 0.23, bedimurk: 0.22, other: 0.17 };
 
 const SHEETS = resolve(import.meta.dirname, "sheets.json");
 
@@ -48,11 +62,18 @@ export function sliceSheets(drops, { dry = false } = {}) {
     const { name, ext } = parse(entry);
     const sheet = name.toLowerCase();
     if (!/^\.(png|webp)$/i.test(ext)) { report.notes.push(`sheets/${entry}: a sheet is a .png; left alone`); continue; }
-    const spec = sheets[sheet];
+    // A twin: <sheet>_down, <sheet>_talk or <sheet>_down_talk, cut into the sheet's files with that suffix.
+    const twin = sheets[sheet] ? null : /^(.+?)(_down)?(_talk)?$/.exec(sheet);
+    const spec = sheets[sheet] ?? (twin && (twin[2] || twin[3]) ? sheets[twin[1]] : undefined);
     if (!spec) { report.notes.push(`sheets/${entry}: not in tools/sheets.json; left alone`); continue; }
+    const looks = twin?.[2] ?? "", talks = !!twin?.[3];
+    if (talks && !spec.files.every((file) => !file || file.startsWith("sprites/"))) { report.notes.push(`sheets/${entry}: only sprite sheets have talking twins; left alone`); continue; }
     const path = join(dir, entry), made = statSync(path).mtimeMs;
-    const outs = spec.files.map((file) => file && join(drops, `${file}.png`));
-    if (outs.every((out) => !out || (existsSync(out) && statSync(out).mtimeMs >= made))) { report.same.push(sheet); continue; }
+    const outs = spec.files.map((file) => file && join(drops, `${file}${looks}${talks ? "_talk" : ""}.png`));
+    // A talking twin is made again when it or its closed-mouth sprite is newer.
+    const bases = spec.files.map((file) => file && join(drops, `${file}${looks}.png`));
+    const newest = (i) => Math.max(made, talks && bases[i] && existsSync(bases[i]) ? statSync(bases[i]).mtimeMs : 0);
+    if (outs.every((out, i) => !out || (existsSync(out) && statSync(out).mtimeMs >= newest(i)))) { report.same.push(sheet); continue; }
     if (dry) { report.done.push(`sheets/${sheet} -> ${spec.files.filter(Boolean).length} pictures`); continue; }
     try {
       const { width, height, rgba } = readPicture(path);
@@ -66,6 +87,15 @@ export function sliceSheets(drops, { dry = false } = {}) {
         if (!outs[i]) return;
         if (!cell) { report.notes.push(`sheets/${sheet}: cell ${i + 1} (${spec.files[i]}) is empty`); return; }
         specks += clearSpecks(cell);
+        if (talks) {
+          if (!existsSync(bases[i])) { report.notes.push(`sheets/${sheet}: ${spec.files[i]}${looks} is not cut yet, so it has no talking twin`); return; }
+          const base = readPicture(bases[i]), who = spec.files[i].slice("sprites/".length).split("_")[0];
+          const still = { width: base.width, height: base.height, pixels: base.rgba };
+          const { pixels, notes } = mouthOntoStill(still, cell, HEAD[who] ?? HEAD.other);
+          for (const note of notes) report.notes.push(`sheets/${sheet}: ${spec.files[i]}: ${note}`);
+          writePicture(outs[i], { width: still.width, height: still.height, pixels });
+          return;
+        }
         writePicture(outs[i], cell);
       });
       if (specks) report.notes.push(`sheets/${sheet}: cleared ${specks} stray pixels`);

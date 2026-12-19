@@ -20,10 +20,11 @@ import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
 import { audioOut } from "./engine/audioOut";
 import { Sound } from "./engine/sound";
+import { listenTo } from "./ui/talk";
 import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
 import { gameById } from "./minigames/registry";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
-import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
+import { fromKeyboard, padKeyAction, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
@@ -37,10 +38,14 @@ export interface MinigameHost {
   memory(): MinigameMemory;
   save(): void;
   volume(): number;
-  /** A sound effect file by name (assets/audio/sfx), as a URL, or null. */
+  /** A sound effect file by name (assets/audio/sfx; "voice/<name>" for assets/audio/voice), as a URL, or null. */
   soundUrl(name: string): string | null;
-  /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back. */
-  music(name: string | null): void;
+  /** Voices volume, 0 to 1. */
+  voiceVolume(): number;
+  /** Settings > Touch buttons: the on-screen pad on a touch screen. */
+  touchButtons(): boolean;
+  /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back; `next` changes to another of the game's tracks. */
+  music(name: string | null, next?: boolean): void;
 }
 
 /** Show an error on screen instead of leaving a dead window. */
@@ -84,6 +89,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const path = media.sound(kind, name);
     return path && assetUrl(path);
   });
+  listenTo(sound);
 
   // Made in boot(), once it is known where the files come from.
   let pool!: ClipPool;
@@ -125,6 +131,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     sound.setVolume("music", settings.musicVolume);
     sound.setVolume("ambience", settings.ambienceVolume);
     sound.setVolume("effects", settings.effectsVolume);
+    sound.setVolume("voice", settings.voiceVolume);
     view.settings = { ...settings };
   }
 
@@ -320,7 +327,15 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
    * A minigame's own track takes over the music and quiets the ambience; null gives back what played before. A
    * channel the story has changed in the meantime is left alone.
    */
-  function gameMusic(name: string | null): void {
+  function gameMusic(name: string | null, next = false): void {
+    if (next) {
+      // The next level's track, crossfaded; one not in the game yet leaves the current one playing.
+      const last = takenOver[takenOver.length - 1];
+      if (!last || !name || name === "none" || !media.sound("music", name)) return;
+      sound.play("music", name, 2);
+      last.set.music = sound.current("music");
+      return;
+    }
     if (name === null) {
       const last = takenOver.pop();
       if (!last) return;
@@ -376,8 +391,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       if (view.auto && !view.revealing) {
-        const wait = (1100 + 40 * view.line.text.length) * settings.autoSpeed;
-        if (now - Math.max(shownAt, typedAt) >= wait) director.advance();
+        // A spoken line is heard to its end, then a short beat; an unspoken one waits long enough to read.
+        if (sound.speaking()) return;
+        const spoken = sound.voiceEndedAt > shownAt;
+        const wait = spoken ? 700 * settings.autoSpeed : (1100 + 40 * view.line.text.length) * settings.autoSpeed;
+        if (now - Math.max(spoken ? sound.voiceEndedAt : shownAt, typedAt) >= wait) director.advance();
       }
     }, 40);
   }
@@ -395,6 +413,23 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     buttons[next].focus();
   }
 
+  /**
+   * The reading bar during a scene (Auto, Skip, Hide, Log, Menu, top right): up reaches it from the text, left and right
+   * walk along it, down goes back to the text. False when the bar isn't what the direction should move (a choice, the
+   * menu, the interface hidden), so the caller does its usual thing.
+   */
+  function readingBar(dir: "up" | "down" | "left" | "right"): boolean {
+    if (view.screen !== "game" || view.paused || view.hidden || view.ended || document.getElementById("choices")) return false;
+    const bar = [...document.querySelectorAll<HTMLElement>("#quick button, #menu-button")];
+    const at = bar.indexOf(document.activeElement as HTMLElement);
+    if (at === -1) {
+      if (dir !== "up" || bar.length === 0) return false;
+      bar[0].focus();
+    } else if (dir === "down") bar[at].blur();
+    else if (dir !== "up") bar[Math.min(bar.length - 1, Math.max(0, at + (dir === "right" ? 1 : -1)))].focus();
+    return true;
+  }
+
   /** What a gamepad button does: mostly the same as its keyboard key. */
   function onPad(action: PadAction): void {
     audioOut.wake();
@@ -405,6 +440,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const playing = view.screen === "game" && !view.paused;
 
     if (view.hidden && playing) return void (view.hidden = false);
+    if ((action === "up" || action === "down" || action === "left" || action === "right") && readingBar(action)) return;
     switch (action) {
       case "up":
       case "down":
@@ -418,7 +454,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       case "confirm":
-        if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended")) return focused.click();
+        if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended, #quick, #menu-button")) return focused.click();
         if (playing && view.choices.length === 0 && !view.ended) return press("Enter");
         return moveFocus(1); // nothing focused on a menu or at a choice: start at the first button
       case "back":
@@ -451,6 +487,12 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
 
   function onKey(event: KeyboardEvent): void {
     if (!fromKeyboard(event)) return; // the gamepad already sent this press
+    const padKey = padKeyAction(event); // an Xbox controller that reaches the page only as keys
+    if (padKey) {
+      event.preventDefault(); // B would otherwise take the browser back a page
+      if (!event.repeat || ["up", "down", "left", "right"].includes(padKey)) onPad(padKey);
+      return;
+    }
     if (view.minigame || view.arcade) return; // a minigame reads the keys itself
     const typing = event.target instanceof HTMLInputElement;
     const onButton = event.target instanceof HTMLButtonElement;
@@ -476,7 +518,9 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     if (key === "ArrowDown" || key === "ArrowUp") {
       if (typing) return;
       event.preventDefault();
-      moveFocus(key === "ArrowDown" ? 1 : -1);
+      if (!readingBar(key === "ArrowUp" ? "up" : "down")) moveFocus(key === "ArrowDown" ? 1 : -1);
+    } else if ((key === "ArrowLeft" || key === "ArrowRight") && !typing && readingBar(key === "ArrowLeft" ? "left" : "right")) {
+      event.preventDefault();
     } else if (key === "Escape") {
       if (view.panel) openPanel(null);
       else if (view.paused) closeMenu();
@@ -647,9 +691,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     save: writePersistent,
     volume: () => settings.effectsVolume,
     soundUrl: (name: string) => {
-      const path = media.sound("sfx", name);
+      const path = name.startsWith("voice/") ? media.sound("voice", name.slice(6)) : media.sound("sfx", name);
       return path ? assetUrl(path) : null;
     },
+    voiceVolume: () => settings.voiceVolume,
+    touchButtons: () => settings.touchButtons,
     music: gameMusic,
   };
 

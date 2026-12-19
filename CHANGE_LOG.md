@@ -2,6 +2,160 @@
 
 Newest first.
 
+### The boys keep their figures; the others' stills look down and talk (2026-12-16)
+
+- Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).
+- A still looks down at someone shorter: facing a character under `config.lookDownBelow` (0.9) of its own cast height, it shows `<sprite>_down` when there is one. Whom it faces follows the figures' rule (`lookTargets` in `src/engine/sprites.mjs`: listeners look at the speaker, the speaker at the nearest other character).
+- A still talks: its `<sprite>_talk` (or `_down_talk`) twin is laid over it and shown while the mouth is open, by the same voice loudness the figures use (`talking` in `src/ui/talk.ts`, App.svelte).
+- Sheets: a sprite sheet's twins `<sheet>_down`, `<sheet>_talk` and `<sheet>_down_talk` in `drops/sheets/` are cut into the same files with that suffix (`tools/sheets.mjs`). A talking twin gives only its mouths: each is lined up on its closed-mouth sprite by the head (`mouthOntoStill` in `tools/lib/talk.mjs`) and laid over it, so the two match pixel for pixel elsewhere; `npm run drops` places a talking sprite exactly where its still goes.
+- Tests: `npm test` passed (new `lookTargets` cases in sprite-test). Tried with stand-in sheets made from Mom's figure art (twins drawn 3% bigger and shifted): the talking sprites came out with only the mouth changed and the same outline; in the dev build Mom looked down at the boys, and her talking sprite sat exactly over her still and flickered with the mouth.
+
+### Back to still sprites (2026-12-15)
+
+- Ryan: the figures look wrong; everyone goes back to one still sprite per face, and he will make new ones. `config.figures` (off) switches the figures off: they aren't loaded, so every character is drawn from its stills. The figure code and measurements stay, unused.
+- `tools/sheets.json` now lists every face the story asks for in each outfit: added Tristan and Henry `sad` (armor), Tristan `smiling` and Henry `excited` (pajamas), Kayla `surprised`, and a third Mom sheet (`shrug`, `waving`). Three lines that wore a face used only once in pajamas now use one already on the sheets (act1: Henry `confused`; skybridge: Henry `excited`, Tristan `confused`).
+- Tests: `npm test` passed.
+
+### Women's heads sit lower, Uncle Ryan's head bigger (2026-12-15)
+
+- Ryan: the women's heads floated too high and Uncle Ryan's head looked too small. Mom's, Kayla's and G-Mom's heads now sit lower on the neck (`head.neck` in `figureDef.ts`); Uncle Ryan's head scale is 0.7 (was 0.64).
+- Long hair: the line between the hair drawn behind the body and the head drawn in front is now found in each head picture (`src/minigames/rig/jaw.ts`: skin against golden hair, searched up from below), so it follows that face's own jaw, open mouths included. The fixed outline left a band of hair under the chin that lay over the collar once the heads came down; it is now only the fallback when a picture can't be read.
+- Tests: `npm test` passed. Every face, level and lowered, and talking was looked over in the preview.
+
+### Figure heads re-fitted, long hair over the shoulders (2026-12-15)
+
+- Ryan: the heads sat wrong and the women looked broken. Every grown-up's head was measured again against the 3/4 view of their reference sheet (head height and chin height as parts of the whole figure). Mom's and G-Mom's heads were about a sixth too big, Dad's and Uncle Ryan's a little big, Bedimurk's far too big; Kayla's and G-Mom's sat too low on a short neck. New `head.scale` and `head.neck` in `figureDef.ts` (Uncle Ryan's head stays the same size on screen as Dad's).
+- Long hair: the old straight cut along the jaw left a hard diagonal edge across the face and hid all the hair behind the body. `FigureDef.hair` is now a `behind` outline (plus `behindDown` for the lowered heads): only the hair inside it (the part behind the neck) is drawn behind the body, everything else in front, so the hair falls over the shoulders as in the reference sheets.
+- Tests: `npm test` passed. Every character, pose and listener was looked over in the preview (zoomed on necks and hair) and compared with the reference sheets.
+
+### Figure preview for everyone (2026-12-15)
+
+- `figure-preview.html` (`npm run build:figures`) now shows every character with a figure, one at a time or everyone in a row at their cast heights. Faces and poses can be picked apart, Talk makes the mouths chatter as if a voice were playing, Look adds a listener (someone shorter brings in the lowered-eyes heads), Hold stops poses settling and big faces easing.
+- The web copy can carry its pictures shrunk and packed, one picture per set (`images/atlas.json` + `images/atlas/<set>.webp`); the preview shrinks the measurements to match.
+- `FigureRig` gained `hold` and `pose(stance)` for this page; the game does not use them.
+- Tests: `npm test` passed. The page was checked in a browser, from the dev server and from the packed build.
+
+### Kayla, Uncle Ryan, Logan and Bedimurk are figures (2026-12-15)
+
+- Their heads, talking twins (and the grown-ups' lowered heads) and both stance sheets are cut and measured (`tools/creatures.json`, `kayla_everyday`, `ryan_everyday`, `logan_everyday` and `bedimurk_robe` in `figureDef.ts`). Kayla's long hair falls behind her body like Mom's.
+- Some of Kayla's talking sheets came from another image maker as JPGs on white, at another size. The cutter now keys a twin like that (a JPG, or one whose boxes don't fit) by its corner colour, finds each head, and scales it onto the matching closed-mouth head before taking its mouth (`tools/creatures.mjs`).
+- Uncle Ryan stands taller than the other grown-ups (`story/cast.json`: height 1.3, Dad 1.2), as Ryan asked, while a smaller head scale keeps his head the same size on screen as Dad's.
+- Logan's first stance sheet drew four bodies; the three that match the poses are used until the new take (truck at his tummy for cheering) arrives.
+- Tests: `npm test` passed. Checked on stage in the dev build: Kayla in the library, Uncle Ryan in the valley, Bedimurk in the library, Logan on the Skybridge.
+
+### Talking mouths made in code (2026-12-15)
+
+- The image maker keeps refusing the women's open-mouth sheets, so a head sheet can now say `"talk": "made"` in `tools/creatures.json`: its talking heads are made from the closed-mouth heads (`tools/lib/mouth.mjs`). The lips are found by colour, the line between them is traced, the lower lip is drawn down a little (the skin below gives way, so the chin and outline stay put) and the gap gets a dark mouth with a hint of upper teeth. Faces drawn open already are left as they are.
+- Tests: `npm test` passed. Tried on Mom's heads beside her real talking sheet, and cut from a test drop into a scratch folder.
+
+### The boys' talking heads, Tristan's new lowered heads, Dad's lowered heads (2026-12-15)
+
+- Tristan's and Henry's talking twins (level and lowered) and Dad's lowered heads with their talking twin are cut (`tools/creatures.json`). Tristan's lowered heads were redrawn with his eyes fully open, on a new grid and about 2.6% bigger: re-measured (`headDown` in `figureDef.ts`).
+- Tests: `npm test` passed. Every twin was looked over against its head; Tristan's lowered head was checked on his body against the level one.
+
+### G-Mom and Mom are figures (2026-12-15)
+
+- G-Mom's and Mom's heads (two sheets of eight each), their talking and lowered twins and both stance sheets are cut and measured (`tools/creatures.json`, `gmom_everyday` and `mom_everyday` in `figureDef.ts`). Their gowns hide their legs, so their bodies stand on the point under the neck.
+- G-Mom's stances came out facing left (Ryan): a sheet entry may now say `"mirror": true` and is flipped before it is cut (`tools/creatures.mjs`).
+- Mom's long hair: `hair.below` is now a line along the underside of the jaw (ear to chin) instead of a level line, so her neck comes out from under her jaw and her hair falls behind it.
+- Talking twins: the mouth patch also fades where the twin itself is see-through, which left dark crescents under some of G-Mom's chins (`tools/lib/talk.mjs`). G-Mom's lowered talking heads on a glowing background are masked by her lowered heads, as Ryan asked.
+- Tests: `npm test` passed. Checked on stage in the dev build: G-Mom on the Skybridge and Mom in the conservatory, turning to each speaker and using their lowered heads to look at the boys and Pipwick.
+
+### Head sets in two sheets (2026-12-15)
+
+- Mom's, G-Mom's and Kayla's 16 heads now come as two sheets of 8 (`<who>_heads_1`/`_2`, 2048x1360, 4x2) so each face gets more pixels, and the same for their talking and lowered twins. A sheet entry in `tools/creatures.json` may say `"into": "<set>"` to cut its pieces into that set's folder, and a twin named `<set>_talk_<n>` is matched to `<set>_<n>` (`tools/creatures.mjs`).
+- Tests: `npm test` passed; a two-part set was cut from a test sheet (both halves of a twin landed in the set's talk folder).
+
+### Dad is a figure (2026-12-15)
+
+- Dad's heads, talking heads and both stance sheets (relaxed, presenting, proud; shrug, waving, crossed) are cut and measured (`tools/creatures.json`, `dad_everyday` in `figureDef.ts`). His head is drawn at about a sixth of his height, a grown-up's proportions.
+- Tests: `npm test` passed. Checked on stage in the dev build (clocktower, with the boys and Pipwick): he stands as a figure, turns to each speaker, and changes body with his face.
+
+### Pipwick is a figure (2026-12-15)
+
+- Pipwick's heads and his first three bodies (relaxed, proud, excited) are cut and measured (`tools/creatures.json`, `pipwick_everyday` in `figureDef.ts`). His head sits low on his shoulders, as in his stills. His other three bodies (nervous, presenting, offended) come with his second stance sheet; until then those faces stand relaxed.
+- His talking heads came on a plain background (the image maker wouldn't draw them see-through), so the twin step now compares only the pixels inside the closed-mouth head's outline and always keeps that outline (`tools/lib/talk.mjs`). The closed-mouth heads are the mask.
+- His second stance sheet (nervous, presenting, offended) is cut and measured too; it drew him about 6% taller, so those bodies are scaled to match.
+- Long hair: a figure can set `hair` (`FigureDef` in `figure.ts`). Its heads are then drawn whole behind the body and again in front only above a line under the chin, so long hair falls behind the neck and shoulders; `hair.tilt` damps the head's tilt. For Mom and Kayla, whose head sheets will be portrait (Ryan's pick).
+- Tests: `npm test` passed. Checked on stage in the dev build: Pipwick stands as a figure beside the boys, turns to them, changes body with his face, and his mouth opens and shuts while his line types out.
+
+### Talking figures, and figures for everyone (2026-12-15)
+
+- Mouths move while a line is spoken. The voice clip's loudness is worked out as it starts (`loudness` in `sound.ts`), and the speaker's mouth opens on its loud parts and shuts in pauses and at the end (`src/ui/talk.ts`). A line with no clip yet chatters while its words type out.
+- A figure draws each head's talking twin while its mouth is open. A twin sheet is `drops/creatures/<sheet>_talk.png`, the same heads with open mouths. `npm run creatures` lines each twin head up on its head (a shift and slight scale) and keeps only the mouth, feathered in (`tools/lib/talk.mjs`), so nothing else moves.
+- Ryan chose figures for every character, not just the boys. The figure code now takes a kit per character: its heads, its six bodies, which body each face stands in, and gesture faces such as "presenting" as a head on a pose (`Kit`, `familyKit`, `showFace` in `figure.ts`; `kits` in `figureDef.ts`). Each character joins `figureDefs` once their sheets are cut and measured.
+- Tests: `npm test` passed. The twin step was checked on Tristan's real head sheet with a made-up twin (shifted, scaled 1%, mouths painted on): only the mouths changed.
+
+### Bedimurk's motive: a hidden second half (2026-12-15)
+
+Ryan found the mystery too easy: the light hurting Bedimurk's eyes is plain by the second region. That stays the easy half, and a quieter trail now leads to the real reason: he's lonely, awake all night while the whole realm sleeps. Each clue looks like something else when it turns up. Lines agreed with Ryan one spot at a time.
+- Library: a chewed book, "Games for Two", fell with the goggles; Kayla says it's been missing for months; Tristan guesses he's practicing to beat them.
+- Valley: Uncle Ryan hears him talking in the treetops at night, but nobody's ever there; Tristan guesses a hidden helper.
+- Clocktower: a chalk checkers board set up for two by his nest; Dad never saw anybody else; Henry pockets a pebble.
+- Crossroads: "Two of you. Of course there's two of you."
+- Finale: the two night-watchman lines are replaced by Henry's reveal with the pebble ("You just wanted somebody to be awake with you"), then Bedimurk offers to watch the lanterns and Pipwick offers Tuesday checkers.
+- 26 new voiced lines with their deliveries in `engine/tools/voice-tags.json`; the 2 replaced lines' entries removed.
+- Tests: `npm test` passed.
+
+### Ryan's script edits (2026-12-15)
+
+- Ryan rewrote lines in the editable spoken script: 134 lines with new words and 52 with new delivery tags. The words are in the ink, the deliveries in `engine/tools/voice-tags.json`. A line with new words gets a new clip name, so the voice maker shows it as not made yet. Small spelling fixes on the way: "its own", "each other's", "thunderstorm".
+- Tests: `npm test` passed.
+
+### The opening in bed (2026-12-15)
+
+- Ryan's shot plan for the first scene: a wide picture of both boys in bed (`pictures/bed_wide`), then medium close shots that cut to whoever is talking (`bed_tristan`, `bed_henry`, and `_happy` versions once they get excited), a wide of them laughing (`bed_wide_laughing`), and the thunder's white flash takes the pictures down so the boys are up on their feet as sprites. Placeholder `.svg` pictures until the painted ones arrive.
+- Tests: `npm test` passed.
+
+### Playtest fixes, phase 1 (2026-12-15)
+
+From Ryan's Iron Valley playtest.
+- Voice tags that a voice could read aloud (Tristan said "bossy big brother") are now sound words only: 148 lines retagged in `engine/tools/voice-tags.json` (`[whispers, bossy big-brother]` became `[whispers, stern]`; storytelling, pointing, small voice, know-it-all and the like are gone). `voice-test` now refuses any tag that names a person, a role or an action. The voice maker shows the changed lines as "Line changed".
+- The top-right buttons (Auto, Skip, Hide, Log, Menu) are reachable on the controller: up from the text reaches them, left and right walk them, down goes back. Each shows its pad button (Xbox names when an Xbox pad is in use).
+- The on-screen touch buttons in minigames are off unless "Touch buttons" is on in Settings. Previews keep them.
+- The Climb's story stretches 2 to 6 now have critters (rats, bats, cobras, slimes, gust imps), with goals that name them.
+- The opening tunnel is drawn in code: `# tunnel: 3` (rune rings rushing past, held until the next line, then a white burst). It replaces the missing `clips/story/tunnel` video.
+- Minigame music: a game's `music` can be a list, played one track per level (`trackFor` in `host.svelte.ts`), so long runs don't loop one track. Every game has 2 to 5 tracks; new tracks in `audio-drops/music`.
+- Tests: `npm test` passed; the tunnel checked in Chromium with Playwright (rings, burst, realm behind it).
+
+### Play on an Xbox: a private website (2026-12-15)
+
+The game is going to Ryan's nephews as a website played in Edge on their Xbox, with the Xbox controller.
+- `npm run site` builds the hosted version into `engine/release-site/` (a web build with `VITE_SITE=1`, a `robots.txt`, the Cloudflare checks of 20,000 files and 25 MiB a file, and the privacy check). `-- --deploy` uploads it to Cloudflare Pages with Wrangler, under a project name made up once at random.
+- A password page in front of every file (`tools/site/_middleware.js`, a Pages Function). The password is the `SITE_PASSWORD` secret; the right one leaves a cookie for about a year. Without the secret the site is open to anyone with the address. Every file is sent with `noindex`; pictures and sound are kept by the browser for a day and refreshed quietly after.
+- In the hosted build only (`src/shell/site.ts`): Back (B on an Xbox) no longer leaves the game; a spare history entry takes it, and leaving asks first. Fullscreen at the first press the browser allows. The browser is asked to keep the saves. Edge is asked for the controller as a gamepad, not a pointer, and the pointer is hidden while the pad is in use.
+- Controller keys: where Edge sends the controller as keys (`GamepadA`, `GamepadDPadUp`...), the story and the minigames read them as the same buttons, only while the Gamepad API sees no controller (`padKeyAction` in `gamepad.ts`, `PAD_KEYS` in `input.ts`).
+- `npm run site -- --itch` builds the same thing for itch.io instead (relative addresses, no password function) into `release-site/itch.zip`, after checking itch's 1,000-file and 500 MB limits. Checked inside a page on another address, the way itch embeds it: the fake pad moves the story on, fullscreen takes on the first press, Back stays on the game.
+- Checked: the site run locally with Wrangler: wrong password refused, right one lets every file through, files refused without it. In Chromium at 1920x1080 with an Xbox user agent: password page, title, the story moved on with a fake Xbox pad, Start opens the menu and B closes it, Back twice stays on the game, fullscreen on the first press, controller-as-keys moves the focus.
+- Tests: `npm test` passed.
+
+### Dad's voice lines retagged (2026-12-15)
+
+- Ryan found Dad too soft and nurturing. His lines now read matter-of-fact and a little dry (`[matter-of-fact]`, `[dry, amused]`, `[deadpan]`, `[flat, unconvincing]`), with plain, understated sincerity for the proud and loving moments in place of `[warm, tender]`. 66 of his 69 lines changed in `engine/tools/voice-tags.json`; the words and file names are the same.
+- Tests: `npm test` passed (voice-test checks every tagged line minus its tags is the script's line).
+
+### Voice clips end softly (2026-12-15)
+
+- Ryan found ElevenLabs clips often stop a few milliseconds early, mid-sound. `npm run drops` now ends every voice clip with a 15 ms fade and 0.15 s of quiet (`tail` in `SOUND_KINDS`), so a short ending can't click and lines don't crowd each other. The real fix is in the voice maker on his PC (a short pause sent after each line, an ending check with fresh takes); this only softens what slips through.
+- Tests: `npm test` passed; the filter checked with ffmpeg on a cut-off clip (ends 151 ms of quiet, last 20 ms at -76 dB).
+
+### Voice lines get Eleven v4 audio tags (2026-12-14)
+
+- Every voiced line now has its own delivery for Eleven v4, in square-bracket audio tags (`[whispers, sleepy]`, `[sighs, exasperated]`, a second tag where the delivery turns mid-line), in place of the generic face moods. They live in `engine/tools/voice-tags.json` by clip name; `voice-sheet` puts them in a new `tagged` column. Tags never change a file name.
+- `voice-test` checks every tagged line, minus its tags, is exactly the script's line, and warns about untagged or stale entries.
+- Tests: `npm test` passed.
+
+### Voiced lines, story effects, camera moves and each place's life (2026-12-14)
+
+- **Voices.** Every line can now be spoken, Tristan's and Henry's included (Ryan asked for the boys too; the sheet is 1,167 lines). A clip is `assets/audio/voice/<who>_<8 letters>` (from `drops/voice/`), named by the SHA-1 of the line as shown (`src/engine/voices.mjs`). It plays as the words come up and stops on the next line, a step back, a load or the menu (and starts again on leaving the menu). Music and ambience dip under it (`DUCKED_LEVEL`). Auto mode waits for the voice to end, then 0.7 s. The next three lines' clips load ahead. A line with no clip is silent. Settings has a new Voices level (`voiceVolume`, a setting, not part of a save). `npm run drops` levels voices to -16 LUFS, mono.
+- Hold the Light's family helpers shout their line from the same folder (`shoutOf` in `holdLight.ts`; `Sfx` plays `voice/<name>` at the Voices level).
+- `npm run voice-sheet -- --out <folder>` writes the voice sheet (`tools/voice-sheet.mjs`, 1,167 lines; the 833 on Ryan's earlier sheet keep their file names). `tools/voice-test.mjs` (part of `npm test`) plays every branch and checks each voiced line is on it, the SHA-1 against Node's, and that Hold the Light's helper names match `cast.json`.
+- **Effects.** New tags `# shake:`, `# flash:`, `# burst:`, `# sparkles:` and `# smoke:`, drawn on one half-size canvas over the characters (`src/ui/effects.ts`). A burst or smoke can come from a character on stage. The Ren'Py version's 15 `// EFFECT:` cues are now tags (the thunder, the orb, Pipwick's arrival, the lantern, the library's comings and goings, the three beacon celebrations), and the finale gets a few more (Bedimurk's roar, the light reaching him, Logan's spark, the glasses).
+- **Camera.** The picture and the characters now sit in one camera (`src/ui/camera.ts`) that drifts a few percent over 30 s (`cameraDrift` in `config.ts`). `# push:` moves the camera from wherever it is, holds 8 s, then drifts on. Pushes added at arrivals and big moments (lantern light, travel, Bedimurk at the Crossroads and on the Skybridge, the ride home, the epilogue).
+- **Each place's life.** Dust, fireflies, glints, motes, drifting pages or embers, per room (`roomLife` in `config.ts`). It runs at 30 fps, stops behind the menu and minigames, and is off when less motion is asked for, as are shakes and drift.
+- Checked in a real Chromium 101 build: Act 1 to the realm and the first scene of each region. Voices play on the narrator's and Pipwick's lines and stop on the boys'. Flash, orb burst, smoke, the lantern burst on Pipwick and the lantern-light push all show. No console errors.
+- Tests: `npm test` passed (story-test, voice-test, check, svelte-check).
+
 ### Hold the Light: impact splashes follow the hit (2026-12-14)
 
 - Ryan: a light dart's splash always sprayed to the left, wherever the critter was hit from. The effects player can now turn an effect (`angle` in `platformer/fx.ts`). A dart's splash turns to the dart's flight, a bouncing star's to its line onto the critter, and the lantern ring's to the line out from Henry (`holdLight.ts`). The sheet is drawn for a hit travelling right.

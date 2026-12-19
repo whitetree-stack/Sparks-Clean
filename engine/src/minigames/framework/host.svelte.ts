@@ -37,10 +37,12 @@ export interface HostOptions {
   mode: "story" | "arcade";
   /** Sound effects volume, 0 to 1. */
   volume(): number;
-  /** A recorded sound by name (assets/audio/sfx), as a URL, or null. */
+  /** A recorded sound by name (assets/audio/sfx; "voice/<name>" for assets/audio/voice), as a URL, or null. */
   soundUrl?(name: string): string | null;
-  /** Hand the music to this game's track; null gives it back. */
-  music?(name: string | null): void;
+  /** Voices volume, 0 to 1, for the spoken clips a game plays ("voice/<name>"). */
+  voiceVolume?(): number;
+  /** Hand the music to this game's track; null gives it back. `next`: change to another track of the game's own. */
+  music?(name: string | null, next?: boolean): void;
   onDone(result: GameResult): void;
 }
 
@@ -93,9 +95,9 @@ export class Host {
     this.ctx = o.canvas.getContext("2d", { alpha: false })!;
     o.canvas.width = W;
     o.canvas.height = H;
-    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null);
+    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null, o.voiceVolume);
     this.sfx.preload(o.def.sounds ?? []);
-    o.music?.(o.def.music ?? "");
+    o.music?.(this.trackFor(o.from ?? 0));
     document.addEventListener("visibilitychange", this.onHidden);
     this.ui.title = o.def.title;
     this.ui.levels = this.count;
@@ -153,10 +155,17 @@ export class Host {
     return (level - (this.o.from ?? 0)) % 2 === 0 ? this.first : other;
   }
 
+  /** The game's track for a level: a list of tracks takes turns, one level each. */
+  private trackFor(level: number): string {
+    const music = this.o.def.music ?? "";
+    return typeof music === "string" ? music : (music[level % music.length] ?? "");
+  }
+
   /** Set up the level and show whose turn it is. */
   private turn(): void {
     const { def } = this.o;
     const level = this.ui.level;
+    if (Array.isArray(def.music)) this.o.music?.(this.trackFor(level), true);
     this.ui.player = this.playerFor(level);
     this.ui.easy = this.o.records.easy(this.ui.player);
     this.ui.levelName = def.levelName(level);
