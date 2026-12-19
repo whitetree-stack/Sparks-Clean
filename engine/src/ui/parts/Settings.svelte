@@ -30,7 +30,7 @@
   ];
 </script>
 
-{#snippet level(label: string, key: "clipVolume" | "musicVolume" | "ambienceVolume")}
+{#snippet level(label: string, key: "clipVolume" | "musicVolume" | "ambienceVolume" | "effectsVolume")}
   <label class="row">
     <span>{label}</span>
     <input
@@ -69,6 +69,7 @@
   {@render level("Videos", "clipVolume")}
   {@render level("Music", "musicVolume")}
   {@render level("Ambience", "ambienceVolume")}
+  {@render level("Effects", "effectsVolume")}
   {@render pick("Text size", "subtitleScale", sizes)}
   {@render pick("Text speed", "textSpeed", textSpeeds)}
   {@render pick("Auto speed", "autoSpeed", autoSpeeds)}

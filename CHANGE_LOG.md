@@ -2,6 +2,570 @@
 
 Newest first.
 
+### Hold the Light: impact splashes follow the hit (2026-12-14)
+
+- Ryan: a light dart's splash always sprayed to the left, wherever the critter was hit from. The effects player can now turn an effect (`angle` in `platformer/fx.ts`). A dart's splash turns to the dart's flight, a bouncing star's to its line onto the critter, and the lantern ring's to the line out from Henry (`holdLight.ts`). The sheet is drawn for a hit travelling right.
+- Power lab republished.
+- Tests: `npm test` passed.
+
+### Continue thumbnail keeps still sprites; dissolve waits longer (2026-12-14)
+
+Found on the Flip 2.
+- The autosave written on Continue still missed Pipwick. His picture was loaded with `decode()`, which did not resolve for a sprite just put back on the stage in the device's WebView. The thumbnail now draws the picture already on the stage when it is loaded, and otherwise loads it with `onload`. It draws only each character's newest sprite. It logs `[thumbnail] who…; missing …` to the console for checks on the device (`thumbnail.ts`).
+- The face dissolve still began about a third of the way in on the device. The first paint of the new face trails the fade's clock by 60 to 80 ms. The new face now waits 200 ms at almost no opacity, then fades. The old face stays 440 ms (`spriteChangeFade`).
+- Checked in a real Chromium 101 build: save, reload, Continue. The log reads "tristan, pipwick, henry" and nothing is missing.
+- Tests: `npm test` passed.
+
+### Face dissolve starts cleanly; thumbnails wait for the stage (2026-12-14)
+
+Found on the Flip 2.
+- A face dissolve sometimes showed the new face already half faded in on its first frame: its first paint through the tint filter cost a frame or two. The new face now waits 60 ms at an almost invisible opacity (0.002, so it is painted), then fades over 240 ms. The old face stays until the new one covers it (`spriteChangeFade` in `stage.ts`, `fadeIn` in `view.svelte.ts`).
+- The autosave made on Continue could miss a character whose picture was still decoding. A thumbnail now waits for any change of sprites still pending, then two frames, before it draws. Each picture gets up to 4 s to load (`settled()` in `stage.ts`, `withThumbnail` in `game.ts`).
+- Checked in a real Chromium 101 build: save, reload, Continue. The new autosave's thumbnail shows Tristan, Henry and Pipwick.
+- Tests: `npm test` passed.
+
+### Still sprites: big faces settle, changes never pop (2026-12-14)
+
+Found on the Flip 2.
+- Pipwick and the other still sprites held a big face until their next line, about 14 s. Now, after 2.4 s, excited, laughing and cheering ease to happy, surprised to neutral, and scared to worried. A face the character lacks falls back to the default. The change dissolves (`STILL_EASE` in `stage.ts`), and the eased face holds until the script gives a new one.
+- A change of face sometimes popped in one frame, then faded the rest of the way. The new picture was still decoding when its fade began. A change now waits up to 350 ms for its picture to decode, so it fades in whole (`DECODE_WAIT_MS`). A change of room still goes with the room.
+- Checked in a browser: on "No time to waste!" Pipwick's excited face dissolves to happy at 2.4 s. The return to his proud face fades.
+- Tests: `npm test` passed.
+
+### Sprites turn and change face smoothly (2026-12-14)
+
+Found on the Flip 2: turning to face a speaker and a still sprite's change of face both snapped in one frame.
+- Turning: the mirror now eases from one side to the other over 240 ms, through edge-on, about the middle of the feet, so a character turns in place (`App.svelte`: `glide`, `facing`). Reduced motion keeps the snap.
+- A still sprite's change of face (Pipwick, the adults) dissolves: the new face fades in over the old in 240 ms (`config.spriteChange` "dissolve", was "cut").
+- Story: Pipwick's "Yes, yes! No time to waste!" is excited instead of frustrated, which read as angry (`act1.ink`).
+- Checked in a browser: Tristan turning to Pipwick passes through scaleX -0.3, 0.2, 0.4, 0.8 to 1 with his box in place, and Pipwick's proud face fades to nervous.
+- Tests: `npm test` passed.
+
+### Story figures: reactions settle, faces blend (2026-12-14)
+
+Ryan on the Flip 2: the boys held their reaction poses far too long, and face changes were abrupt.
+- A reaction stance is now a beat, not a state: after 1.4 to 2.8 s (startled shortest, arms crossed longest) the body settles back to relaxed with a slow crossfade, keeping the face (`HOLD` in `rig/figure.ts`).
+- Big faces ease to a calmer one after about 2 s: laughing, cheering and excited become happy, surprised becomes neutral, scared becomes worried. Their bounce or shake stops with them (`EASE`).
+- Face changes crossfade over 240 ms instead of 110, stance changes over 260 ms instead of 180. Both are eased in and out (`FADE`, `smooth`).
+- Checked with a scripted rig: cheering settles to relaxed at 1.7 s and to a happy face at 2.0 s; a new feeling still plays its stance.
+- Tests: `npm test` passed.
+
+### B leaves a minigame's cards (2026-12-14)
+
+Found on the Flip 2: a game opened from the Minigames page had no way back from its turn card.
+- B on any card (turn, stars, try again, done) now steps back: from the Minigames page it returns to the list; in the story it opens the pause menu, whose last line skips the game (`back()` in `host.svelte.ts`). Start still opens the pause menu everywhere, with "Back to the list" on the Minigames page.
+- The turn card shows a "B Back" button on the Minigames page, for touch too.
+- Checked in a browser: Book Catch from the Minigames page, B on the turn card returns to the list.
+- Tests: `npm test` passed.
+
+### Readable "Save over this?" and minigame name ribbons (2026-12-14)
+
+Found on the Flip 2.
+- "Save over this?": the card turned pale gold under white text when it was focused or pointed at. It now stays vellum with dark ink, ringed in the seal's red, with the question in red (`Slots.svelte`).
+- Minigame turn cards and score plates put white text on the raw player colour (pale on Henry's blue). They now use the deepened ribbon colour and vellum text of the dialogue ribbons (`ink()` in `Minigame.svelte`).
+- Scanned every menu screen (title, line, choices, menu, save, load, settings, history) in a real Chromium 101 build for text below 4.5:1 contrast. Nothing else needed fixing: only the bold speaker names in the log are just under it (4.3).
+- Tests: `npm test` passed.
+
+### Save cards show the scene (2026-12-14)
+
+- Save and Load cards were blank: the thumbnail only ever read a video frame, and story scenes are still pictures. Now a scene without video draws its picture with the characters standing in it, tinted to the room's light, on a 16:9 card (`src/ui/thumbnail.ts`). Figures are copied from their canvas (`data-who` in `App.svelte`). The picture is drawn before the save is written; Continue can still use the autosave at once.
+- Checked in a real Chromium 101 build: autosave and two slots show the bedroom with Tristan, Henry and Pipwick.
+- Tests: `npm test` passed.
+
+### Flip 2 fixes: facing after Continue, long save captions (2026-12-14)
+
+Found on the device.
+- After Continue or Load, the line shown again beside the choice now sets who is speaking, so everyone faces them straight away instead of from the next line (`restore` in the director).
+- Save/Load cards: in Chrome 101 a long caption ran out of its card into the next. The caption is held to the card's width and cut with "…" (`Slots.svelte`).
+- Checked in a real Chromium 101 build (the WebView's version): the save cards, and a game saved, reloaded and continued, which faces the same as when it was saved.
+- Tests: `npm test` passed.
+
+### Everyone turns to face whoever is speaking (2026-12-14)
+
+From Ryan: Tristan stood with his back to Pipwick while Pipwick talked.
+- `sprites.mjs`: `facings()`. On each line, everyone on stage turns to the speaker, and the speaker turns to the nearest other character. On narration, or when the speaker is off stage, each keeps the way they faced. `# look` still wins. The director re-draws the stage when a new speaker on stage starts, even on lines with no staging. This covers the boys' figures and every static sprite. The way each character faces is kept by the director, not in saves (no save change).
+- README: the `# look` row updated.
+- Tests: `npm test` passed (sprite-test has the new facing cases); checked the Skybridge platform scene in the browser.
+
+### Android: no white haze over the game (2026-12-14)
+
+On the Flip 2 the whole game looked washed out (black showed as grey 77; #2a1a0e as 106,95,87: a uniform ~30% white wash, UI included).
+- `MainActivity`: `web.setDefaultFocusHighlightEnabled(false)`. Android draws its default focus highlight over a view focused by the d-pad, and the game's WebView always holds the pad's focus. The shell is rebuilt by the android-shell workflow.
+- Tests: `npm test` passed (no web changes).
+
+### Runs right on the Flip 2's WebView (Chrome 101) (2026-12-14)
+
+On Ryan's Flip 2 the story sprites came out huge and stuck to the left, and names sat halfway onto the dialogue box. Its Android System WebView is Chrome 101 and can't be updated, and the game used newer CSS.
+- `vite.config.ts`: `build.target` and `cssTarget` are `chrome101`, so CSS nesting (Chrome 112) is flattened and JS lowered.
+- Sprites were placed in container units (cqw/cqh, Chrome 105). The sprite layer now measures itself and sets `--cqw`/`--cqh` in px; `stage.ts`, the shadow blur and the exit slide use `calc(n * var(--cqh))`.
+- The `translate:` property (Chrome 104) is now `transform` (minigame card, touch Start button, choice and menu seals, toast).
+- Speaker name colours no longer use `color-mix()` (Chrome 111): `src/ui/ink.ts` works out the same ink in code.
+- Checked: no color-mix, translate:, cq units or nesting left in the built CSS; no newer-than-101 JS APIs found in the bundle.
+- Tests: `npm test` passed; stage checked in the browser.
+
+### Finale: Logan runs beside G-Mom (2026-12-14)
+
+Ryan agreed: now that Logan stands on stage, the finale narration has G-Mom hurrying over "with Logan bouncing along right beside her" instead of on her hip.
+- Tests: `npm test` passed.
+
+### Logan on stage (2026-12-14)
+
+Ryan sent Logan's two pose sheets (neutral, happy, laughing; cheering, nervous, waving).
+- `tools/sheets.json`: `logan_everyday_1` and `_2` (1 x 3, bottom-aligned, like G-Mom's); faint alpha haze around the figures cleared before cutting. `logan_everyday_happy` now comes from the sheet (he holds his truck up), so his Hold the Light slide-in uses it too.
+- `region5_skybridge.ink`: staging only, no lines changed. Logan enters when he runs onto the platform, is there with G-Mom in both retry scenes and when the shards are won, toddles in at the glasses moment, and stays for the finale goodbyes; every one of his lines has a face. The living room epilogue still has nobody on stage, like the rest of the family there.
+- Tests: `npm test` passed (story-test 74 positions, 2 endings); checked the stage in the browser.
+
+### Hold the Light: Logan slides in too (2026-12-14)
+
+Ryan approved Logan's reference sheet.
+- `drops/sprites/logan_everyday_happy.png`: the three-quarter view cut from the sheet (the whole sheet is kept outside the repo). His helper slide-in now shows him waist up like the others (a little more of him, as a toddler), with his big truck rolling up beside him.
+- Tests: `npm test` passed.
+
+### Hold the Light: the family's help never hurts him (2026-12-14)
+
+From Ryan: the player shouldn't take damage from the helpers' attacks.
+- From the pickup until 3 s after the attack lands, and for as long as Uncle Ryan's stones, Dad's wind or Logan's trucks are still out, no critter or zapper spark can cost him a heart. A critter tumbling from a truck or the wind never hurts him either.
+- Checked with each helper called 6 times into a ring of 60 critters: no hearts lost (about 3.5 s safe each time).
+- Tests: `npm test` passed.
+
+### Hold the Light: Logan's big truck (2026-12-14)
+
+From Ryan: use his red-and-blue cargo truck picture for Logan's truck.
+- `drops/minigames/hold_light/pixel_truck.png` (84 x 46): Ryan's picture taken off its white background and brought back to its pixel grid (one colour per cell). The trucks drive through at 1:1 like the other pixel art, puff smoke from the stack, and hit along their whole length; the cut-in shows it 5x; the pickup picture is a 32 px copy. The little code-drawn dump truck stays as the stand-in if the picture is missing.
+- Tests: `npm test` passed.
+
+### Hold the Light: new helper pictures for G-Mom, Aunt Kayla and Uncle Ryan (2026-12-14)
+
+From Ryan: G-Mom's pickup should be music notes, Kayla's a book, and Ryan's a leafy tree rather than a pine.
+- G-Mom: two beamed notes and a treble clef, cut from a frame of the notes effect. Kayla: the leather book from the item icons. Ryan: a leafy oak drawn pixel by pixel in the icons' style (`oakTree`). Both drawn pictures get a solid 1 px outline (`outlined`).
+- Tests: `npm test` passed.
+
+### Hold the Light: power lab page (2026-12-14)
+
+From Ryan: a page to look at all the attacks and upgrades without playing.
+- `htl-lab.html` (`npm run build:htl-lab`, out to `dist-htl-lab/`; pictures copied by hand like the other preview pages) runs the real game on a sandbox wave with no clock and no level-up cards. Its panel turns every light power and boost up and down, makes any light power gold, calls each family helper, sends critters of any kind, pages through every card (a card taken goes into the build), and switches Tristan/Henry, wave, speed and safe hearts. Move with keys, a pad, or by holding on the picture.
+- `holdLight.ts` exports `holdLightLab`, the tables the page lays out; nothing in the game changed.
+- Tests: `npm test` passed.
+
+### Hold the Light: frozen critters turn icy blue (2026-12-14)
+
+From Ryan: Mom's ice should change the critters' colour so they look frozen, with no ice blocks.
+- A frozen critter (Mom's blizzard or the Frost Ring) is drawn in an icy blue ramp of its own frame, still and flickering back to its colours just before it thaws; the ice blocks are gone. Each frame's blue copy is made once and kept.
+- Tests: `npm test` passed.
+
+### Hold the Light: bigger family helpers, waist up (2026-12-14)
+
+From Ryan, after the first clip: the helpers' effects were rudimentary and underwhelming, and their pictures should be waist up so their faces show.
+- The slide-in shows each family member from the head to the waist (cut from the story picture at load, fading out at the bottom), rising out of the bottom of the screen.
+- Every help lands with a flash in the helper's colour and a screen shake, and has its own show: Mom's blizzard (a cold wash, frost creeping in from the edges, swirling flakes and snow crystals, ice shards bursting from every critter as it freezes, the ice shattering when it thaws); Uncle Ryan's stones (falling at a slant with dust trails and growing shadows, thumping down with rings of dust, flying pebbles and shakes, and a big boulder on the thickest crowd); Dad's wall of warm air (a broad shimmering band with heat lines, streaks, leaves and sparks, critters tumbling head over heels); Aunt Kayla's yarn (glowing purple and gold strands lashing out to every critter before they're tied); G-Mom's song (golden rings rolling out, notes bursting all over the screen, hearts floating up, a warm glow); Logan's trucks (three times the size, bouncing, dust clouds, honking, critters bowled over in bursts of stars).
+- Tests: `npm test` passed; the bot played all four waves with helpers and won.
+
+### Hold the Light: the family comes to help (2026-12-14)
+
+Ryan's idea: pickups that call the family for a big attack across the whole screen.
+- About every 38 s (first at 22 s, never in a wave's last 12 s) a glowing picture lies on the snow near him for 18 s; an arrow at the screen's edge points to it when it's off screen. Running over it slides that family member in from the left with a line in a speech bubble, while the world nearly stops, then their help lands on every critter he can see.
+- Mom (a snowflake): a blizzard sweeps the screen and every critter freezes in ice for 4.5 s (Ryan chose ice over chimes). "Here you go, Sheehan boys!" Uncle Ryan (a pine from the snowy tiles): stones come down on every critter. "Heads up, fellas!" Dad (a wrench): a warm blast of air sweeps the screen and blows them away. Aunt Kayla (a ball of yarn): yarn ties every critter up for 5.5 s. G-Mom (a carrot): her song fills every heart and pops the critters. Logan (his toy dump truck, drawn in pixels since he has no picture): three trucks zoom across, bowling critters over.
+- Ryan gave Mom's and Uncle Ryan's lines and approved the drafts for Dad, Kayla, G-Mom and Logan.
+- Tests: `npm test` passed; a bot played all four waves picking up every helper it could (2 to 3 a wave) and won.
+
+### Hold the Light: builds, gold powers, and lights you can see (2026-12-14)
+
+From Ryan's first play: the darts and circling sparks were hard to see, Henry's lantern ring was too small, and he wants the build choices of a survivors game.
+- 19 powers instead of 8. Light powers fight by themselves: Circling Sparks, Light Darts, Chain Zap, Crystal Song (G-Mom's notes spinning out), Frost Ring (freezes critters in ice), Warm Embers (flames behind him), Bouncing Star, Fireworks (at the thickest crowd). Boosts help every light: Brighter (hits harder), Wider (reaches farther), Quicker, Swift Feet, Mote Magnet, Warm Heart, Beacon Burst, Lucky Clover (more motes and hearts), Guard Shield (blocks a bump, grows back), Sleepy Sand (critters slower), More Light (one more of everything). He carries 4 light powers and 5 boosts, so each run is its own build; things he has come up twice as often.
+- Gold powers: a full light power plus its partner boost (each light power's card says which) offers a gold card: Sun Ring, Star Shower, Sky Lightning, G-Mom's Song, Deep Freeze, Blazing Trail, Shooting Stars, Grand Finale.
+- Every light is drawn over the darkness with its own glow, and every hit shows a burst. Bigger darts with tails; the sparks are round orbs with tails (the gold motes kept their cross shape). His build shows top left, with a pip per level.
+- Henry's lantern ring reaches 64 (was 46) and pushes critters back harder; Tristan's sweep is drawn bolder.
+- Pictures: the 32 px item icon set as `drops/minigames/fx/pixel_icons.png`, and eight more effect strips from the Gigapack (`pixel_fx_{zap,magic,hitblue,sparkleg,sparkler,charge,shield,notes}.png`).
+- Tests: `npm test` (all games, story, sprites, sheets, check, svelte-check) passed. A bot played all four waves twice, picking cards at random, and won both runs; an Endless run with a maxed build kept the frame time low.
+
+### Playtest build: all four branches together, Hold the Light, and an Android app (2026-12-14)
+
+From Ryan: build the whole game for playtesting on the Flip 2.
+- One branch brings together the Climb/Skybridge work (PR 14, newest), story figures (PR 15), sound and music (PR 16) and the story rewrite (PR 17). PR 16's `# sound:` tags were re-applied by converting the rewrite's `// SOUND:` notes, and its music and ambience cues were placed again by hand on the rewritten lines. Climb, Skybridge, Light Bounce, Gear Fit and Cuckoo Chaos have their music and recorded sounds; Crystal Song plays in quiet (`music: "none"`, new) so the crystals' tune is heard on its own.
+- New minigame, Hold the Light (`# game: hold_light bedimurk_reached`), in place of the Bedimurk showdown picture: a wave-survival game on a snowy plateau under Bedimurk's storm. The boy's light shines by itself (Tristan's Cutter swings at the nearest critter, Henry's lantern sends out a ring) and B is a Beacon flash. Popped critters leave motes; each time the bar fills he picks one of three powers, each shown with its picture, name and a line of what it does (Brighter Light, Quicker Light, Circling Sparks, Light Darts, Swift Feet, Mote Magnet, Warm Heart, Beacon Burst; Carrot Cake when all are full). The brothers take a wave each and the powers carry over. The story plays 4 waves (90 to 120 s); the Minigames page adds Endless, with a best time. Critters are the Climb's and the Skybridge's pixel sheets; the scenery is Ryan's snowy tiles_deco. Recorded sounds `htl_*` (from the old survival sfx).
+- Skybridge Crossing: the beacon gate is now two snow-capped stone columns from Ryan's tileset with three sockets between them, and the beacon shards are the pack's pixel gem turned gold (was a drawn arch and crystal).
+- Fixes from a gamepad-only playthrough, start to credits: a minigame no longer takes the A press that moved the story on as its own (Gear Fit skipped its turn card); bell sounds skip overtones above hearing (Cuckoo Chaos's high notes warned). The epilogue's morning bedroom (`rooms/bedroom_day`) has a stand-in picture, so it no longer shows a card. In the dev build, `window.__view` and `window.__actions` sit beside `window.__director` for browser tests.
+- Android: `engine/android/` is a small WebView app shell (gamepad buttons and sticks passed to the page as a standard gamepad, Back = Escape, the page told when the app is hidden so the game pauses), built by the `android-shell` GitHub workflow. `npm run apk` puts the web build in it, lines it up and signs it (`engine/release-apk/SparksOfTheBeacon.apk`). The signing key is kept outside git.
+- Tests: `npm test` passed. Hold the Light was played through all four waves in a headless browser by a bot, and the whole story was played start to credits with an emulated gamepad only (every minigame, a save and load, lid-close pauses).
+
+### Story rewrite, round 6: the Skybridge, the finale and the epilogue (2026-12-14)
+
+From the story review and Ryan's notes on G-Mom (Jo-Ann) and Logan.
+- G-Mom is singing her song (the crystals' tune) when the boys arrive, calls them "Sheehan boys" (was "Thompson boys"), minds her manners ("walking feet", "what do we say?", worries Pipwick lives on crackers), and promises carrot cake (was chocolate chip cookies). Tristan's bike race is replaced with Ryan's approved line ("We both know you've been up against bigger and badder things before, and you fought for months without giving up."), with nothing added after it. Henry's made-up haunted house is replaced with "you're always the first one through the door".
+- Logan is now 2 and a half: running everywhere with his toy truck, calling the Skybridge a "Big road!". He's in cast.json (no sprite; he's only described). In the finale the four lanterns' light can't hold a shape until Logan offers Bedimurk his truck and laughs; that spark turns the light into Bedimurk's glasses.
+- Finale: Pipwick keeps his promise and stands beside the boys. Tristan lays out his four clues and works out that the light hurts Bedimurk's eyes, and suggests glasses like his own. Henry kneels beside Bedimurk first. Bedimurk becomes the realm's night watchman. "Snuff out" is now "put out"; the "fight your way through" framing is gone.
+- Epilogue: the boys wake in their own beds the next morning (they used to wake on Grandma's couch after falling asleep at home), G-Mom's window crystal sparkling. G-Mom's secret now ties together: she learned the song of light in the Conservatory, the guardians never remember but Luminari do, and that's why she gave them the crystal. Downstairs, Aunt Kayla is crocheting a red pouch "with an idea stuck in her head", Dad insists on fixing a drip himself (then asks Tristan for the flashlight), Mom acts out her book, and Logan's truck headlights glow for a second: the next Luminari. Dad's tacos and the arm-wrestling (not true) are gone, as are the made-up quinoa and groan-joke lines.
+- G-Mom's real name is Jo-Ann (Pipwick's "Guardian Jo-Ann"; was Gloria).
+- Tests: `npm test` passed.
+
+### Story rewrite, round 5: the Crossroads (2026-12-14)
+
+From the story review: meet Bedimurk once before the finale, and give Pipwick's "darkness on my trail" a payoff.
+- The boys now stand at the Crossroads with Pipwick (it showed Pipwick alone), and the first visit explains it: every road starts here, and the three dark lanterns can be done in any order.
+- After the second lantern, Bedimurk blocks the road, squinting at Henry's lantern: "Did anybody ever stop and ask if everyone likes it this bright?" Tristan asks if it hurts his eyes; for a second he doesn't look angry, then he runs. Pipwick hides behind Henry.
+- After the third lantern, Pipwick admits looking after the lanterns was his job and he hid in a broom cupboard the night Bedimurk came. Henry and Tristan reassure him, and he pinky-promises to stand beside them next time, not behind.
+- With all four lit, Tristan holds his four clues and says he thinks he knows why Bedimurk is doing all this. Natural spoken dialogue throughout.
+- Tests: `npm test` passed.
+
+### Clocktower: Dad admires the machinery, not the spookiness (2026-12-14)
+
+From Ryan: Dad isn't a metal-head and doesn't care for the creepy side of the tower; he loves its design, handmade workmanship and how the whole machine runs.
+- Out: the "old albums" line, "That is SO metal", and the "Rock on" salute goodbye.
+- In: Dad marvels that every gear was cut by hand and the whole tower runs off one big weight ("I've never seen one like this. It's beautiful."), and says the cobwebs could go. Told about the spiders, he wants to know how their legs work. His goodbye: "They really don't make 'em like this anymore," and Henry teases that he'll miss the clock more than them.
+- Conservatory: Mom's spider warning now says Dad would try to take one apart to see how it works.
+- Tests: story-test and the story check passed.
+
+### Story rewrite, round 4: the Celestial Clocktower (2026-12-14)
+
+From the story review and Ryan's notes on Dad (Jeff).
+- Dad is now the real Jeff: calm, kind and loving, a fix-it guy who spent two days trying to do it all himself ("I had it handled. ...Mostly handled."), and a fan of dark, creepy things who loves the tower ("like living inside the cover of one of my old albums"). Giant metal spiders are "SO metal". The engineering-obsessed lines ("coolest project I've ever worked on", "gears are gears", engines and buildings) are gone. He thought Bedimurk's snoring was a bad blower motor in the walls.
+- His parting advice: almost anything that breaks can be fixed with patience and dirty hands, and asking for help means you're smart. The goodbye is a "Rock on" salute.
+- Bedimurk is caught napping in a nest of blankets behind the gears, yells "Too bright! It's the middle of the DAY!" and flees. Clue 4: acorn caps tied with string that he made to cover his eyes.
+- Order-aware lines: Dad hears about Kayla, Uncle Ryan, Mom and the spiders depending on what's done. Mom's spider warning is now tracked (`mom_warned_about_spiders`), so Dad's reply only plays if she really said it. In the conservatory, Henry now says Dad didn't let anybody help "Not at first!".
+- Henry loves the creepy tower like Dad; Tristan finds it a bit creepy. Cuckoo Chaos lead-in: Henry's lantern does the flashing. Natural spoken dialogue throughout.
+- Tests: `npm test` passed.
+
+### Story rewrite, round 3: the Crystal Conservatory (2026-12-13)
+
+From the story review and Ryan's notes on Mom (Lauren).
+- Mom is now the real Lauren: she has read every book of Luminari legends in the realm, sways as she hums, leads the Crystal Song "like a performance" and dances when the crystals sing. She calls the boys "Sheehan boys" (was "my Sheehans").
+- The crystals' half-remembered tune is G-Mom's song, which she sang to Mom as a girl. Pipwick plainly knows why and won't say: the first hint of G-Mom's secret. The boys ask Mom to sing it as they leave.
+- Bedimurk is glimpsed slipping out of a side door as the boys arrive, flinching from Henry's lantern; Pipwick "stands guard, strategically" behind the boys. Mom explains the brighter the crystals glowed, the angrier he got. After Light Bounce, Tristan finds a crystal chip scratched with TOO BRIGHT (clue 3) and adds it to his pouch.
+- Order-aware lines: Mom hears about Dad if the clocktower is done ("Did he let anybody help him?" "Nope!"); the spider warning about Dad now plays only if the valley is done and the clocktower isn't, and Dad would want to go *see* the spiders (he loves creepy things), not fight them. The clocktower's echo of it matches.
+- Aunt Kayla is no longer called "a light memory version". Dialogue written as natural speech, kids' lines childlike.
+- Tests: `npm test` passed.
+
+### Story rewrite: naturalization pass (2026-12-13)
+
+From Ryan: the kids' lines read choppy and abrupt. Every speaker in Act 1, the library and the valley now talks like real spoken dialogue: contractions, lines that answer the one before ("Wait, so...", "Yeah, but..."), joined clauses instead of strings of short fragments.
+- Henry's hippogriff argument flows as one back-and-forth; Tristan's dream question now sets up Pipwick's "Gremlin." again.
+- Aunt Kayla's and Uncle Ryan's explanations are warmer and plainer ("books here aren't like the books back home", "a fun fact for you"); Pipwick keeps his formal fussiness.
+- After the clocktower, Henry says Dad *fixed* the giant clock (it was still "fixing").
+- Tests: `npm test` passed.
+
+### Story rewrite: kids' voices and French (2026-12-13)
+
+From Ryan: the boys sounded like witty sitcom characters, and Aunt Kayla should speak French only.
+- Tristan (9) and Henry (6) now talk like kids in Act 1, the library and the valley: short sentences, excitement, wonder, no grown-up irony ("That's not a strategy, that's a personality", "RIP machete", "Oh boy" and the like are gone). Henry is the simplest and most excited; Tristan knows things from books.
+- Henry gets a new line when the armor appears, and loses "If that's even really going to happen". Kayla now answers Henry's worry about getting home with "You will, Henry. I promise.", and the quiz becomes a test.
+- Aunt Kayla's Spanish is gone: "Bonjour, mes chéris!", "Très bien! Magnifique!", and Henry says "Au revoir!".
+- Tests: `npm test` passed.
+
+### Story rewrite, round 2: the Ironwood Valley (2026-12-13)
+
+- Uncle Ryan is a gentle giant: calm and warm, too tall for the trees' knotholes, with a nature fact about raccoons' eyes and a coach's pep talk before the climb. He jokes with Pipwick ("little buddy"), and Pipwick flares up about his title.
+- He hears Kayla's message, and reacts to Mom or Dad when their regions are already done.
+- Bedimurk is glimpsed in the canopy, flinching from Henry's lantern; a scrap of his robe falls from the last vine after Vine Blaster and goes into Tristan's clue pouch. "Cape" is now "robe".
+- Pipwick hands Tristan the Sparkfire Cutter ("you light the way, he cuts it clear"), lists some of the Climb's creatures, and the Cutter now "needs two to keep it charged", matching the turn-taking in Vine Blaster. "Sparks" is now "Luminari".
+- The goodbye is a race to the lantern ("...is a roasted hippogriff!") instead of "Ready?" "Ready.", and Uncle Ryan's last words are for Aunt Kayla, not "Make the family proud".
+- Tests: `npm test` passed.
+
+### Story rewrite, round 1: Act 1 and the library (2026-12-13)
+
+From the story review with Ryan and his notes on the real family.
+- Act 1: the bedtime snoring contest is now the boys' real argument over whether five hippogriffs could beat one dragon (Tristan says dragon). G-Mom's glass crystal hangs in their window and flashes when Pipwick arrives, to set up her secret in the epilogue. Pipwick names Bedimurk as the darkness on his trail. The guardians are now the real family's light while they sleep; they know the boys at once and forget it all on waking. The repeated "is this a dream?" question is gone from the second menu.
+- Library: Aunt Kayla speaks a little French and Spanish (she teaches both) and is the realm's version of the real Kayla, not "a memory". Bedimurk is glimpsed on a top shelf, flinching from the light, and leaves cracked smoky goggles behind. Kayla crochets Tristan a pouch for clues and gives Henry his own small lantern on a crocheted strap. The Book Catch lead-in now describes catching runes, not a word puzzle. Pipwick now says the next stop is the Crossroads (it said the Ironwood Valley, though the hub comes next). "Yes, Henry. If." is now "When, Henry. When."
+- Tests: `npm test` passed (story, sprite, sheet, creature tests, the story check and svelte-check).
+### Skybridge Crossing: Ryan's critters replace the shadow creatures (2026-12-14)
+
+Ryan sent pixel sheets for Skybridge's enemies and pops. New `games/skyFoes.ts` cuts them and runs four critters, all shooed with B or popped by landing on their backs (a bounce, never a lost heart), each going off in a burst of its own colour and coming home after a while:
+- flapper (`s`, was the shadow wisp): a green flier on a figure-eight loop;
+- mite (`w`, was the shadow crawler): a red crawler pacing its ledge that rears up and snaps when he's right in front of it;
+- bush biter (`b`, new): a bush with eyes peeping out that jumps up, chomps toward him and hides again when he comes close (harmless while it's just a bush);
+- zapper (`z`, new): a floating eye that turns to him and fires a slow spark along its row; sparks stop at rock.
+Placed: a mite in stretch 1, two bush biters in stretch 2, a zapper in stretch 3, a biter and two zappers in stretch 4 (renamed "The Last Span"). Goals and the hint mention them. `fx.ts` effects can now share a sheet and use a row (`file`, `y`): seven colour pops from `pixel_fx_pop.png`. The code-drawn wisp and crawler are gone.
+- Tests: `npm test` (all of it, skybridge-test: every shard and gate still reachable); headroom lint; in-game checks that each kind acts (snap, chomp, spark hits him) and that a bounce pops every critter without hurting him.
+
+### Skybridge Crossing: tile slices and placement checked against the sheet (2026-12-14)
+
+Ryan asked for the Skybridge tiles to be re-examined. Every piece was compared with the sheet, zoomed in with the walking line marked. The snow on the rock tops and floating ledges piled 4 px above the line, so feet sank into it: rock tops, ledges and the band under them are now drawn 4 px lower (`SNOW`), putting the snow's surface on the walking line. Planks moved 2 px lower for the same reason (`PLANK_RISE`, shared with the light planks), with their braces and brackets; the rounded end caps sat 2 px under the plank's snow and now line up; bare cracked planks sit on the line. Rock in the map's bottom row no longer grows icicles: it carries on down out of sight.
+- Tests: `npm test` (all of it); a test map of steps, pillars, bridges and floating rock with the walking line drawn over it; in-game shots of the boy on rock and on a bridge.
+
+### Platformers: smaller alerts, lantern flash behind Henry, clearer imp wind (2026-12-14)
+
+Ryan: the "!" alerts were too big, Henry's lantern flash should sit behind him, and the gust imps' wind was only tiny pixels. The alert now plays at half size (FxPlayer `scale`) and a little lower; effects can go on a layer behind the hero (`back`), used by the flash, its ring and the warm glow (`drawToolFx` now runs before `drawHero`); the imps blow long white streaks that race from the mouth to the far wall (a few short wisps while they puff up), drawn by `Foes` instead of single dots.
+- Tests: `npm test` (all of it); screenshots of a blowing imp, a half-size alert and the flash.
+
+### Skybridge Crossing: rebuilt on Ryan's snowy pixel tileset (2026-12-14)
+
+Ryan sent a full tileset (tiles, five parallax mountain layers, scenery, swaying grass, candle stands) to make Skybridge a proper platformer. New `platformer/skyTerrain.ts` draws snow-capped rock (lit faces, dark heart, icicles under floating rock, rock one row thick as a floating ledge), snowy bridges braced into the rock or hung from a bracket, old bare planks for the cracked ones, and scatters pines, dead trees, mounds and rubble on the rock tops (never by the shards, posts, gate or start); `drawBackdrop` lays out the mountain layers with their own horizontal and vertical parallax. Skybridge now draws its world in art px at 4x like the Climb: light planks are gold-lit snowy planks, G-Mom's lantern posts are candle stands (dim until reached), grass sways on the rock tops, and snow falls. The painted sky, clouds and planks are no longer used. All four stretches are rebuilt with shaped crags, floating islands, a pillar to climb, a chimney under cracked planks, a lift up a cliff and a hanging column to kick up past; `#` is now snowy rock. Art in drops/minigames/skybridge (`tiles_*` and `pixel_*`, lossless).
+- Tests: `npm test` (all of it; skybridge-test: every shard and gate reachable in all four); a headroom check (four clear rows over everything you stand on); screenshots of every stretch.
+
+### Platformers: pixel effects from Ryan's effects pack (2026-12-13)
+
+Ryan: swap in the effects from the ideas page, without overusing pixel animations in the painted games. So far only in the pixel platformers. New `platformer/fx.ts` (FxPlayer, `loadFx`) plays one-shot strips at the pack's 15 fps in art px; the runner, the Climb and Skybridge use it, and every effect falls back to the old dots if its sheet is missing. Shooed critters vanish in smoke (with the Cutter's impact first when it was the blade) and come home in a puff; stomps flare a ground burst; Henry's lantern is a light burst and ring (the soft glow stays); the Climb's light shard is the pack's blue gem with a blue sparkle when taken (Skybridge's beacon shards keep their look and sparkle too); after a fall he arrives in a blue warp; a red "!" pops over a cobra rearing, a lurker twitching and an imp puffing up; moss rings and lantern posts give a heart burst. Sheets in drops/minigames/fx (`pixel_fx_*`, lossless). New CREDITS.md with the pack's credit line.
+- Tests: `npm test` (all of it); in-game screenshots of each effect in the Climb and a Skybridge shoo and respawn, no errors.
+
+### The Climb: spiked slime's jump frames sit on its feet (2026-12-13)
+
+Ryan: some sheet slicing looked off. The slime sheet draws the hop's height into its jump frames, and the game also moves the slime, so in the air it floated up to 14 px above its own body. Its jump frames are now each dropped onto the common floor line (`ground` in `SHEETS`). Every other critter and hero frame was checked cell by cell; those are clean.
+- Tests: `npm test` (all of it).
+
+### The Climb: bats can be jumped on (2026-12-13)
+
+Ryan: bats should be jumpable, not hurt you when you land on them. A jump onto a bat's back now bounces the boy up and shoos the bat, like the rats and slimes; stomps for every kind test the feet against the top of the critter's sprite box. Goal text and hint updated.
+- Tests: `npm test` (all of it; climb-foes-test checks a landing on a bat bounces and doesn't hurt).
+
+### Platformers: roomier Climb, sword reach, hitboxes, smooth turns (2026-12-13)
+
+Ryan: Henry's flare should only give off light; some gaps are possible but more annoying than challenging; Tristan's swing is already animated, so drop the extra swipe, and let the blade hit what it visibly touches; check critter hitboxes; the frames jitter when switching run direction.
+- Henry's lantern flare no longer changes his frames: he keeps doing what he was doing, and the light bursts (the unused `shine` rows are gone from `platformer/hero.ts`).
+- Tristan's drawn crescent is gone; the sheet's slash frames carry the arc. The Cutter now hits for the whole swing (not one frame), anything whose body overlaps the blade's reach as drawn (just behind him to 60 px in front, head height to his feet). Henry's flare also tests bodies, not centre points. Both games: `Runner.toolHits(box)`, `toolOn`; Skybridge's wisps and crawlers use the same boxes that hurt.
+- `games/climbFoes.ts`: `Foes.box(f)` gives each critter's body measured from its sprite (rat 16x10, bat 16x14, cobra 15x14, slime 19x14, imp 44x30 off its wall, lurker grub 12x13); the same box hurts the boy (a pixel in from each edge) and takes the blade. Spiders take the blade over their legs too (20x14).
+- Turning round: the sheet draws the running rows about 7 px forward of standing, and the figure was flipped about a fixed point, so it jumped across on every turn. Now each animation flips about the middle of the body (`heroMid`, torso and hips), and while left or right is held he keeps running through the turn instead of flashing a standing frame.
+- Tidiness rules (`tools/lib/climb-lint.mjs`): gaps between rock at least 4 tiles (was 3), 4 clear tiles over every place to stand (was 3; a full jump is about 3.5). The generator follows them, with wall-kick shafts 4-5 wide (was 3-4), and stretches 7-50 were made again. The six story stretches were widened by taking out the rock that pinched (a cell at a time, kept only if the top, shard and every moss ring stayed reachable); in Twisting Roots the planks under the thorn slab moved down a row, in The Canopy a crumble stone moved up a row.
+- Tests: `npm test` (all of it; climb-foes-test also checks the blade must touch a critter's box), random play on 5 stretches with every critter kind (no errors), a swing at 10-70 px from a rat in the game (hits to 62), a frame-by-frame run reversal (run frames all the way through).
+
+### The Climb: Ryan's critter sprites (2026-12-13)
+
+Ryan picked from his enemy sheets: the rat replaces the beetle, the bat, the cobra for the spitter, the spiked slime for the hopper (still bounces you: it's squishy), and a red floating imp (sent in chat) as the gust. The lurker keeps its code-drawn grub.
+- `games/climbFoes.ts`: `SHEETS` says where each kind's frames are; `loadFoeSprites` cuts them and anchors each animation on the feet, middle or back of the head from all its frames together (no jitter). Rat runs, bat flaps, cobra idles then rears and spits, slime idles, crouches, rises, falls and lands, the imp hovers off its wall, puffs up for the warning and blows with its mouth wide. A kind with no sheet still uses its stand-in.
+- Cobras sit on ledges now (they were wall pods): they turn to the boy as they rear, spit a glob along their row, and hurt to touch. The lint rule, the generator and the 44 generated stretches were changed to match (40 cobras moved onto the nearest ledge, 2 with no room left out). Hitboxes now fit the sprites (rat 16x10, slime a little wider). Goal texts and the hint name the new critters.
+- Art (not in git): `drops/minigames/climb/pixel_foe_{rat,bat,cobra,slime,gust}.png`, pixel-exact like the other `pixel_` sheets. The slime sheet is the idle row with the jump rows under it.
+- Tests: `npm test` (all of it; climb-foes-test now checks the cobra turns to the boy and spits along its row), screenshots of each critter in the game.
+
+### The Climb: tidy maps, 50 stretches, six new critters (2026-12-13)
+
+Ryan: some spots were too narrow and some hazards hung from nothing; then make about 50 levels ramping up, with placeholder enemies of different kinds that work together.
+- `tools/lib/climb-lint.mjs` (run by climb-test): every gap between rock is at least 3 tiles across, every place to stand has 3 clear tiles above, hanging thorns, falling scrap, lurkers and spider threads hang from rock, thorns and walking critters stand on something, wall critters grow on a wall. The six story stretches were fixed by hand to pass (a rock slab over the floating thorns, scrap moved up under the rock, cramped blocks moved or trimmed) and reshaped again within the rules.
+- `games/climbFoes.ts`: copper beetles walk their ledge (stomp one to bounce higher than a jump), soot bats flit across and back, seed spitters swell and spit seeds across the shaft, gloom hoppers crouch and leap at you (stompable), lurkers drop from the rock when you pass under and reel back up, gust blooms puff a warning and then blow you sideways (no harm). B shoos any of them for a few seconds; none is ever hurt. Pictures are code-drawn stand-ins (`foeFrames`), meant to be swapped for Ryan's sprites. Scrap dropped from high above now trickles grit into view first.
+- `tools/climb-gen.mjs` makes `games/climbMoreLevels.ts`: levels 7-50 (arcade only; the story still plays the six), 41 to 96 rows tall, built from beats (zigzag ledges, wall-kick shafts, thorn runs, crumbling steps, plank ladders), shaped, with a shard shelf and moss rings. A new critter kind arrives every 4 stretches, then pairs meant to work together (spitters crossfiring, a gust blowing toward thorns or into a bat's path, a lurker over a hopper's ledge, scrap over beetles, two bats at two heights, seeds across a spider's thread, hoppers on crumbling rock). Each stretch is proven reachable and tidy before it's kept.
+- `tools/climb-foes-test.mjs` (in `npm test`) checks each critter's behaviour on small maps; climb-test now runs its 50 searches on worker threads (about 30 s).
+- Arcade numbering: Climb is now levels 6-55, so everything after it moves up by 44.
+- Tests: `npm test` (all of it), random play with teleports next to every critter kind on 5 stretches (no errors), preview page check at phone size.
+
+### The Climb: shaped rock and richer tile work (2026-12-13)
+
+Ryan: get more creative with the Climb's tiles, not just rectangles.
+- `platformer/terrain.ts`: rock near the air is broken lit stone, dark only deep inside; tops have rounded corners and turn grassy where a stretch is mossy (`look.moss`, more moss higher up the tree); undersides are the ragged ceiling edge with rounded ends; rock one tile thick is the floating ledge with its rounded ends; roots and loose chunks hang underneath. Planks are beams with proper ends, held up by wooden posts on T-brackets when rock is close below, otherwise by chains from above. The back wall gets faint scaffold frames.
+- `games/climbLevels.ts`: all 6 stretches reshaped: jagged side walls, one-tile shelves out of the walls, overhanging lips, tapered and chipped blocks with hanging teeth, ledge stubs out of tall pillars. Every change was kept only if the stretch's top, shard and moss rings could all still be reached with the real moves (shaper kept outside the repo); nothing near a spider thread, scrap drop, ring, shard, start or the way out was touched.
+- Tests: `npm test` (all of it; climb-test proves all 6), whole-map renders of every stretch, in-game screenshots.
+
+### Platformers: no capes, double jump, softer gravity, wall slide turned, clearer hits (2026-12-13)
+
+Ryan's notes after playing.
+- `platformer/hero.ts`: the boys' capes are taken off (`capeMask`). Both sheets are the same drawing pixel for pixel, and Henry's cape is the only thing in its two golds, so his colours find the cape for both boys; the cape's outline goes too, and a new outline is drawn where it met the body. The two red-flash hurt frames (cape and all) are left out. `loadHeroes` cuts both boys once for every platformer.
+- `platformer/physics.ts`: a double jump (one in the air, given back on the ground, a wall or a ledge); gravity 980 -> 880 with the jump trimmed 330 -> 315 so its height stays, for more time in the air.
+- `platformer/runner.ts`: the wall slide faces away from the wall (back to it). The Cutter's reach covers an arc from over his head to his feet (spiders hang above), with a visible crescent; the lantern reaches a little further. A struck spider sparks and shoots up its thread. A puff of light under the feet on the double jump.
+- Tests: `npm test` (climb-test and skybridge-test still pass without even using the double jump), in-browser: spider hit from below, single vs double jump height (54 vs 92 art px), wall slide frame, capes checked on every used frame of both boys.
+
+### Skybridge Crossing (2026-12-13)
+
+The Skybridge's minigame, built on the Climb's platformer core, replaces the stand-in picture.
+- `games/skybridge.ts` (`# game: skybridge shards_collected`): run left to right across bridge fragments over the clouds, find the three beacon shards, then light the beacon gate. Cracked planks fall, light planks fade in and out on a beat (blinking first), planks slide or rise along their tracks, wind gusts push sideways (streaks warn first; feet on a plank hold better than a body in the air), shadow wisps drift in loops and shadow crawlers pad along planks (B shoos both; a jump on a crawler's head pops it). Falling into the clouds costs a heart and puts you back on the last safe plank; G-Mom's lantern posts give a heart back. Sky, clouds and planks are Ryan's painted skybridge art (`drops/minigames/skybridge`); shadows, shards, gate and posts are drawn in code.
+- `games/skybridgeLevels.ts`: 4 stretches (First Fragments, Light Bridges, Windy Gaps, The Shadow Span), all played in the story. `tools/skybridge-test.mjs` (in `npm test`) proves every shard and the gate reachable; the search itself moved to `tools/lib/platform-search.mjs`, shared with `climb-test.mjs`.
+- `platformer/physics.ts`: open sky below a map, moving planks that carry the hero, light and cracked plank cells, a sideways push for wind. `platformer/runner.ts`: what both platformers share (pad, physics steps, hero animation, hurt and respawn, the B tool, dots); `games/climb.ts` now builds on it.
+- Story: the skybridge quest line now starts the game; Pipwick's retry tip matches it.
+- Tests: `npm test` (all of it, including the new skybridge-test), in-browser checks of each stretch (every shard and the gate by teleport, gate refuses until all three), riding both kinds of moving plank, story line starts the game, preview page check at phone size.
+
+### The Climb: stretches 4-6 (2026-12-13)
+
+- `games/climbLevels.ts`: Falling Scrap, Twisting Roots and The Canopy added (longer routes, more droppers and crumbling rock, wall-kick shafts under hanging spikes). The story now plays all 6 stretches; arcade Climb is levels 6-11 again.
+- Tests: `npm test` (all of it; climb-test proves the top and shard of all 6 reachable), in-browser smoke runs of stretches 4-6, preview page check at phone size.
+
+### The Climb rebuilt as a side-view platformer (2026-12-13)
+
+Ryan: the hand-over-hand climb felt like a "ladder climbing simulator"; make it a vertical platformer (navigation first, hazards, enemies) with his pixel tile sheets at their own size and the boys' old-build side-view sheets.
+- `src/minigames/platformer/`: `physics.ts` (pure rules in 16 px art pixels: run, jump held higher, coyote time and jump buffer, wall slide and wall kick, ledge grab and pull-up, one-way planks with down + A to drop, crystal spikes, crumbling rock), `hero.ts` (cuts the used rows of `pixel_<who>.png`, swaps colours exactly: Tristan black and red, Henry blue shirt with his gold scarf), `terrain.ts` (draws a map from `tiles_main`/`tiles_back`: lit rock lip, side edges, inner stone, planks, spikes, back wall). Everything is drawn 4x with no smoothing (480 x 270 art pixels).
+- `games/climb.ts` is new: one screen wide, scrolling up. Iron spiders bob on threads (B: Tristan's Cutter slash or Henry's lantern flare shoos them), scrap falls after a dust warning, crumbling rock falls a moment after it's stood on, moss rings give back a heart, spikes send you back to the last safe spot. Stars by hearts lost; one shard per stretch.
+- `games/climbLevels.ts`: 3 stretches so far (Into the Trunk, Thorn Shafts, Spider Hollow), all played in the story. `tools/climb-test.mjs` (in `npm test`) searches each map with the real moves to prove the top and the shard can be reached.
+- `drops.mjs`: `pixel_*.png` sheets stay lossless like `tiles_*.png`. Removed `climbTiles.ts` and `rig/climbFrames.ts` (the old climb's pieces).
+- Story: the line after the game now says "Leaping from ledge to ledge".
+- Tests: `npm test` (all of it, including svelte-check and the new climb-test), in-browser checks of running, wall slide and kick, ledge grab and pull-up frames, the slash, reaching the top, preview page check at phone size.
+
+### Cuckoo Chaos replaces Pendulum Timing (2026-12-13)
+
+Ryan found Pendulum Timing not fun, so the clocktower's second game is new.
+- `games/cuckooChaos.ts` (`# game: cuckoo_chaos clock_cleared`): cuckoo-clock doors laid out like the pad. A B X Y sit in a diamond on the right; from hour 4 the d-pad's four open on the left. Flash a squirrel with its door's button before he pushes his acorn into the gears; leave the clock's cuckoo bird alone. Later hours open two doors at once and add peekers that duck and pop up at another door. 8 hours (story plays 5); one squirrel carries a light shard. Touch pad: stick + faces.
+- Art is drawn in code for now; `minigames/cuckoo_chaos/{squirrel,squirrel_shard,squirrel_startled,cuckoo,acorn}` replace it when present.
+- `games/pendulum.ts` removed from the game and the registry. Story: Dad's lines, the game knot, retry and victory text now tell of Bedimurk's acorn squirrels; `pendulum_swinging` is now `clock_cleared`.
+- Tests: `npm test` (all of it, including svelte-check), a bot playing hours 1, 2, 4, 5 and 8 to a win, one flashing cuckoos (loses hearts) and one too slow (loses), preview page check at phone size.
+
+### Climb: key poses with motion, old hold spacing (2026-12-13)
+
+Ryan: every frame played back looked uneven, so use a few positions and let motion carry the move.
+- Rows are back to 180 px apart. The painted boy is drawn at a fixed scale (0.6) and rests with both hands on one hold, as before.
+- A climb shows 3 key poses from the cycle sheet (the reaching hand passing, opening at the next hold, closing on it) over 0.36 s. A leap across shows 2 from the jump sheet over 0.4 s with a small arc. The body glides on an eased path between resting poses, and the keys crossfade over it (0.05 s).
+- ClimbPlayer is now a key-pose player (`move`, `rest`, `pose`).
+- Tests: `npm test` (all of it, including svelte-check), a recorded run of climbs and leaps both ways, preview page check at phone size.
+
+### Climb: continuous painted climbing for Tristan (2026-12-13)
+
+Ryan said the 9 separate poses looked like "random frames" and wanted mocap continuity, with planted feet staying put until they lift.
+- Two new sheets from his mocap references: `tristan_cycle` (5×2, one hand-over-hand move, 10 fps) and `tristan_jump` (3×3, a leap to the left). Both are in `tools/creatures.json` and are mirrored in code for the other hand or direction.
+- `rig/climbFrames.ts` is now ClimbPlayer. Every frame lists hands and feet and which are planted. Planted ones lock to their spot on the wall, and each frame is placed from those locks (hands weigh more than feet), so the body moves as in the reference. Reaching hands land on their hold, and frames in the air follow an arc. Plays at 0.055 s a frame.
+- Climbing is now hand over hand: one row per press, with hands on consecutive holds. Rows are 125 px apart for the painted boy (180 for the cutout rig, which Henry keeps until his sheets exist). After a side leap both hands share one hold.
+- Falls, leaps up and climbing down still use the single hang pose from the first sheet; the ledge uses the mantle pose.
+- Tests: `npm test` (all of it, including svelte-check), a page script that checks planted hands land on their holds (within about 10 px), filmstrips of each sequence in world space, and a preview page check at phone size.
+
+### Climb: Tristan as painted key frames (2026-12-13)
+
+Ryan wanted to try frame-by-frame climbing instead of the cutout rig. Nine poses were picked from his mocap reference videos, and he made Tristan's sheet from them.
+- New sheet `drops/creatures/tristan_climb.png` (3×3) in `tools/creatures.json`: rest, reach right/left, pull up, high step, shuffle right/left, dead hang, mantle.
+- `rig/climbFrames.ts`: the game still works out the hands (the procedural effectors). FrameClimber picks the pose for the moment, pins its hands' midpoint there, swings it with the pendulum, crossfades poses over 0.09 s, and the belt follows a critically damped spring so a swap never jerks the body.
+- A boy without a climb sheet (Henry, for now) still climbs as the cutout rig.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots and a recorded climb/shuffle run, preview page check at phone size.
+
+### Gear Fit: show the sizes without words, new drive gear (2026-12-13)
+
+Ryan said it wasn't obvious how the gear sizes fit together, didn't want a text readout (it's for kids), and found the hand crank ugly.
+- Every peg where the gear in hand would mesh with the turning train shows a faint ghost of it, turning in step. Swapping sizes moves the spots.
+- The cursor's ghost turns when it would mesh; gears it would clash with (and acorns) flash red.
+- Tray sizes that fit somewhere right now glow.
+- The hand crank is gone: the drive is a copper-red tinted gear with a glowing ember hub.
+- Tests: `npm test` (all of it, including svelte-check), Playwright screenshots of wall 5 with each size held, preview page check at phone size.
+
+### Clocktower minigames: Gear Fit and Pendulum Timing (2026-12-12)
+
+Ryan picked Pendulum Timing for the second clocktower slot; Gear Fit is the design doc's main clocktower puzzle.
+- **Gear Fit** (`# game: gear_fit gears_aligned`) replaces the falling-gears stand-in. A row-clearing falling-piece game would copy a famous game too closely.
+  - Hang brass gears on Dad's 7×4 peg wall so the drive wheel's turn reaches the clock hands.
+  - Medium gears mesh side by side. A small gear meshes with a medium gear above or below it, or with a large one beside it. Two large gears mesh corner to corner. Pairs that are too big clash (they can't be hung); pairs that are too small spin past each other.
+  - Acorns block pegs, and an acorn-stuck gear jams any train that touches it.
+  - Later walls have two clocks, and some have a short tray.
+  - The rules are in `gearFitBoard.ts` (no drawing, so node runs them). The 32 walls are in `gearFitLevels.ts`. The story plays the first 8.
+  - Each wall stores its par (fewest gears) and one answer. Stars are for gears used against par.
+  - In easy mode, B points at the next gear of the answer, or at a hung gear that's in the way.
+  - The shard sits on a peg off the best answer, where one extra gear would still turn.
+  - Gears were going to have to turn the clock the right way, but on this wall every gear's direction is fixed by its column and size, so that rule was dropped.
+  - `tools/gear-fit-test.mjs` (in `npm test`) replays every answer. With `--full` it proves par is the fewest.
+- **Pendulum Timing** (`# game: pendulum pendulum_swinging`) replaces the steam pipes.
+  - Press A as the pendulum swings through the mark. A ring closing onto the disc shows the beat.
+  - Two count-in beats come first. A push off the beat or a missed beat costs a heart, and the swing sags.
+  - There are 8 swings: steady, quicker, a sliding weight (tempo changes), two pendulums (A left, B right), then harder mixes. The story plays the first 5.
+  - The active brother sends a pulse of light from his Cutter or lantern on each push.
+  - Easy mode has 5 hearts, slower swings and a wider window.
+- Story: Dad's lines in `region4_clocktower.ink` are rewritten for the peg wall, the acorns and the pendulum. `steam_flowing` is now `pendulum_swinging`.
+- Ryan's art is in: `sheets/gears`, `sheets/clock_parts`, `sheets/lantern_time`, `minigames/gear_fit/pegboard` and `minigames/clocktower/interior`.
+- Tests:
+  - `npm test` passed.
+  - `node tools/gear-fit-test.mjs --full` passed.
+  - A bot hung the stored answers on walls 1, 6 and 32 and won each at par.
+  - A timing bot won all 8 swings with no misses.
+  - Both games start from the story at the right lines.
+
+### Light Bounce: 44 gardens, Ryan's art (2026-12-12)
+
+Ryan asked for "a ton more levels with ramping complexity".
+- There are now 44 gardens. The eight hand-made ones come first, and the story plays only those (`storyLevels` in `MinigameDef`; the host stops there in story mode). The Minigames page has all 44, and it now scrolls to keep the picked level in view.
+- The 36 new gardens come in six steps of six:
+  1. Decoy prisms.
+  2. Ice and rose glass.
+  3. Two suns with both colours.
+  4. Bigger boards with more ice.
+  5. Five flowers.
+  6. 11×7 boards with par 9 to 10.
+- How they were made:
+  - A generator (kept outside the repo) lays the beam's path first: lamp, prisms, flower, the flower bending the beam on to the next. Then it adds ice, glass, decoys and planters, and scrambles the prisms.
+  - Only gardens the solver liked were kept: in par range, every ice block and glass pane in use, and nothing solved at the start.
+  - From each pool I picked the highest par, preferring gardens where a bloomed flower must be turned.
+- Each garden stores its par and one best solution (`solution`, cells in order). The game never searches on the handheld:
+  - The hint follows the stored solution from wherever the player has got to.
+  - The shard is placed from it.
+  - The "stuck" check is gone. It can't happen: a bloom or a melt only ever opens new ways.
+- `tools/light-bounce-test.mjs` replays every stored solution (fast, in `npm test`). With `--full` it also proves no shorter solution exists; that takes about a minute and was run.
+- Ryan's art is in: `sheets/flowers` (flower A, the rose, and flower B, the blue star) and `sheets/light_bounce_props` (prism, ice block). Rose flowers use A, bluebells use B, and plain flowers are B warmed to gold. Flowers are drawn a little bigger.
+- The turn card names each garden.
+- The easy hint waits until the light has fully settled, including blooms that send light on to further flowers, so it never points at a wasted turn.
+- Tests:
+  - `npm test` passed.
+  - `node tools/light-bounce-test.mjs --full` passed.
+  - A play-through bot that only follows the easy hint won all 44 gardens at exactly par, with no page errors.
+
+### Light Bounce, the conservatory's garden puzzle (2026-12-12)
+
+Ryan picked Light Bounce for the conservatory's crystal match slot.
+- New minigame `light_bounce` (`games/lightBounce.ts`), eight hand-made gardens, the brothers taking turns. A sunbeam crosses the frozen garden floor. Turn the glass prisms to bounce it onto every frozen flower. A flower blooms where the light reaches it, then becomes a prism that can be turned too.
+- Later gardens add planters in the way, ice that melts in the light, and rose and blue glass that tint the beam. Rose flowers and bluebells only wake to their own colour; a dashed ring shows which colour a flower wants. The last garden has two suns.
+- Controls: the d-pad picks a prism, A turns it a quarter turn, Y starts the garden over. In easy mode, B shows the next prism to turn. If the garden can no longer be solved, the bar says to press Y.
+- Stars come from turns against the fewest possible (par). The light shard sits on a stretch of floor the beam only crosses near the end, and is taken when the light runs over it.
+- The light grows out from where it changed, flowers bloom and ice melts when the light arrives, and the frozen conservatory behind the board thaws as flowers bloom.
+- The rules and a breadth-first solver are in `games/lightBounceBoard.ts`; the gardens are in `games/lightBounceLevels.ts`. `tools/light-bounce-test.mjs` (now first in `npm test`) checks that every garden can be solved, isn't solved at the start, and prints its par.
+- Ryan's prism, ice and flower pictures (`minigames/light_bounce/`) are used when present. They aren't brought in yet, so prisms, ice and flowers are drawn in code for now.
+- Touch: `touchPad: "stickFaces"` gives the stick plus the face-button diamond. On touch screens the board fits between them.
+- Story: `# game: light_bounce crystals_matched` replaces the crystal match stand-in. Mom's and Pipwick's setup lines, the retry lines and the victory line now describe bouncing sunlight onto frozen flowers instead of swapping crystals.
+- Tests: `npm test` passed. A bot using the hint won all eight gardens at par with no page errors. The phone viewport check of the published preview had no errors or missing files.
+
+### Crystal Song, the conservatory's memory song (2026-12-12)
+
+- New minigame `crystal_song` (`games/crystalSong.ts`), five verses, the brothers taking turns. It plays in the conservatory where the crystal memory song stand-in picture was (`# game: crystal_song song_remembered`).
+- Four crystals float in a diamond, each in the same spot as its button on the pad: Y gold (top), X blue (left), B red (right), A green (bottom). The crystals sing a tune and the player sings it back. Each round the tune grows by one note.
+- Verse 3 brings long notes (hold the button until the ring fills); verse 4 brings two-crystal chords (press both together); verse 5 has both and is faster. A strip of gems under the crystals shows the tune's length, which notes are long or chords, and how far it has got. R1 plays the tune again.
+- A slip costs a heart and the tune plays again. Stars: no slips 3, one or two 2. The light shard comes out of the gold crystal if the verse's last, longest tune is sung with no slip or replay.
+- Each tune sung right melts frost: Ryan's frozen conservatory fades into the thawed one, the frost on the crystals thins and the conservatory lantern lights. The active brother points his Cutter or lantern at each crystal he sings, with a streak of light in its colour.
+- Every crystal wears its button letter in a ring of its colour, lit as it sings (Ryan: the controller mapping wasn't obvious). On a PC with no controller, the keyboard key shows under it too.
+- Easy mode: five hearts, slower tunes played twice, and a glimmer on the next crystal after a wait.
+- `Sfx.sustain` is a held note that rings until let go. Games can ask for the face-button diamond on the touch pad (`touchPad: "faces"`).
+- Art: `drops/sheets/crystals.png`, `drops/sheets/lantern_conservatory.png`, `drops/minigames/conservatory/frozen.png` and `thawed.png`, all from Ryan's PC.
+- Tests: `npm test` passed. A bot won all five verses (and verse 1 in easy mode, and verse 5 after a slip) with no page errors. A phone viewport check of the published preview tapped the face pad, with no errors or missing files.
+### Story figures: Henry (2026-12-14)
+
+- Henry is a figure too, from Ryan's four sheets (`henry_heads`, `henry_heads_down`, `henry_armor_stances_1/_2` in `tools/creatures.json`, measured in `figureDef.ts`). His head is as big on screen as Tristan's while he stands at 0.82 of his height, so he reads as the younger brother. His lantern hangs from his belt in every stance. Only the boys get figures (Ryan): everyone else keeps static sprites.
+- His cheering fist is the far arm, which his big head would hide, so a body can name a `front` outline that is cut cleanly and drawn again over the head. For Henry's cheer it traces the raised arm and its pauldron along the pauldron's rim (Ryan: a faded box didn't work).
+- The lowered-eyes heads may have their own scale (`headDown`), as Henry's sheet drew them about 1.4% bigger.
+- The preview page shows both boys facing and looking at each other; its first button switches to one boy alone.
+- Tests: `npm test` passed. In the browser, both boys were checked in all six stances, Henry's looks, and in the game (realm scene: Henry looks up at Tristan while he speaks, no errors).
+
+### Story figures: new level heads, head lower on the neck (2026-12-12)
+
+- Ryan's new level-eyes head sheet for Tristan is in (`tristan_heads`, new pinned boxes). It draws the heads about 7% smaller than the lowered-eyes sheet, so each set has its own scale and neck point; the loader redraws the lowered-eyes heads to match the level ones (`headDown` in `figureDef.ts`, `refit`), so the rig treats both alike.
+- Ryan said the head sat too high on the neck: it now sits about 17 px (body pixels) lower, with the jaw further down over the neck.
+- Tests: `npm test` passed. In the browser, all six stances and every look (level, Henry, Pipwick, Dad) were checked.
+
+### Story figures: long-necked bodies and neckless heads (2026-12-12)
+
+- Ryan re-rendered Tristan's sheets so the bodies end in a long bare neck and the heads have no neck. The head now simply sits over the neck's flat top and turns about a point behind the jaw, so the two no longer need to match. The neck taper and the faded neck bottom are gone (`feathered`, `taper`).
+- Remeasured in `figureDef.ts` and `tools/creatures.json` (new pinned boxes): neck tops, belt buckles and feet for all six stances, the head's pivot and eyes. Heights are evened on the neck top again (the second sheet is about 1.6% taller). The startled stance's neck is now upright, so its lean is dropped.
+- Tests: `npm test` passed. In the browser, all six stances were checked side by side (head heights match) and the neck join at every look (level, Henry, Pipwick, Dad): the jaw covers the neck top at every tilt.
+
+### Story figures on the stage, lowered-eyes heads, looking at the listener (2026-12-12)
+
+- The story stage draws a figure in place of the still sprites wherever one is ready: same box, tint and mirroring, on a canvas (`src/ui/figures.ts`, `use:figure` in `App.svelte`). The canvas stays across changes of face, so feelings flow from one to the next. The director now passes each sprite's outfit and face (`SpriteCue`). Faces a figure can't show (sleepy, waving, presenting...) and characters without figure art keep their stills, and cast shadows aren't drawn on figures. Story faces with no head of their own show as the nearest feeling (proud → determined, annoyed/offended/angry → frustrated, sad → worried, thinking/arms-crossed → skeptical, shrug → unsure).
+- Looking: a speaker looks at the nearest other character, and everyone else looks at the speaker. Someone clearly shorter brings in the lowered-eyes heads (`<who>_heads_down`, optional, Ryan's sheet for Tristan), which tip only a little more. Anyone level or taller gets the level heads, tipped (capped).
+- Every stance is scaled so the neck stands the same height above the feet (`scale` in `figureDef.ts`). Ryan saw Tristan's height change between poses: the second stance sheet drew him about 4% taller, and the wide cheering stance about 1.6% shorter. Checked side by side, the head tops and eye lines now match across all six stances.
+- Tristan's head is 27% bigger (head scale 0.85 → 1.08). Ryan said he looked like an adult and picked this from four sizes. His overall height is unchanged, so the body is a little smaller. The head's neck is then too thick for the body's, so the loader narrows it below the jaw to the stub's width (`taper` in `figureDef.ts`), easing in over a few rows.
+- Tests: `npm test` passed. In the browser, the game was played from the start to the realm, where Tristan appears as a figure among the placeholder sprites and looks at Pipwick while he speaks. The preview page was checked.
+
+### Story figures: stances instead of a limb rig (2026-12-12)
+
+The limb rig "still doesn't look right" (Ryan). So each outfit now gets six whole headless bodies (stances), and a head per feeling goes on top.
+
+- `FigureRig` (`engine/src/minigames/rig/figure.ts`) is rewritten. `FEELING` maps each feeling to a stance (relaxed, hips, cheer, shrug, startled, crossed) and a head tilt. A change of feeling crossfades the body with a small settle. The head crossfades and springs to the new neck point. The idle adds breathing, weight shift, head drift and blinks, and a talking nod runs while the character speaks. A few feelings get a kick (surprised jolts) or their own motion (laughing shake, cheering bounce).
+- Sheets: `tristan_armor_stances_1` (relaxed, hips, cheer) and `_2` (shrug, startled, crossed), 1x3, in `tools/creatures.json`. The limb sheet `tristan_armor_body` is removed. A stance without art falls back to relaxed.
+- Tests: `npm test` passed. Stances 1-3 were checked in the browser.
+
+### Story rigs: Tristan proof (2026-12-12)
+
+Ryan wants the story sprites as cutout rigs: one body per outfit, a head per feeling, body language per feeling, an idle, and smooth changes.
+
+- New `FigureRig` (`engine/src/minigames/rig/figure.ts`), a canvas rig in 3/4 view facing right, with the far arm behind the body and the near arm in front, coming out from under its shoulder plate. Each of the 15 feelings has a stance (arms, hand piece, lean, shoulders, head tilt). The joints spring toward the stance, the head crossfades, and the hands crossfade. Some feelings have their own motion (a fist pump, a laughing shake, a tremble, a head scratch) or a kick at the start (surprised jolts back). The idle adds breathing, weight shift, head drift and blinks on heads that have one. A talking nod runs while the character speaks.
+- `figureDef.ts`: measurements for `tristan_armor`, and `loadFigure`, which fades the bottom of each head's neck so it sinks into the collar.
+- Parts sheets `tristan_heads` (4x4) and `tristan_armor_body` (4x3) are in `tools/creatures.json`. Cuts there lift the near shoulder plate off the torso and trim the armor off the upper arms, because this first sheet draws it twice.
+- Preview page `figure-preview.html`, built with `npm run build:figures`.
+- Not wired into the story stage yet.
+- Tests: `npm test` passed. Every feeling was checked in the browser, with no page errors.
+### Smoother loops (2026-12-14)
+
+Ryan could hear the jump back in four loops: Clocktower, Conservatory, Sneaky and Tension.
+- New loop points, from a finder that compares 12 s of music around each point (harmony, tone and rhythm) and also matches loudness, which the first finder ignored. Clocktower and Sneaky now jump to the same beat at the same volume. Tension now loops after its opening hit instead of looping the whole file. The Conservatory piece never repeats itself exactly, so it loops between two matching quiet passages and blends for 3 s (`blend` in `sound-tracks.json`).
+- `npm run drops` levelled with ffmpeg's loudnorm, which quietly switches to riding the volume up and down on very dynamic music (the Conservatory, Library, Valley, realm and finale tracks). That made a loop's end quieter or louder than its start. It now makes one steady change of volume, with a limiter that holds peaks down by at most 6 dB.
+- Straight from some files (Ogg Vorbis among them) the game's copy came out about 10 ms short, which put a loop's end out of step with its start. drops now decodes each sound to a plain copy first; every loop now ends exactly where it should.
+- Tests: `npm test` passed. Ran `npm run drops` on all 55 picked files: every loop's end matches the music just before its start to within 0.2 ms, and every track lands within 0.2 LU of its target. Seam clips for the four tracks are on the listening page.
+
+### Game sound and music (2026-12-13)
+
+From Ryan's audio library and his music picks. Approved as one change: the sound tag, loop points, levelling, the Effects slider, minigame music, one shared audio output, and pause and sleep handling.
+- New `# sound: name [volume]` tag plays an effect from `audio/sfx/` as the line shows. All 72 `// SOUND:` notes in the story are now tags (`whoosh` is `magic_whoosh`; the skybridge `enemy_hit` is `boss_hit`, because `enemy_hit` was only in the survival pack Ryan left out). The check lists missing effects.
+- Music and ambience tags for Ryan's picks: storm night, Pipwick's arrival, the realm reveal, the Crossroads, the library, the valley (with the spider tension), Bedimurk's entrance and fight, the reunion with Henry, and the finale.
+- `src/sound-tracks.json` holds loop points found by a loop finder (spectral match plus a sample-level refine), so tracks skip their intros when they repeat. `once` tracks (prologue, realm reveal, finale) play once. Effects can be cut short with `from`/`to`.
+- `npm run drops` brings in `drops/sfx/` too, and now levels everything with two-pass loudnorm (music and effects -18 LUFS, ambience -26), trims silence off effects, bakes a 0.75 s crossfade into each loop seam, and encodes Ogg Opus (music 96k, ambience 64k, effects 64k mono). A changed entry in sound-tracks.json brings that track in again.
+- One shared AudioContext (`engine/audioOut.ts`) for the story and the minigames, with a soft limiter on effects. It suspends while the game is hidden (the handheld sleeps or the app is switched) and resumes on the next press.
+- The story opens the menu when the game goes to the background; music dims under the menu. Minigames pause when hidden.
+- Settings has a new Effects level (default 0.8). Minigames use it instead of the Ambience level.
+- Minigames play their own music and give the story's music back afterwards: Book Catch, The Climb and Vine Blaster each have a track, and the arcade menu has one (`arcadeMusic` in config). The Climb and Vine Blaster also play sampled jump, pickup, spider, shot and vine sounds, falling back to silence if a file is missing.
+- Effects are cached (up to 20 MB) and preloaded per stretch of story; an effect that takes over a second to load is skipped rather than played late. Effects are silent while skipping.
+- Tests: `npm test` passed (story-test, sprite, sheet, creature, check, svelte-check: 0 errors). Ran `npm run drops` on all 55 picked files (31 MB out, no notes). A browser run of the opening had no page errors and loaded the title, bedroom, rain, thunder and storm sounds.
+
 ### Vine Blaster: smaller boys (2026-12-12)
 
 - From Ryan: the boys stand 290 px (Tristan) and 275 px (Henry) tall, down from 370 and 350. Their boots stay on the bough.

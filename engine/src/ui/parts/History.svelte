@@ -2,6 +2,7 @@
 <script lang="ts">
   import { splitSpeaker } from "../../engine/names";
   import { view } from "../view.svelte";
+  import { ink } from "../ink";
 
   let list: HTMLElement;
   // Open on the most recent line.
@@ -21,7 +22,7 @@
     {:else}
       {@const line = splitSpeaker(entry.text, view.names)}
       {@const colour = view.cast.find((member) => member.name === line.speaker)?.colour || null}
-      <p>{#if line.speaker}<b style:--who={colour}>{line.speaker}</b>{/if}<span>{plain(line.text)}</span></p>
+      <p>{#if line.speaker}<b style:--who-ink={ink(colour)}>{line.speaker}</b>{/if}<span>{plain(line.text)}</span></p>
     {/if}
   {:else}
     <p class="none">Nothing has been said yet.</p>
@@ -51,7 +52,7 @@
   /* The speaker's colour, deepened to an ink that reads on vellum (as in the dialogue box). */
   b {
     padding-left: 0.9em;
-    color: color-mix(in srgb, var(--who, var(--coral)) 58%, #1a0d05);
+    color: var(--who-ink, #5d110e);
     font-family: var(--display);
     font-size: 0.8em;
     font-weight: 700;

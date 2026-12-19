@@ -59,6 +59,8 @@ export interface MinigameDef<Art = unknown> {
   /** The region and guardian, for the arcade list. */
   place: string;
   levels: number;
+  /** How many of the levels the story plays, from the first; the Minigames page offers them all. Default: all. */
+  storyLevels?: number;
   /** "Shelf 2", "Stretch 4", "Wave 1". */
   levelName(level: number): string;
   /** What this level asks, said on the turn card. */
@@ -69,6 +71,15 @@ export interface MinigameDef<Art = unknown> {
   controls(level: number): [button: string, does: string][];
   /** Said when every level is done. */
   doneText: string;
+  /**
+   * The on-screen pad for touch screens: the usual stick and buttons, the four face buttons in a diamond (with R1), or
+   * the stick with the diamond.
+   */
+  touchPad?: "stick" | "faces" | "stickFaces";
+  /** The game's own music, by its name under assets/audio/music; "none" for quiet. Without one, what was playing carries on. */
+  music?: string;
+  /** Recorded sounds the game plays (assets/audio/sfx), loaded before the first level. */
+  sounds?: string[];
   /** Load the pictures; `image(name)` gives a picture under assets/images, or null if it is missing. */
   load(image: (name: string) => Promise<Img | null>): Promise<Art>;
   level(context: LevelContext<Art>): Level;

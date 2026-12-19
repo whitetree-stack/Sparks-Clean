@@ -37,6 +37,10 @@ export interface HostOptions {
   mode: "story" | "arcade";
   /** Sound effects volume, 0 to 1. */
   volume(): number;
+  /** A recorded sound by name (assets/audio/sfx), as a URL, or null. */
+  soundUrl?(name: string): string | null;
+  /** Hand the music to this game's track; null gives it back. */
+  music?(name: string | null): void;
   onDone(result: GameResult): void;
 }
 
@@ -89,9 +93,12 @@ export class Host {
     this.ctx = o.canvas.getContext("2d", { alpha: false })!;
     o.canvas.width = W;
     o.canvas.height = H;
-    this.sfx = new Sfx(o.volume);
+    this.sfx = new Sfx(o.volume, (name) => o.soundUrl?.(name) ?? null);
+    this.sfx.preload(o.def.sounds ?? []);
+    o.music?.(o.def.music ?? "");
+    document.addEventListener("visibilitychange", this.onHidden);
     this.ui.title = o.def.title;
-    this.ui.levels = o.def.levels;
+    this.ui.levels = this.count;
     this.ui.doneText = o.def.doneText;
     this.ui.level = o.from ?? 0;
     this.ui.menuItems = [...MENU.slice(0, 3), o.mode === "story" ? "Skip this game" : "Back to the list"];
@@ -123,11 +130,21 @@ export class Host {
   }
 
   dispose(): void {
+    if (!this.alive) return;
     this.alive = false;
     cancelAnimationFrame(this.raf);
+    document.removeEventListener("visibilitychange", this.onHidden);
     this.input.dispose();
     this.sfx.dispose();
+    this.o.music?.(null);
   }
+
+  /** The lid shut or another app in front: a level being played waits under the pause menu. */
+  private onHidden = (): void => {
+    if (!document.hidden || this.ui.phase !== "play" || this.ui.paused) return;
+    this.ui.paused = true;
+    this.ui.menu = 0;
+  };
 
   // --- the flow --------------------------------------------------------------------------------------------------
 
@@ -151,11 +168,17 @@ export class Host {
     this.ui.phase = "turn";
   }
 
+  /** Levels this sitting plays: the story may stop short of the game's full set, which the Minigames page keeps. */
+  private get count(): number {
+    const def = this.o.def;
+    return this.o.mode === "story" ? Math.min(def.levels, def.storyLevels ?? def.levels) : def.levels;
+  }
+
   private makeLevel(): void {
     this.current = this.o.def.level({
       art: this.art,
       level: this.ui.level,
-      levels: this.o.def.levels,
+      levels: this.count,
       easy: this.ui.easy,
       player: this.ui.player,
       sfx: this.sfx,
@@ -177,7 +200,7 @@ export class Host {
         this.ui.phase = "turn";
         return;
       case "won":
-        if (this.ui.level + 1 < this.o.def.levels) {
+        if (this.ui.level + 1 < this.count) {
           this.ui.level++;
           this.ui.tries = 0;
           this.turn();
@@ -194,7 +217,7 @@ export class Host {
       cleared: true,
       skipped: this.skipped,
       stars: this.earned.reduce((a, b) => a + b, 0),
-      maxStars: this.o.def.levels * 3,
+      maxStars: this.count * 3,
       shards: this.shardCount,
     };
     this.dispose();
@@ -249,8 +272,20 @@ export class Host {
     this.last = performance.now();
   }
 
+  /** B on a card: back to the list from the arcade; in the story, the pause menu, whose last line skips the game. */
+  private back(): void {
+    if (this.o.mode === "arcade") {
+      this.skipped = true;
+      return this.finish();
+    }
+    this.ui.paused = true;
+    this.ui.menu = 0;
+    this.sfx.pop(0.15);
+  }
+
   /** The cards' own buttons, for touch. */
-  press(what: "a" | "x" | "y" | "start"): void {
+  press(what: "a" | "b" | "x" | "y" | "start"): void {
+    if (what === "b") return this.back();
     if (what === "start") {
       if (this.ui.paused) this.resume();
       else {
@@ -291,6 +326,13 @@ export class Host {
       this.ui.menu = 0;
       this.sfx.pop(0.15);
       level.draw(this.ctx, 0);
+      return;
+    }
+
+    // B on any card steps back: to the list from the arcade, to the pause menu in the story (which can skip).
+    if (this.ui.phase !== "play" && input.pressed("b")) {
+      this.back();
+      level.draw(this.ctx, dt * 0.5);
       return;
     }
 

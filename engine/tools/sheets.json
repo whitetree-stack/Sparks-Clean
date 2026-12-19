@@ -611,5 +611,25 @@
       "minigames/finale/beacon_4",
       "minigames/finale/beacon_5"
     ]
+  },
+  "logan_everyday_1": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/logan_everyday_neutral",
+      "sprites/logan_everyday_happy",
+      "sprites/logan_everyday_laughing"
+    ]
+  },
+  "logan_everyday_2": {
+    "rows": 1,
+    "cols": 3,
+    "align": "bottom",
+    "files": [
+      "sprites/logan_everyday_cheering",
+      "sprites/logan_everyday_nervous",
+      "sprites/logan_everyday_waving"
+    ]
   }
 }

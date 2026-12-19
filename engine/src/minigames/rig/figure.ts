@@ -1,0 +1,349 @@
+// A story character built from a few whole-body stances and a head per feeling, in three-quarter view facing screen
+// right. Each feeling picks a stance and a head; a change of feeling crossfades the body into its new stance with a
+// small settle, swaps the head, and lets the head spring to its new place on the neck. On top run the idle
+// (breathing, a slow weight shift, head drift, blinks) and a talking nod while the character speaks.
+//
+// The art comes from parts sheets cut by `npm run creatures`: <who>_heads (one neckless head per feeling and a blink) and
+// <who>_<outfit>_stances_1/_2 (three headless bodies each, ending in a long bare neck). Measurements are per sheet
+// (figureDef.ts).
+//
+// No DOM or framework code beyond a canvas: give it images and a 2D context. Rig units are body-picture pixels.
+
+import type { Img } from "./spider";
+
+export type Vec = { x: number; y: number };
+
+export const EMOTIONS = [
+  "neutral", "smiling", "happy", "laughing", "cheering", "excited", "determined", "confused", "skeptical", "unsure",
+  "worried", "nervous", "scared", "surprised", "frustrated",
+] as const;
+export type Emotion = (typeof EMOTIONS)[number];
+
+export const STANCES = ["relaxed", "hips", "cheer", "shrug", "startled", "crossed"] as const;
+export type Stance = (typeof STANCES)[number];
+
+/** Which body each feeling stands in, and how the head sits on it (degrees, + tips the chin down). */
+export const FEELING: Record<Emotion, { stance: Stance; tilt: number }> = {
+  neutral: { stance: "relaxed", tilt: 0 },
+  smiling: { stance: "relaxed", tilt: -1.5 },
+  happy: { stance: "relaxed", tilt: -3 },
+  laughing: { stance: "relaxed", tilt: -7 },
+  worried: { stance: "relaxed", tilt: 4 },
+  nervous: { stance: "relaxed", tilt: 5 },
+  determined: { stance: "hips", tilt: 3 },
+  cheering: { stance: "cheer", tilt: -6 },
+  excited: { stance: "cheer", tilt: -3 },
+  unsure: { stance: "shrug", tilt: -4 },
+  confused: { stance: "shrug", tilt: -9 },
+  surprised: { stance: "startled", tilt: -4 },
+  scared: { stance: "startled", tilt: 2 },
+  skeptical: { stance: "crossed", tilt: -5 },
+  frustrated: { stance: "crossed", tilt: 3 },
+};
+
+/** Story faces with no head of their own that read as one of the feelings; any other face keeps its still sprite. */
+const ALIASES: Record<string, Emotion> = {
+  proud: "determined", annoyed: "frustrated", offended: "frustrated", angry: "frustrated", sad: "worried",
+  thinking: "skeptical", shrug: "unsure", "arms-crossed": "skeptical",
+};
+
+/** The feeling a story face (`# face:`) shows as, or null when the figure has no way to show it. */
+export function emotionFor(face: string): Emotion | null {
+  return (EMOTIONS as readonly string[]).includes(face) ? (face as Emotion) : ALIASES[face] ?? null;
+}
+
+export interface FigureArt {
+  heads: Record<Emotion | "blink", Img>;
+  /** The same heads with the eyes lowered, for talking to someone shorter; null when there are none. */
+  headsDown: Record<Emotion | "blink", Img> | null;
+  bodies: Partial<Record<Stance, Img>>;
+  /** The parts of a body drawn again over the head (a raised arm), cut out by the loader along `BodyDef.front`. */
+  fronts?: Partial<Record<Stance, Img>>;
+}
+
+export interface BodyDef {
+  /** The middle of the bottom of the boots. */
+  foot: Vec;
+  /** Where the head sits: the middle of the flat top of the body's long bare neck. */
+  neck: Vec;
+  /** How far the neck leans from upright, in degrees (+ toward screen right). */
+  lean?: number;
+  /** Sizes this body against the others when the sheet drew them a little differently. */
+  scale?: number;
+  /**
+   * An outline (body-picture pixels) of the part of the body drawn again over the head: an arm raised beside the head
+   * that the bigger story head would otherwise cover. Trace it along the part's own edge wherever the head can reach.
+   */
+  front?: Vec[];
+}
+
+export interface FigureDef {
+  bodies: Partial<Record<Stance, BodyDef>>;
+  /**
+   * The neckless head pictures: their scale against the bodies, the point behind the jaw that sits on the body's neck
+   * top (the head turns about it), and the eyes.
+   */
+  head: { scale: number; neck: Vec; eyes: Vec };
+  /** The lowered-eyes heads' own scale and neck point, when their sheet was drawn at another size (the loader fits them to `head`). */
+  headDown?: { scale: number; neck: Vec };
+  /** Heads whose eyes are open and whose mouth matches the blink head, so a blink can be shown for a moment. */
+  blinks: Emotion[];
+  /** A stance with no art yet stands in for one that has it. */
+  fallback: Stance;
+}
+
+/** A feeling's own movement on top of the idle, t in seconds since it began. */
+const MOTION: Partial<Record<Emotion, (t: number) => { tilt?: number; bob?: number; sway?: number }>> = {
+  laughing: (t) => ({ bob: -Math.abs(Math.sin(t * 11)) * 2.5, tilt: Math.sin(t * 11) * 1.5 }),
+  cheering: (t) => ({ bob: -Math.max(0, Math.sin(t * 7)) * 5 }),
+  excited: (t) => ({ bob: -Math.abs(Math.sin(t * 8)) * 7 }),
+  scared: (t) => ({ sway: Math.sin(t * 31) * 0.25 }),
+  nervous: (t) => ({ sway: Math.sin(t * 1.7) * 0.4 }),
+  frustrated: (t) => ({ sway: Math.sin(t * 15) * 0.25 * Math.max(0, Math.sin(t * 2.2)) }),
+};
+
+/** A kick at the start of a feeling (velocity of the settle squash and the bob, per second). */
+const KICK: Partial<Record<Emotion, { squash?: number; bob?: number }>> = {
+  surprised: { bob: -220, squash: 0.25 },
+  scared: { bob: -160, squash: 0.25 },
+  cheering: { bob: -260 },
+  excited: { bob: -180 },
+  frustrated: { bob: 110 },
+};
+
+/**
+ * How long a reaction stance is held before the body settles back to relaxed, in seconds (Ryan 2026-12-14: poses
+ * were held far too long). The face stays; the gesture is a beat, not a state.
+ */
+const HOLD: Partial<Record<Stance, number>> = { cheer: 1.7, startled: 1.4, shrug: 1.9, hips: 2.4, crossed: 2.8 };
+
+/** Big faces that ease to a calmer one after a beat (a laugh fades to a smile). */
+const EASE: Partial<Record<Emotion, { after: number; to: Emotion }>> = {
+  laughing: { after: 2.2, to: "happy" },
+  cheering: { after: 2.0, to: "happy" },
+  excited: { after: 2.4, to: "happy" },
+  surprised: { after: 1.8, to: "neutral" },
+  scared: { after: 2.6, to: "worried" },
+};
+
+/** Crossfade lengths, ms: a new face, a new stance, and the slower settle back to relaxed. */
+const FADE = { head: 240, body: 260, settle: 420 };
+
+/** Eases a 0..1 crossfade in and out, so a change starts and lands softly. */
+const smooth = (f: number) => f * f * (3 - 2 * f);
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+/** A damped spring toward a goal. */
+class Spring {
+  v = 0;
+  constructor(public x = 0, private stiff = 150, private damp = 0.75) {}
+  step(goal: number, dt: number) {
+    const c = 2 * Math.sqrt(this.stiff) * this.damp;
+    this.v += (this.stiff * (goal - this.x) - c * this.v) * dt;
+    this.x += this.v * dt;
+    return this.x;
+  }
+}
+
+export class FigureRig {
+  /** Screen pixels per rig unit. */
+  scale = 1;
+  /** Where the feet stand, in screen pixels. */
+  at: Vec = { x: 0, y: 0 };
+  /** Mirrored: faces screen left. */
+  flip = false;
+  talking = false;
+  /** Holds still apart from the stance (the player asked for less motion). */
+  calm = false;
+  /** Marks the neck point over the art. */
+  bones = false;
+  /** Whose eyes he looks at, in screen pixels (a shorter listener tips his chin down), or null to look level. */
+  lookAt: Vec | null = null;
+
+  /** The feeling asked for. */
+  emotion: Emotion = "neutral";
+  /** The face shown: the feeling, or the calmer one it has eased to (EASE). */
+  private face: Emotion = "neutral";
+  private since = 0;
+  private time = 0;
+  private body: { now: Stance; was: Stance | null; fade: number; ms: number };
+  private head: { now: Img; was: Img | null; fade: number };
+  private neckX = new Spring(); private neckY = new Spring(); private neckLean = new Spring();
+  private tilt = new Spring(0, 120, 0.7);
+  private bob = new Spring(0, 160, 0.6);
+  private squash = new Spring(0, 220, 0.45);
+  private blinkAt = 2;
+  private blinking = 0;
+  /** Showing the lowered-eyes heads. */
+  private down = false;
+
+  constructor(private art: FigureArt, private def: FigureDef) {
+    const s = this.stanceFor("neutral");
+    this.body = { now: s, was: null, fade: 1, ms: FADE.body };
+    this.head = { now: art.heads.neutral, was: null, fade: 1 };
+    const n = this.neckOf(s);
+    this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
+  }
+
+  private stanceFor(e: Emotion): Stance {
+    const s = FEELING[e].stance;
+    return this.art.bodies[s] && this.def.bodies[s] ? s : this.def.fallback;
+  }
+
+  /** The neck point of a stance relative to the feet, in rig units. */
+  private neckOf(s: Stance) {
+    const b = this.def.bodies[s]!, k = b.scale ?? 1;
+    return { x: (b.neck.x - b.foot.x) * k, y: (b.neck.y - b.foot.y) * k, lean: b.lean ?? 0 };
+  }
+
+  /** From the feet to the top of the head in the first stance, in rig units. */
+  get tall(): number {
+    const b = this.def.bodies[this.def.fallback]!;
+    return (b.foot.y - b.neck.y) * (b.scale ?? 1) + this.def.head.neck.y * this.def.head.scale;
+  }
+
+  /** Where his eyes are now, in screen pixels. */
+  get eyes(): Vec {
+    const h = this.def.head, n = this.neckOf(this.body.now), k = this.scale;
+    return { x: this.at.x + (n.x + (h.eyes.x - h.neck.x) * h.scale) * k * (this.flip ? -1 : 1), y: this.at.y + (n.y + (h.eyes.y - h.neck.y) * h.scale) * k };
+  }
+
+  private headOf(e: Emotion | "blink"): Img {
+    return (this.down && this.art.headsDown ? this.art.headsDown : this.art.heads)[e];
+  }
+
+  /**
+   * Chin-down degrees to look at `lookAt`. Someone clearly shorter brings in the lowered-eyes heads, which already look
+   * down, so the head tips only a little more; otherwise the level heads tip, capped, since a bigger tip reads as a
+   * bent neck. The lowered eyes are never tipped back up.
+   */
+  private gaze(): number {
+    const deg = this.lookAt ? (() => {
+      const e = this.eyes, dx = Math.abs(this.lookAt!.x - e.x), dy = this.lookAt!.y - e.y;
+      return (Math.atan2(dy, Math.max(dx, 1)) * 180) / Math.PI;
+    })() : 0;
+    const down = !!this.art.headsDown && (this.down ? deg > 3 : deg > 6);
+    if (down !== this.down) {
+      this.down = down;
+      this.head = { now: this.headOf(this.face), was: this.head.now, fade: 0 };
+    }
+    return down ? Math.min(6, Math.max(0, deg - 9)) : Math.max(-8, Math.min(12, deg * 0.8));
+  }
+
+  /** Stands in a feeling at once, with nothing to flow from (a character arriving). */
+  set(emotion: Emotion): void {
+    this.emotion = this.face = emotion;
+    this.since = 0;
+    const s = this.stanceFor(emotion);
+    this.body = { now: s, was: null, fade: 1, ms: FADE.body };
+    this.head = { now: this.headOf(emotion), was: null, fade: 1 };
+    const n = this.neckOf(s);
+    this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
+    this.tilt.x = FEELING[emotion].tilt;
+  }
+
+  /** Change of feeling: the head swaps at once (a quick crossfade); the body crossfades if the stance changes. */
+  feel(emotion: Emotion): void {
+    if (emotion === this.emotion) return;
+    this.emotion = emotion;
+    this.since = 0;
+    if (emotion !== this.face) this.head = { now: this.headOf(emotion), was: this.head.now, fade: 0 };
+    this.face = emotion;
+    const s = this.stanceFor(emotion);
+    if (s !== this.body.now) {
+      this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
+      if (!this.calm) this.squash.v += 0.35;
+    }
+    const kick = this.calm ? undefined : KICK[emotion];
+    if (kick) { this.bob.v += kick.bob ?? 0; this.squash.v += kick.squash ?? 0; }
+  }
+
+  update(dt: number): void {
+    dt = Math.min(dt, 1 / 20);
+    this.time += dt;
+    this.since += dt;
+    const t = this.time, calm = this.calm;
+    // After a beat the gesture settles back to relaxed and a big face eases to a calmer one.
+    const relaxed = this.stanceFor("neutral"), hold = HOLD[this.body.now];
+    if (hold && this.body.now !== relaxed && this.since > hold && this.body.fade >= 1) {
+      this.body = { now: relaxed, was: this.body.now, fade: 0, ms: FADE.settle };
+      if (!calm) this.squash.v += 0.12;
+    }
+    const ease = EASE[this.face];
+    if (ease && this.face === this.emotion && this.since > ease.after && this.head.fade >= 1) {
+      this.face = ease.to;
+      this.head = { now: this.headOf(this.face), was: this.head.now, fade: 0 };
+    }
+    const motion = calm || this.face !== this.emotion ? {} : MOTION[this.emotion]?.(this.since) ?? {};
+    const talk = this.talking && !calm;
+    const n = this.neckOf(this.body.now);
+    this.neckX.step(n.x, dt); this.neckY.step(n.y, dt); this.neckLean.step(n.lean, dt);
+    const drift = calm ? 0 : Math.sin(t * 0.61) * 1.1 + Math.sin(t * 1.37 + 2) * 0.5;
+    const nod = talk ? (Math.sin(t * 6.1) + Math.sin(t * 3.7 + 1.3)) * 1.4 : 0;
+    this.tilt.step(FEELING[this.face].tilt + this.gaze() + drift + nod + (motion.tilt ?? 0), dt);
+    this.bob.step((motion.bob ?? 0) + (talk ? -Math.abs(Math.sin(t * 6.1)) * 1.2 : 0), dt);
+    this.squash.step(0, dt);
+    const fade = (f: number, ms: number) => Math.min(1, f + (dt * 1000) / ms);
+    this.head.fade = fade(this.head.fade, FADE.head);
+    this.body.fade = fade(this.body.fade, this.body.ms);
+    this.blinking = Math.max(0, this.blinking - dt);
+    if (t > this.blinkAt) {
+      this.blinkAt = t + 2.2 + Math.random() * 3.8;
+      if (this.def.blinks.includes(this.face) && this.head.fade >= 1) this.blinking = 0.13;
+    }
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    const d = this.def, a = this.art, t = this.time, calm = this.calm;
+    const motion = calm || this.face !== this.emotion ? {} : MOTION[this.emotion]?.(this.since) ?? {};
+    // Breathing stretches the body a touch from the feet; the weight shift rocks it on them.
+    const breath = calm ? 0 : Math.sin(t * 1.75) * 0.0045;
+    const sway = calm ? 0 : Math.sin(t * 0.43) * 0.35 + (motion.sway ?? 0);
+    const sy = 1 + breath - this.squash.x * 0.04, sx = 1 + this.squash.x * 0.02;
+    g.save();
+    g.translate(this.at.x, this.at.y);
+    g.scale(this.scale * (this.flip ? -1 : 1), this.scale);
+    g.rotate(rad(sway));
+    g.translate(0, this.bob.x);
+    g.imageSmoothingQuality = "high";
+
+    // Bodies: the old stance stays under the new one until it is covered.
+    const drawBody = (s: Stance, alpha: number, pics = a.bodies) => {
+      const b = d.bodies[s]!, img = pics?.[s], k = b.scale ?? 1;
+      if (!img) return;
+      g.globalAlpha = alpha;
+      g.save();
+      g.scale(sx, sy);
+      g.drawImage(img, -b.foot.x * k, -b.foot.y * k, img.width * k, img.height * k);
+      g.restore();
+    };
+    if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1);
+    drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1);
+    g.globalAlpha = 1;
+
+    // Head on the neck, crossfading from the last face.
+    g.save();
+    g.translate(this.neckX.x * sx, this.neckY.x * sy);
+    g.rotate(rad(this.neckLean.x + this.tilt.x));
+    const hs = d.head.scale;
+    const drawHead = (img: Img, alpha: number) => {
+      g.globalAlpha = alpha;
+      g.drawImage(img, -d.head.neck.x * hs, -d.head.neck.y * hs, img.width * hs, img.height * hs);
+    };
+    const face = this.blinking > 0 ? this.headOf("blink") : this.head.now;
+    if (this.head.was && this.head.fade < 1) drawHead(this.head.was, 1);
+    drawHead(face, this.head.was ? smooth(this.head.fade) : 1);
+    g.globalAlpha = 1;
+    if (this.bones) { g.fillStyle = "#f6a"; g.beginPath(); g.arc(0, 0, 5 / this.scale, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+
+    // Raised arms that belong in front of the head.
+    if (a.fronts) {
+      if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1 - smooth(this.body.fade), a.fronts);
+      drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1, a.fronts);
+      g.globalAlpha = 1;
+    }
+    g.restore();
+  }
+}

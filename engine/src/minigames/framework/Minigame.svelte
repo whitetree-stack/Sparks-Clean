@@ -8,6 +8,7 @@
   import { Host, type Records } from "./host.svelte";
   import type { Button } from "./input";
   import { PLAYERS, type GameResult, type MinigameDef } from "./types";
+  import { ink } from "../../ui/ink";
 
   let {
     def,
@@ -16,6 +17,8 @@
     imageUrl,
     records,
     volume,
+    soundUrl = () => null,
+    music = () => {},
     onDone,
   }: {
     def: MinigameDef<unknown>;
@@ -24,6 +27,10 @@
     imageUrl: (name: string) => string | null;
     records: Records;
     volume: () => number;
+    /** A recorded sound by name, as a URL, or null. */
+    soundUrl?: (name: string) => string | null;
+    /** Hand the music to the game's own track; null gives it back. */
+    music?: (name: string | null) => void;
     onDone: (result: GameResult) => void;
   } = $props();
 
@@ -32,7 +39,7 @@
   const touch = typeof window !== "undefined" && (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
 
   onMount(() => {
-    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, onDone });
+    host = new Host({ def, canvas, imageUrl, records, from, mode, volume, soundUrl, music, onDone });
   });
   onDestroy(() => host?.dispose());
 
@@ -82,7 +89,7 @@
       <!-- The bar across the top -->
       <div class="bar" transition:fade={{ duration: 200 }}>
         <div class="plate player">
-          <span class="ribbon" style:background={who.colour}>{who.name}</span>
+          <span class="ribbon" style:background={ink(who.colour) ?? who.colour}>{who.name}</span>
           {#if ui.hud.heartsMax > 0}
             <span class="hearts">
               {#each hearts as full, i (i)}
@@ -116,7 +123,7 @@
       <div class="shade" transition:fade={{ duration: 180 }}></div>
       <div class="card sheet turn" in:fly={{ y: 30, duration: 260 }} out:fade={{ duration: 140 }}>
         <p class="kicker">{ui.title} · {ui.levelName} of {ui.levels}</p>
-        <h2><span class="ribbon big" style:background={who.colour}>{who.name}'s turn!</span></h2>
+        <h2><span class="ribbon big" style:background={ink(who.colour) ?? who.colour}>{who.name}'s turn!</span></h2>
         <p class="goal">{ui.goal}</p>
         {#if ui.tries >= 2}<p class="hint"><strong>Hint:</strong> {ui.hint}</p>{/if}
         <ul class="controls">
@@ -127,6 +134,7 @@
           <button class="pill go" onclick={() => host?.press("a")}>{@render glyph("A")} Ready!</button>
           <button class="pill" class:on={ui.easy} onclick={() => host?.press("y")}>{@render glyph("Y")} Easy mode: {ui.easy ? "on" : "off"}</button>
           <button class="pill" onclick={() => host?.press("x")}>{@render glyph("X")} Switch player</button>
+          {#if mode === "arcade"}<button class="pill" onclick={() => host?.press("b")}>{@render glyph("B")} Back</button>{/if}
         </div>
       </div>
     {:else if ui.phase === "won" && !ui.paused}
@@ -174,16 +182,27 @@
 
     {#if touch && ui.phase === "play" && !ui.paused}
       <div class="touch" aria-hidden="true">
-        <div class="stick" role="slider" aria-valuenow={0} tabindex="-1" bind:this={stickEl}
-          onpointerdown={(e) => { stickEl?.setPointerCapture(e.pointerId); stick(e); }}
-          onpointermove={(e) => knob.on && stick(e)} onpointerup={(e) => stick(e, true)} onpointercancel={(e) => stick(e, true)}>
-          <span class="knob" style:transform="translate({knob.x * 70}px, {knob.y * 70}px)"></span>
-        </div>
-        <button class="tb l1" {...pad("l1")}>L1</button>
-        <button class="tb r1" {...pad("r1")}>R1</button>
-        <button class="tb r2" {...pad("r2")}>R2</button>
-        <button class="tb b" {...pad("b")}>B</button>
-        <button class="tb a" {...pad("a")}>A</button>
+        {#if def.touchPad !== "faces"}
+          <div class="stick" role="slider" aria-valuenow={0} tabindex="-1" bind:this={stickEl}
+            onpointerdown={(e) => { stickEl?.setPointerCapture(e.pointerId); stick(e); }}
+            onpointermove={(e) => knob.on && stick(e)} onpointerup={(e) => stick(e, true)} onpointercancel={(e) => stick(e, true)}>
+            <span class="knob" style:transform="translate({knob.x * 70}px, {knob.y * 70}px)"></span>
+          </div>
+        {/if}
+        {#if def.touchPad === "faces" || def.touchPad === "stickFaces"}
+          <!-- the four face buttons where they sit on the pad, for games that use all four -->
+          {#if def.touchPad === "faces"}<button class="tb r1" {...pad("r1")}>R1</button>{/if}
+          <button class="tb face fy" {...pad("y")}>Y</button>
+          <button class="tb face fx" {...pad("x")}>X</button>
+          <button class="tb face fb" {...pad("b")}>B</button>
+          <button class="tb face fa" {...pad("a")}>A</button>
+        {:else}
+          <button class="tb l1" {...pad("l1")}>L1</button>
+          <button class="tb r1" {...pad("r1")}>R1</button>
+          <button class="tb r2" {...pad("r2")}>R2</button>
+          <button class="tb b" {...pad("b")}>B</button>
+          <button class="tb a" {...pad("a")}>A</button>
+        {/if}
         <button class="tb start" onclick={() => host?.press("start")}>II</button>
       </div>
     {/if}
@@ -252,7 +271,7 @@
   .ribbon {
     padding: 4px 18px 6px;
     border-radius: 3px;
-    color: #fff;
+    color: #f8e9c4; /* vellum on the deepened colour, like the dialogue ribbons */
     font-family: var(--display);
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -347,7 +366,7 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    translate: -50% -50%;
+    transform: translate(-50%, -50%);
     box-sizing: border-box;
     width: 1000px;
     padding: 44px 60px 40px;
@@ -518,7 +537,7 @@
     top: 50%;
     width: 40px;
     height: 40px;
-    translate: 0 -50%;
+    transform: translateY(-50%);
     background: var(--seal) center / contain no-repeat;
   }
 
@@ -580,5 +599,10 @@
   .tb.l1 { left: 40px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.r1 { right: 40px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.r2 { right: 190px; top: 200px; border-radius: 30px; height: 100px; }
-  .tb.start { left: 50%; translate: -50% 0; bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
+  .tb.face { width: 160px; height: 160px; font-size: 52px; }
+  .tb.fy { right: 210px; bottom: 380px; box-shadow: inset 0 0 0 5px rgb(232 178 60 / 0.9); }
+  .tb.fx { right: 380px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(80 150 235 / 0.9); }
+  .tb.fb { right: 40px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(220 60 50 / 0.9); }
+  .tb.fa { right: 210px; bottom: 40px; box-shadow: inset 0 0 0 5px rgb(80 200 90 / 0.9); }
+  .tb.start { left: 50%; transform: translateX(-50%); bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
 </style>

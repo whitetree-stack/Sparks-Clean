@@ -39,11 +39,12 @@ A line a character says starts with their name: `Pip: Hello!`. A line with no na
 | `# enter: mo` / `# exit: mo` | Someone arrives or leaves. |
 | `# wear: pip raincoat` | A change of outfit. Starts as `everyday`. |
 | `# face: happy` | The speaker's face from this line on. `# face: mo sad` sets someone else's. Starts as `neutral`. |
-| `# look: left` | Which way the speaker faces: `left`, `right`, or `auto`. `# look: mo right` sets someone else's. Sprites are drawn facing right; on `auto` (the start) a character faces the middle of the picture, so two people talking face each other. |
+| `# look: left` | Which way the speaker faces: `left`, `right`, or `auto`. `# look: mo right` sets someone else's. Sprites are drawn facing right; on `auto` (the start) everyone listening turns to face whoever is speaking, and the speaker faces the nearest other character; on narration they keep the way they faced. |
 | `# picture: kite` | A full picture over the room (`pictures/kite`). `# picture: none` takes it down. |
 | `# clip: fireworks` | Plays a video once (`clips/story/fireworks`), then returns to the room. |
 | `# music: morning 3` | Music, fading over 3 seconds. `# music: stop` ends it. |
 | `# ambience: rain` | The same, for background sound. |
+| `# sound: thunder 0.8` | A sound effect, once, as the line shows (`audio/sfx/thunder`). The number is its volume, 0 to 1 (1 if left out). Put several on one line to layer them. |
 | `# wait: 1.5` | A pause before the line. |
 | `# push: 10` | A slow push in on the picture, over 10 seconds. |
 | `# unlock: kite The red kite` | Adds something to the Extras page: an id, then its title. |
@@ -62,7 +63,16 @@ Inside a line, `*word*` gives emphasis and `~word~` a sing-song wave.
 - **Sheets** are one generated picture holding several related images (a character's faces, an object's states), made together so they match. Put a sheet in `drops/sheets/` under its name from `engine/tools/sheets.json`, which lists each sheet's rows, columns and the file each cell becomes (left to right, then top to bottom). `npm run drops` cuts it up first, every cell to the same size. Each cell is one figure with any loose bits beside it, so an arm or tail that reaches past a neighbour still comes out whole and clean; if two figures touch, it falls back to the empty space between them, then an even split, and says so. A flat background colour is cut away if the sheet isn't see-through.
 - **Minigame pictures** go in `drops/minigames/<game>/<name>.png` (backdrops, cloud layers, and the objects the sheets make). They come in as `assets/images/minigames/<game>/<name>.webp`, still see-through.
 
-Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/` or `drops/ambience/`, then run `npm run drops` from `engine/`. Sprites stand on the same floor line. A character's sprites are lined up on their faces, so swapping faces in a scene doesn't make the head jump: `engine/tools/sprite-anchors.json` records where each sprite's face is and how big it is drawn next to the neutral sprite. A sprite drawn again needs measuring again (ask Claude). Until then it is scaled from head to feet and centred on its feet, and `npm run drops` says so.
+Put them in `drops/rooms/`, `drops/sprites/`, `drops/pictures/`, `drops/minigames/`, `drops/videos/`, `drops/music/`, `drops/ambience/` or `drops/sfx/`, then run `npm run drops` from `engine/`. Sprites stand on the same floor line. A character's sprites are lined up on their faces, so swapping faces in a scene doesn't make the head jump: `engine/tools/sprite-anchors.json` records where each sprite's face is and how big it is drawn next to the neutral sprite. A sprite drawn again needs measuring again (ask Claude). Until then it is scaled from head to feet and centred on its feet, and `npm run drops` says so.
+
+## Sound
+
+- **Music** goes in `drops/music/`, **background sound** in `drops/ambience/`, and **sound effects** in `drops/sfx/`, named as the story calls them (`# music: hub` is `drops/music/hub.mp3`). Any format ffmpeg reads.
+- `npm run drops` levels them so nothing is suddenly loud or quiet (music and effects to -18 LUFS, background sound to -26) with one steady change of volume, so the music keeps its own loud and soft parts, trims silence off effects, and makes small Ogg Opus files for the phone.
+- `engine/src/sound-tracks.json` says how each track loops. `loop` and `to` are seconds in the original file: it plays to `to`, then goes back to `loop`, and drops blends the last 0.75 s into the moment before `loop` so the jump isn't heard (`blend` sets a longer one, for music that never quite repeats). `once: true` plays a track once and stops (a reveal that shouldn't repeat). `from` and `to` cut an effect short. A track with no entry loops whole. Changing an entry brings that track in again on the next `npm run drops`.
+- Minigames play their own music (`music` in the game's definition, named `game_<name>` so far) and go back to the story's music afterwards. The arcade plays `arcadeMusic` from `config.ts`.
+- Settings has a level each for Videos, Music, Ambience and Effects. Effects covers `# sound:` and the minigames' sounds.
+- Music dims under the menu, and everything stops when the game goes to the background (the handheld sleeps or you switch apps). A minigame pauses itself too.
 
 ### Minigame creatures
 

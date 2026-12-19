@@ -76,7 +76,7 @@
     top: 50%;
     width: 1.1em;
     height: 1.1em;
-    translate: 0 -50%;
+    transform: translateY(-50%);
     background: var(--seal) center / contain no-repeat;
   }
 

@@ -92,12 +92,18 @@ export default defineConfig(() => {
   publicDir: "assets",
 
   build: {
+    // The Retroid Pocket Flip 2's WebView is Chrome 101 and cannot be updated: JS and CSS are lowered to suit it
+    // (CSS nesting is flattened, for one). Features with no lowering are avoided in the code: see CHANGE_LOG.md.
+    target: "chrome101",
+    cssTarget: "chrome101",
     // A packaged Tauri app loads clips from its resources folder instead (see
     // tauri.conf.json), so they must not be copied into the bundle that gets
     // inlined into the executable.
-    copyPublicDir: !process.env.TAURI_ENV_PLATFORM && !process.env.MINIGAMES_PAGE,
-    // `npm run build:minigames`: only the minigames page, for a web preview (its pictures are copied by hand).
-    rollupOptions: process.env.MINIGAMES_PAGE ? { input: { minigames: resolve(import.meta.dirname, "minigames.html") } } : undefined,
+    copyPublicDir: !process.env.TAURI_ENV_PLATFORM && !process.env.MINIGAMES_PAGE && !process.env.FIGURE_PAGE && !process.env.HTL_LAB_PAGE,
+    // `npm run build:minigames` / `build:figures` / `build:htl-lab`: only that preview page, for the web (its pictures are copied by hand).
+    rollupOptions: process.env.MINIGAMES_PAGE ? { input: { minigames: resolve(import.meta.dirname, "minigames.html") } }
+      : process.env.FIGURE_PAGE ? { input: { figures: resolve(import.meta.dirname, "figure-preview.html") } }
+      : process.env.HTL_LAB_PAGE ? { input: { lab: resolve(import.meta.dirname, "htl-lab.html") } } : undefined,
     // Single-file web playtests carry the font inside the page.
     assetsInlineLimit: process.env.VITE_CLIPS_IN_MEMORY ? 200_000 : 4096,
   },

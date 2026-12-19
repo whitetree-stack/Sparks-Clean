@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A glowing lantern on the 108 x 108 adaptive icon grid (the middle 72 x 72 is always shown). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- glow -->
+    <path android:fillColor="#40FFD27A" android:pathData="M54,30a26,26 0,1 1,-0.01 0z" />
+    <path android:fillColor="#55FFE3A6" android:pathData="M54,38a17,17 0,1 1,-0.01 0z" />
+    <!-- ring and cap -->
+    <path android:fillColor="#00000000" android:strokeColor="#C9973F" android:strokeWidth="2.5"
+        android:pathData="M48,30a6,6 0,1 1,12 0" />
+    <path android:fillColor="#B07A2E" android:pathData="M44,34h20l-3,6h-14z" />
+    <!-- glass and flame -->
+    <path android:fillColor="#FFE9B0" android:pathData="M47,40h14l2,22h-18z" />
+    <path android:fillColor="#FFB547" android:pathData="M54,44c3,4 4,7 4,10a4,4 0,0 1,-8 0c0,-3 1,-6 4,-10z" />
+    <path android:fillColor="#FFF6D8" android:pathData="M54,50c1.5,2 2,3.5 2,5a2,2 0,0 1,-4 0c0,-1.5 0.5,-3 2,-5z" />
+    <!-- frame bars and base -->
+    <path android:fillColor="#8A5A1E" android:pathData="M46,40h2.5l1.5,22h-2.5zM62,40h-2.5l-1.5,22h2.5z" />
+    <path android:fillColor="#B07A2E" android:pathData="M42,62h24l-2,6h-20z" />
+</vector>

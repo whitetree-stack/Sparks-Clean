@@ -1,0 +1,28 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.whitetree.sparks"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.whitetree.sparks"
+        minSdk 26
+        targetSdk 34
+        // The shell rarely changes; the game inside it is added later by tools/apk.mjs, which sets its own version.
+        versionCode 1
+        versionName "shell"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -18,6 +18,7 @@ import { Director } from "./engine/director";
 import { MediaLibrary } from "./engine/media";
 import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
+import { audioOut } from "./engine/audioOut";
 import { Sound } from "./engine/sound";
 import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
 import { gameById } from "./minigames/registry";
@@ -26,6 +27,7 @@ import { fromKeyboard, watchGamepads, type PadAction } from "./shell/gamepad";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
+import { sceneThumbnail } from "./ui/thumbnail";
 import { view, type Actions, type Panel } from "./ui/view.svelte";
 
 /** What the minigames on the stage are given by the game. */
@@ -35,6 +37,10 @@ export interface MinigameHost {
   memory(): MinigameMemory;
   save(): void;
   volume(): number;
+  /** A sound effect file by name (assets/audio/sfx), as a URL, or null. */
+  soundUrl(name: string): string | null;
+  /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back. */
+  music(name: string | null): void;
 }
 
 /** Show an error on screen instead of leaving a dead window. */
@@ -118,6 +124,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     pool.setVolume(settings.clipVolume * config.clipVolume);
     sound.setVolume("music", settings.musicVolume);
     sound.setVolume("ambience", settings.ambienceVolume);
+    sound.setVolume("effects", settings.effectsVolume);
     view.settings = { ...settings };
   }
 
@@ -155,13 +162,28 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     game: config.title,
   });
 
+  /** A still scene has no video frame to show: draw its picture and sprites instead (ui/thumbnail.ts). */
+  async function withThumbnail(save: SaveFile): Promise<SaveFile> {
+    if (save.thumbnail) return save;
+    // Let a change of sprites still waiting on its pictures reach the stage first (stage.ts: sprites).
+    await ui.settled();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return { ...save, thumbnail: await sceneThumbnail() };
+  }
+
   // Serialize autosaves so an older checkpoint cannot overwrite a newer one
   // when asynchronous storage writes finish out of order.
   let autoWrites: Promise<void> = Promise.resolve();
   function queueAutosave(checkpoint: Checkpoint | null = director.checkpoint()): void {
     if (!checkpoint) return;
     const snapshot = saveFile(checkpoint);
-    autoWrites = autoWrites.catch(() => undefined).then(() => store.writeSlot(AUTO_SLOT, snapshot));
+    // The thumbnail is drawn before the write; Continue can use the save straight away.
+    const pictured = withThumbnail(snapshot);
+    autoWrites = autoWrites.catch(() => undefined).then(async () => {
+      const save = await pictured;
+      if (view.autosave?.savedAt === snapshot.savedAt) view.autosave = save; // still the newest
+      await store.writeSlot(AUTO_SLOT, save);
+    });
     void autoWrites.catch(reportSaveProblem);
     view.autosave = snapshot;
   }
@@ -170,7 +192,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     const checkpoint = director.checkpoint();
     if (!checkpoint) return;
     try {
-      await store.writeSlot(slot, saveFile(checkpoint));
+      await store.writeSlot(slot, await withThumbnail(saveFile(checkpoint)));
       ui.toast("Saved");
     } catch (error) {
       complained = false;
@@ -233,6 +255,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     await director.stop();
     await pool.blank();
     director.setPaused(false);
+    takenOver.length = 0;
     sound.play("ambience", "");
     sound.play("music", config.titleMusic);
     // Let a queued autosave land first, or "Continue" could be handed the
@@ -279,12 +302,40 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     toTitle: () => void toTitle().catch(fail),
     gameDone: (outcome) => ui.gameDone(outcome),
     arcade: (open) => {
+      if (open === view.arcade) return;
       view.arcade = open;
+      gameMusic(open ? config.arcadeMusic : null);
     },
     changeSettings,
     // Closing the window must not cut off an autosave that is still being written.
     quit: () => void autoWrites.catch(() => undefined).then(() => quit()),
   };
+
+  // --- music while a minigame or the Minigames page is up -----------------
+
+  /** What each minigame (or the Minigames page) took over from, and what it set, newest last. */
+  const takenOver: { before: { music: string; ambience: string }; set: { music: string; ambience: string } }[] = [];
+
+  /**
+   * A minigame's own track takes over the music and quiets the ambience; null gives back what played before. A
+   * channel the story has changed in the meantime is left alone.
+   */
+  function gameMusic(name: string | null): void {
+    if (name === null) {
+      const last = takenOver.pop();
+      if (!last) return;
+      for (const kind of ["music", "ambience"] as const) {
+        if (sound.current(kind) === last.set[kind]) sound.play(kind, last.before[kind], 1);
+      }
+      return;
+    }
+    const before = { music: sound.current("music"), ambience: sound.current("ambience") };
+    if (name) {
+      sound.play("music", name === "none" ? "" : name, 1);
+      sound.play("ambience", "", 1);
+    }
+    takenOver.push({ before, set: { music: sound.current("music"), ambience: sound.current("ambience") } });
+  }
 
   // --- reading: finish the typing, auto mode, skip mode -------------------
 
@@ -312,6 +363,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         view.skipping = false; // skip stops at a choice; auto just waits there
         return;
       }
+      sound.quiet = view.skipping;
       if (!view.line || !view.advanceable) return;
       if (view.skipping) {
         if (!view.line.read) {
@@ -345,6 +397,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
 
   /** What a gamepad button does: mostly the same as its keyboard key. */
   function onPad(action: PadAction): void {
+    audioOut.wake();
     if (view.minigame || view.arcade) return; // a minigame reads the pad itself
     const press = (key: string) => onKey(new KeyboardEvent("keydown", { key }));
     const focused = document.activeElement;
@@ -546,7 +599,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     };
     director.onError = fail;
     // Lets browser tests look inside: window.__director
-    if (import.meta.env.DEV) (window as unknown as { __director: Director }).__director = director;
+    if (import.meta.env.DEV) Object.assign(window, { __director: director, __view: view, __actions: actions });
 
     if (import.meta.env.VITE_CLIPS_IN_MEMORY) {
       const paths = clips.allFiles().map(({ setup, file }) => `clips/${setup}/${file}`);
@@ -575,6 +628,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     window.addEventListener("blur", () => {
       view.skipping = false; // a Ctrl held while the window lost focus never sends its keyup
     });
+    // The lid shut or another app in front: the story waits under the pause menu (sound is held off by audioOut).
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && view.screen === "game" && !view.minigame) openMenu();
+    });
     startReadingLoop();
     view.screen = "title";
   }
@@ -588,8 +645,12 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     records: () => recordsOf(games, writePersistent),
     memory: () => games,
     save: writePersistent,
-    // Sound effects follow the Ambience slider.
-    volume: () => settings.ambienceVolume,
+    volume: () => settings.effectsVolume,
+    soundUrl: (name: string) => {
+      const path = media.sound("sfx", name);
+      return path ? assetUrl(path) : null;
+    },
+    music: gameMusic,
   };
 
   return { actions, boot, minigameHost };

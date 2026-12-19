@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build:minigames": "MINIGAMES_PAGE=1 vite build --base ./ --outDir dist-minigames",
+    "build:figures": "FIGURE_PAGE=1 vite build --base ./ --outDir dist-figures",
+    "build:htl-lab": "HTL_LAB_PAGE=1 vite build --base ./ --outDir dist-htl-lab",
     "build": "svelte-check && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
@@ -15,11 +17,12 @@
     "placeholders": "node tools/make-placeholders.mjs",
     "check": "node tools/check.mjs",
     "typecheck": "svelte-check",
-    "test": "node tools/story-test.mjs && node tools/sprite-test.mjs && node tools/sheet-test.mjs && node tools/creature-test.mjs && node tools/check.mjs && svelte-check",
+    "test": "node --no-warnings tools/light-bounce-test.mjs && node --no-warnings tools/climb-test.mjs && node --no-warnings tools/climb-foes-test.mjs && node --no-warnings tools/skybridge-test.mjs && node --no-warnings tools/gear-fit-test.mjs && node tools/story-test.mjs && node tools/sprite-test.mjs && node tools/sheet-test.mjs && node tools/creature-test.mjs && node tools/check.mjs && svelte-check",
     "licenses": "node tools/licenses.mjs",
     "release": "node tools/release.mjs",
     "serve": "node tools/serve-build.mjs",
-    "privacy": "node tools/privacy-check.mjs"
+    "privacy": "node tools/privacy-check.mjs",
+    "apk": "node tools/apk.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

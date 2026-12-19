@@ -13,12 +13,16 @@
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import { figure } from "./figures";
   import type { MinigameHost } from "../game";
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
   import { GAMES, gameById } from "../minigames/registry";
 
   let { actions, games }: { actions: Actions; games: MinigameHost } = $props();
+  /** The sprite layer's size: sprites are placed in hundredths of it (src/ui/stage.ts). */
+  let layerW = $state(1920);
+  let layerH = $state(1080);
   const playing = $derived(view.minigame ? gameById(view.minigame.id) : undefined);
   // The same set of actions for the life of the page, so reading it once is right.
   // svelte-ignore state_referenced_locally
@@ -26,7 +30,13 @@
 
   // Someone heading off eases out of frame while fading; whoever stays glides to their new place in the same time
   // (sprites.mjs: SPRITE_EXIT).
-  const glide = () => (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1)` : "none");
+  // Turning to face someone squashes through edge-on rather than snapping: the mirror (scaleX 1 to -1) is eased over
+  // TURN_MS about the middle of the feet, so the character turns in place.
+  const TURN_MS = 240;
+  const glide = () =>
+    (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1), ` : "") +
+    `transform ${motion(TURN_MS)}ms cubic-bezier(0.45, 0, 0.55, 1)`;
+  const facing = (flip: boolean) => (flip ? "scaleX(-1)" : "scaleX(1)");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
   const leave = (who: string, side: number, flip: boolean) => ({
     flip,
@@ -51,21 +61,29 @@
 {/key}
 
 <!-- The characters as sprites over the room's picture, tinted to its light (src/engine/sprites.mjs). -->
-<div class="sprites" aria-hidden="true">
+<div class="sprites" aria-hidden="true" bind:clientWidth={layerW} bind:clientHeight={layerH} style:--cqw="{layerW / 100}px" style:--cqh="{layerH / 100}px">
   {#each view.sprites as sprite (sprite.key)}
+    {#if sprite.figure}
+      <!-- A figure: stances and a head per feeling, alive between lines (src/ui/figures.ts). -->
+      <canvas class="sprite" data-who={sprite.who} use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>
+    {:else}
     <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
       in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
       out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
+    {/if}
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
-    {#each sprite.shadows as shadow (shadow.key)}
+    {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
-        style:transition={glide()} style:transform={sprite.flip ? "scaleX(-1)" : null}
+        style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
-          style:filter="brightness(0) blur({SPRITE_SHADOW.blur}cqh)" style:opacity={SPRITE_SHADOW.opacity}
+          style:filter="brightness(0) blur(calc({SPRITE_SHADOW.blur} * var(--cqh)))" style:opacity={SPRITE_SHADOW.opacity}
           style:transform={shadow.flip ? "scaleX(-1)" : null} />
       </div>
     {/each}
@@ -118,6 +136,7 @@
 {#if view.screen === "game" && playing}
   {#key view.minigame}
     <Minigame def={playing} mode="story" imageUrl={games.imageUrl} records={games.records()} volume={games.volume}
+      soundUrl={games.soundUrl} music={games.music}
       onDone={(result) => actions.gameDone({ cleared: result.cleared, stars: result.stars })} />
   {/key}
 {/if}
@@ -126,7 +145,7 @@
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
-    backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
+    soundUrl={games.soundUrl} music={games.music} backdrop={view.titleImage} onClose={() => actions.arcade(false)} />
 {/if}
 
 {#if view.toast}
@@ -157,7 +176,6 @@
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    container-type: size;
     /* The sprites' own layering (who stands in front) stays inside this layer, under the dialogue and menus. */
     isolation: isolate;
   }
@@ -293,7 +311,7 @@
     max-width: 70%;
     margin: 0;
     padding: 0.35em 1.2em 0.4em;
-    translate: -50% 0;
+    transform: translateX(-50%);
     border-radius: 3px;
     background: var(--mint);
     box-shadow: var(--shadow);

@@ -13,11 +13,12 @@
 //   # enter: mo   # exit: mo   someone arrives or leaves
 //   # wear: pip raincoat       a change of outfit: sprites/pip_raincoat_<face>
 //   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
-//   # look: left               which way the speaker faces (left, right, or auto: toward the middle); "# look: mo right"
+//   # look: left               which way the speaker faces (left, right, or auto: toward whoever speaks); "# look: mo right"
 //   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
 //   # ambience: rain           the same for background sound
+//   # sound: thunder           a sound effect, once (assets/audio/sfx/thunder); "# sound: thunder 0.5" at half volume
 //   # wait: 1.5                a pause before the line
 //   # silent                   the line is a note for whoever reads the script; the player never sees it
 //   # push: 10                 a slow push in on the picture, over this many seconds
@@ -30,11 +31,11 @@ import type { Story } from "inkjs";
 import type { Config } from "../config";
 import type { ClipLibrary } from "./clips";
 import type { ClipPool, Playing } from "./clipPool";
-import type { MediaLibrary, SoundKind } from "./media";
+import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { mirrored, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { facings, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
 interface Cue {
@@ -63,6 +64,8 @@ interface Line {
   push?: number;
   music?: Cue;
   ambience?: Cue;
+  /** Sound effects, played as the line comes up. */
+  sounds?: { name: string; volume: number }[];
   unlock?: { id: string; title: string };
   /** After this line, ask the player for a name. */
   ask?: Ask;
@@ -128,6 +131,11 @@ export interface CastEntry {
   apart?: boolean;
 }
 
+/** One character on screen: their sprite picture, where they stand, and the outfit and face it shows. */
+export interface SpriteCue {
+  who: string; outfit: string; face: string; path: string; x: number; flip: boolean; top: number; height: number;
+}
+
 /** What the director needs from the screen. */
 export interface DirectorUI {
   subtitle(text: string, id?: string): void;
@@ -146,7 +154,7 @@ export interface DirectorUI {
    */
   image(path: string | null, fadeMs?: number, dipMs?: number): void;
   /** The characters over the picture, left to right; [] for none. top and height are fractions of the picture's height. */
-  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void;
+  sprites(list: SpriteCue[]): void;
   /** Load these sprite pictures ahead of need. */
   warmSprites(paths: string[]): void;
   /** Push slowly in on the picture now showing, over this many seconds. */
@@ -218,6 +226,9 @@ export class Director {
   private image = "";
   /** The place and time of day that picture was drawn for. */
   private drawn = { room: "", time: "" };
+  /** Who is speaking the current line (cast id, "" for narration), and which way each character last faced. */
+  private speaking = "";
+  private facing = new Map<string, boolean>();
   /** Set by stop(): the loop ends instead of playing on. */
   private halted = false;
 
@@ -307,6 +318,7 @@ export class Director {
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;
+    this.sound.setPaused(paused);
     if (paused) {
       this.stopClock();
       this.pool.pause();
@@ -400,6 +412,7 @@ export class Director {
       // Kept for the case where a name is asked for right before a choice.
       const start = this.story.state.toJson();
       const run = this.readRun();
+      this.sound.preload(run.lines.flatMap((line) => line.sounds?.map((s) => s.name) ?? []));
       this.state = "playing";
       await this.playLines(run.lines);
 
@@ -479,6 +492,9 @@ export class Director {
    */
   private restore(checkpoint: Checkpoint, mark: number): boolean {
     this.label = checkpoint.label;
+    // The line shown again beside the choice: everyone faces its speaker straight away, not from the next line.
+    this.speaking = this.speakerOf(checkpoint.label);
+    this.facing.clear();
     this.sound.play("music", checkpoint.music ?? "", 1);
     this.sound.play("ambience", checkpoint.ambience ?? "", 1);
     this.scene = copyScene({ ...emptyScene(this.cfg.defaultTime), ...checkpoint.scene });
@@ -631,6 +647,12 @@ export class Director {
         case "ambience":
           line[key] = readCue(value);
           break;
+        case "sound": {
+          const [name, volume] = value.split(/\s+/);
+          if (name) (line.sounds ??= []).push({ name, volume: volume === undefined ? 1 : Math.max(0, Math.min(1, Number(volume) || 0)) });
+          else this.warnOnce("sound", `"# sound:" needs the name of a sound effect.`);
+          break;
+        }
         case "unlock": {
           const [, id, title] = value.match(/^(\S+)\s*(.*)$/) ?? [];
           if (id) line.unlock = { id, title: title || id };
@@ -667,6 +689,7 @@ export class Director {
       if (line.wait) await this.hold(line.wait * 1000);
       this.cue("music", line.music);
       this.cue("ambience", line.ambience);
+      for (const effect of line.sounds ?? []) this.sound.effect(effect.name, effect.volume);
       if (line.unlock) this.onUnlock(line.unlock.id, line.unlock.title);
 
       const shown = line.silent ? "" : line.text;
@@ -697,8 +720,11 @@ export class Director {
 
   /** Apply a line's staging to the scene and draw it. Returns the length of the dip to black, or 0. */
   private stage(line: Line): number {
-    if (line.staging.length === 0) return 0;
     const speaker = this.speakerOf(line.text);
+    const turned = speaker !== this.speaking;
+    this.speaking = speaker;
+    // A new speaker on stage: everyone turns to face them, even on a line with no staging.
+    if (line.staging.length === 0) return turned && this.scene.cast.some((m) => m.who === speaker) ? this.render(false) : 0;
     for (const step of line.staging) {
       switch (step.do) {
         case "room":
@@ -795,6 +821,9 @@ export class Director {
     const sizeOf = (who: string) => this.cfg.spriteSize * scale * (this.cast[who]?.height ?? 1);
     const spots = spotsFor(shown.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })));
     const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
+    // Listeners face whoever is speaking; the speaker faces the nearest other character (sprites.mjs: facings).
+    const flips = facings(shown.map((member, i) => ({ x: spots[i], look: member.look, speaking: member.who === this.speaking, before: this.facing.get(member.who) })));
+    this.facing = new Map(shown.map((member, i) => [member.who, flips[i]]));
     const list = shown.flatMap((member, i) => {
       const sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
       const file = sprite ? this.media.image(sprite) : null;
@@ -802,7 +831,7 @@ export class Director {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, path: file, x: spots[i], flip: mirrored(spots[i], member.look), ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));
@@ -912,7 +941,7 @@ export class Director {
     }
   }
 
-  private cue(kind: SoundKind, cue: Cue | undefined): void {
+  private cue(kind: ChannelKind, cue: Cue | undefined): void {
     if (cue) this.sound.play(kind, cue.name, cue.fadeSeconds);
   }
 

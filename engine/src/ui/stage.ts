@@ -3,17 +3,33 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder } from "../engine/director";
+import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue } from "../engine/director";
 import { splitSpeaker } from "../engine/names";
 import { assetUrl } from "../shell/assets";
 import { motion, view } from "./view.svelte";
 import { CANVAS, SPRITE_EXIT, SPRITE_SHADOW, layered, tintFor } from "../engine/sprites.mjs";
 import { config } from "../config";
+import { emotionFor } from "../minigames/rig/figure";
+import { figureFor, loadFigures } from "./figures";
 
 /** How one sprite of a character gives way to another (config.ts: spriteChange). */
+/**
+ * Big faces on still sprites ease to a calmer one after a beat, as the figures do (rig/figure.ts: EASE); the first
+ * face here that the character has is used, else the default face. Ryan 2026-12-14: big expressions were held too long.
+ */
+const STILL_EASE: Record<string, string[]> = {
+  excited: ["happy"], laughing: ["happy"], cheering: ["happy"], surprised: ["neutral"], scared: ["worried", "nervous"],
+  angry: ["frustrated"],
+};
+const STILL_EASE_MS = 2400;
+/** The longest a change of face waits for its new picture to be decoded, so it can fade rather than pop. */
+const DECODE_WAIT_MS = 350;
+
 function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
   const dip = config.spriteDipMs;
-  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 200, in: 200, delay: 0 };
+  // The new face starts a few frames late, nearly invisible: its first paint (a big picture through the tint filter)
+  // takes up to about 150 ms on the Flip 2, which made the fade jump a third to half way. The old one stays until it is covered.
+  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 440, in: 240, delay: 200 };
   if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
   return { out: 1, outDelay: 0, in: 1, delay: 0 };
 }
@@ -50,6 +66,7 @@ export class StageUI implements DirectorUI {
     setInterval(() => {
       if (view.settings.debug) view.debug = this.debugText();
     }, 250);
+    loadFigures();
   }
 
   waitingForAdvance(active: boolean): void {
@@ -157,12 +174,91 @@ export class StageUI implements DirectorUI {
       image.decoding = "async";
       image.src = assetUrl(path);
       this.warmed.set(path, image);
+      image.decode().then(() => this.decoded.add(path), () => {});
     }
     // A few scenes' worth; older ones are let go.
     for (const key of [...this.warmed.keys()].slice(0, Math.max(0, this.warmed.size - 48))) this.warmed.delete(key);
   }
 
-  sprites(list: { who: string; path: string; x: number; flip: boolean; top: number; height: number }[]): void {
+  /** Sprite pictures known to be decoded, which can fade in at once. */
+  private decoded = new Set<string>();
+  /** The cues last given, so a calmed face can be put up without the director. */
+  private cues: SpriteCue[] = [];
+  /** Characters whose big still face has eased: from that picture to the calmer one, while the cue stays the same. */
+  private calmed = new Map<string, { from: string; to: string }>();
+  private calmTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Bumped by every change of sprites, so a change still waiting on a picture is dropped when a newer one comes. */
+  private ticket = 0;
+
+  private decode(path: string): Promise<void> {
+    let image = this.warmed.get(path);
+    if (!image) {
+      this.warmSprites([path]);
+      image = this.warmed.get(path)!;
+    }
+    return image.decode().then(() => void this.decoded.add(path), () => {});
+  }
+
+  /** The calmer picture for a big face, among the character's warmed sprites, or null. */
+  private calmerOf(s: SpriteCue): string | null {
+    const ways = STILL_EASE[s.face];
+    const m = /^(.*)_[^_/]+\.[a-z0-9]+$/i.exec(s.path);
+    if (!ways || !m) return null;
+    const files = [...this.warmed.keys()];
+    for (const face of [...ways, config.defaultFace]) {
+      const found = files.find((f) => f.startsWith(`${m[1]}_${face}.`));
+      if (found && found !== s.path) return found;
+    }
+    return null;
+  }
+
+  /** Starts the beat after which each still big face eases (STILL_EASE), and drops eases whose cue has changed. */
+  private settle(list: SpriteCue[]): void {
+    const live = new Set<string>();
+    for (const s of list) {
+      const calm = this.calmed.get(s.who);
+      if (calm && calm.from !== s.path) this.calmed.delete(s.who);
+      const figure = emotionFor(s.face || config.defaultFace) && figureFor(s.who, s.outfit);
+      if (figure || !STILL_EASE[s.face] || this.calmed.has(s.who)) continue;
+      const key = `${s.who}|${s.path}`;
+      live.add(key);
+      if (this.calmTimers.has(key)) continue;
+      this.calmTimers.set(key, setTimeout(() => {
+        this.calmTimers.delete(key);
+        const to = this.calmerOf(s);
+        if (!to || !this.cues.some((c) => c.who === s.who && c.path === s.path)) return;
+        this.calmed.set(s.who, { from: s.path, to });
+        this.sprites(this.cues);
+      }, STILL_EASE_MS));
+    }
+    for (const [key, timer] of this.calmTimers) if (!live.has(key)) { clearTimeout(timer); this.calmTimers.delete(key); }
+  }
+
+  sprites(cues: SpriteCue[]): void {
+    this.cues = cues;
+    this.settle(cues);
+    const list = cues.map((s) => {
+      const calm = this.calmed.get(s.who);
+      return calm ? { ...s, path: calm.to } : s;
+    });
+    // A new face fades in over the old one; if its picture is not decoded yet it would pop in partway through the
+    // fade (seen on the Flip 2), so the change waits for it, briefly. A new picture of the room takes them with it.
+    const ticket = ++this.ticket;
+    const onScreen = new Set(view.sprites.map((s) => s.src));
+    const waits = this.sceneChanged ? [] : list.filter((s) => !onScreen.has(assetUrl(s.path)) && !this.decoded.has(s.path)).map((s) => this.decode(s.path));
+    if (!waits.length) return this.show(list);
+    this.pending = Promise.race([Promise.all(waits), new Promise((done) => setTimeout(done, DECODE_WAIT_MS))]).then(() => {
+      if (ticket === this.ticket) this.show(list);
+    });
+  }
+
+  private pending: Promise<void> = Promise.resolve();
+  /** Resolves once a change of sprites waiting on its pictures is on the stage (for save thumbnails). */
+  settled(): Promise<void> {
+    return this.pending;
+  }
+
+  private show(list: SpriteCue[]): void {
     // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
     // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
     // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
@@ -176,21 +272,29 @@ export class StageUI implements DirectorUI {
     const tint = this.tintFor(view.image ?? "");
     const generation = ++this.generation % 999_000;
     // Back to front; each character carries the shadows of the ones in front (sprites.mjs: layered).
-    // Positions are in container units of the sprite layer: cqw across, cqh down (a sprite is `wide` as wide as tall).
+    // Positions are in hundredths of the sprite layer: --cqw across, --cqh down (a sprite is `wide` as wide as tall).
+    // The layer sets both in px (App.svelte), standing in for the cqw/cqh units the Flip 2's WebView (Chrome 101) lacks.
+    const at = (w: number, h: number) => `calc(${w} * var(--cqw) + ${h} * var(--cqh))`;
     const { shift, drop } = SPRITE_SHADOW;
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
-    view.sprites = layered(list).map((s) => ({
+    view.sprites = layered(list).map((s) => {
+      // A figure keeps one canvas across changes of face (it shows the change itself); a still is a new picture.
+      const emotion = emotionFor(s.face || config.defaultFace);
+      const figure = emotion && figureFor(s.who, s.outfit) ? { outfit: s.outfit, emotion } : null;
+      return {
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
-      key: `${s.who}|${s.path}|${this.scene}`,
+      key: figure ? `${s.who}|figure:${s.outfit}|${this.scene}` : `${s.who}|${s.path}|${this.scene}`,
+      at: { x: s.x, top: s.top, height: s.height },
+      figure,
       who: s.who,
       side: s.x < 0.5 ? -1 : 1,
       tint,
       src: assetUrl(s.path),
-      left: `calc(${s.x * 100}cqw - ${s.height * half}cqh)`,
+      left: at(s.x * 100, -s.height * half),
       flip: s.flip,
-      top: `${s.top * 100}cqh`,
-      width: `${s.height * wide}cqh`,
-      height: `${s.height * 100}cqh`,
+      top: at(0, s.top * 100),
+      width: at(0, s.height * wide),
+      height: at(0, s.height * 100),
       // Who stands in front first, then a character's newest sprite over the old one; shadows over both.
       z: s.depth * 1_000_000 + generation,
       // A mirrored sprite mirrors its shadow layer too (to match its outline), so the shadows inside are placed and
@@ -200,13 +304,14 @@ export class StageUI implements DirectorUI {
         src: assetUrl(f.path),
         flip: f.flip !== s.flip,
         left: s.flip
-          ? `calc(${(s.x - f.x) * 100}cqw + ${(s.height - f.height) * half - Math.sign(s.x - f.x || 1) * shift}cqh)`
-          : `calc(${(f.x - s.x) * 100}cqw + ${(s.height - f.height) * half + Math.sign(s.x - f.x || 1) * shift}cqh)`,
-        top: `${(f.top - s.top) * 100 + drop}cqh`,
-        width: `${f.height * wide}cqh`,
-        height: `${f.height * 100}cqh`,
+          ? at((s.x - f.x) * 100, (s.height - f.height) * half - Math.sign(s.x - f.x || 1) * shift)
+          : at((f.x - s.x) * 100, (s.height - f.height) * half + Math.sign(s.x - f.x || 1) * shift),
+        top: at(0, (f.top - s.top) * 100 + drop),
+        width: at(0, f.height * wide),
+        height: at(0, f.height * 100),
       })),
-    }));
+      };
+    });
   }
 
   /** The room picture's average colour sets the sprites' tint (worked out once per picture). */

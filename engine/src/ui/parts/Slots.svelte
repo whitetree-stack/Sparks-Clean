@@ -123,13 +123,22 @@
     background: var(--mint-deep);
   }
 
-  .slot.asking {
-    background: var(--coral);
-    color: #fff;
+  /* "Save over this?": the card stays vellum with dark ink, ringed in the seal's red, whether it is pointed at,
+     focused or pressed (hover and focus used to turn it pale gold under white text). */
+  .slot.asking,
+  .slot.asking:focus-visible,
+  .slot.asking:hover:not(:disabled),
+  .slot.asking:active:not(:disabled) {
+    background: var(--cream);
+    box-shadow:
+      0 0 0 4px var(--coral),
+      0 4px 12px rgb(70 45 35 / 0.25);
+    color: var(--cocoa);
   }
 
-  .slot.asking small {
-    color: #fff;
+  .slot.asking .caption span {
+    color: var(--coral);
+    font-size: 0.75em;
   }
 
   .slot:disabled {
@@ -150,6 +159,10 @@
   .caption {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    /* Chrome 101 (the Flip 2's WebView) doesn't stretch it to the button's width, so long captions ran into the
+       next card: it is held to the card's width here. */
+    width: 100%;
     min-width: 0;
     padding: 0.3em 0.25em 0.5em;
     line-height: 1.3;
@@ -163,6 +176,8 @@
 
   .caption span,
   small {
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     font-size: 0.68em;
     font-weight: 700;
