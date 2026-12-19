@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Everything lands on main; save check (2026-12-19)
+
+- Ryan: lock the game and merge it all to main. PR 18 (which carried 14 to 17) and then PR 21 (which carried 19 and 20 with their conflicts already resolved) were merged into `main`. 19 and 20 were closed since their commits are all in main. Main is now the same tree as the PR 21 branch.
+- `npm run save-check -- <build>` (new, `tools/save-check.mjs`): takes the story from an older build, makes a save at every choice, and loads each into the current story the way the game does. Old `main` (before the rewrite): 34 saves, 15 load exactly, 19 restart their scene, none go back to the very start. The playtest build (PR 18) and the Xbox build (PR 20): 26 saves, 16 exact, 10 restart their scene, none lost. The save shape (`Scene`) didn't change, so `SAVE_VERSION` stays 2; new settings (effects and voice volume, touch buttons) fill in from the defaults.
+- Voice files on Ryan's PC against the sheet (1,191 lines): every line has a clip except Logan's 14 (no voice ID set for him yet). 8 clips on the sheet are still on the voice maker's cut-off list.
+- Tests: `npm test` passed on the merged tree; `npm run save-check` as above.
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).
