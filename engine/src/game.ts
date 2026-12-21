@@ -661,6 +661,8 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     }
     const picture = config.titleImage && media.image(config.titleImage);
     view.titleImage = picture ? assetUrl(picture) : null;
+    const logo = config.titleLogo && media.image(config.titleLogo);
+    view.titleLogo = logo ? assetUrl(logo) : null;
     view.autosave = autosave;
     view.unlocks = unlockList();
     sound.play("music", config.titleMusic);

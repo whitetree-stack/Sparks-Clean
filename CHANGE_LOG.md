@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The title page shows Ryan's lettered name (2026-12-21)
+
+- Ryan set the game's name in SwashingtonJF for the film. It's an Adobe Fonts face, which may not be bundled with the game, so his lockup comes in as a see-through picture: `drops/pictures/title_logo.png` (rendered at 3x from his Illustrator file, 1797 x 1572). `config.titleLogo` names it; the title page shows it in place of the typed name, with a thin brown edge so the gold reads on the vellum. With no such picture the typed name in Cinzel Decorative comes back.
+- Tests: `npm test` passed. Looked at the title page in the dev build at 1920 x 1080.
+
 ### Everything lands on main; save check (2026-12-19)
 
 - Ryan: lock the game and merge it all to main. PR 18 (which carried 14 to 17) and then PR 21 (which carried 19 and 20 with their conflicts already resolved) were merged into `main`. 19 and 20 were closed since their commits are all in main. Main is now the same tree as the PR 21 branch.

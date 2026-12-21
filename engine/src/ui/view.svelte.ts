@@ -46,6 +46,8 @@ export const view = $state({
   titleClip: null as string | null,
   /** URL of a picture for that panel when there is no clip. */
   titleImage: null as string | null,
+  /** URL of the game's name as lettered art, used on the title page instead of the typed name. */
+  titleLogo: null as string | null,
   /** True when there is a window of our own to close. */
   canQuit: false,
   /** The autosave, if there is one to continue from. */
