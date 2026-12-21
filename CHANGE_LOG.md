@@ -2,6 +2,11 @@
 
 Newest first.
 
+### No tunnel, door creak or snoring (2026-12-21)
+
+- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is still missing.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
 ### The title page shows Ryan's lettered name (2026-12-21)
 
 - Ryan set the game's name in SwashingtonJF for the film. It's an Adobe Fonts face, which may not be bundled with the game, so his lockup comes in as a see-through picture: `drops/pictures/title_logo.png` (rendered at 3x from his Illustrator file, 1797 x 1572). `config.titleLogo` names it; the title page shows it in place of the typed name, with a thin brown edge so the gold reads on the vellum. With no such picture the typed name in Cinzel Decorative comes back.

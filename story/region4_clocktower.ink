@@ -103,7 +103,6 @@ Dad: Yep. He jammed acorns into the main gearbox. Took me two whole days to pick
 Dad: I had it handled, though. Pretty much. # face: neutral
 Pipwick: Did you, Guardian? # face: neutral
 Dad: ...Mostly handled. # face: laughing
-# sound: snoring
 A strange, rumbly sound drifted down from somewhere behind the big gears.
 Henry: What's that noise? # face: surprised
 Dad: Oh, that? I've been hearing it for two days. I figured it was a bad blower motor in the walls. # face: neutral
