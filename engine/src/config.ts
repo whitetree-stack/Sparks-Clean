@@ -7,6 +7,10 @@ export const config = {
   titleClip: "",
   /** A picture there instead, by its name under assets/images ("pictures/title"), or "" for none. */
   titleImage: "pictures/title",
+  /** The game's name as lettered art (see-through), shown on the title page in place of the typed name; "" or a
+   * missing picture falls back to `title` set in the theme's --fancy font. Ryan's lockup is in SwashingtonJF, an
+   * Adobe Fonts face that can't be bundled, so it comes in as a picture. */
+  titleLogo: "pictures/title_logo",
   /** Music for the title screen, by its name under assets/audio/music, or "" for none. */
   titleMusic: "title",
   /** Music on the Minigames page, by its name under assets/audio/music, or "" for none. A game names its own track. */

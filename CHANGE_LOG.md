@@ -2,6 +2,23 @@
 
 Newest first.
 
+### No tunnel, door creak or snoring (2026-12-21)
+
+- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). The Crossroads `# sound: wind` (hub) is cut too (Ryan). Every sound the story asks for is now in the game.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
+### The title page shows Ryan's lettered name (2026-12-21)
+
+- Ryan set the game's name in SwashingtonJF for the film. It's an Adobe Fonts face, which may not be bundled with the game, so his lockup comes in as a see-through picture: `drops/pictures/title_logo.png` (rendered at 3x from his Illustrator file, 1797 x 1572). `config.titleLogo` names it; the title page shows it in place of the typed name, with a thin brown edge so the gold reads on the vellum. With no such picture the typed name in Cinzel Decorative comes back.
+- Tests: `npm test` passed. Looked at the title page in the dev build at 1920 x 1080.
+
+### Everything lands on main; save check (2026-12-19)
+
+- Ryan: lock the game and merge it all to main. PR 18 (which carried 14 to 17) and then PR 21 (which carried 19 and 20 with their conflicts already resolved) were merged into `main`. 19 and 20 were closed since their commits are all in main. Main is now the same tree as the PR 21 branch.
+- `npm run save-check -- <build>` (new, `tools/save-check.mjs`): takes the story from an older build, makes a save at every choice, and loads each into the current story the way the game does. Old `main` (before the rewrite): 34 saves, 15 load exactly, 19 restart their scene, none go back to the very start. The playtest build (PR 18) and the Xbox build (PR 20): 26 saves, 16 exact, 10 restart their scene, none lost. The save shape (`Scene`) didn't change, so `SAVE_VERSION` stays 2; new settings (effects and voice volume, touch buttons) fill in from the defaults.
+- Voice files on Ryan's PC against the sheet (1,191 lines): every line has a clip except Logan's 14 (no voice ID set for him yet). 8 clips on the sheet are still on the voice maker's cut-off list.
+- Tests: `npm test` passed on the merged tree; `npm run save-check` as above.
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).

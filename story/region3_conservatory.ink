@@ -18,7 +18,6 @@ Tristan: Whoa... it's like a whole castle made out of crystal. # face: surprised
 Henry: Yeah, but how come they all look so gray and sad? # face: unsure
 Pipwick: Welcome to the Crystal Conservatory, Luminari! # face: happy
 Pipwick: Though I must say, it looked a great deal more impressive the last time I was here.
-# sound: door_creak
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry determined # face: pipwick nervous
 A side door creaked open, and a hunched figure in a long, dark robe crept out, a paw pressed over its eyes.
 Henry: It's HIM! Hey, stop! # face: determined

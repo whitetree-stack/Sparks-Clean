@@ -94,6 +94,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 |---|---|
 | `npm run dev` | Play in the browser while you work. |
 | `npm run voice-sheet -- --out <folder>` | Writes the voice sheet: a CSV of every voiced line with the file name its clip needs, and one CSV per voice. |
+| `npm run save-check -- <build>` | Checks that saves made with an older build (a branch, tag or commit) still load in the current story: each loads exactly or restarts its scene; fails if any would go back to the very start. |
 | `npm run check` | Reads the story: reports tags the engine does not know, characters missing from `cast.json`, and pictures or sounds the story asks for that are not in the game yet. |
 | `npm test` | Plays every branch of the story without a screen, runs the engine's own tests, the check above and the type check. |
 | `npm run drops` | Brings in what is in `drops/`. Add `-- --dry` to see what it would do. |
