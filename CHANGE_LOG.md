@@ -4,7 +4,7 @@ Newest first.
 
 ### No tunnel, door creak or snoring (2026-12-21)
 
-- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). One sound is still missing: `sfx/wind` (hub).
+- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). The Crossroads `# sound: wind` (hub) is cut too (Ryan). Every sound the story asks for is now in the game.
 - Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
 
 ### The title page shows Ryan's lettered name (2026-12-21)

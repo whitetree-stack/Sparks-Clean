@@ -49,7 +49,6 @@ Pipwick: So, where should we go next? # face: proud
 Pipwick: Two lanterns shining bright! Can you feel it? The whole realm is waking up! # face: excited
 The signposts at the Crossroads glowed a little warmer than before, and the road under their feet sparkled.
 Henry: It's way brighter here now! # face: excited
-# sound: wind
 # face: tristan unsure
 Then a long shadow fell across the road.
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1 # push: 14
