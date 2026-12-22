@@ -414,19 +414,6 @@
       "minigames/shared/pickup_flare_shard"
     ]
   },
-  "cuckoo_chaos_guests": {
-    "rows": 2,
-    "cols": 3,
-    "align": "center",
-    "files": [
-      null,
-      "minigames/cuckoo_chaos/squirrel_shard",
-      null,
-      null,
-      null,
-      "minigames/cuckoo_chaos/acorn"
-    ]
-  },
   "cuckoo_chaos_squirrel": {
     "rows": 2,
     "cols": 2,

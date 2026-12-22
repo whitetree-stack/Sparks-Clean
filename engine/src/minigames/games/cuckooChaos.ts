@@ -85,7 +85,7 @@ const THROW = { wind: 0.12, go: 0.46, back: 0.74, done: 0.98 };
 /** Seconds an acorn is in the air. */
 const FLIGHT = 0.7;
 /** Where his throwing paw is in the throw picture, from the middle of his feet, and the acorn's height: in picture heights. */
-const PAW = { x: -0.54, y: -0.82, size: 0.25 };
+const PAW = { x: -0.53, y: -0.69, size: 0.29 };
 /** How far up a peeking squirrel comes: to his whiskers. */
 const PEEK = 0.62;
 /** After a flash at an empty door the lantern needs a moment, so mashing every button doesn't work. */
@@ -972,7 +972,7 @@ function blurred(img: Img, by: number): HTMLCanvasElement {
   return c;
 }
 
-/** A copy `tall` pixels high: the shard squirrel comes from another sheet, so it is brought to the size of the rest. */
+/** A copy `tall` pixels high: the shard squirrel is from another sheet, so it is brought to the size of the rest. */
 function resized(img: Img, tall: number): HTMLCanvasElement {
   const c = canvas(Math.round((img.width * tall) / img.height), tall), g = c.getContext("2d")!;
   g.imageSmoothingQuality = "high";
@@ -1379,8 +1379,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       want("squirrel_shard"),
       want("squirrel_startled"),
       want("squirrel_windup"),
-      // the older shoving picture has empty paws too, so it stands in until the throw is painted
-      want("squirrel_throw").then((img) => img ?? want("squirrel_push")),
+      want("squirrel_throw"),
       want("cuckoo"),
       want("acorn"),
     ]);
