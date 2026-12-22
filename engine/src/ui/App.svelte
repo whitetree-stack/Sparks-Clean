@@ -45,12 +45,9 @@
 
   // Someone heading off eases out of frame while fading; then whoever stays glides to their new place (sprites.mjs:
   // SPRITE_EXIT).
-  // Turning to face someone squashes through edge-on rather than snapping: the mirror (scaleX 1 to -1) is eased over
-  // TURN_MS about the middle of the feet, so the character turns in place.
-  const TURN_MS = 240;
-  const glide = () =>
-    (view.spriteGlide === null ? "" : `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1) ${view.spriteGlide}ms, `) +
-    `transform ${motion(TURN_MS)}ms cubic-bezier(0.45, 0, 0.55, 1)`;
+  const glide = () => (view.spriteGlide === null ? "none" : `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1) ${view.spriteGlide}ms`);
+  // Turning to face someone mirrors in one frame, with the same small give as a change of pose (settle.ts, figures.ts).
+  // Easing the mirror squeezed the character to a thin line half way.
   const facing = (flip: boolean) => (flip ? "scaleX(-1)" : "scaleX(1)");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
   const leave = (who: string, flip: boolean) => ({
@@ -92,7 +89,7 @@
         style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
-        <div class="pose" use:settle={sprite.src}>
+        <div class="pose" use:settle={`${sprite.src}|${sprite.flip}`}>
           <img src={sprite.src} alt="" decoding="sync" />
           <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
           {#if sprite.talk}<img src={sprite.talk} alt="" decoding="sync" use:talking={sprite.who} />{/if}

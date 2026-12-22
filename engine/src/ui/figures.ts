@@ -92,7 +92,10 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
   };
   frame = requestAnimationFrame(tick);
   return {
-    update(next: Sprite) { sprite = next; },
+    update(next: Sprite) {
+      if (next.flip !== sprite.flip) rig.nudge();
+      sprite = next;
+    },
     destroy() { cancelAnimationFrame(frame); sizes.disconnect(); },
   };
 }

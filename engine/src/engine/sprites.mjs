@@ -193,5 +193,6 @@ export const SPRITE_SHADOW = { shift: 1.2, drop: 0.8, blur: 1.4, opacity: 0.3 };
 /**
  * People coming and going while the picture stays, in ms and picture widths. Someone leaving is gone (`out`) before
  * the others close up (`wait`, then `ms`), and someone arriving fades in once there is room, so no two overlap.
+ * When another picture dissolves in, everyone on the old one is gone first (`clear`).
  */
-export const SPRITE_EXIT = { out: 280, distance: 0.12, wait: 200, ms: 480, in: 240 };
+export const SPRITE_EXIT = { out: 280, distance: 0.12, wait: 200, ms: 480, in: 240, clear: 180 };

@@ -344,6 +344,11 @@ export class FigureRig {
     if (kick) { this.bob.v += kick.bob ?? 0; this.squash.v += kick.squash ?? 0; }
   }
 
+  /** A small give at the knees, as when turning round. */
+  nudge(): void {
+    if (!this.calm) this.squash.v += 6;
+  }
+
   /** Takes a new stance at once, head and all, dipping into it by `give` (squash velocity). */
   private stand(stance: Stance, give: number): void {
     this.body = stance;

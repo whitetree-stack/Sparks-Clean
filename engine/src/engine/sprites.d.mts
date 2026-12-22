@@ -7,7 +7,7 @@ export function placeFor(size: number, floor: number): { top: number; height: nu
 export function tintFor(rgb: [number, number, number], strength?: number): number[];
 export function layered<T extends { x: number }>(list: T[]): (T & { depth: number; casters: T[] })[];
 export const SPRITE_SHADOW: { shift: number; drop: number; blur: number; opacity: number };
-export const SPRITE_EXIT: { out: number; distance: number; wait: number; ms: number; in: number };
+export const SPRITE_EXIT: { out: number; distance: number; wait: number; ms: number; in: number; clear: number };
 export function mirrored(x: number, look?: "left" | "right" | "auto"): boolean;
 export function attend(people: { who: string; x: number; look?: "left" | "right"; pair?: string; before?: { at: string | null; flip: boolean } }[],
   talk?: { speaking?: string; named?: string[]; heard?: string[]; arrived?: string[] }): { at: string | null; flip: boolean }[];

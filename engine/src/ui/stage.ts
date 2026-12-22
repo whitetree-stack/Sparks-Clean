@@ -125,12 +125,16 @@ export class StageUI implements DirectorUI {
     // A crossfade: the new one comes up over the old, which goes only once it is covered (no dimming half way).
     const hold = dipMs ? Math.round(dipMs / 5) : 0;
     const half = dipMs ? (dipMs - hold) / 2 : 0;
-    view.imageFade = dipMs ? { out: half, outDelay: 0, in: half, delay: half + hold } : { out: 1, outDelay: ms, in: ms, delay: 0 };
+    // A crossfade waits for the people on the old picture to go, so they never stand in front of themselves on the new one.
+    const url = path === null ? null : assetUrl(path);
+    const lead = !dipMs && url !== view.image && view.sprites.length ? SPRITE_EXIT.clear : 0;
+    view.imageFade = dipMs ? { out: half, outDelay: 0, in: half, delay: half + hold } : { out: 1, outDelay: lead + ms, in: ms, delay: lead };
+    // With a dip the people change exactly as the picture does; with a crossfade they go before it and come after it.
+    this.sceneFade = dipMs ? { ...view.imageFade } : { out: SPRITE_EXIT.clear, outDelay: 0, in: SPRITE_EXIT.in, delay: lead + ms * 0.8 };
     clearTimeout(this.dipTimer);
     view.imageDip = Boolean(dipMs && path);
     if (view.imageDip) this.dipTimer = setTimeout(() => (view.imageDip = false), dipMs);
     view.imagePush = 0;
-    const url = path === null ? null : assetUrl(path);
     if (url !== view.image) this.scene++;
     view.image = url;
     this.sceneChanged = true;
@@ -155,6 +159,8 @@ export class StageUI implements DirectorUI {
 
   /** Set by image(): sprites that arrive with a new picture come and go with it. */
   private sceneChanged = false;
+  /** How the sprites change with that picture. */
+  private sceneFade = { ...view.imageFade };
   private tints = new Map<string, number[]>();
 
   /** Sprite pictures loaded ahead, held so the browser keeps them decoded (director.ts: render). */
@@ -261,7 +267,7 @@ export class StageUI implements DirectorUI {
   }
 
   private show(list: SpriteCue[]): void {
-    // With a new picture they change exactly as it does (dip or crossfade). On the same picture nobody is ever drawn
+    // With a new picture they change as image() worked out. On the same picture nobody is ever drawn
     // twice: a change of face or pose swaps the picture inside the same sprite, someone who leaves fades before the
     // others close up, and someone who arrives fades in once they have (SPRITE_EXIT).
     const here = [...new Map(view.sprites.map((s) => [s.who, s.at.x])).entries()].sort((a, b) => a[1] - b[1]).map(([who]) => who);
@@ -282,7 +288,7 @@ export class StageUI implements DirectorUI {
     // A figure that has to turn into a still (or another outfit) is a new sprite in the same place: also one, then the other.
     const recast = list.some((s) => view.sprites.some((old) => old.who === s.who && (old.figure?.outfit ?? "") !== (figureShows(s) ? s.outfit : "")));
     const clear = Math.max(shuffled || recast ? SPRITE_EXIT.out : 0, shuffled ? 0 : wait + (moved ? SPRITE_EXIT.ms * 0.7 : 0));
-    view.spriteFade = this.sceneChanged ? { ...view.imageFade } : { out: SPRITE_EXIT.out, outDelay: 0, in: SPRITE_EXIT.in, delay: clear };
+    view.spriteFade = this.sceneChanged ? this.sceneFade : { out: SPRITE_EXIT.out, outDelay: 0, in: SPRITE_EXIT.in, delay: clear };
     this.sceneChanged = false;
     const tint = this.tintFor(view.image ?? "");
     const generation = ++this.generation % 999_000;

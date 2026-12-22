@@ -6,9 +6,11 @@ Newest first.
 
 - Ryan: sprites sometimes showed twice during changes. A new face or pose was a second picture faded in over the first, which stayed up (at its old spot, if the character had moved) until it was covered. Each character is now one sprite whose picture is swapped in a single frame, with a small give at the knees (`src/ui/settle.ts`, `spriteSettleMs`). The boys' figures change stance the same way; only their features blend, for 90 ms.
 - Someone leaving is gone before the others close up, someone arriving fades in once there is room, and people who swap places fade out and in instead of walking through each other (`SPRITE_EXIT`).
+- When a story picture dissolves in, the people standing on the old one go first, and they come back only once a picture is gone: before, small Tristan stood in front of the painted Tristan for half a second.
+- Turning round is one frame with the same small give. It used to squeeze the character to a thin line half way.
 - Ryan: sprites sometimes looked away from the speaker. The speaker faced whoever stood nearest, so Tristan answered Aunt Kayla with his back to her whenever Henry was a little closer. The speaker now faces whoever they are talking with (`attend` in `sprites.mjs`; `pair` and `also` in `cast.json`), and on narration people keep looking at the same person even when places change.
 - New test, `staging-test`: plays every line of the story through the real director and fails if a listener faces away from the speaker, a speaker faces away from someone they name, or anyone faces off stage. All 1,111 staged lines pass.
-- Tests: `npm test` passed. Filmed in the dev build at every frame: in the Library scene the old version drew someone twice in 7 changes, the new one in none; nor in the ends of the Library, Clocktower and Skybridge.
+- Tests: `npm test` passed. Filmed in the dev build at every frame: in the Library scene the old version drew someone twice in 7 changes, the new one in none; nor in the ends of the Library, Clocktower and Skybridge. The same four scenes in Chrome 101 (the Flip 2's version): none.
 
 ### Rune Match, and the rest of Bedimurk's pictures (2026-12-22)
 
