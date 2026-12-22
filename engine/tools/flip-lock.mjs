@@ -35,29 +35,51 @@ function tell(action) {
   console.log(data);
 }
 
-/** Device settings Sparks Lock isn't allowed to change itself. The old values are kept on the device for "remove". */
-const SETTINGS = [
-  ["global", "adb_allowed_connection_time", "0"], // Android forgets a trusted computer after 7 days without use, and could not ask again while locked
-  ["global", "power_button_long_press", "1"], // holding power offers "Power off" (on some devices it opens the Assistant)
-  // Retroid's side bar, a strip over the right edge of every app. It belongs to the system, so the lock can't stop it,
-  // and its app also looks after the controls, so it is switched off rather than hidden.
-  ["system", "is_show_floatingIcon", "0"],
-];
+/** Two device settings Sparks Lock isn't allowed to change itself. The old values are kept on the device for "remove". */
+const SETTINGS = {
+  adb_allowed_connection_time: "0", // Android forgets a trusted computer after 7 days without use, and could not ask again while locked
+  power_button_long_press: "1", // holding power offers "Power off" (on some devices it opens the Assistant)
+};
 function applySettings() {
-  for (const [table, name, value] of SETTINGS) {
-    const now = shell(`settings get ${table} ${name}`);
-    if (table === "system" && now === "null") continue; // not a Retroid
-    if (shell(`settings get global sparks_before_${name}`) === "null") shell(`settings put global sparks_before_${name} old:${now}`);
-    shell(`settings put ${table} ${name} ${value}`);
+  for (const [name, value] of Object.entries(SETTINGS)) {
+    if (shell(`settings get global sparks_before_${name}`) === "null") shell(`settings put global sparks_before_${name} old:${shell(`settings get global ${name}`)}`);
+    shell(`settings put global ${name} ${value}`);
   }
 }
 function restoreSettings() {
-  for (const [table, name] of SETTINGS) {
+  for (const name of Object.keys(SETTINGS)) {
     const old = shell(`settings get global sparks_before_${name}`);
     if (old === "null") continue;
-    shell(old === "old:null" ? `settings delete ${table} ${name}` : `settings put ${table} ${name} ${old.slice(4)}`);
+    shell(old === "old:null" ? `settings delete global ${name}` : `settings put global ${name} ${old.slice(4)}`);
     shell(`settings delete global sparks_before_${name}`);
   }
+}
+
+/**
+ * Retroid's side bar: a strip over the right edge of every game that slides out a panel. It belongs to the system, so
+ * the lock can't stop it. Its switch is private to its app and only the "Floating Icon" quick settings tile flips it, so
+ * that tile is pressed. The strip shows only over a game; `is_show_floatingIcon` says whether it is showing right now.
+ */
+const TILE = "com.rp.gameassistant/com.ro.gameassistant.service.FloatingWindowTileService";
+const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+async function hideSideBar() {
+  const showing = () => shell("settings get system is_show_floatingIcon");
+  if (showing() === "null") return; // not a Retroid
+  await pause(6); // the game has to be in front
+  if (!shell("dumpsys activity activities | grep -m1 topResumedActivity").includes(`${GAME}/`)) {
+    return console.log("Side bar: not checked, because the game isn't in front. Open it and run lock again.");
+  }
+  if (showing() === "1") {
+    shell(`cmd statusbar click-tile ${TILE}`);
+    await pause(3);
+    if (showing() === "0") shell("settings put global sparks_side_bar off");
+  }
+  console.log(showing() === "0" ? "Retroid's side bar is off." : "Retroid's side bar is STILL ON: unlock, swipe down and turn off \"Floating Icon\", then lock again.");
+}
+function restoreSideBar() {
+  if (shell("settings get global sparks_side_bar") !== "off") return;
+  shell(`cmd statusbar click-tile ${TILE}`);
+  shell("settings delete global sparks_side_bar");
 }
 
 /** What stands in the way of the lock, in words. */
@@ -100,11 +122,12 @@ try {
       }
       applySettings();
       shell(`am start -n ${LOCK}/.HomeActivity`);
-      console.log("Now choose a PIN on the device and press \"Lock to the game\".");
+      console.log("Now choose a PIN on the device and press \"Lock to the game\". Then run: flip-lock lock (it also switches off Retroid's side bar).");
     }
   } else if (command === "lock") {
     applySettings();
     tell("LOCK");
+    await hideSideBar();
   } else if (command === "clock") {
     tell(`CLOCK --el ms ${Date.now() + 200}`); // the call takes about that long to arrive
     console.log(shell("date"));
@@ -112,6 +135,7 @@ try {
   else if (command === "remove") {
     tell("REMOVE");
     restoreSettings();
+    restoreSideBar();
     console.log(adb("uninstall", LOCK).text);
   } else throw new Error(`Unknown command "${command}": check, setup, lock, clock, unlock or remove.`);
 } catch (e) {

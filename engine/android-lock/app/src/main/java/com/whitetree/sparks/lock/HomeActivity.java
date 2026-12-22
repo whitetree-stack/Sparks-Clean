@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -41,6 +42,7 @@ public class HomeActivity extends Activity {
      * in its first seconds. So the title stays up until this long has passed without a rebuild (each one starts it over).
      */
     private static final long SETTLE = 9000, JUST_STARTED = 120_000;
+    private static final long RETRY = 4000;
     private static final int GOLD = 0xffe8c27a, CREAM = 0xfff4ead2, DIM = 0xffa9a4b8;
 
     private enum Screen { NONE, PANEL, PIN, GROWN_UPS, SETUP }
@@ -98,16 +100,28 @@ public class HomeActivity extends Activity {
         super.onPause();
     }
 
+    /**
+     * Starts the game, and tries again every few seconds for as long as this screen is still in front: while the game is
+     * being updated it can't be started, and nothing else would open it afterwards.
+     */
     private void play() {
-        Intent game = getPackageManager().getLaunchIntentForPackage(Lock.GAME);
-        if (game == null) {
-            panel("The game isn't on this device.");
-            return;
-        }
         screen = Screen.NONE;
-        setContentView(new View(this));
         launchedAt = SystemClock.elapsedRealtime();
-        startActivity(game, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle());
+        handler.removeCallbacks(play);
+        handler.postDelayed(play, RETRY); // onPause, when the game comes up, cancels it
+        Intent game = getPackageManager().getLaunchIntentForPackage(Lock.GAME);
+        if (game != null) {
+            setContentView(new View(this));
+            try {
+                startActivity(game, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle());
+                return;
+            } catch (RuntimeException e) {
+                Log.w("SparksLock", "The game can't start yet", e);
+            }
+        }
+        LinearLayout page = page("Sparks of the Beacon");
+        page.addView(text("Just a moment\u2026", 18, CREAM));
+        show(page, null);
     }
 
     // ---- Screens ----
@@ -272,6 +286,7 @@ public class HomeActivity extends Activity {
     }
 
     private void show(View page, View focus) {
+        if (screen != Screen.NONE) handler.removeCallbacks(play);
         setContentView(page);
         immersive();
         if (focus != null) focus.post(focus::requestFocus);

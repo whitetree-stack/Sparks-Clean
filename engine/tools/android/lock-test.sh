@@ -73,6 +73,8 @@ restart; check "starts into the game" "$(top)" "$GAME/"; check "locked after a r
 now=$(starts); check "saves survive a restart, and the game starts just once ($saved, then $now)" "$((now == saved + 1 && saved > 0))" 1; created | tail -6; saved=$now
 adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked" "$(top)" "$GAME/|$LOCK/"
 now=$(starts); check "saves survive an update ($saved, then $now)" "$((now > saved && saved > 0))" 1
+adb shell pm uninstall -k --user 0 $GAME >/dev/null; sleep 5; adb shell input keyevent WAKEUP; shot 7-no-game; check "waits while the game can't start" "$(top)" "$LOCK/"
+adb shell cmd package install-existing $GAME >/dev/null; sleep 10; check "opens the game by itself once it can" "$(top)" "$GAME/"
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset
 
 fi

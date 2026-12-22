@@ -123,6 +123,7 @@ While locked, the device starts straight into the game. Other apps, Settings, th
 1. `npm run apk -- --lock` fetches Sparks Lock and signs it (once).
 2. `npm run flip-lock -- check` says what is in the way. It changes nothing.
 3. `npm run flip-lock -- setup` installs Sparks Lock and opens it. Choose a PIN on the device and press "Lock to the game".
+4. `npm run flip-lock -- lock` switches off Retroid's side bar, which would otherwise still slide out over the game.
 
 **To get back in.** Press Home in the game, hold L1 and R1 for 3 seconds (or a finger on the title), type the PIN and choose "Unlock the device". Open Sparks Lock to lock it again. From the computer that set it up: `npm run flip-lock -- unlock`, and `lock`.
 
