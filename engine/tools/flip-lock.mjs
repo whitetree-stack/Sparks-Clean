@@ -92,6 +92,23 @@ async function restoreSideBar() {
   shell("settings delete global sparks_side_bar");
 }
 
+/**
+ * Waits for Android itself to say it is locked. Updating Sparks Lock ends lock mode while its rules stay on, and only its
+ * Home screen starts that again, so Home is opened if need be (it goes on to the game).
+ */
+async function confirmLocked() {
+  const locked = async () => {
+    for (let i = 0; i < 8; i++) {
+      if (shell("dumpsys activity activities | grep -m1 mLockTaskModeState").includes("=LOCKED")) return true;
+      await pause(1);
+    }
+    return false;
+  };
+  if (await locked()) return;
+  shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME");
+  if (!(await locked())) throw new Error("NOT LOCKED: the rules are on, but Android is not in lock mode. Press Home on the device and run lock again.");
+}
+
 /** What stands in the way of the lock, in words. */
 function problems() {
   const found = [];
@@ -133,7 +150,8 @@ try {
       applySettings();
       const locked = ask("STATUS").includes("locked=true");
       await hideSideBar(locked);
-      if (!locked) {
+      if (locked) await confirmLocked();
+      else {
         shell(`am start -n ${LOCK}/.HomeActivity`);
         console.log("Now choose a PIN on the device and press \"Lock to the game\".");
       }
@@ -141,7 +159,9 @@ try {
   } else if (command === "lock") {
     applySettings();
     await hideSideBar(ask("STATUS").includes("locked=true"));
-    tell("LOCK");
+    const answer = ask("LOCK");
+    await confirmLocked();
+    console.log(answer);
   } else if (command === "clock") {
     tell(`CLOCK --el ms ${Date.now() + 200}`); // the call takes about that long to arrive
     console.log(shell("date"));

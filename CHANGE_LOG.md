@@ -10,6 +10,7 @@ Newest first.
 - `npm run flip-lock` sets it up, locks, unlocks and removes it over USB; `npm run apk -- --lock` signs it. See "Locking the Flip 2" in `README.md`.
 - On the Flip 2 itself (locked by Ryan): only the game could open, but Retroid's own side bar (`com.rp.gameassistant`) still sat over the game's right edge. Only its "Floating Icon" quick settings tile switches it off, and that tile did nothing while the device was locked, so `flip-lock -- setup` and `lock` press it before locking, and `remove` presses it again. On the device, unlocked, one press followed by opening quick settings switched the bar off, and it stayed off after locking again. `flip-lock -- clock` sets the clock, which was 12 hours off.
 - If the game can't start at once (it is being updated), the lock keeps trying instead of leaving its own screen up.
+- Updating Sparks Lock itself ends Android's lock mode while the rules stay on (seen on the Flip 2). `flip-lock -- lock` now asks Android whether it is really locked, and opens the lock's Home screen to start lock mode again if not.
 - Tests: all of `npm test` passed (its parts run side by side). On an Android 13 emulator (GitHub, `lock-test.sh`): locked with a PIN chosen on the device; Settings, Chrome, web links, the shade, recent apps and Wi-Fi all stayed shut; sleep, a crash and a restart came back to the game with its saves; Power off stayed available; the PIN, unlocking and removal put everything back.
 
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
