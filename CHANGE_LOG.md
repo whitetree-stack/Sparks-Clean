@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The title page moves (2026-12-22)
+
+- Ryan: his video loop is the title menu's background. `titleClip` is now `story/title_loop`: his `film\c25_loop.mp4` (the title picture brought to life: clouds, waterfalls, the beacon flaring), 8.5 s, silent under the title music.
+- The original jumped slightly where it starts over. Its last 1.5 s now melt into its first, so the join is no bigger than the step between any two frames. Enlarged from 720p to 1080p, lightly sharpened, VP9 for the Flip 2's older browser engine.
+- The clip goes straight into `engine/assets/clips/story/title_loop.webm`, as the opening film does, never through drops (that would encode it a second time). Not in git, like all video.
+- The still title picture shows until the clip has a frame ready, then the clip fades in over it. If the clip is missing or can't play, the picture stays. The clip carries on after the lid is closed and opened, and stops when a game or the Minigames page opens.
+- Tests: every part of `npm test` passed. In Chromium 101 at 1920 x 1080, with the assets of the installed Flip 2 build: the clip plays, loops with a normal frame gap at the join, restarts after a pause, is gone once a new game starts, and the picture stays when the clip is missing. Not yet tried on the Flip 2.
+
 ### No more flashing pixels at the sides of the screen (2026-12-22)
 
 Ryan, on the Flip 2: some pixels along the left and right sides flash or show the wrong colours at certain points.
