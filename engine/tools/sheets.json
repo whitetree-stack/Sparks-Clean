@@ -375,6 +375,28 @@
       "minigames/skybridge/henry_glow"
     ]
   },
+  "tristan_back_aim": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "minigames/boys/tristan_wait",
+      "minigames/boys/tristan_level",
+      "minigames/boys/tristan_diagonal",
+      "minigames/boys/tristan_steep"
+    ]
+  },
+  "henry_back_aim": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "minigames/boys/henry_wait",
+      "minigames/boys/henry_level",
+      "minigames/boys/henry_diagonal",
+      "minigames/boys/henry_steep"
+    ]
+  },
   "book_catch_book": {
     "rows": 1,
     "cols": 2,

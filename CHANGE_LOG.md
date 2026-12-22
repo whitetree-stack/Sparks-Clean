@@ -2,14 +2,14 @@
 
 Newest first.
 
-### New back-view boys for Cuckoo Chaos and Vine Blaster, not switched on yet (2026-12-22)
+### New back-view boys in Cuckoo Chaos and Vine Blaster (2026-12-22)
 
-- `src/minigames/rig/lightBoy.ts`: one boy for both games, made from Ryan's back-view sheets: a standing body, a lunge, the right arm turning at the shoulder, and what he holds. Henry's lantern hangs straight. Either boy is mirrored to aim at things behind him.
-- After Ryan's look at the first mockup: the arm goes under the body, so the painted shoulder plate covers the joint and stays still; Tristan's arm is sized to match his other one and his Cutter is about half as long as before; each boy looks where he aims, and into the scene while he waits (Henry's standing head was painted looking away from his light, so it is turned round).
-- The games use them only when all eight pictures are in `minigames/boys/` (`<who>_stand`, `<who>_lunge`, `<who>_arm`, `<who>_tool`). Without them the older boys stay. Ryan has a mockup to look at first.
-- In Cuckoo Chaos the new boys stand one on each side, so the Cutter never crosses Henry. They lunge with a flash there, and while charging a big shot in Vine Blaster.
+- Ryan's two new sheets, `drops/sheets/tristan_back_aim` and `henry_back_aim`: each boy painted whole from behind, four times (waiting, aiming level, diagonally and steeply up). They replace the turning-arm version, which looked unnatural, and the older jointed boys in these two games.
+- `src/minigames/rig/lightBoy.ts`: he takes the pose nearest to where he aims, passing through the ones between so the arm sweeps, and leans a little for the rest. Mirrored, he aims at things on his left. He looks into the scene while he waits. The beam and the shots start at the crystal or the lantern's glass; those points are measured from the pictures, so a redrawn sheet needs measuring again.
+- The games use them when all eight pictures are in `minigames/boys/` (`<who>_wait`, `_level`, `_diagonal`, `_steep`). Without them the older boys stand in.
+- In Cuckoo Chaos the boys stand one on each side, so the Cutter never crosses Henry. They lean in with a flash there, and while charging a big shot in Vine Blaster.
 - Vine Blaster: the bough had see-through gaps along its top, so the boys seemed to float. It is solid now.
-- Tests: the scripts behind `npm test` and the type check passed. A bot won Cuckoo Chaos hours 1, 2, 5 and 8 with the new boys. Both games were filmed with each boy aiming and shooting. Not tried on the Flip 2.
+- Tests: the scripts behind `npm test` and the type check passed. Every pose was checked on both sides: the light point sits on the crystal or the glass, and the boots stay within a pixel. A bot won Cuckoo Chaos hours 1, 2, 5 and 8, and lost by flashing cuckoos and by doing nothing. Both games were filmed with each boy aiming and shooting. Not tried on the Flip 2.
 
 ### Cuckoo Chaos: an overhand throw instead of the shove (2026-12-22)
 
