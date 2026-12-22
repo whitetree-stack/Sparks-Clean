@@ -38,42 +38,62 @@ export function mirrored(x, look) {
 }
 
 /**
- * Which way everyone on stage faces (true: mirrored, facing left). Whoever is speaking turns to the nearest other
- * character and everyone else turns to the speaker, so nobody stands with their back to the one talking. On a line
- * nobody on stage speaks, each keeps the way they faced before (or faces the middle). "# look" always wins.
- * @param {{ x: number, look?: "left" | "right", speaking?: boolean, before?: boolean }[]} people where they stand,
- *   left to right as fractions of the picture's width, in any order
- * @returns {boolean[]}
+ * Whom each character on stage looks at, and so which way they face (flip: mirrored, facing left).
+ *   Listeners look at whoever is speaking.
+ *   The speaker looks at whoever they are talking with: someone they call by name, else the last other person to speak
+ *   or walk in (`heard`). One of a pair (cast.json: the brothers) prefers someone outside it, so a brother answering
+ *   Aunt Kayla doesn't turn his back on her because the other one stands nearer. With nobody heard yet, the nearest.
+ *   On a line nobody on stage speaks, everyone turns to someone who has just come in (`arrived`), or keeps looking at
+ *   the same person, wherever the two of them now stand.
+ * "# look" always wins, and nobody is left facing an empty side of the stage.
+ * @param {{ who: string, x: number, look?: "left" | "right", pair?: string, before?: { at: string | null, flip: boolean } }[]} people
+ *   where they stand as fractions of the picture's width, in any order
+ * @param {{ speaking?: string, named?: string[], heard?: string[], arrived?: string[] }} talk the speaker, whom the line
+ *   calls by name, the last to speak or walk in (newest last), and who walks in on this line
+ * @returns {{ at: string | null, flip: boolean }[]}
  */
-export function facings(people) {
-  const speaker = people.find((p) => p.speaking);
+export function attend(people, { speaking = "", named = [], heard = [], arrived = [] } = {}) {
+  const on = (who) => people.find((q) => q.who === who);
+  const nearest = (p, list) => list.reduce((a, b) => (!a || Math.abs(b.x - p.x) < Math.abs(a.x - p.x) - 1e-9 ? b : a), null);
+  const partner = (p) => {
+    const others = people.filter((q) => q !== p);
+    const called = nearest(p, named.map(on).filter((q) => q && q !== p));
+    if (called) return called;
+    const recent = [...heard].reverse().map(on).filter((q) => q && q !== p);
+    const outside = p.pair ? recent.slice(0, HEARD).find((q) => q.pair !== p.pair) : undefined;
+    return outside ?? recent[0] ?? nearest(p, others);
+  };
+  const speaker = on(speaking), entering = arrived.map(on).filter(Boolean);
   return people.map((p) => {
-    if (p.look) return mirrored(p.x, p.look);
-    if (speaker && people.length > 1) {
-      if (p !== speaker) return speaker.x < p.x;
-      const others = people.filter((q) => q !== p);
-      const nearest = others.reduce((a, b) => (Math.abs(b.x - p.x) < Math.abs(a.x - p.x) ? b : a));
-      return nearest.x < p.x;
-    }
-    return p.before ?? mirrored(p.x);
+    const others = people.filter((q) => q !== p);
+    const at = !others.length ? null
+      : speaker ? (p === speaker ? partner(p) : speaker)
+      : nearest(p, entering.filter((q) => q !== p)) ?? (entering.includes(p) ? partner(p) : p.before?.at ? on(p.before.at) ?? null : null);
+    if (p.look) return { at: at?.who ?? null, flip: mirrored(p.x, p.look) };
+    if (at) return { at: at.who, flip: at.x < p.x };
+    // Nobody in particular: as they stood, unless that is now toward an empty side.
+    const flip = p.before?.flip ?? mirrored(p.x);
+    const company = others.some((q) => (q.x < p.x) === flip);
+    return { at: null, flip: company || !others.length ? flip : !flip };
   });
 }
 
+/** How many of the last turns count as the same conversation, when one of a pair looks past the other. */
+const HEARD = 4;
+
 /**
- * Whom each character looks at: listeners at the speaker, the speaker at the nearest other character (as `facings`
- * turns them); null with nobody speaking or nobody else there. Indexes into `people`.
- * @param {{ x: number, speaking: boolean }[]} people
- * @returns {(number | null)[]}
+ * Which of these people a line calls by name: "Thanks, Dad!", "Tristan, look!", "Aunt Kayla?!", but not "Dad's
+ * hammer" or "I saw Dad there". A name counts between a line's start or a comma or full stop, and the next mark.
+ * What someone is `also` called ("boys", "you two") counts anywhere.
+ * @param {string} text the words, without the speaker
+ * @param {{ who: string, name: string, also?: string[] }[]} people
  */
-export function lookTargets(people) {
-  const speaker = people.findIndex((p) => p.speaking);
-  return people.map((p, i) => {
-    if (speaker < 0 || people.length < 2) return null;
-    if (i !== speaker) return speaker;
-    let best = -1;
-    people.forEach((q, j) => { if (j !== i && (best < 0 || Math.abs(q.x - p.x) < Math.abs(people[best].x - p.x))) best = j; });
-    return best;
-  });
+export function calledByName(text, people) {
+  return people.filter(({ name, also = [] }) => {
+    if (also.some((word) => new RegExp(`(^|[^\\p{L}])${word}(?![\\p{L}])`, "iu").test(text))) return true;
+    const forms = [name, name.replace(/^(Aunt|Uncle) /, "")].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    return new RegExp(`(^|[,.!?\\u2026\\u2014-]\\s*)(oh |hey |hi |yes |no |thanks |okay )?(${forms})(?=\\s*[,.!?\\u2026\\u2014]|$)`, "i").test(text);
+  }).map(({ who }) => who);
 }
 
 /** How far a sprite may leave the floor to keep its face in place: up (floating) and down, in canvas pixels. */
@@ -170,5 +190,9 @@ export function layered(list) {
 /** The shadow a character in front casts on the one behind, in hundredths of the picture's height (0-1 for darkness). */
 export const SPRITE_SHADOW = { shift: 1.2, drop: 0.8, blur: 1.4, opacity: 0.3 };
 
-/** Someone leaving while the picture stays: how long the walk off takes in ms, and how far, in picture widths. */
-export const SPRITE_EXIT = { ms: 900, distance: 0.35 };
+/**
+ * People coming and going while the picture stays, in ms and picture widths. Someone leaving is gone (`out`) before
+ * the others close up (`wait`, then `ms`), and someone arriving fades in once there is room, so no two overlap.
+ * When another picture dissolves in, everyone on the old one is gone first (`clear`).
+ */
+export const SPRITE_EXIT = { out: 280, distance: 0.12, wait: 200, ms: 480, in: 240, clear: 180 };

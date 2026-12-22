@@ -15,6 +15,7 @@
   import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
   import { talking } from "./talk";
+  import { settle } from "./settle";
   import { Camera } from "./camera";
   import { effects } from "./effects";
   import { tunnel } from "./tunnel";
@@ -42,21 +43,18 @@
   // svelte-ignore state_referenced_locally
   setContext("actions", actions);
 
-  // Someone heading off eases out of frame while fading; whoever stays glides to their new place in the same time
-  // (sprites.mjs: SPRITE_EXIT).
-  // Turning to face someone squashes through edge-on rather than snapping: the mirror (scaleX 1 to -1) is eased over
-  // TURN_MS about the middle of the feet, so the character turns in place.
-  const TURN_MS = 240;
-  const glide = () =>
-    (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1), ` : "") +
-    `transform ${motion(TURN_MS)}ms cubic-bezier(0.45, 0, 0.55, 1)`;
+  // Someone heading off eases out of frame while fading; then whoever stays glides to their new place (sprites.mjs:
+  // SPRITE_EXIT).
+  const glide = () => (view.spriteGlide === null ? "none" : `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1) ${view.spriteGlide}ms`);
+  // Turning to face someone mirrors in one frame, with the same small give as a change of pose (settle.ts, figures.ts).
+  // Easing the mirror squeezed the character to a thin line half way.
   const facing = (flip: boolean) => (flip ? "scaleX(-1)" : "scaleX(1)");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
-  const leave = (who: string, side: number, flip: boolean) => ({
+  const leave = (who: string, flip: boolean) => ({
     flip,
     duration: view.spriteFade.out,
     delay: view.spriteFade.outDelay,
-    slide: motion(1) && view.spriteLeaving.includes(who) ? side : 0,
+    slide: motion(1) ? view.spriteLeaving[who] ?? 0 : 0,
     distance: SPRITE_EXIT.distance,
   });
 </script>
@@ -84,19 +82,19 @@
       <canvas class="sprite" data-who={sprite.who} use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
         style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}></canvas>
     {:else}
-    <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
-      in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-      out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
-      {#if sprite.talk}
-        <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
-        <img class="sprite" src={sprite.talk} alt="" use:talking={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-          style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
-          in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-          out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
-      {/if}
+      <!-- A still: one element whose picture is swapped, so an old face or pose never shows with the new one. -->
+      <div class="sprite" data-who={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
+        <div class="pose" use:settle={`${sprite.src}|${sprite.flip}`}>
+          <img src={sprite.src} alt="" decoding="sync" />
+          <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
+          {#if sprite.talk}<img src={sprite.talk} alt="" decoding="sync" use:talking={sprite.who} />{/if}
+        </div>
+      </div>
     {/if}
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
     {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}
@@ -104,7 +102,7 @@
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
         style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
           style:filter="brightness(0) blur(calc({SPRITE_SHADOW.blur} * var(--cqh)))" style:opacity={SPRITE_SHADOW.opacity}
           style:transform={shadow.flip ? "scaleX(-1)" : null} />
@@ -212,6 +210,14 @@
 
   .sprite {
     position: absolute;
+  }
+
+  .pose,
+  .pose img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 
   .cast {

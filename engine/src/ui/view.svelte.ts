@@ -98,8 +98,9 @@ export const view = $state({
     key: string; src: string; talk: string; left: string; top: string; width: string; height: string; z: number;
     /** Drawn mirrored, to face left (every sprite is drawn facing right). */
     flip: boolean;
-    /** Who it is, and the side they leave by: -1 left, 1 right (the nearer edge). */
-    who: string; side: number;
+    who: string;
+    /** Whom they look at (cast id), or null. */
+    looksAt: string | null;
     /** The filter that tints the sprite to the light of its picture (tints). */
     tint: string;
     /** Where they stand, as fractions of the picture: x across the middle of the feet, top and height down. */
@@ -109,12 +110,12 @@ export const view = $state({
     /** The shadows of the characters in front, drawn only on this one. */
     shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],
-  /** How sprites come and go: exactly as the picture does when it changes with them, otherwise a quick crossfade. */
+  /** How sprites come and go: exactly as the picture does when it changes with them, otherwise one after the other. */
   spriteFade: { out: 1, outDelay: 200, in: 200, delay: 0 },
-  /** Who is leaving the picture in this change: they ease out of frame as they fade (sprites.mjs: SPRITE_EXIT). */
-  spriteLeaving: [] as string[],
-  /** The picture stays, so whoever stays glides to their new place rather than jumping. */
-  spriteGlide: false,
+  /** Who is leaving the picture in this change, and the side they ease out by as they fade: -1 left, 1 right, 0 on the spot. */
+  spriteLeaving: {} as Record<string, number>,
+  /** The picture stays, so whoever stays glides to their new place rather than jumping: the wait before it, or null to jump. */
+  spriteGlide: null as number | null,
   /**
    * The light of the last few pictures on the sprites: red, green and blue multipliers (see tintFor in sprites.mjs).
    * One filter per picture, so sprites fading out with the old room keep its light while the new ones take the new.

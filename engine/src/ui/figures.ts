@@ -42,12 +42,11 @@ export function figureFor(who: string, outfit: string): { art: FigureArt; def: F
 
 type Sprite = (typeof view.sprites)[number];
 
-/** Whose eyes a figure looks at, in its canvas's pixels: the speaker, or if it is speaking, the nearest other character. */
+/** Whose eyes a figure looks at, in its canvas's pixels: whoever the director has it look at, else the nearest. */
 function target(canvas: HTMLCanvasElement, me: Sprite, rig: FigureRig): { x: number; y: number } | null {
   const others = view.sprites.filter((s) => s.who !== me.who);
   if (!others.length) return null;
-  const speaker = view.line?.who;
-  const other = others.find((s) => s.who === speaker && speaker !== me.who)
+  const other = others.find((s) => s.who === me.looksAt)
     ?? others.reduce((a, b) => (Math.abs(b.at.x - me.at.x) < Math.abs(a.at.x - me.at.x) ? b : a));
   const box = canvas.parentElement!, aspect = box.clientWidth / Math.max(1, box.clientHeight);
   const perPicture = canvas.height / me.at.height;
@@ -93,7 +92,10 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
   };
   frame = requestAnimationFrame(tick);
   return {
-    update(next: Sprite) { sprite = next; },
+    update(next: Sprite) {
+      if (next.flip !== sprite.flip) rig.nudge();
+      sprite = next;
+    },
     destroy() { cancelAnimationFrame(frame); sizes.disconnect(); },
   };
 }

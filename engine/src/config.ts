@@ -32,10 +32,10 @@ export const config = {
   shotDissolveMs: 500,
 
   /**
-   * A character's sprite changing to another one (a new face): "cut" at once, "dip" (the old fades out, then the new
-   * fades in, spriteDipMs each way), or "dissolve" (the new fades in over the old).
+   * A still changing face or pose is swapped for the new picture in one frame, never two at once (Ryan 2026-12-22: they
+   * showed on top of each other), and takes this long to settle into it with a small give at the knees. 0 for none.
    */
-  spriteChange: "dissolve" as "cut" | "dip" | "dissolve",
+  spriteSettleMs: 260,
   /**
    * Who is drawn as a figure (whole-body stances with a head per feeling, src/ui/figures.ts) where they have one; everyone
    * else is drawn from still sprites, one picture per face. Ryan 2026-12-16: the boys keep their figures.
@@ -60,7 +60,6 @@ export const config = {
     "kayla_everyday_shrug", "kayla_everyday_surprised", "kayla_everyday_waving",
     "gmom_everyday_presenting", "gmom_everyday_shrug", "gmom_everyday_waving",
   ] as string[],
-  spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,
   /** Where the feet stand, as a fraction of the picture's height from the top. Past 1 the legs run off the bottom. */
