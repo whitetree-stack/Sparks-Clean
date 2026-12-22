@@ -32,6 +32,8 @@ tap() {
 }
 type_pin() { local i; for ((i = 0; i < ${#1}; i++)); do tap "${1:i:1}"; done; tap OK; }
 
+# The slow emulator's own launcher often "isn't responding" right after it starts, and that box would sit over our screens.
+adb shell settings put global hide_error_dialogs 1; tap Wait
 adb install "$GAME_APK"; adb install "$LOCK_APK"
 adb shell svc wifi enable; sleep 5
 adb shell settings put secure immersive_mode_confirmations confirmed # Android's one-time "viewing full screen" tip
