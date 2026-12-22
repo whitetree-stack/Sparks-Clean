@@ -1705,7 +1705,9 @@ class HoldLight implements Level {
   draw(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
     const sh = this.shake > 0.3 ? this.shake : 0;
-    const cx = Math.round((this.cam.x + rand(-sh, sh) / S) * S) / S, cy = Math.round((this.cam.y + rand(-sh, sh) / S) * S) / S;
+    // A shake stays on the ground, even in a corner: past its edge nothing is drawn and old pixels would show.
+    const look = (at: number, most: number) => Math.round(clamp(at + rand(-sh, sh) / S, 0, most) * S) / S;
+    const cx = look(this.cam.x, ARENA.w - VIEW.w), cy = look(this.cam.y, ARENA.h - VIEW.h);
     const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
