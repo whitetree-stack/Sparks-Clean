@@ -42,10 +42,24 @@ export const config = {
    */
   figures: ["tristan", "henry"] as string[],
   /**
-   * A still looks down (its <face>_down sprite, when there is one) at whoever it faces when they are shorter than this
-   * part of its own height (story/cast.json), the way the figures lower their eyes.
+   * Swap in the open-mouth pictures (_talk) in time with the voice. Off (Ryan 2026-12-22, "looks awful"): faces hold
+   * still while someone speaks. The generated mouths don't match their faces well enough, and some smear them.
+   */
+  talkingMouths: false,
+  /**
+   * A still looks down (its <face>_down sprite) at whoever it faces when they are shorter than this part of its own
+   * height (story/cast.json), the way the figures lower their eyes.
    */
   lookDownBelow: 0.9,
+  /**
+   * The stills whose _down picture may be used: those where only the eyes moved. The others were drawn with a bigger
+   * or bent head, which jumps when the two swap. To add one, overlay it on its still: the heads' outlines must match.
+   */
+  lookDown: [
+    "kayla_everyday_annoyed", "kayla_everyday_cheering", "kayla_everyday_neutral", "kayla_everyday_presenting",
+    "kayla_everyday_shrug", "kayla_everyday_surprised", "kayla_everyday_waving",
+    "gmom_everyday_presenting", "gmom_everyday_shrug", "gmom_everyday_waving",
+  ] as string[],
   spriteDipMs: 110,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,
