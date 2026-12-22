@@ -86,8 +86,8 @@
     {:else}
       <!-- A still: one element whose picture is swapped, so an old face or pose never shows with the new one. -->
       <div class="sprite" data-who={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-        style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
-        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        style:z-index={sprite.z} style:filter={sprite.tint ? `url(#${sprite.tint})` : null} style:transition={glide()} style:transform={facing(sprite.flip)}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay, step: sprite.close }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
         <div class="pose" use:settle={`${sprite.src}|${sprite.flip}`}>
           <img src={sprite.src} alt="" decoding="sync" />
@@ -101,7 +101,7 @@
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
         style:transition={glide()} style:transform={facing(sprite.flip)}
-        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay, step: sprite.close }}
         out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
           style:filter="brightness(0) blur(calc({SPRITE_SHADOW.blur} * var(--cqh)))" style:opacity={SPRITE_SHADOW.opacity}

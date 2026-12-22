@@ -308,7 +308,9 @@ export class StageUI implements DirectorUI {
       figure,
       who: s.who,
       looksAt: s.at,
-      tint,
+      // A close-up is already lit for its room.
+      tint: s.close ? "" : tint,
+      close: !!s.close,
       src: assetUrl(s.path),
       // Its talking twin, shown over it while the mouth is open (App.svelte, src/ui/talk.ts).
       talk: !figure && s.talk ? assetUrl(s.talk) : "",

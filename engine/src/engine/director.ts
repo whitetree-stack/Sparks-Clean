@@ -43,7 +43,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { attend, calledByName, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { CLOSE_UP, attend, calledByName, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -176,6 +176,10 @@ export interface SpriteCue {
   at: string | null;
   /** The same still with the mouth open (<sprite>_talk), shown while the character speaks; absent when there is none. */
   talk?: string;
+  /** A close-up (config.ts: closeRooms): drawn for the room's own light, and stepping forward as they come in. */
+  close?: boolean;
+  /** Stands in front of everyone else. */
+  front?: boolean;
 }
 
 /** What the director needs from the screen. */
@@ -983,8 +987,13 @@ export class Director {
     const shown = picture ? [] : cast;
     const scale = this.cfg.roomScale[room] ?? 1;
     const floor = this.cfg.spriteFloor - (1 - scale) * this.cfg.spriteRise;
-    const sizeOf = (who: string) => this.cfg.spriteSize * scale * (this.cast[who]?.height ?? 1);
-    const spots = spotsFor(shown.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })));
+    const near = this.cfg.closeRooms[room];
+    const sizeOf = (who: string) => (near?.size ?? this.cfg.spriteSize * scale) * (this.cast[who]?.height ?? 1);
+    const nearest = (who: string) => (near ? this.cfg.closeInFront[who] : undefined);
+    // Whoever stands in front of the others has a place of their own, and takes no room in the row.
+    const row = shown.filter((member) => !nearest(member.who));
+    const places = spotsFor(row.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })), undefined, near?.span);
+    const spots = shown.map((member) => row.includes(member) ? places[row.indexOf(member)] : row.length ? nearest(member.who)!.x : 0.5);
     const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
     // Listeners face whoever is speaking; the speaker faces whoever they are talking with (sprites.mjs: attend).
     const looks = attend(shown.map((member, i) => ({ who: member.who, x: spots[i], look: member.look, pair: this.cast[member.who]?.pair, before: this.facing.get(member.who) })),
@@ -1002,10 +1011,14 @@ export class Director {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip, at, ...placeFor(sizeOf(member.who), floor) }];
+      const cue = { who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], at };
+      if (!near) return [{ ...cue, flip, ...placeFor(sizeOf(member.who), floor) }];
+      const own = nearest(member.who);
+      const drawn = this.cfg.closeUpOutfits.some((outfit) => sprite!.includes(`/${member.who}_${outfit}_`)) ? CLOSE_UP.figure : undefined;
+      return [{ ...cue, flip: member.look === "left", close: true, front: !!own, ...placeFor(own?.size ?? sizeOf(member.who), own?.floor ?? near.floor, drawn) }];
     });
-    // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
-    this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)).filter((path) => this.usable(path)));
+    // The other faces of everyone here (even behind a full picture) are loaded ahead, so a change has nothing to wait for.
+    this.ui.warmSprites(cast.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)).filter((path) => this.usable(path)));
     this.ui.sprites(list);
     // Where each character's chest is, for effects aimed at them ("# burst: gold pipwick").
     this.spots = new Map(list.map((s) => [s.who, { x: s.x, y: s.top + s.height * 0.4 }]));

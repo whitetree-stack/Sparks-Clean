@@ -356,123 +356,120 @@ And then... everything was quiet.
 -> game_epilogue
 
 // --- EPILOGUE ---
-// The family comes through the bedroom door one at a time, G-Mom last. Each picture has one person in it (the art
-// can't hold a crowd). They are back in the real world, in ordinary clothes, and their sprites only have the realm's
-// costumes, so no family sprite is ever on stage here: until a picture is made, the boys in bed (bed_morning) stand in.
+// The family comes to the bedroom door one at a time, G-Mom last, and speaks straight into the camera: the player is
+// in the boys' beds. "bedroom_door" and "bedroom_window" are close rooms (config.ts: closeRooms): everyone there wears
+// their "home" sprites, drawn hips up and looking out at the player. The boys answer in full pictures of their own.
+// Someone small in the doorway (Logan) stands in front of the others. Row, left to right: Kayla, Ryan, G-Mom, Mom, Dad.
 = game_epilogue
-# room: bedroom # time: day # with: tristan, henry # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas # face: tristan surprised # face: henry surprised # picture: bed_morning # push: 24
+# room: bedroom_door # time: day # with: nobody # music: epilogue 2 # picture: bed_morning # push: 24
+# wear: mom home # wear: ryan home # wear: kayla home # wear: dad home # wear: logan home # wear: gmom home
 ...
 Tristan opened his eyes slowly.
 He was in his own bed. The storm was gone, and bright morning sunshine was pouring in through the window.
 G-Mom's little crystal still hung there on its string, sparkling in the sun.
 Across the room, Henry was sitting straight up in bed, with his hair sticking out everywhere.
-Tristan: Henry... was that real? # face: surprised
-Henry: I think so! I remember everything! The library, and the giant tree, and the crystals... # face: excited
-Tristan: And the giant metal spiders. # face: smiling
-Henry: And Bedimurk's new glasses! # face: excited
+Tristan: Henry... was that real?
+Henry: I think so! I remember everything! The library, and the giant tree, and the crystals...
+Tristan: And the giant metal spiders.
+Henry: And Bedimurk's new glasses!
 They looked at each other, both wondering the very same thing.
-Tristan: We actually did it. # face: happy # picture: morning_tristan, bed_morning
-Henry: We saved the realm! # face: excited # picture: morning_henry, bed_morning
+Tristan: We actually did it. # picture: morning_tristan, bed_morning
+Henry: We saved the realm! # picture: morning_henry, bed_morning
 
 # picture: door_open, bed_morning # push: 14
 Mom: Boys? Are you up? Everybody's here! # wait: 0.6
-# picture: door_mom, bed_morning # push: 18
+# picture: none # with: mom # push: 18
 Mom leaned in through the doorway, with her book tucked under one arm.
 Mom: Good morning, sleepyheads! G-Mom's downstairs, and Aunt Kayla and Uncle Ryan just got here with Logan.
 The whole family had come over for breakfast, and nobody was allowed to start until the boys came down.
 Tristan: Mom... do you remember anything? About a Crystal Conservatory? # picture: morning_tristan, bed_morning
-Mom: A crystal what? # picture: door_mom, bed_morning
-Mom: That sounds like a book I'd love. Did you have a fun dream?
+Mom: A crystal what? # picture: none # face: surprised
+Mom: That sounds like a book I'd love. Did you have a fun dream? # face: neutral
 Henry: It wasn't a dream! We— # picture: morning_henry, bed_morning
 
-# picture: door_ryan, bed_morning # push: 18
-When Mom didn't come back downstairs, they sent Uncle Ryan up to see what was taking so long.
+# picture: none # push: 18
+When Mom didn't come back downstairs, they sent Uncle Ryan up to see what was taking so long. # with: ryan, mom
 Uncle Ryan: Morning, fellas! You two look like you climbed a mountain in your sleep.
 
-# picture: door_kayla, bed_morning # push: 18
-When Uncle Ryan didn't come back either, they sent Aunt Kayla, who was still working her crochet hook on a little red pouch.
-Henry: Aunt Kayla! What are you making?
-Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head.
+When Uncle Ryan didn't come back either, they sent Aunt Kayla, who was still working her crochet hook on a little red pouch. # with: kayla, ryan, mom # push: 18
+Henry: Aunt Kayla! What are you making? # picture: morning_henry, bed_morning
+Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head. # picture: none
 Aunt Kayla: I was thinking one for Tristan in red and black, and something in blue and gold for you, Henry.
-# picture: bed_morning
-The brothers looked at each other, and tried very hard not to grin.
+// CUT (recorded; the camera is the boys now): The brothers looked at each other, and tried very hard not to grin.
 
-# picture: door_dad, bed_morning # push: 18
-Then Dad came up to get everybody, but he only made it as far as the door, because one of the hinges was squeaking.
+Then Dad came up to get everybody, but he only made it as far as the door, because one of the hinges was squeaking. # with: kayla, ryan, mom, dad # push: 18
 Dad: Nope, I've got it! Don't need any help!
 Dad: ...Actually, Tristan, could you grab me that crescent wrench?
 
-# picture: door_mom, bed_morning
-Mom was telling everybody about the book she was reading, acting out all the best parts.
-# picture: door_logan, bed_morning # push: 14
-And Logan was zooming his toy truck all over the floor.
-# picture: morning_henry, bed_morning
+Mom was telling everybody about the book she was reading, acting out all the best parts. # face: mom surprised
+And Logan was zooming his toy truck all over the floor. # enter: logan # face: mom neutral
 By now there was nobody left at the breakfast table but G-Mom.
 The whole room was full of noise and laughing, and it was the best sound the boys had ever heard.
 
-# picture: door_gmom, bed_morning # push: 30
-Then the boys looked up, and there was G-Mom. # wait: 1.2
+The doorway is empty for a moment. # silent # with: nobody
+Then the boys looked up, and there was G-Mom. # with: gmom # push: 30 # wait: 0.6
 She didn't say a word. She just stood in the doorway and looked at them, and they looked at her. # wait: 0.8
-She caught the boys' eyes, and gave them the tiniest wink. # wait: 0.8
-G-Mom: Let them wake up, Lauren. They look like they've had quite the adventure.
-Mom: Adventure? They've been asleep all night!
-G-Mom: Well I think sometimes dreaming is the best kind of adventure.
+// Only the wink: nothing is said over it.
+// CUT (recorded): She caught the boys' eyes, and gave them the tiniest wink.
+G-Mom winks at the two of you. # silent # face: gmom wink
+And waits. # silent # wait: 1.2 # face: gmom neutral
+// CUT (recorded; said to each other, past the camera). To bring them back, move "# with: gmom, mom" up to the first:
+//   G-Mom: Let them wake up, Lauren. They look like they've had quite the adventure.
+//   Mom: Adventure? They've been asleep all night!
+G-Mom: Well I think sometimes dreaming is the best kind of adventure. # wait: 0.8
 # sound: lantern_glow
 For just a moment, the boys could have sworn they saw a little spark of light in her eyes.
 G-Mom: Now, come on down when you're ready. I brought a carrot cake.
-Mom: For breakfast?!
-G-Mom: It's healthy! It has carrots in it.
+Mom: For breakfast?! # with: gmom, mom # face: surprised
+G-Mom: It's healthy! It has carrots in it. # face: mom neutral # face: gmom wink
 
-# picture: door_logan, bed_morning
-Everybody headed downstairs for cake, laughing and talking all at once. Only Logan stayed, driving his truck around the rug.
-# picture: gmom_bedside, bed_morning # push: 30
+Everybody headed downstairs for cake, laughing and talking all at once. Only Logan stayed, driving his truck around the rug. # with: logan
+// By the window now, with the door shut: just G-Mom and the boys.
+# room: bedroom_window # with: gmom # push: 30
 G-Mom came all the way in, and closed the door behind her. It didn't squeak one bit.
 She glanced at the door to make sure nobody was listening, then leaned in close.
 G-Mom: You want to know how I knew about the carrot cake, don't you?
 Tristan: G-Mom... were you really there? Or was it just... # picture: morning_tristan, bed_morning
-G-Mom: Just a dream? # picture: gmom_bedside, bed_morning
-# picture: gmom_crystal, bed_morning # push: 24
-G-Mom reached into her cardigan pocket and pulled out something small and glowing.
+G-Mom: Just a dream? # picture: none
+G-Mom reached into her cardigan pocket and pulled out something small and glowing. # face: gmom presenting # sound: lantern_glow 0.5 # push: 24
 It was a crystal, just like the ones that sang in the Conservatory.
-Henry: That's—!
-G-Mom: I was just about your age when Pipwick first came knocking on my window. # picture: gmom_bedside, bed_morning
+Henry: That's—! # picture: morning_henry, bed_morning
+G-Mom: I was just about your age when Pipwick first came knocking on my window. # picture: none
 G-Mom: The Crystal Conservatory was always my favorite place. That's where I learned the song of light.
 Tristan: The song the crystals sang! The one you sang to Mom! # picture: morning_tristan, bed_morning
-G-Mom: The very same. # picture: gmom_bedside, bed_morning
+G-Mom: The very same. # picture: none
 Henry: You were a Luminari too?! # picture: morning_henry, bed_morning
-G-Mom: Where do you think you got it from? It runs in the family. # picture: gmom_bedside, bed_morning
+G-Mom: Where do you think you got it from? It runs in the family. # picture: none
 G-Mom: The guardians never remember, once they wake up. But the Luminari always do.
 G-Mom: Why do you think I gave you that crystal for your window?
-# picture: bed_morning # push: 14
+# with: nobody # push: 14
 The boys looked over at the little crystal in the window, sparkling away in the sun.
-# picture: gmom_bedside, bed_morning
-G-Mom tucked her crystal back into her pocket.
+G-Mom tucked her crystal back into her pocket. # with: gmom # face: gmom neutral
 G-Mom: Now, this stays between us. Some adventures are meant to be secrets.
 Henry: We won't tell anybody! # picture: morning_henry, bed_morning
 Tristan: But will we ever get to go back? # picture: morning_tristan, bed_morning
-G-Mom: If the realm ever needs you again, Pipwick will find you. He always does. # picture: gmom_bedside, bed_morning
+G-Mom: If the realm ever needs you again, Pipwick will find you. He always does. # picture: none
 G-Mom: But for now, you've earned a rest. And a big slice of carrot cake.
-Tristan: With the cream cheese frosting?
-G-Mom: Would I make it any other way?
+Tristan: With the cream cheese frosting? # picture: morning_tristan, bed_morning
+G-Mom: Would I make it any other way? # picture: none # face: wink
 
 # sound: lantern_glow # picture: truck_glow, bed_morning # push: 14
 Then, just for a second, the truck's little headlights flickered with a soft golden glow.
 Logan: My truck did a spark!
-# picture: bed_morning
-Tristan and Henry looked at Logan. Then they looked at G-Mom.
-# picture: gmom_bedside, bed_morning
+// CUT (recorded): Tristan and Henry looked at Logan. Then they looked at G-Mom.
+# picture: none # face: gmom neutral
 G-Mom just smiled, and took another sip of her tea.
 G-Mom: Well. I suppose Pipwick had better start learning about trucks.
 
-// The last words, over what they did, then the table the whole family is about to sit down at.
-# with: nobody # picture: realm_lit, lantern_light # push: 14
+// The last words, over what they did, then the whole family in the doorway, looking at the two of you.
+# room: bedroom_door # with: nobody # picture: realm_lit, lantern_light # push: 14
 They had saved a realm.
 # picture: bedimurk_glasses, lantern_light # push: 14
 They had made a new friend out of someone who only needed to be understood.
 # picture: hug_mom, lantern_light # push: 14
 And they had found out that family, whether in a magical kingdom or around the kitchen table,
-# picture: cake_table, bed_morning # push: 30
-is the brightest light of all.
+# picture: none # with: kayla, ryan, gmom, mom, dad, logan # push: 30
+is the brightest light of all. # wait: 1.0
 // The Ren'Py version unlocks the arcade (minigame replays) here; it comes back with the new minigames.
 # wait: 1.0
 THE END
