@@ -20,8 +20,9 @@ public class AdbReceiver extends BroadcastReceiver {
                     if (!Lock.isOwner(context)) throw new IllegalStateException("this app is not the device owner yet");
                     if (pin != null) Pin.set(context, pin);
                     if (!Pin.isSet(context)) throw new IllegalStateException("choose a PIN first");
+                    boolean wasOn = Lock.isOn(context);
                     Lock.on(context);
-                    Lock.goHome(context);
+                    if (!wasOn) Lock.goHome(context); // re-applying the rules leaves the game alone
                     break;
                 case "UNLOCK":
                     Lock.off(context);

@@ -65,7 +65,8 @@ const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000
 async function hideSideBar() {
   const showing = () => shell("settings get system is_show_floatingIcon");
   if (showing() === "null") return; // not a Retroid
-  await pause(6); // the game has to be in front
+  shell(`am start -n ${GAME}/.MainActivity`); // the game has to be in front
+  await pause(6);
   if (!shell("dumpsys activity activities | grep -m1 topResumedActivity").includes(`${GAME}/`)) {
     return console.log("Side bar: not checked, because the game isn't in front. Open it and run lock again.");
   }

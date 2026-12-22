@@ -13,6 +13,7 @@ import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
@@ -42,7 +43,7 @@ public class HomeActivity extends Activity {
      * in its first seconds. So the title stays up until this long has passed without a rebuild (each one starts it over).
      */
     private static final long SETTLE = 9000, JUST_STARTED = 120_000;
-    private static final long RETRY = 4000;
+    private static final long RETRY = 4000, SLOW_RETRY = 15_000;
     private static final int GOLD = 0xffe8c27a, CREAM = 0xfff4ead2, DIM = 0xffa9a4b8;
 
     private enum Screen { NONE, PANEL, PIN, GROWN_UPS, SETUP }
@@ -52,7 +53,7 @@ public class HomeActivity extends Activity {
     private final Runnable play = this::play;
     private Screen screen = Screen.NONE;
     private boolean l1, r1;
-    /** Quick returns from the game in a row: after three it isn't restarted by itself, so a broken game can't loop. */
+    /** Quick returns from the game in a row: after three there is a longer pause, so a broken game can't flicker. */
     private int quickReturns;
     private long launchedAt;
 
@@ -88,8 +89,10 @@ public class HomeActivity extends Activity {
             return;
         }
         quickReturns = launchedAt > 0 && SystemClock.elapsedRealtime() - launchedAt < 20_000 ? quickReturns + 1 : 0;
-        if (quickReturns >= 3) panel("The game stopped. Let's try again!");
-        else play();
+        if (quickReturns >= 3) {
+            panel("The game stopped. Let's try again!");
+            handler.postDelayed(play, SLOW_RETRY);
+        } else play();
     }
 
     @Override
@@ -98,6 +101,13 @@ public class HomeActivity extends Activity {
         handler.removeCallbacks(openPin);
         handler.removeCallbacks(play);
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // The game came up over the panel some other way than "Keep playing" (over adb): next time, start afresh.
+        if (screen == Screen.PANEL && getSystemService(PowerManager.class).isInteractive()) screen = Screen.NONE;
     }
 
     /**

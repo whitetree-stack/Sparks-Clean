@@ -100,6 +100,7 @@ checknot "no restriction is left" "$(adb shell dumpsys device_policy | grep -A12
 
 echo "--- lock again, wrong PINs, unlock and remove over adb"
 check "locks again over adb" "$(flip lock)" "locked=true"; sleep 6; check "back in the game" "$(top)" "$GAME/"
+check "locking twice is fine" "$(say -a LOCK)" "locked=true"; sleep 3; check "and leaves the game in front" "$(top)" "$GAME/"
 say -a CLOCK --el ms 1800000000000 >/dev/null; check "the clock can be set while locked" "$(adb shell date +%s)" "^18000000"
 flip clock >/dev/null; now=$(adb shell date +%s | tr -d '\r'); check "and set right from the computer" "$((now - $(date +%s)))" "^-?[0-3]$"
 check "unlocks over adb" "$(flip unlock)" "locked=false"; sleep 3; check "unlocked" "$(mode)" "=NONE"
