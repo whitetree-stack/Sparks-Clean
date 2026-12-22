@@ -80,12 +80,12 @@ const COUNT_IN = 1.3;
 const AT_SILL = 0.4;
 /** How wide the cuckoo's picture is when it is right out, in doorways. */
 const CUCKOO_WIDE = 1.32;
-/** The shove, in seconds: he is out over the sill and the acorn leaves his paws, he turns back, he is inside again. */
-const SHOVE = { go: 0.36, back: 0.66, done: 0.9 };
+/** The throw, in seconds: he winds up, the acorn leaves his paw, he turns back, he is inside again. */
+const THROW = { wind: 0.12, go: 0.46, back: 0.74, done: 0.98 };
 /** Seconds an acorn is in the air. */
 const FLIGHT = 0.7;
-/** Where he holds the acorn in the shoving picture, from the middle of his feet, and its height: in picture heights. */
-const HELD = { x: -0.472, y: -0.18, size: 0.454, rot: -0.46 };
+/** Where his throwing paw is in the throw picture, from the middle of his feet, and the acorn's height: in picture heights. */
+const PAW = { x: -0.45, y: -0.45, size: 0.3 };
 /** How far up a peeking squirrel comes: to his whiskers. */
 const PEEK = 0.62;
 /** After a flash at an empty door the lantern needs a moment, so mashing every button doesn't work. */
@@ -105,9 +105,8 @@ interface Art {
   squirrel: Img;
   squirrelShard: Img;
   squirrelStartled: Img;
-  /** Shoving, with empty paws: the acorn is drawn apart so it can leave them. */
-  squirrelPush: Img;
-  squirrelPushShade: Img;
+  /** The throw: ready, wound up with the acorn behind his head, and just after it has left his paw; each with its soft shadow. */
+  throwing: Record<"ready" | "windup" | "thrown", { img: Img; shade: Img }>;
   /** The clock's bird on its sled; a dark copy for when it is inside, and its soft shadow. */
   cuckoo: Img;
   cuckooDark: Img;
@@ -141,7 +140,7 @@ interface Guest {
   t: number;
   age: number;
   stay: number;
-  /** What he holds; nothing once he has shoved it out. */
+  /** What he holds; nothing once he has thrown it. */
   carry: "acorn" | "shard" | "none";
   /** Peekers: the door they pop up at next. */
   next: number;
@@ -165,7 +164,7 @@ interface Word {
 }
 
 interface Flight {
-  /** Shoved into the works, rather than dropped. */
+  /** Thrown into the works, rather than dropped. */
   steal: boolean;
   /** How tall it is as it leaves him. */
   size: number;
@@ -274,7 +273,7 @@ class Cuckoo implements Level {
           if (g.kind === "squirrel" && g.t > g.stay && playing) this.steal(k);
           else if (g.kind === "peek" && g.t > g.stay) this.duck(k);
           else if (g.kind === "cuckoo" && g.t > g.stay) { g.phase = "leave"; g.t = 0; }
-        } else if (g.phase === "steal" && g.t > SHOVE.done) { g.phase = "leave"; g.t = 0; g.carry = "none"; }
+        } else if (g.phase === "steal" && g.t > THROW.done) { g.phase = "leave"; g.t = 0; g.carry = "none"; }
         else if ((g.phase === "shooed" && g.t > 0.6) || (g.phase === "leave" && g.t > 0.28) || (g.phase === "ruffled" && g.t > 0.7)) d.guest = null;
         if (g.kind === "cuckoo" && g.phase === "out" && Math.floor((g.t - 0.2) / 0.55) !== Math.floor((g.t - 0.2 - dt) / 0.55) && g.t > 0.2 && g.t < 1.4) this.coo(d);
       }
@@ -415,16 +414,22 @@ class Cuckoo implements Level {
   /** Too slow: the squirrel pushes his acorn into the works and the gears stick. */
   private steal(k: number): void {
     const d = this.doors[k], g = d.guest!;
-    g.phase = "steal";
-    g.t = 0;
     d.missFlash = 1;
-    // it leaves his paws at the end of the shove, and the gears jam when it lands
-    const paws = this.shovePose(SHOVE.go, d.def.x, d.def.y + this.c.art.house.open.h / 2);
-    this.flights.push({ from: paws.held, t: -SHOVE.go, shard: g.carry === "shard", steal: true, size: paws.size });
-    this.c.sfx.whoosh({ gain: 0.14, length: 0.4, from: 500, to: 1200 });
     this.lose();
     // he still has to be shooed... no: he's done, so another one comes to make up the count
     this.spawned = Math.max(0, this.spawned - 1);
+    g.t = 0;
+    if (g.carry === "shard") {
+      // a shard is worth keeping: he ducks back in with it
+      g.phase = "leave";
+      this.say("He got away!", d.def.x, d.def.y - 172, "255,150,120");
+      return;
+    }
+    g.phase = "steal";
+    // the acorn leaves his paw at the end of the throw, and the gears jam when it lands
+    const { paw, size } = this.throwPose(THROW.go, d.def.x, d.def.y + this.c.art.house.open.h / 2);
+    this.flights.push({ from: paw, t: -THROW.go, shard: false, steal: true, size });
+    this.c.sfx.whoosh({ gain: 0.16, length: 0.35, from: 500, to: 1500, delay: THROW.go - 0.08 });
   }
 
   /** The acorn lands in the works. */
@@ -619,7 +624,7 @@ class Cuckoo implements Level {
       g.drawImage(img, x - 160, y - 160, 320, 320);
       g.restore();
     }
-    if (d.guest?.phase === "steal") this.drawShove(g, d.guest, x, y + h / 2);
+    if (d.guest?.phase === "steal") this.drawThrow(g, d.guest, x, y + h / 2);
     this.drawBadge(g, k, x, y + house.foot + 30);
   }
 
@@ -643,8 +648,8 @@ class Cuckoo implements Level {
       if (z < AT_SILL) this.drawCuckoo(g, guest, z, x, base);
       return;
     }
-    if (guest.phase === "steal") return; // he is out in front: drawShove
-    const img = guest.phase === "shooed" ? a.squirrelStartled : guest.carry === "none" ? a.squirrelPush : guest.carry === "shard" ? a.squirrelShard : a.squirrel;
+    if (guest.phase === "steal") return; // he is out in front: drawThrow
+    const img = guest.phase === "shooed" ? a.squirrelStartled : guest.carry === "none" ? a.throwing.thrown.img : guest.carry === "shard" ? a.squirrelShard : a.squirrel;
     let up: number, rot = 0, scale = 1;
     if (guest.phase === "out") {
       const full = guest.kind === "peek" ? PEEK : 1;
@@ -680,39 +685,51 @@ class Cuckoo implements Level {
     return Math.min((h * 0.95) / squirrel.height, (w * 0.98) / squirrel.width);
   }
 
-  /** A shoving squirrel `t` seconds in: how far out he is, his feet and height, and where his acorn is. */
-  private shovePose(t: number, x: number, base: number) {
-    const { house, squirrelPush } = this.c.art;
-    const z = t < SHOVE.back ? easeOut(clamp(t / 0.22, 0, 1)) : 1 - easeInOut(clamp((t - SHOVE.back) / (SHOVE.done - SHOVE.back), 0, 1));
-    const tall = squirrelPush.height * this.squirrelUnit() * lerp(1, 1.16, z);
+  /** A throwing squirrel `t` seconds in: which picture, how far out he is, how he stands, and where his empty paw is. */
+  private throwPose(t: number, x: number, base: number) {
+    const { house, throwing } = this.c.art;
+    const z = t < THROW.back ? easeOut(clamp(t / 0.26, 0, 1)) : 1 - easeInOut(clamp((t - THROW.back) / (THROW.done - THROW.back), 0, 1));
+    const pose = t < THROW.wind ? throwing.ready : t < THROW.go ? throwing.windup : throwing.thrown;
+    // he dips, leans back as he winds up, then whips forward and settles
+    let lean: number, stretch: number;
+    if (t < THROW.wind) {
+      const k = t / THROW.wind;
+      lean = -0.04 * k;
+      stretch = 1 - 0.07 * k;
+    } else if (t < THROW.go) {
+      const k = easeOut((t - THROW.wind) / (THROW.go - THROW.wind));
+      lean = -0.04 - 0.1 * k;
+      stretch = 0.95 + 0.08 * k;
+    } else {
+      const k = easeOut(clamp((t - THROW.go) / (THROW.back - THROW.go), 0, 1));
+      lean = 0.17 * (1 - k);
+      stretch = 0.93 + 0.07 * k;
+    }
+    const tall = pose.img.height * this.squirrelUnit() * lerp(1, 1.16, z);
     const foot = lerp(base - house.open.h * 0.03, base + 6, z);
-    // he brings the acorn round from his chest, then throws his weight behind it
-    const reach = lerp(-0.12, HELD.x, easeOut(clamp(t / 0.2, 0, 1)));
-    const lean = Math.sin(clamp((t - 0.2) / 0.32, 0, 1) * Math.PI) * 0.14;
-    // painted shoving left; at the left-hand doors he turns round, toward the gears
+    // painted throwing left; at the left-hand doors he turns round, toward the gears
     const dir = facing(x);
-    const held = { x: x + dir * (reach + lean * HELD.y) * tall, y: foot + HELD.y * tall };
-    return { z, tall, foot, lean, dir, held, size: HELD.size * tall };
+    const paw = { x: x + dir * (PAW.x + lean * PAW.y) * tall, y: foot + PAW.y * tall * stretch };
+    return { pose, z, tall, foot, lean, stretch, dir, paw, size: PAW.size * tall };
   }
 
-  /** The squirrel out over the sill, in front of the frame, shoving his acorn off toward the gears. */
-  private drawShove(g: CanvasRenderingContext2D, guest: Guest, x: number, base: number): void {
-    const a = this.c.art, p = this.shovePose(guest.t, x, base);
-    const wide = (p.tall * a.squirrelPush.width) / a.squirrelPush.height;
-    const put = (img: Img, dx: number, dy: number, alpha: number) => {
+  /** The squirrel out over the sill, in front of the frame, throwing his acorn at the gears. */
+  private drawThrow(g: CanvasRenderingContext2D, guest: Guest, x: number, base: number): void {
+    const p = this.throwPose(guest.t, x, base), { img, shade } = p.pose;
+    const wide = (p.tall * img.width) / img.height;
+    const put = (picture: Img, dx: number, dy: number, alpha: number) => {
       g.save();
       g.globalAlpha = alpha;
-      g.transform(p.dir, 0, p.dir * p.lean, 1, x + dx, p.foot + dy);
-      g.drawImage(img, -wide / 2, -p.tall, wide, p.tall);
+      g.transform(p.dir, 0, p.dir * p.lean, p.stretch, x + dx, p.foot + dy);
+      g.drawImage(picture, -wide / 2, -p.tall, wide, p.tall);
       g.restore();
     };
-    put(a.squirrelPushShade, 9, 11, 0.5 * p.z);
+    put(shade, 9, 11, 0.5 * p.z);
     g.save();
     g.globalAlpha = 0.6 + 0.4 * p.z;
-    g.drawImage(a.contact, x - wide * 0.6, p.foot - 11, wide * 1.15, 22);
+    g.drawImage(this.c.art.contact, x - wide * 0.55, p.foot - 11, wide * 1.1, 22);
     g.restore();
-    if (guest.t < SHOVE.go) drawCentred(g, guest.carry === "shard" ? a.shard : a.acorn, p.held.x, p.held.y, p.size, { rot: p.dir * HELD.rot });
-    put(a.squirrelPush, 0, 0, 1);
+    put(img, 0, 0, 1);
   }
 
   /** The cuckoo on its sled, `z` of the way from the back of the clock (0) to right out over the sill (1). */
@@ -769,16 +786,18 @@ class Cuckoo implements Level {
     g.restore();
   }
 
-  /** Acorns: one falling from a shooed squirrel, or one flying into the works. */
+  /** Acorns: one falling from a shooed squirrel, or one thrown into the works. */
   private drawFlights(g: CanvasRenderingContext2D): void {
     for (const f of this.flights) {
-      if (f.t < 0 || (f.shard && !f.steal)) continue; // still in his paws; a dropped shard has its own moment
-      const t = f.t / FLIGHT, img = f.shard ? this.c.art.shard : this.c.art.acorn;
+      if (f.t < 0 || f.shard) continue; // still in his paw; a dropped shard has its own moment
+      const t = f.t / FLIGHT, img = this.c.art.acorn;
       if (f.steal) {
-        // up and out toward us, then down into the works
-        const x = lerp(f.from.x, WORKS.x, t), y = lerp(f.from.y, WORKS.y, t) - Math.sin(t * Math.PI) * 130;
-        const size = lerp(f.size, 34, t) * (1 + 0.5 * Math.sin(t * Math.PI));
-        drawCentred(g, img, x, y, size, { rot: facing(f.from.x) * (HELD.rot - t * 7) });
+        // off the way he throws and up, bending over into the works; nearest us in the middle
+        const dir = facing(f.from.x);
+        const bend = { x: f.from.x - dir * Math.max(70, Math.abs(f.from.x - WORKS.x) * 0.5), y: Math.min(f.from.y, lerp(f.from.y, WORKS.y, 0.6)) - 100 };
+        const q = 1 - t, x = q * q * f.from.x + 2 * q * t * bend.x + t * t * WORKS.x, y = q * q * f.from.y + 2 * q * t * bend.y + t * t * WORKS.y;
+        const size = lerp(f.size, 34, t) * (1 + 0.35 * Math.sin(t * Math.PI));
+        drawCentred(g, img, x, y, size, { rot: -dir * t * 9 });
       } else {
         drawCentred(g, img, f.from.x + t * 40, f.from.y + t * t * 260, f.size, { rot: t * 6, alpha: 1 - Math.max(0, t - 0.8) * 5 });
       }
@@ -852,7 +871,7 @@ class Cuckoo implements Level {
   }
 }
 
-/** Which way a shoving squirrel is turned at `x`: 1 as painted (to the left), -1 mirrored, so it is always toward the gears. */
+/** Which way a throwing squirrel is turned at `x`: 1 as painted (to the left), -1 mirrored, so it is always toward the gears. */
 const facing = (x: number) => (x < WORKS.x ? -1 : 1);
 
 /** How far out the cuckoo's sled is: 0 at the back of the clock, 1 right out over the sill. */
@@ -1318,7 +1337,7 @@ export const cuckooChaos: MinigameDef<Art> = {
 
   async load(image) {
     const want = (name: string, pad?: number) => image(`minigames/cuckoo_chaos/${name}`).then((img) => (img ? trimmed(img, pad) : null));
-    const [wall, interior, gearLarge, gearMedium, stopped, lit, houseArt, doorsArt, squirrelArt, shardArt, startledArt, pushArt, cuckooArt, acornArt] = await Promise.all([
+    const [wall, interior, gearLarge, gearMedium, stopped, lit, houseArt, doorsArt, squirrelArt, shardArt, startledArt, windupArt, throwArt, cuckooArt, acornArt] = await Promise.all([
       image("minigames/cuckoo_chaos/bg"),
       image("minigames/clocktower/interior"),
       image("minigames/gear_fit/gear_large"),
@@ -1330,7 +1349,9 @@ export const cuckooChaos: MinigameDef<Art> = {
       want("squirrel"),
       want("squirrel_shard"),
       want("squirrel_startled"),
-      want("squirrel_push"),
+      want("squirrel_windup"),
+      // the older shoving picture has empty paws too, so it stands in until the throw is painted
+      want("squirrel_throw").then((img) => img ?? want("squirrel_push")),
       want("cuckoo"),
       want("acorn"),
     ]);
@@ -1338,7 +1359,7 @@ export const cuckooChaos: MinigameDef<Art> = {
     const acorn = acornArt ?? drawAcorn();
     const shardImg = shard();
     const squirrel = squirrelArt ?? drawSquirrel("acorn", acorn, shardImg);
-    const squirrelPush = pushArt ?? squirrel;
+    const shaded = (img: Img) => ({ img, shade: blurred(silhouette(img), 0.02) });
     const cuckoo = cuckooArt ?? drawCuckoo();
     const none = canvas(1, 1);
     const icon = canvas(80, 80);
@@ -1354,8 +1375,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       squirrel,
       squirrelShard: shardArt ?? drawSquirrel("shard", acorn, shardImg),
       squirrelStartled: startledArt ?? drawSquirrel("startled", acorn, shardImg),
-      squirrelPush,
-      squirrelPushShade: blurred(silhouette(squirrelPush), 0.02),
+      throwing: { ready: shaded(squirrel), windup: shaded(windupArt ?? squirrel), thrown: shaded(throwArt ?? squirrel) },
       cuckoo,
       cuckooDark: silhouette(cuckoo),
       cuckooShade: blurred(silhouette(cuckoo), 0.02),

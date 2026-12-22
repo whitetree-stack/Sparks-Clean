@@ -173,10 +173,10 @@ export class Sfx {
   }
 
   /** Breath of air, for gusts, swings and things flying past. */
-  whoosh({ gain = 0.25, length = 0.6, from = 400, to = 1800 } = {}): void {
+  whoosh({ gain = 0.25, length = 0.6, from = 400, to = 1800, delay = 0 } = {}): void {
     const ctx = this.ready();
     if (!ctx || !this.noise) return;
-    const t = ctx.currentTime;
+    const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const band = ctx.createBiquadFilter();

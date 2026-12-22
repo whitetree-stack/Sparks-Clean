@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Cuckoo Chaos: an overhand throw instead of the shove (2026-12-22)
+
+- Ryan: the shove looked awkward, because it pushed the acorn out over the ledge and then the acorn flew up. Now the squirrel winds up and throws it overhand; it leaves his paw, arcs up into the gears, and they jam when it lands.
+- The throw uses two new pictures, `squirrel_windup` and `squirrel_throw`. Until Ryan's new sheet is in, the older pictures stand in for them.
+- A squirrel holding the golden shard no longer throws: he ducks back in with it. It still costs a heart.
+- `sfx.whoosh` takes a `delay`.
+- Tests: the scripts behind `npm test` and the type check passed. A bot won hours 1, 2, 5 and 8, and lost by flashing the cuckoo and by doing nothing. The throw and the shard squirrel were stepped through in the dev build. Not tried on the Flip 2.
+
 ### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
 
 - Ryan: the shove stayed inside the house. The squirrel now leans out over the sill, in front of the frame, and shoves his acorn out; it flies up and into the gears, which jam when it lands instead of before. Then he slips back in with empty paws. He always turns toward the gears, so at the left-hand doors he shoves to the right.
