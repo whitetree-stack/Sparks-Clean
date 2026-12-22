@@ -20,7 +20,7 @@ starts() { local n i; for i in 1 2 3 4 5 6; do n=$(screen | grep -o 'Start numbe
 created() { adb logcat -b events -d | grep -E 'wm_(create_activity|relaunch\w*|restart_activity|destroy_activity|finish_activity)' | grep sparks | cut -c1-200; }
 shot() { adb exec-out screencap -p > "$SHOTS/$1.png"; }
 say() { adb shell am broadcast -n $LOCK/.AdbReceiver "$@" | tr -d '\r' | grep -o 'result=.*'; }
-restart() { adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 20; }
+restart() { adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 30; }
 # check <what> <text> <pattern>; checknot is its opposite
 check() { if grep -qE "$3" <<<"$2"; then echo "ok    $1"; else echo "FAIL  $1: $2"; fails=$((fails + 1)); fi; }
 checknot() { if grep -qE "$3" <<<"$2"; then echo "FAIL  $1: $2"; fails=$((fails + 1)); else echo "ok    $1"; fi; }
@@ -70,7 +70,7 @@ adb shell input keyevent SLEEP; sleep 3; adb shell input keyevent WAKEUP; sleep 
 adb shell am crash $GAME; sleep 6; check "a crash restarts the game" "$(top)" "$GAME/"; check "still locked" "$(mode)" "=LOCKED"
 sleep 8; saved=$(starts)
 restart; check "starts into the game" "$(top)" "$GAME/"; check "locked after a restart" "$(mode)" "=LOCKED"; shot 6-restarted
-now=$(starts); check "saves survive a restart ($saved, then $now)" "$((now > saved && saved > 0))" 1; created | tail -6; saved=$now
+now=$(starts); check "saves survive a restart, and the game starts just once ($saved, then $now)" "$((now == saved + 1 && saved > 0))" 1; created | tail -6; saved=$now
 adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked" "$(top)" "$GAME/|$LOCK/"
 now=$(starts); check "saves survive an update ($saved, then $now)" "$((now > saved && saved > 0))" 1
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset

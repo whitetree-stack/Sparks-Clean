@@ -36,12 +36,18 @@ import java.util.function.IntSupplier;
  */
 public class HomeActivity extends Activity {
     private static final long HOLD = 3000;
+    /**
+     * Just after power-on Android applies its theme and rebuilds every open screen, twice, which would restart the game
+     * in its first seconds. So the title stays up until this long has passed without a rebuild (each one starts it over).
+     */
+    private static final long SETTLE = 9000, JUST_STARTED = 120_000;
     private static final int GOLD = 0xffe8c27a, CREAM = 0xfff4ead2, DIM = 0xffa9a4b8;
 
     private enum Screen { NONE, PANEL, PIN, GROWN_UPS, SETUP }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable openPin = () -> askPin("Grown-ups: type the PIN", this::checkPin);
+    private final Runnable play = this::play;
     private Screen screen = Screen.NONE;
     private boolean l1, r1;
     /** Quick returns from the game in a row: after three it isn't restarted by itself, so a broken game can't loop. */
@@ -73,6 +79,12 @@ public class HomeActivity extends Activity {
         if (getSystemService(ActivityManager.class).getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask();
         if (screen == Screen.SETUP) screen = Screen.NONE;
         if (screen != Screen.NONE) return; // the lid was closed and opened on one of our screens
+        if (launchedAt == 0 && SystemClock.elapsedRealtime() < JUST_STARTED) {
+            show(page("Sparks of the Beacon"), null);
+            handler.removeCallbacks(play);
+            handler.postDelayed(play, SETTLE);
+            return;
+        }
         quickReturns = launchedAt > 0 && SystemClock.elapsedRealtime() - launchedAt < 20_000 ? quickReturns + 1 : 0;
         if (quickReturns >= 3) panel("The game stopped. Let's try again!");
         else play();
@@ -82,6 +94,7 @@ public class HomeActivity extends Activity {
     protected void onPause() {
         l1 = r1 = false;
         handler.removeCallbacks(openPin);
+        handler.removeCallbacks(play);
         super.onPause();
     }
 
