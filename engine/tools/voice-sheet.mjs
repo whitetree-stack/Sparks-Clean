@@ -51,7 +51,7 @@ export function voiceSheet(storyDir = STORY_DIR) {
       const text = (hash === -1 ? s : s.slice(0, hash)).replace(/\s*->.*$/, "").trim();
       const tags = [...pending, hash === -1 ? "" : s.slice(hash)].join(" ");
       pending = [];
-      if (!/[A-Za-z]/.test(text)) continue;
+      if (!/[A-Za-z]/.test(text) || /#\s*silent\b/.test(tags)) continue; // a silent line is a note, never read out
       const colon = text.indexOf(": ");
       const who = colon > 0 ? byName[text.slice(0, colon)] ?? "" : "";
       const words = who ? text.slice(colon + 2) : text;

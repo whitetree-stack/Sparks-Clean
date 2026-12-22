@@ -3,7 +3,7 @@
 
 === prologue ===
 // Ryan's opening film. Until it is in, clips/story/opening_film is a short stand-in card and the bedroom scene plays on.
-# clip: opening_film
+The opening film plays. # clip: opening_film # silent
 # room: bedroom # time: night # with: nobody # wear: tristan pajamas # wear: henry pajamas
 # music: bedroom_soft_loop 1 # ambience: rain 1 # wait: 3
 A soft rain pattered against the window, where a little glass crystal from G-Mom hung on a string.

@@ -37,7 +37,7 @@ while (stack.length && states < MAX_STATES) {
   while (story.canContinue) {
     const text = (story.Continue() ?? "").trim();
     const file = voiceFile(text, speakerOf(text));
-    if (!file) continue;
+    if (!file || (story.currentTags ?? []).includes("silent")) continue;
     reached.add(file);
     if (!sheet.has(file)) missing.set(file, text);
   }
