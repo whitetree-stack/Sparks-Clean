@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Back to reality: no realm costumes in the bedroom (2026-12-22)
+
+- Ryan: the morning is a "back to reality" moment, so nobody should be in their realm outfit. The family's sprites only have those costumes, so none are on stage in the epilogue any more. Every picture there now falls back to `bed_morning` (the boys waking up) until it is made, never to sprites.
+- The door pictures' prompts take only the face, hair and build from each character sheet and dress them in ordinary modern clothes in the colours of their realm outfits. G-Mom's secret gets a picture of its own, `gmom_bedside`, and cuts between her and the boys (`morning_tristan`, `morning_henry`). 14 pictures are to be made.
+- No line changed, so every recorded clip still fits.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
 ### The bedroom door ending (2026-12-22)
 
 - Ryan: the ending's group shots and the living room can't be drawn, so the epilogue is now his Rivendell idea. The boys wake, and the family comes through the bedroom door one at a time: Mom with her book, Uncle Ryan ducking, Aunt Kayla crocheting, Dad fixing the squeaky hinge (it was the kitchen sink), Logan's truck, and G-Mom last with a quiet look. Then her secret, the truck's spark, and a table laid for everyone. The living room is no longer used. Every character's recorded line there is kept as it was; 8 narrator lines are new and 7 are gone (`voice-tags.json`).
