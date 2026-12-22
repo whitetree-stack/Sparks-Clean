@@ -45,7 +45,7 @@ check "device owner without a reset" "$(flip setup)" "choose a PIN"
 
 echo "--- choosing a PIN and locking on the device"
 sleep 3; shot 1-setup; echo "      $(screen)"
-tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; echo "      $(screen)"; type_pin 2468; sleep 6; shot 3-locked
+tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; echo "      $(screen)"; type_pin 2468; sleep 16; shot 3-locked # just after power-on the lock waits 9 seconds
 check "the game is on" "$(top)" "$GAME/"
 check "locked" "$(mode)" "=LOCKED"
 check "Wi-Fi is off" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "disabled"
