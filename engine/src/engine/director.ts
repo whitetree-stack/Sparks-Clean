@@ -43,7 +43,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { facings, lookTargets, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { attend, calledByName, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -163,11 +163,17 @@ export interface CastEntry {
   height?: number;
   /** Stands a little apart from the group, like a villain facing the heroes. */
   apart?: boolean;
+  /** One of a pair who go about together (the brothers): they face the others before each other. */
+  pair?: string;
+  /** What others call them besides their name ("boys", "you two"), to tell whom a line is said to. */
+  also?: string[];
 }
 
 /** One character on screen: their sprite picture, where they stand, and the outfit and face it shows. */
 export interface SpriteCue {
   who: string; outfit: string; face: string; path: string; x: number; flip: boolean; top: number; height: number;
+  /** Whom they are looking at (cast id), or null for nobody in particular. */
+  at: string | null;
   /** The same still with the mouth open (<sprite>_talk), shown while the character speaks; absent when there is none. */
   talk?: string;
 }
@@ -270,7 +276,12 @@ export class Director {
   private drawn = { room: "", time: "" };
   /** Who is speaking the current line (cast id, "" for narration), and which way each character last faced. */
   private speaking = "";
-  private facing = new Map<string, boolean>();
+  private facing = new Map<string, { at: string | null; flip: boolean }>();
+  /** Who spoke or walked in lately, newest last: whom the next speaker is most likely talking with (sprites.mjs: attend). */
+  private heard: string[] = [];
+  /** Whom the current line calls by name, and who walks in on it. */
+  private named: string[] = [];
+  private arrived: string[] = [];
   /** Where each character on screen stands (fractions of the picture), for effects aimed at them. */
   private spots = new Map<string, { x: number; y: number }>();
   /** The voice clip of the line waiting to be read on, to speak again after the pause menu. */
@@ -509,6 +520,8 @@ export class Director {
   private reset(): void {
     this.story.ResetState();
     this.scene = emptyScene(this.cfg.defaultTime);
+    this.facing.clear();
+    this.heard = this.named = this.arrived = [];
     this.label = "";
     this.playedMs = 0;
     this.history = [];
@@ -548,6 +561,8 @@ export class Director {
     // The line shown again beside the choice: everyone faces its speaker straight away, not from the next line.
     this.speaking = this.speakerOf(checkpoint.label);
     this.facing.clear();
+    this.heard = this.speaking ? [this.speaking] : [];
+    this.named = this.arrived = [];
     this.sound.play("music", checkpoint.music ?? "", 1);
     this.sound.play("ambience", checkpoint.ambience ?? "", 1);
     this.scene = copyScene({ ...emptyScene(this.cfg.defaultTime), ...checkpoint.scene });
@@ -825,10 +840,13 @@ export class Director {
   /** Apply a line's staging to the scene and draw it. Returns the length of the dip to black, or 0. */
   private stage(line: Line): number {
     const speaker = this.speakerOf(line.text);
-    const turned = speaker !== this.speaking;
+    // The speaker is heard once their line is over, so on it `heard` still ends with whoever they are answering.
+    if (this.speaking) this.hear(this.speaking);
     this.speaking = speaker;
-    // A new speaker on stage: everyone turns to face them, even on a line with no staging.
-    if (line.staging.length === 0) return turned && this.scene.cast.some((m) => m.who === speaker) ? this.render(false) : 0;
+    this.named = speaker ? this.calledIn(line.text, speaker) : [];
+    this.arrived = [];
+    // Everyone turns to whoever speaks, even on a line with no staging.
+    if (line.staging.length === 0) return this.scene.cast.some((m) => m.who === speaker) ? this.render(false) : 0;
     for (const step of line.staging) {
       switch (step.do) {
         case "room":
@@ -847,7 +865,12 @@ export class Director {
           this.scene.cast = step.who.filter((who) => this.known(who)).map((who) => this.member(who));
           break;
         case "enter":
-          for (const who of step.who) if (this.known(who) && !this.scene.cast.some((m) => m.who === who)) this.scene.cast.push(this.member(who));
+          for (const who of step.who) {
+            if (!this.known(who) || this.scene.cast.some((m) => m.who === who)) continue;
+            this.scene.cast.push(this.member(who));
+            this.arrived.push(who);
+            if (who !== speaker) this.hear(who);
+          }
           break;
         case "exit":
           this.scene.cast = this.scene.cast.filter((m) => !step.who.includes(m.who));
@@ -877,6 +900,11 @@ export class Director {
     return this.render(false);
   }
 
+  /** Remember who spoke or walked in last, once each. */
+  private hear(who: string): void {
+    this.heard = [...this.heard.filter((w) => w !== who), who];
+  }
+
   private member(who: string): Member {
     const was = this.scene.cast.find((m) => m.who === who);
     return was ? { ...was } : { who, outfit: this.scene.wardrobe[who] ?? this.cfg.defaultOutfit, face: this.cfg.defaultFace };
@@ -899,6 +927,13 @@ export class Director {
     if (colon < 1) return "";
     const name = text.slice(0, colon);
     return Object.keys(this.cast).find((who) => this.cast[who].name === name) ?? "";
+  }
+
+  /** Whom a line calls by name. What a pair is called together ("boys") means nothing between the two of them. */
+  private calledIn(text: string, speaker: string): string[] {
+    const { pair } = this.cast[speaker];
+    return calledByName(text.slice(text.indexOf(": ") + 2),
+      Object.entries(this.cast).map(([who, c]) => ({ who, name: c.name, also: pair && c.pair === pair ? [] : c.also })));
   }
 
   private made = (name: string): boolean => this.media.image(name) !== null;
@@ -951,23 +986,23 @@ export class Director {
     const sizeOf = (who: string) => this.cfg.spriteSize * scale * (this.cast[who]?.height ?? 1);
     const spots = spotsFor(shown.map((member) => ({ size: sizeOf(member.who), apart: this.cast[member.who]?.apart })));
     const defaults = { outfit: this.cfg.defaultOutfit, face: this.cfg.defaultFace };
-    // Listeners face whoever is speaking; the speaker faces the nearest other character (sprites.mjs: facings).
-    const flips = facings(shown.map((member, i) => ({ x: spots[i], look: member.look, speaking: member.who === this.speaking, before: this.facing.get(member.who) })));
-    this.facing = new Map(shown.map((member, i) => [member.who, flips[i]]));
+    // Listeners face whoever is speaking; the speaker faces whoever they are talking with (sprites.mjs: attend).
+    const looks = attend(shown.map((member, i) => ({ who: member.who, x: spots[i], look: member.look, pair: this.cast[member.who]?.pair, before: this.facing.get(member.who) })),
+      { speaking: this.speaking, named: this.named, heard: this.heard, arrived: this.arrived });
+    this.facing = new Map(shown.map((member, i) => [member.who, looks[i]]));
     const heightOf = (who: string) => this.cast[who]?.height ?? 1;
-    const looks = lookTargets(shown.map((member, i) => ({ x: spots[i], speaking: member.who === this.speaking })));
     const list = shown.flatMap((member, i) => {
       let sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
       // Facing someone shorter, a still lowers its eyes (<sprite>_down), as the figures do.
-      const at = looks[i];
-      if (sprite && at !== null && heightOf(shown[at].who) < this.cfg.lookDownBelow * heightOf(member.who) && this.looksDown(sprite)) sprite = `${sprite}_down`;
+      const { at, flip } = looks[i];
+      if (sprite && at && heightOf(at) < this.cfg.lookDownBelow * heightOf(member.who) && this.looksDown(sprite)) sprite = `${sprite}_down`;
       const file = sprite ? this.media.image(sprite) : null;
       const talk = sprite && this.cfg.talkingMouths ? this.media.image(`${sprite}_talk`) ?? undefined : undefined;
       if (!file) {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
       }
-      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
+      return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip, at, ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
     this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)).filter((path) => this.usable(path)));
