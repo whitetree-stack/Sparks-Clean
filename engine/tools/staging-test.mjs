@@ -1,6 +1,6 @@
 // Plays every line of the story through the real director, without a screen, and fails if anyone on stage faces the
 // wrong way: listeners face whoever is speaking, the speaker faces whoever they call by name (or someone, at least),
-// and nobody at the end of the row looks off stage. Part of npm test. `npm run staging` prints the whole story with
+// and nobody at the end of the row looks off stage. In the ending's close rooms everyone looks at the player instead. Part of npm test. `npm run staging` prints the whole story with
 // who stands where: "H> T>* <K" is Henry, Tristan (speaking) and Kayla, each arrow the way they face.
 
 import { Story } from "inkjs";
@@ -32,6 +32,13 @@ const check = (text) => {
   if (told.has(`${shown}|${text}`)) return;
   told.add(`${shown}|${text}`);
   if (print) console.log(`${shown.padEnd(52)} ${text}`);
+  // Up close (config.ts: closeRooms) everyone looks out at the player, so nobody is ever mirrored, and in their home
+  // clothes the picture reaches past the bottom of the frame, so no cut edge shows.
+  if (row.some((s) => s.close)) {
+    for (const s of row) if (s.flip || !s.close) problems.push(`${s.who} doesn't face the player: ${shown}  ${text}`);
+    for (const s of row) if (s.outfit !== "home" || s.top + s.height < 1) problems.push(`${s.who} shows a cut edge or the wrong clothes: ${shown}  ${text}`);
+    return;
+  }
   if (row.length < 2) return;
   const looked = director.scene.cast.filter((m) => m.look).map((m) => m.who);
   const speaker = row.find((s) => s.who === director.speaking);

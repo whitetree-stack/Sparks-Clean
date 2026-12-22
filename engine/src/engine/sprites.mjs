@@ -8,6 +8,12 @@
 /** The sprite canvas, in pixels. */
 export const CANVAS = { width: 1350, height: 1580, top: 125, feet: 1535 };
 
+/**
+ * A close-up sprite (config.ts: closeUpOutfits) is the top 61% of a figure, head to thighs, on the same canvas and
+ * running off its bottom edge: how tall the whole figure would be, in canvas pixels.
+ */
+export const CLOSE_UP = { figure: Math.round((CANVAS.height - CANVAS.top) / 0.61) };
+
 /** "sprites/pip_everyday_happy" */
 export const spriteName = (who, outfit, face) => `sprites/${who}_${outfit}_${face}`;
 
@@ -131,6 +137,16 @@ export function fitSprite(name, m, anchors = {}) {
   return { scale, x: tx - scale * (m.middle + own.anchor[0]), y, anchored: true };
 }
 
+/**
+ * Where a close-up picture goes on its canvas: the head at the top, the middle of the figure in the middle, and the
+ * body running off the bottom. `body`: how tall the whole figure would be in the picture's own pixels, from
+ * tools/closeups.json; without it, the picture is taken to end above the knees.
+ */
+export function fitCloseUp(m, body = (m.feet - m.top + 1) / 0.62) {
+  const scale = CLOSE_UP.figure / body;
+  return { scale, x: CANVAS.width / 2 - m.middle * scale, y: CANVAS.top - m.top * scale, bottom: CANVAS.top + (m.feet - m.top + 1) * scale };
+}
+
 /** How a group stands: room per figure and between figures, in picture heights, and how much of the width it may use. */
 export const STAGING = { body: 0.42, gap: 0.05, apart: 0.12, span: 0.86 };
 
@@ -142,7 +158,7 @@ export const STAGING = { body: 0.42, gap: 0.05, apart: 0.12, span: 0.86 };
  * @param {number | { size: number, apart?: boolean }[]} people a count (all the same size) or each one's size in picture heights
  * @param {number} aspect the picture's width over its height
  */
-export function spotsFor(people, aspect = 16 / 9) {
+export function spotsFor(people, aspect = 16 / 9, span = STAGING.span) {
   const list = typeof people === "number" ? Array.from({ length: Math.max(0, people) }, () => ({ size: 0.7 })) : people;
   if (list.length === 0) return [];
   if (list.length === 1) return [0.5];
@@ -151,7 +167,7 @@ export function spotsFor(people, aspect = 16 / 9) {
     return ((a.size + b.size) / 2) * STAGING.body + STAGING.gap + (a.apart || b.apart ? STAGING.apart : 0);
   });
   const total = steps.reduce((sum, d) => sum + d, 0) / aspect;
-  const squeeze = Math.min(1, STAGING.span / total);
+  const squeeze = Math.min(1, span / total);
   const spots = [0];
   for (const d of steps) spots.push(spots.at(-1) + (d / aspect) * squeeze);
   const shift = 0.5 - spots.at(-1) / 2;
@@ -160,10 +176,10 @@ export function spotsFor(people, aspect = 16 / 9) {
 
 /**
  * The top and height of a sprite's canvas as fractions of the picture's height, for a figure `size` picture-heights
- * tall whose feet stand at `floor`.
+ * tall whose feet stand at `floor`. `figure`: how tall that figure is on the canvas (CLOSE_UP.figure for a close-up).
  */
-export function placeFor(size, floor) {
-  const height = (size * CANVAS.height) / (CANVAS.feet - CANVAS.top);
+export function placeFor(size, floor, figure = CANVAS.feet - CANVAS.top) {
+  const height = (size * CANVAS.height) / figure;
   return { top: floor - size - (height * CANVAS.top) / CANVAS.height, height };
 }
 
@@ -183,7 +199,7 @@ export function tintFor([r, g, b], strength = 0.7) {
  * the ones in front of it, whose shadows fall on it.
  */
 export function layered(list) {
-  const order = [...list].sort((a, b) => Math.abs(b.x - 0.5) - Math.abs(a.x - 0.5) || a.x - b.x);
+  const order = [...list].sort((a, b) => (a.front ? 1 : 0) - (b.front ? 1 : 0) || Math.abs(b.x - 0.5) - Math.abs(a.x - 0.5) || a.x - b.x);
   return order.map((s, depth) => ({ ...s, depth, casters: order.slice(depth + 1) }));
 }
 

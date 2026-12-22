@@ -42,6 +42,15 @@ Newest first.
 - The clock houses are about a quarter bigger and further apart, they cast a shadow, and the buttons under them are brass-ringed stones. The d-pad's houses are shut and dim until hour 4, instead of see-through with a bar across.
 - Tests: `npm test` passed. Both sheets and the wall were tried with dummy pictures through `npm run drops`. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
 
+### The ending: the family in the doorway, looking at you (2026-12-22)
+
+- Ryan: use the doorway picture as a background and stand the family in it as sprites in their home clothes, looking into the camera, with their true sizes set in the game. The painted picture for each person is gone. The family now gathers in the doorway one by one, and the last line, "is the brightest light of all", is all six of them together.
+- New close rooms (`closeRooms` in `config.ts`): people stand thighs up, are never mirrored, keep the light they were drawn in, and step forward as they come in. Logan kneels in front of the others (`closeInFront`). `tools/closeups.json` holds each picture's true size.
+- G-Mom's talk with the boys is by their window (`rooms/bedroom_window`, cut from `bed_morning`), with her crystal hanging behind her. The boys answer in `morning_tristan` and `morning_henry`.
+- Five recorded lines are out because they don't work to the camera: "The brothers looked at each other...", "She caught the boys' eyes...", "Tristan and Henry looked at Logan...", and G-Mom and Mom's "Let them wake up, Lauren" and "Adventure? They've been asleep all night!". They are kept as comments where they were, with their recordings and voice tags. G-Mom's wink now has no words over it.
+- `staging-test` checks that everyone in a close room faces the player and that no cut edge shows.
+- Tests: every part of `npm test` passed (with `staging-test` and `sprite-test` extended), and so did `npm run save-check -- origin/main`: all 26 saves load exactly. The whole ending was played in the dev build with Ryan's sprites, and every change of picture was looked at.
+
 ### One picture per character, and everyone facing the right way (2026-12-22)
 
 - Ryan: sprites sometimes showed twice during changes. A new face or pose was a second picture faded in over the first, which stayed up (at its old spot, if the character had moved) until it was covered. Each character is now one sprite whose picture is swapped in a single frame, with a small give at the knees (`src/ui/settle.ts`, `spriteSettleMs`). The boys' figures change stance the same way; only their features blend, for 90 ms.

@@ -28,7 +28,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
+import { CANVAS, fitCloseUp, fitSprite } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
 import { cutCreatures } from "./creatures.mjs";
 
@@ -149,6 +149,9 @@ function measure(path) {
 // Where each sprite's face is, to line a character's sprites up on their faces (see fitSprite).
 const ANCHORS = JSON.parse(readFileSync(new URL("./sprite-anchors.json", import.meta.url), "utf8"));
 delete ANCHORS["//"];
+// How tall each close-up's whole figure would be in its picture (see fitCloseUp), and the outfits drawn that way.
+const CLOSEUPS = JSON.parse(readFileSync(new URL("./closeups.json", import.meta.url), "utf8"));
+const CLOSE_OUTFITS = new Set(CLOSEUPS.outfits);
 for (const drop of files("sprites", PICTURE)) {
   const named = SPRITE.exec(drop.name);
   if (!named) { notes.push(`sprites/${drop.name}: a sprite is named <who>_<outfit>_<face>, as in pip_everyday_happy; left alone`); continue; }
@@ -156,10 +159,22 @@ for (const drop of files("sprites", PICTURE)) {
   if (!stale(drop, dest)) { same.push(drop.name); continue; }
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
+  // Close-ups (head to thighs) run off the bottom of the canvas, at the size their figure really is.
+  if (CLOSE_OUTFITS.has(named[2])) {
+    const fit = fitCloseUp(m, CLOSEUPS[drop.name]);
+    if (!CLOSEUPS[drop.name]) notes.push(`sprites/${drop.name}: not measured yet (tools/closeups.json), so its size is a guess`);
+    place(drop, dest, fit);
+    continue;
+  }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
   // A talking twin is its still with another mouth, so it is placed exactly as the still is.
   const { scale, x, y, anchored } = fitSprite(drop.name.replace(/_talk$/, ""), m, ANCHORS);
   if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
+  place(drop, dest, { scale, x, y });
+}
+
+/** Scales a picture and puts it on the sprite canvas with its corner at x, y. */
+function place(drop, dest, { scale, x, y }) {
   const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",
     `format=rgba,scale=iw*${scale.toFixed(5)}:-1:flags=lanczos,pad=iw+${2 * pad}:ih+${2 * pad}:${pad}:${pad}:color=black@0,`

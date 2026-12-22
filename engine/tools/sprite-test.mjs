@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, SPRITE_FIT, attend, calledByName, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -83,4 +83,11 @@ const leaning = { ...anchors, pip_everyday_sad: { size: 1, anchor: [0, -700], he
 const sad = fitSprite("pip_everyday_sad", fig, leaning);
 assert.ok(CANVAS.feet - (sad.y + sad.scale * fig.feet) <= SPRITE_FIT.float + 1e-9, "a crouch lifts the feet only so far");
 assert.equal(fitSprite("pip_everyday_happy", { ...fig, top: 300 }, anchors).anchored, false, "drawn again since measuring: on its feet");
+
+// Close-ups: a whole figure of the height given, its head at the top line, drawn at the same size as a full sprite's.
+const near = fitCloseUp({ top: 10, feet: 2047, middle: 680 }, 3400);
+assert.ok(Math.abs(near.scale * 3400 - CLOSE_UP.figure) < 1e-9 && Math.abs(near.y + near.scale * 10 - CANVAS.top) < 1e-9, "sized by the whole figure, head at the top");
+const seen = placeFor(1.4, 1.6, CLOSE_UP.figure);
+assert.ok(Math.abs(seen.top + (seen.height * CANVAS.top) / CANVAS.height - 0.2) < 1e-9, "the head is one whole figure above the floor");
+assert.deepEqual(layered([{ x: 0.5 }, { x: 0.2, front: true }]).map((s) => s.x), [0.5, 0.2], "whoever is in front is drawn last");
 console.log("sprite-test: all passed");

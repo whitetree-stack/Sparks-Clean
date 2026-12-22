@@ -93,6 +93,22 @@ export const config = {
   } as Record<string, number>,
   spriteRise: 0.35,
   /**
+   * Rooms seen up close: the ending's doorway. People there wear their close-up sprites (closeUpOutfits), stand hips
+   * up in the frame at true sizes, look out at the player (never mirrored) and step forward as they come in.
+   * size and floor work like spriteSize and spriteFloor for a whole figure; the floor is far below the picture.
+   * span is how much of the width a full row may use, from the middle of the first person to the middle of the last.
+   */
+  closeRooms: {
+    bedroom_door: { size: 1.2, floor: 1.625, span: 0.66 },
+    bedroom_window: { size: 1.45, floor: 1.8, span: 0.66 },
+  } as Record<string, { size: number; floor: number; span: number }>,
+  /** Outfits drawn from the head to the knees rather than head to foot (tools/closeups.json). */
+  closeUpOutfits: ["home"] as string[],
+  /** Someone too small for that framing comes nearer, in front of everyone: where across the picture (the middle when alone), then size and floor as above. */
+  closeInFront: {
+    logan: { x: 0.36, size: 1.05, floor: 1.435 },
+  } as Record<string, { x: number; size: number; floor: number }>,
+  /**
    * A little life in each place, drawn over the picture (src/ui/effects.ts): dust, fireflies, glints, motes, pages,
    * snow or embers, optionally with a colour ("dust blue"). Keyed by "<room>_<time>" or the room; a room not listed has
    * none, and nor does a full picture.
