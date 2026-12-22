@@ -422,7 +422,7 @@
       "minigames/cuckoo_chaos/squirrel",
       "minigames/cuckoo_chaos/squirrel_shard",
       "minigames/cuckoo_chaos/squirrel_startled",
-      "minigames/cuckoo_chaos/squirrel_push",
+      null,
       null,
       "minigames/cuckoo_chaos/acorn"
     ]

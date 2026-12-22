@@ -2,12 +2,18 @@
 
 Newest first.
 
+### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
+
+- Ryan: the shove stayed inside the house. The squirrel now leans out over the sill, in front of the frame, and shoves his acorn out; it flies up and into the gears, which jam when it lands instead of before. Then he slips back in with empty paws. He always turns toward the gears, so at the left-hand doors he shoves to the right.
+- `drops/minigames/cuckoo_chaos/squirrel_push.png` is a file of its own now: Ryan's shoving squirrel without the acorn, which is drawn apart so it can leave his paws. The guests sheet's fourth cell is no longer used.
+- Tests: `npm test` passed. The shove was looked at frame by frame from doors on both sides. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
 ### Cuckoo Chaos: the painted art is in (2026-12-22)
 
 - Ryan made the three pictures: the squirrels, cuckoo and acorn, the clock house with its doors, and the clock wall. They replace every drawn shape; the pictures themselves stay on disk (`drops/`), as always.
 - The doorway is a dim wooden box with a low warm light, a floor, and shade under the arch, and each squirrel has a shadow under his feet, so he stands in the house instead of on top of it. Squirrels keep one size in every pose.
 - Ryan: the cuckoo looked like a sprite pasted on another sprite. It now stands on a wooden sled that rides two brass rails from the dark back of the clock, over the sill and out in front of the frame, growing and catching the light as it comes. Its shadow falls on the house and the shelf, and it bows as it sings. The picture is a file of its own, `drops/minigames/cuckoo_chaos/cuckoo.png`: Ryan's bird without its sideways spring and wall plate, on a sled cut from the house's own wood. The guests sheet's fifth cell is no longer used.
-- A squirrel who gets his acorn in shoves it out of sight past the frame. A peeking squirrel comes up to his whiskers. The doors' hinges lap over the brass frame. The houses are a little taller and the gears a little darker.
+- A peeking squirrel comes up to his whiskers. The doors' hinges lap over the brass frame. The houses are a little taller and the gears a little darker.
 - Tests: `npm test` passed. Every pose was looked at close up in the doorway. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing. Not yet tried on the Flip 2.
 
 ### Cuckoo Chaos ready for painted art (2026-12-22)
