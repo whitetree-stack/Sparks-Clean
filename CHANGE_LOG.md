@@ -2,6 +2,14 @@
 
 Newest first.
 
+### New back-view boys for Cuckoo Chaos and Vine Blaster, not switched on yet (2026-12-22)
+
+- `src/minigames/rig/lightBoy.ts`: one boy for both games, made from Ryan's back-view sheets: a standing body, a lunge, and the right arm turning at the shoulder. Henry's lantern is a piece of its own and hangs straight. Either boy is mirrored to aim at things behind him.
+- The games use them only when all seven pictures are in `minigames/boys/` (`<who>_stand`, `<who>_lunge`, `<who>_arm`, `henry_lantern`). Without them the older boys stay. Ryan has a mockup to look at first.
+- In Cuckoo Chaos the new boys stand one on each side, so the Cutter never crosses Henry. They lunge with a flash there, and while charging a big shot in Vine Blaster.
+- Vine Blaster: the bough had see-through gaps along its top, so the boys seemed to float. It is solid now.
+- Tests: the scripts behind `npm test` and the type check passed. A bot won Cuckoo Chaos hours 1, 2, 5 and 8 with the new boys. Both games were filmed with each boy aiming and shooting. Not tried on the Flip 2.
+
 ### Cuckoo Chaos: an overhand throw instead of the shove (2026-12-22)
 
 - Ryan: the shove looked awkward, because it pushed the acorn out over the ledge and then the acorn flew up. Now the squirrel winds up and throws it overhand; it leaves his paw, arcs up into the gears, and they jam when it lands.

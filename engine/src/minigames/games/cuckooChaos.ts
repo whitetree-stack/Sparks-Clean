@@ -10,6 +10,7 @@ import type { Button, Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
 
 // --- the doors -------------------------------------------------------------------------------------------------------
 
@@ -46,6 +47,8 @@ const GEAR = { size: 230, large: 20, medium: 15, reach: 164 };
 const LANTERN = { x: 1790, y: 300, h: 260 };
 const GROUND = 1062;
 const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 150, height: 290 }, henry: { x: 320, height: 275 } };
+/** The newer boys stand one on each side, so a lunge or the long Cutter never crosses the other brother. */
+const LIGHT_STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 130, height: 300 }, henry: { x: 1770, height: 285 } };
 
 // --- the levels ------------------------------------------------------------------------------------------------------
 
@@ -115,6 +118,8 @@ interface Art {
   lanternStopped: Img;
   lanternLit: Img;
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  /** The newer painted boys; used when both have all their pictures. */
+  lightBoys: Record<Player, LightBoyArt> | null;
   spark: Img;
   puff: Img;
   warm: Img;
@@ -194,6 +199,7 @@ class Cuckoo implements Level {
   private flights: Flight[] = [];
   private fx = new Particles();
   private boys: Record<Player, BoyRig>;
+  private lightBoys: Record<Player, LightBoy> | null = null;
   private aim = { x: 1290, y: 560 };
   private raise = 0;
   private pushT = 0;
@@ -216,6 +222,8 @@ class Cuckoo implements Level {
     const hearts = c.easy ? 5 : 3;
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: this.stage.shoo, icons: [c.art.icon], active: -1, note: "" };
     this.boys = { tristan: this.makeBoy("tristan"), henry: this.makeBoy("henry") };
+    const light = c.art.lightBoys;
+    if (light) this.lightBoys = { tristan: new LightBoy(light.tristan, { ...LIGHT_STAND.tristan, ground: GROUND - 8 }), henry: new LightBoy(light.henry, { ...LIGHT_STAND.henry, ground: GROUND - 8 }) };
     // one squirrel in the second half has a light shard instead of an acorn
     this.shardAt = Math.floor(this.stage.shoo * rand(0.45, 0.75));
   }
@@ -481,6 +489,20 @@ class Cuckoo implements Level {
       this.aim.y = damp(this.aim.y, target.y, 10, dt);
     }
     this.raise = damp(this.raise, this.pushT > 0 ? 1 : 0.5, this.pushT > 0 ? 18 : 4, dt);
+    if (this.lightBoys) {
+      const flash = this.beam ? this.doors[this.beam.k].flash : 0;
+      for (const p of ["tristan", "henry"] as Player[]) {
+        const boy = this.lightBoys[p], active = p === this.c.player;
+        boy.dim = damp(boy.dim, active ? 0 : 0.5, 6, dt);
+        boy.aim = { ...this.aim };
+        // between flashes the light stays nearly up, ready for the next one
+        boy.raise = active ? 0.7 + this.raise * 0.3 : 0;
+        boy.lunging = active && this.pushT > 0;
+        boy.lit = active && flash > 0.02 && target ? { at: target, colour: "rgba(255,214,140,0.95)", strength: flash * 0.6 } : null;
+        boy.update(dt);
+      }
+      return;
+    }
     for (const p of ["tristan", "henry"] as Player[]) {
       const rig = this.boys[p];
       const active = p === this.c.player;
@@ -537,8 +559,12 @@ class Cuckoo implements Level {
     for (const [k, d] of this.doors.entries()) this.drawDoor(g, d, k);
     this.drawFlights(g);
     this.drawBeam(g);
-    for (const p of ["tristan", "henry"] as Player[]) if (p !== this.c.player) this.boys[p].draw(g);
-    this.boys[this.c.player].draw(g);
+    const boys = this.lightBoys ?? this.boys;
+    for (const p of ["tristan", "henry"] as Player[]) {
+      this.lightBoys?.[p].drawShadow(g);
+      if (p !== this.c.player) boys[p].draw(g);
+    }
+    boys[this.c.player].draw(g);
     this.fx.draw(g, false);
     this.fx.draw(g, true);
     this.drawShard(g);
@@ -832,7 +858,7 @@ class Cuckoo implements Level {
   private drawBeam(g: CanvasRenderingContext2D): void {
     if (!this.beam) return;
     const rig = this.boys[this.c.player];
-    const from = rig.tip.x || rig.tip.y ? rig.tip : rig.shoulders[1];
+    const from = this.lightBoys?.[this.c.player].tip ?? (rig.tip.x || rig.tip.y ? rig.tip : rig.shoulders[1]);
     const to = this.doors[this.beam.k].def;
     const t = this.beam.t / 0.35;
     const colour = this.c.player === "henry" ? "255,214,130" : "255,150,110";
@@ -1384,6 +1410,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       want("acorn"),
     ]);
     const [tristan, henry] = await Promise.all([loadBoy(image, "tristan"), loadBoy(image, "henry")]);
+    const [lightT, lightH] = await Promise.all([loadLightBoy(image, "tristan"), loadLightBoy(image, "henry")]);
     const acorn = acornArt ?? drawAcorn();
     const shardImg = shard();
     const squirrel = squirrelArt ?? drawSquirrel("acorn", acorn, shardImg);
@@ -1411,6 +1438,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       lanternStopped: stopped ? trimmed(stopped) : standIn(120, 240, "#8a7a5a"),
       lanternLit: lit ? trimmed(lit) : standIn(120, 240, "#f0d08a"),
       boys: { tristan, henry },
+      lightBoys: lightT && lightH ? { tristan: lightT, henry: lightH } : null,
       spark: twinkle("255,214,130"),
       puff: softLight("rgba(200,190,170,0.6)", 64),
       contact: softLight("rgba(4,1,0,1)", 64),

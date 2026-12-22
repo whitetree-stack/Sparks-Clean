@@ -10,6 +10,7 @@ import { VineRig, type VineArt } from "../rig/vine";
 import { vineDef } from "../rig/vineDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { canvas, clamp, damp, drawCover, H, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
@@ -49,6 +50,8 @@ interface Art {
   bough: HTMLCanvasElement;
   beacon: [Img, Img, Img]; // caged, half free, free
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  /** The newer painted boys; used when both have all their pictures. */
+  lightBoys: Record<Player, LightBoyArt> | null;
   vine: VineArt;
   pickups: PickupArt;
   orb: Record<Player, HTMLCanvasElement>;
@@ -98,7 +101,8 @@ function paintBough(trunk: Img | null): HTMLCanvasElement {
   g.fillRect(-40, top - 30, W + 80, 60);
   g.restore();
   if (trunk) {
-    const sx = trunk.width * 0.3, sw = trunk.width * 0.42, sy = trunk.height * 0.5, sh = trunk.height * 0.4;
+    // only the solid middle of the trunk: its ragged sides would leave gaps under the boys' feet
+    const sx = trunk.width * 0.36, sw = trunk.width * 0.24, sy = trunk.height * 0.5, sh = trunk.height * 0.4;
     g.save();
     g.translate(0, top + depth);
     g.rotate(-Math.PI / 2);
@@ -247,6 +251,7 @@ class Wave implements Level {
   private flare = 0;
   private flareRing = -1;
   private boys: Record<Player, BoyRig>;
+  private lightBoys: Record<Player, LightBoy> | null = null;
   private sway = { t: 0, v: 0 };
   /** Power-ups that drift down from withered pods, and Gloom Motes that float across: shoot one to take it. */
   private drops: { id: PickupId; x: number; y: number; vx: number; t: number; life: number }[] = [];
@@ -273,6 +278,8 @@ class Wave implements Level {
       tristan: this.makeBoy("tristan"),
       henry: this.makeBoy("henry"),
     };
+    const light = c.art.lightBoys;
+    if (light) this.lightBoys = { tristan: new LightBoy(light.tristan, { ...STAND.tristan, ground: GROUND }), henry: new LightBoy(light.henry, { ...STAND.henry, ground: GROUND }) };
     this.hud = { hearts: this.energy, heartsMax: this.energy, progress: 0, goal: this.total, icons: [], active: -1, note: "" };
   }
 
@@ -386,6 +393,20 @@ class Wave implements Level {
 
   /** Arms follow the ring: Tristan holds the Cutter out in both hands, Henry raises his lantern. The other waits. */
   private poseBoys(dt: number): void {
+    if (this.lightBoys) {
+      for (const p of ["tristan", "henry"] as Player[]) {
+        const boy = this.lightBoys[p], active = p === this.c.player && this.state === "playing";
+        boy.dim = damp(boy.dim, p === this.c.player ? 0 : 0.5, 6, dt);
+        boy.aim = { ...this.aim };
+        boy.raise = damp(boy.raise, active ? 1 : 0, 10, dt);
+        // he braces while he charges, and holds it until the big shot's kick is over
+        boy.lunging = active && (this.charge > 0.12 || (boy.lunging && this.recoil > 0.05));
+        boy.kick = active ? this.recoil : 0;
+        boy.lit = { at: BEACON, colour: "rgba(255,214,140,0.9)", strength: 0.35 };
+        boy.update(dt);
+      }
+      return;
+    }
     for (const p of ["tristan", "henry"] as Player[]) {
       const rig = this.boys[p];
       const active = p === this.c.player;
@@ -439,6 +460,7 @@ class Wave implements Level {
 
   /** Where shots come from: the Cutter's lens or the lantern's flame. */
   private muzzle(): { x: number; y: number } {
+    if (this.lightBoys) return this.lightBoys[this.c.player].tip;
     const rig = this.boys[this.c.player];
     const t = rig.tip;
     if (t.x || t.y) return t;
@@ -829,8 +851,9 @@ class Wave implements Level {
     // the bough in front, and the boys on it
     g.drawImage(a.bough, 0, 0);
     for (const p of ["tristan", "henry"] as Player[]) {
-      this.boys[p].drawShadow(g, GROUND + 4);
-      this.boys[p].draw(g);
+      const boy = this.lightBoys?.[p] ?? this.boys[p];
+      boy.drawShadow(g, GROUND + 4);
+      boy.draw(g);
     }
 
     // light
@@ -1092,12 +1115,14 @@ export const vineBlaster: MinigameDef<Art> = {
     const beacon = (img: Img | null, colour: string): Img => (img ? trimmed(img) : standIn(240, 560, colour, "Beacon"));
     const bark = trunk ? trimmed(trunk) : null;
     const [tristan, henry] = await Promise.all([loadBoy(image, "tristan"), loadBoy(image, "henry")]);
+    const [lightT, lightH] = await Promise.all([loadLightBoy(image, "tristan"), loadLightBoy(image, "henry")]);
     return {
       backdrop: backdrop ?? standIn(1920, 1080, "#0d1a2e"),
       crown: paintCrown(bark),
       bough: paintBough(bark),
       beacon: [beacon(caged, "#3a3020"), beacon(half, "#8a6a30"), beacon(free, "#e0b040")],
       boys: { tristan, henry },
+      lightBoys: lightT && lightH ? { tristan: lightT, henry: lightH } : null,
       vine,
       pickups: await loadPickups(image),
       // Tristan's Cutter shoots blue-white light, Henry's lantern warm gold
