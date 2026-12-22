@@ -69,10 +69,14 @@ function problems() {
 }
 
 try {
-  const devices = adb("devices").text.split("\n").slice(1).filter((l) => l.trim());
-  if (devices.length !== 1 || !devices[0].endsWith("device")) {
-    throw new Error(devices.length ? `Expected one ready device, found:\n${devices.join("\n")}` : "No device. Plug the Flip 2 in and turn USB debugging on.");
+  // Other programs on the computer can look like an emulator to adb ("emulator-5554 offline"), so only ready ones count.
+  const listed = adb("devices").text.split("\n").slice(1).map((l) => l.trim()).filter(Boolean);
+  const ready = listed.filter((l) => /\sdevice$/.test(l)).map((l) => l.split(/\s+/)[0]);
+  const serial = process.env.ANDROID_SERIAL ?? (ready.length === 1 ? ready[0] : null);
+  if (!serial || !ready.includes(serial)) {
+    throw new Error(listed.length ? `Expected one ready device (or set ANDROID_SERIAL), found:\n${listed.join("\n")}` : "No device. Plug the Flip 2 in and turn USB debugging on.");
   }
+  process.env.ANDROID_SERIAL = serial; // every adb call below goes to this one
   if (command === "check" || command === "setup") {
     const prop = (name) => shell(`getprop ${name}`);
     console.log(`${prop("ro.product.model")}, Android ${prop("ro.build.version.release")} (${prop("ro.build.display.id")})`);
