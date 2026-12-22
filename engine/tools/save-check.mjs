@@ -37,7 +37,8 @@ function probe(story) {
   story.onError = (message, type) => { if (type !== 1) problems.push(message); };
   run(story);
   const after = story.state.toJson();
-  for (let i = 0; i < story.currentChoices.length; i++) {
+  const choices = story.currentChoices.length; // counted now: the list changes as each one is played
+  for (let i = 0; i < choices; i++) {
     story.state.LoadJson(after);
     story.ChooseChoiceIndex(i);
     run(story);

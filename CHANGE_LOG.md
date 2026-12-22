@@ -2,6 +2,15 @@
 
 Newest first.
 
+### The intro film goes in; a reason to visit the boys' room (2026-12-22)
+
+- Ryan's intro film (`FHD_intro.mp4`, 4:41) is `clips/story/opening_film`. It covers the whole of the old bedroom opening, from the rain on the window to Henry grabbing the lantern and the title, so those scenes are out of `act1.ink` and the story picks up in the realm. The menu's music stops before the film, which has its own sound. The clip was made at 1080p24, about 3.7 Mbps VP9, for the Flip 2.
+- The film goes straight past the three questions the boys could ask Pipwick in the bedroom. "This is a dream, right?" and "You sure you got the right kids?" are now asked in the realm with the armor questions, on their recorded clips. "What's a Great Beacon?" is out, since Pipwick has just explained it there.
+- Ryan: Uncle Ryan shouldn't duck, and there has to be a reason for everyone to come into the bedroom. The family is over for breakfast and nobody may start until the boys come down, so each one who goes up to fetch them gets sent for in turn: Mom, Uncle Ryan, Aunt Kayla, Dad (who stops at the squeaky hinge), and at last G-Mom. Told in five new narrator lines; the family's recorded lines are untouched.
+- The door pictures are to be close-ups from the waist up, after Ryan's reference, so the faces hold their likeness.
+- `save-check` counted a scene's choices while playing them, so it reported good saves as misfits. Fixed; the game's own check was right all along.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. The film was played from New game to the realm in Chromium 101 (the Flip 2's version) from the packed game.
+
 ### Back to reality: no realm costumes in the bedroom (2026-12-22)
 
 - Ryan: the morning is a "back to reality" moment, so nobody should be in their realm outfit. The family's sprites only have those costumes, so none are on stage in the epilogue any more. Every picture there now falls back to `bed_morning` (the boys waking up) until it is made, never to sprites.

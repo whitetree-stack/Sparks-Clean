@@ -379,17 +379,18 @@ Mom: Boys? Are you up? Everybody's here! # wait: 0.6
 # picture: door_mom, bed_morning # push: 18
 Mom leaned in through the doorway, with her book tucked under one arm.
 Mom: Good morning, sleepyheads! G-Mom's downstairs, and Aunt Kayla and Uncle Ryan just got here with Logan.
+The whole family had come over for breakfast, and nobody was allowed to start until the boys came down.
 Tristan: Mom... do you remember anything? About a Crystal Conservatory? # picture: morning_tristan, bed_morning
 Mom: A crystal what? # picture: door_mom, bed_morning
 Mom: That sounds like a book I'd love. Did you have a fun dream?
 Henry: It wasn't a dream! We— # picture: morning_henry, bed_morning
 
 # picture: door_ryan, bed_morning # push: 18
-Uncle Ryan ducked under the doorway on his way in.
+When Mom didn't come back downstairs, they sent Uncle Ryan up to see what was taking so long.
 Uncle Ryan: Morning, fellas! You two look like you climbed a mountain in your sleep.
 
 # picture: door_kayla, bed_morning # push: 18
-Aunt Kayla came in right behind him, still working her crochet hook on a little red pouch with a black drawstring.
+When Uncle Ryan didn't come back either, they sent Aunt Kayla, who was still working her crochet hook on a little red pouch.
 Henry: Aunt Kayla! What are you making?
 Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head.
 Aunt Kayla: I was thinking one for Tristan in red and black, and something in blue and gold for you, Henry.
@@ -397,7 +398,7 @@ Aunt Kayla: I was thinking one for Tristan in red and black, and something in bl
 The brothers looked at each other, and tried very hard not to grin.
 
 # picture: door_dad, bed_morning # push: 18
-And Dad was already down on one knee by the door with a wrench, fixing a squeaky hinge that nobody else had even noticed.
+Then Dad came up to get everybody, but he only made it as far as the door, because one of the hinges was squeaking.
 Dad: Nope, I've got it! Don't need any help!
 Dad: ...Actually, Tristan, could you grab me that crescent wrench?
 
@@ -406,6 +407,7 @@ Mom was telling everybody about the book she was reading, acting out all the bes
 # picture: door_logan, bed_morning # push: 14
 And Logan was zooming his toy truck all over the floor.
 # picture: morning_henry, bed_morning
+By now there was nobody left at the breakfast table but G-Mom.
 The whole room was full of noise and laughing, and it was the best sound the boys had ever heard.
 
 # picture: door_gmom, bed_morning # push: 30
