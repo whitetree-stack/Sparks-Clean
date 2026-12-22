@@ -75,6 +75,11 @@ adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked
 now=$(starts); check "saves survive an update ($saved, then $now)" "$((now > saved && saved > 0))" 1
 adb shell pm disable-user --user 0 $GAME; sleep 5; adb shell input keyevent WAKEUP; shot 7-no-game; check "waits while the game can't start" "$(top)" "$LOCK/"
 adb shell pm enable $GAME; sleep 10; check "opens the game by itself once it can" "$(top)" "$GAME/"
+for i in 1 2 3 4 5; do screen | grep -q "try again" && break; adb shell am crash $GAME; sleep 4; done; shot 7-stopped
+check "a game that keeps stopping gets a pause" "$(screen)" "The game stopped"
+adb shell input keyevent HOME; sleep 9; check "Home on that screen still leads back to the game" "$(top)" "$GAME/"
+for i in 1 2 3 4 5; do screen | grep -q "try again" && break; adb shell am crash $GAME; sleep 4; done
+tap "Keep playing"; sleep 3; check "and so does its button" "$(top)" "$GAME/"
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset
 
 fi

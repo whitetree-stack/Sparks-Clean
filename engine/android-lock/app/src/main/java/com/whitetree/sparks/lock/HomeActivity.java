@@ -57,6 +57,8 @@ public class HomeActivity extends Activity {
     /** Quick returns from the game in a row: after three there is a longer pause, so a broken game can't flicker. */
     private int quickReturns;
     private long launchedAt;
+    /** The panel is up because the game stopped, not because Home was pressed: the game is to be tried again. */
+    private boolean stopped;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -82,7 +84,10 @@ public class HomeActivity extends Activity {
         }
         if (getSystemService(ActivityManager.class).getLockTaskModeState() == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask();
         if (screen == Screen.SETUP) screen = Screen.NONE;
-        if (screen != Screen.NONE) return; // the lid was closed and opened on one of our screens
+        if (screen != Screen.NONE) { // the lid was closed and opened on one of our screens, or Home was pressed there
+            if (screen == Screen.PANEL && stopped) handler.postDelayed(play, RETRY); // onPause cancelled the last try
+            return;
+        }
         if (launchedAt == 0 && SystemClock.elapsedRealtime() < JUST_STARTED) {
             show(page("Sparks of the Beacon"), null);
             handler.removeCallbacks(play);
@@ -139,6 +144,7 @@ public class HomeActivity extends Activity {
 
     private void panel(String note) {
         screen = Screen.PANEL;
+        stopped = note != null;
         quickReturns = 0;
         LinearLayout page = page("Sparks of the Beacon");
         if (note != null) page.addView(text(note, 18, CREAM));
