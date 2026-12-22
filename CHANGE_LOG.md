@@ -2,6 +2,12 @@
 
 Newest first.
 
+### Rune Match recorded; Logan stays silent (2026-12-22)
+
+- The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.
+- Any line without a voice now stays up at least 2.2 s after it is typed out when Auto is on, so "Big road!" can be read. Without Auto, a line waits for the button as before.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly.
+
 ### The ending: the family in the doorway, looking at you (2026-12-22)
 
 - Ryan: use the doorway picture as a background and stand the family in it as sprites in their home clothes, looking into the camera, with their true sizes set in the game. The painted picture for each person is gone. The family now gathers in the doorway one by one, and the last line, "is the brightest light of all", is all six of them together.
