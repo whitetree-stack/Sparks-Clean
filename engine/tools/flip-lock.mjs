@@ -64,6 +64,14 @@ function restoreSettings() {
  */
 const TILE = "com.rp.gameassistant/com.ro.gameassistant.service.FloatingWindowTileService";
 const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+async function pressTile() {
+  shell(`cmd statusbar click-tile ${TILE}`);
+  // On the Flip 2 the press only took effect once quick settings had been open.
+  shell("cmd statusbar expand-settings");
+  await pause(2);
+  shell("cmd statusbar collapse");
+  await pause(6);
+}
 async function hideSideBar(locked) {
   const showing = () => shell("settings get system is_show_floatingIcon");
   if (showing() === "null") return; // not a Retroid
@@ -73,15 +81,14 @@ async function hideSideBar(locked) {
     return console.log("Side bar: not checked, because the game isn't in front. Open it and run lock again.");
   }
   if (showing() === "1" && !locked) {
-    shell(`cmd statusbar click-tile ${TILE}`);
-    await pause(3);
+    await pressTile();
     if (showing() === "0") shell("settings put global sparks_side_bar off");
   }
   console.log(showing() === "0" ? "Retroid's side bar is off." : `Retroid's side bar is STILL ON. ${locked ? "Its switch doesn't answer while locked: run unlock, then lock." : "Swipe down over the game and turn off \"Floating Icon\", then lock."}`);
 }
-function restoreSideBar() {
+async function restoreSideBar() {
   if (shell("settings get global sparks_side_bar") !== "off") return;
-  shell(`cmd statusbar click-tile ${TILE}`);
+  await pressTile();
   shell("settings delete global sparks_side_bar");
 }
 
@@ -142,7 +149,7 @@ try {
   else if (command === "remove") {
     tell("REMOVE");
     restoreSettings();
-    restoreSideBar();
+    await restoreSideBar();
     console.log(adb("uninstall", LOCK).text);
   } else throw new Error(`Unknown command "${command}": check, setup, lock, clock, unlock or remove.`);
 } catch (e) {
