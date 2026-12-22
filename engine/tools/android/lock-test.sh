@@ -90,6 +90,11 @@ adb shell input keyevent HOME; sleep 3; adb shell input keycombination -t 3600 B
 check "L1 + R1 asks for the PIN" "$(screen)" "type the PIN"
 type_pin 1111; check "a wrong PIN is refused" "$(screen)" "Try again"
 type_pin 2468; shot 10-grown-ups; check "the PIN lets a grown-up in" "$(screen)" "Unlock the device"
+bt() { adb shell settings get global bluetooth_on | tr -d '\r'; }
+echo "      Bluetooth at first: $(bt)"; [ "$(bt)" = 1 ] || { tap "Turn Bluetooth on"; sleep 6; }
+check "Bluetooth is on" "$(bt)" "^1$"; tap "Turn Bluetooth off"; sleep 6
+check "Bluetooth switches off behind the PIN" "$(bt) $(adb shell dumpsys bluetooth_manager | grep -m1 'state:' | tr -d '\r')" "^0 .*OFF"; check "and offers to switch on" "$(screen)" "Turn Bluetooth on"; shot 10-bluetooth-off
+tap "Turn Bluetooth on"; sleep 6; check "and it switches back on" "$(bt)" "^1$"; check "still locked" "$(mode)" "=LOCKED"
 tap "Unlock the device"; sleep 5; shot 11-unlocked
 check "unlocked" "$(mode)" "=NONE"; check "Settings opens" "$(top)" "com.android.settings"
 check "Wi-Fi is back" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "enabled"

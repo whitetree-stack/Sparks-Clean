@@ -126,7 +126,7 @@ While locked, the device starts straight into the game. Other apps, Settings, th
 
 The side bar's switch doesn't answer while locked. If `lock` says the bar is still on, run `unlock` and then `lock`.
 
-**To get back in.** Press Home in the game, hold L1 and R1 for 3 seconds (or a finger on the title), type the PIN and choose "Unlock the device". Open Sparks Lock to lock it again. From the computer that set it up: `npm run flip-lock -- unlock`, and `lock`.
+**To get back in.** Press Home in the game, hold L1 and R1 for 3 seconds (or a finger on the title), type the PIN and choose "Unlock the device". Open Sparks Lock to lock it again. The same screen turns Bluetooth off and on without unlocking, to let go of headphones or have them back. From the computer that set it up: `npm run flip-lock -- unlock`, and `lock`.
 
 **To undo it for good.** `npm run flip-lock -- remove`, or "Remove the lock for good" in Sparks Lock once it is unlocked. The game and its saves stay. If the PIN is forgotten and no computer is trusted, the recovery menu's factory reset still works, and erases everything.
 

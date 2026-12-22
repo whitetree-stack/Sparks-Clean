@@ -3,6 +3,7 @@ package com.whitetree.sparks.lock;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Typeface;
@@ -207,14 +208,37 @@ public class HomeActivity extends Activity {
         LinearLayout page = page("For grown-ups");
         Button back = button("Back to the game", this::play);
         page.addView(back);
+        page.addView(bluetoothButton());
         page.addView(button("Unlock the device", () -> {
             Lock.off(this);
             startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         }));
         page.addView(button("Change the PIN", () -> choosePin(this::grownUps)));
-        page.addView(text("Unlocking brings back Settings, Wi-Fi and the other apps.\nTo lock again, open Sparks Lock.", 16, DIM));
+        page.addView(text("Turning Bluetooth off disconnects headphones and wireless controllers.\n"
+            + "Unlocking brings back Settings, Wi-Fi and the other apps. To lock again, open Sparks Lock.", 16, DIM));
         show(page, back);
+    }
+
+    /** The way to let go of paired headphones, or to have them (or a controller) back, without unlocking. */
+    private Button bluetoothButton() {
+        Runnable[] refresh = {null};
+        Button b = button("", () -> {
+            int state = Lock.bluetoothState(this);
+            if (state != BluetoothAdapter.STATE_ON && state != BluetoothAdapter.STATE_OFF) return; // still switching
+            Lock.bluetooth(this, state == BluetoothAdapter.STATE_OFF);
+            handler.postDelayed(refresh[0], 300);
+        });
+        refresh[0] = () -> {
+            int state = Lock.bluetoothState(this);
+            boolean settled = state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_OFF;
+            b.setText(!settled ? "Bluetooth: one moment\u2026" : state == BluetoothAdapter.STATE_ON ? "Turn Bluetooth off" : "Turn Bluetooth on");
+            handler.removeCallbacks(refresh[0]);
+            if (b.isAttachedToWindow()) handler.postDelayed(refresh[0], 500); // it can also change by itself
+        };
+        refresh[0].run();
+        b.post(refresh[0]);
+        return b;
     }
 
     private void setup() {

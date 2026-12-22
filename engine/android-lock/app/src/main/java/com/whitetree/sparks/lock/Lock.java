@@ -1,6 +1,8 @@
 package com.whitetree.sparks.lock;
 
 import android.app.admin.DevicePolicyManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -142,6 +144,23 @@ final class Lock {
     static void wifi(Context c, boolean on) {
         attempt("wifi", () -> {
             if (!c.getSystemService(WifiManager.class).setWifiEnabled(on)) Log.w(TAG, "Wi-Fi did not switch " + (on ? "on" : "off"));
+        });
+    }
+
+    /** BluetoothAdapter.STATE_ON or STATE_OFF, or something else while it is switching. */
+    static int bluetoothState(Context c) {
+        BluetoothAdapter adapter = c.getSystemService(BluetoothManager.class).getAdapter();
+        return adapter == null ? BluetoothAdapter.STATE_OFF : adapter.getState();
+    }
+
+    /** Since Android 13 only the device owner may do this. Android remembers it over a restart. */
+    @SuppressWarnings({"deprecation", "MissingPermission"})
+    static void bluetooth(Context c, boolean on) {
+        attempt("bluetooth", () -> {
+            if (Build.VERSION.SDK_INT >= 31) dpm(c).setPermissionGrantState(admin(c), c.getPackageName(),
+                android.Manifest.permission.BLUETOOTH_CONNECT, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+            BluetoothAdapter adapter = c.getSystemService(BluetoothManager.class).getAdapter();
+            if (adapter == null || !(on ? adapter.enable() : adapter.disable())) Log.w(TAG, "Bluetooth did not switch " + (on ? "on" : "off"));
         });
     }
 
