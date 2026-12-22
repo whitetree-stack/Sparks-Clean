@@ -1,0 +1,47 @@
+package com.whitetree.sparks.lock;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+/**
+ * The way in from a computer that the device already trusts (tools/flip-lock.mjs):
+ *   adb shell am broadcast -n com.whitetree.sparks.lock/.AdbReceiver -a LOCK | UNLOCK | REMOVE | STATUS
+ * LOCK takes "--es pin 1234" to set the PIN at the same time.
+ */
+public class AdbReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String action = String.valueOf(intent.getAction());
+        String pin = intent.getStringExtra("pin");
+        try {
+            switch (action) {
+                case "LOCK":
+                    if (pin != null) Pin.set(context, pin);
+                    if (!Pin.isSet(context)) throw new IllegalStateException("choose a PIN first");
+                    Lock.on(context);
+                    Lock.goHome(context);
+                    break;
+                case "UNLOCK":
+                    Lock.off(context);
+                    Lock.goHome(context);
+                    break;
+                case "REMOVE":
+                    Lock.remove(context);
+                    Lock.goHome(context);
+                    break;
+                case "STATUS":
+                    break;
+                default:
+                    throw new IllegalArgumentException("unknown command " + action);
+            }
+            answer(0, "owner=" + Lock.isOwner(context) + " locked=" + Lock.isOn(context) + " pin=" + Pin.isSet(context));
+        } catch (RuntimeException e) {
+            answer(1, "failed: " + e.getMessage());
+        }
+    }
+
+    private void answer(int code, String text) {
+        if (isOrderedBroadcast()) setResult(code, text, null);
+    }
+}

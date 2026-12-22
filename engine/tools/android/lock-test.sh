@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Tries Sparks Lock on an emulator (run by .github/workflows/android-lock.yml; the emulator is wiped each time):
+#   lock-test.sh <debug game shell.apk> <debug lock.apk> <folder for screenshots>
+# NOT for the real device: it locks, restarts, guesses PINs and removes the lock.
+set -u
+GAME_APK=$1 LOCK_APK=$2 SHOTS=$3
+GAME=com.whitetree.sparks LOCK=com.whitetree.sparks.lock
+fails=0
+mkdir -p "$SHOTS"
+[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')$(adb shell getprop ro.boot.qemu | tr -d '\r')" ] || { echo "Not an emulator"; exit 2; }
+
+top() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | tr -d '\r'; }
+mode() { adb shell dumpsys activity activities | grep -m1 mLockTaskModeState | tr -d '\r '; }
+screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v '""' | tr '\n' ' '; }
+shot() { adb exec-out screencap -p > "$SHOTS/$1.png"; }
+say() { adb shell am broadcast -n $LOCK/.AdbReceiver "$@" | tr -d '\r' | grep -o 'result=.*'; }
+restart() { adb reboot; sleep 5; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 20; }
+# check <what> <text> <pattern>; checknot is its opposite
+check() { if grep -qE "$3" <<<"$2"; then echo "ok    $1"; else echo "FAIL  $1: $2"; fails=$((fails + 1)); fi; }
+checknot() { if grep -qE "$3" <<<"$2"; then echo "FAIL  $1: $2"; fails=$((fails + 1)); else echo "ok    $1"; fi; }
+# tap <text on a button>
+tap() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local b; b=$(adb shell cat /sdcard/ui.xml | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[[0-9,]*\]\[[0-9,]*\]' | tr '[],' '   ')
+  set -- $b; [ $# = 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 2
+}
+type_pin() { local i; for ((i = 0; i < ${#1}; i++)); do tap "${1:i:1}"; done; tap OK; }
+
+adb install "$GAME_APK"; adb install "$LOCK_APK"
+adb shell svc wifi enable; sleep 5
+LAUNCHER=$(adb shell cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | tr -d '\r')
+checknot "installing does not take the home screen" "$LAUNCHER" "$LOCK"
+check "refuses to lock before setup" "$(say -a LOCK --es pin 2468)" "result=1.*device owner"
+check "device owner without a reset" "$(adb shell dpm set-device-owner $LOCK/.AdminReceiver 2>&1)" "Success"
+
+echo "--- choosing a PIN and locking on the device"
+adb shell am start -n $LOCK/.HomeActivity; sleep 3; shot 1-setup
+tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; type_pin 2468; sleep 6; shot 3-locked
+check "the game is on" "$(top)" "$GAME/"
+check "locked" "$(mode)" "=LOCKED"
+check "Wi-Fi is off" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "disabled"
+
+echo "--- trying to get out"
+for p in com.android.settings/.Settings com.android.chrome/com.google.android.apps.chrome.Main; do
+  adb shell am start -n $p >/dev/null 2>&1; sleep 2; check "$p does not open" "$(top)" "$GAME/|$LOCK/"
+done
+adb shell am start -a android.intent.action.VIEW -d https://example.com >/dev/null 2>&1; sleep 2; check "a web page does not open" "$(top)" "$GAME/|$LOCK/"
+adb shell cmd statusbar expand-notifications; adb shell cmd statusbar expand-settings; sleep 2; shot 4-shade
+checknot "no quick settings" "$(screen)" "Internet|Bluetooth|Airplane"
+adb shell cmd statusbar collapse; adb shell input keyevent APP_SWITCH; sleep 2; check "no recent apps" "$(top)" "$GAME/|$LOCK/"
+adb shell input swipe 1200 2 1200 700 200; sleep 1; checknot "no shade from a swipe" "$(screen)" "Internet|Bluetooth|Airplane"
+adb shell svc wifi enable; sleep 6; check "Wi-Fi goes back off" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "disabled"
+adb shell input keyevent --longpress POWER; sleep 3; shot 5-power; check "power menu still there" "$(screen)" "Power off|Restart"
+adb shell input keyevent BACK; sleep 2
+
+echo "--- sleep, crash, restart"
+adb shell input keyevent SLEEP; sleep 3; adb shell input keyevent WAKEUP; sleep 3; check "wakes in the game" "$(top)" "$GAME/"
+adb shell am crash $GAME; sleep 6; check "a crash restarts the game" "$(top)" "$GAME/"; check "still locked" "$(mode)" "=LOCKED"
+restart; check "starts into the game" "$(top)" "$GAME/"; check "locked after a restart" "$(mode)" "=LOCKED"; shot 6-restarted
+adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked" "$(top)" "$GAME/|$LOCK/"
+adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset
+
+echo "--- the panel and the PIN"
+[[ "$(top)" == *$GAME/* ]] || { adb shell input keyevent HOME; sleep 4; }
+adb shell input keyevent HOME; sleep 3; shot 8-panel
+check "Home opens the panel" "$(screen)" "Keep playing"
+before=$(adb shell settings get system screen_brightness); tap "Brightness[^\"]*"; adb shell input keyevent DPAD_RIGHT; adb shell input keyevent DPAD_RIGHT; sleep 1
+after=$(adb shell settings get system screen_brightness); checknot "brightness moves ($before to $after)" "$before" "^$after$"
+adb shell input gamepad keyevent BUTTON_B; sleep 4; check "B goes back to the game" "$(top)" "$GAME/"
+adb shell input keyevent HOME; sleep 3; adb shell input keycombination -t 3600 BUTTON_L1 BUTTON_R1; sleep 2; shot 9-pin
+check "L1 + R1 asks for the PIN" "$(screen)" "type the PIN"
+type_pin 1111; check "a wrong PIN is refused" "$(screen)" "Try again"
+type_pin 2468; shot 10-grown-ups; check "the PIN lets a grown-up in" "$(screen)" "Unlock the device"
+tap "Unlock the device"; sleep 5; shot 11-unlocked
+check "unlocked" "$(mode)" "=NONE"; check "Settings opens" "$(top)" "com.android.settings"
+check "Wi-Fi is back" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "enabled"
+adb shell input keyevent HOME; sleep 3; check "the old home screen is back" "$(top)" "${LAUNCHER%%/*}"
+checknot "no app is still frozen" "$(adb shell dumpsys package | grep -E 'suspended=true')" "suspended=true"
+checknot "no restriction is left" "$(adb shell dumpsys device_policy | grep -A12 -i userRestrictions)" "no_safe_boot|no_config_wifi"
+
+echo "--- lock again, wrong PINs, unlock and remove over adb"
+check "locks again over adb" "$(say -a LOCK)" "locked=true"; sleep 6; check "back in the game" "$(top)" "$GAME/"
+check "unlocks over adb" "$(say -a UNLOCK)" "locked=false"; sleep 3; check "unlocked" "$(mode)" "=NONE"
+say -a LOCK; sleep 5; check "removes over adb" "$(say -a REMOVE)" "owner=false locked=false"; sleep 3
+check "uninstalls" "$(adb uninstall $LOCK)" "Success"
+restart; check "a normal device after a restart" "$(top)" "${LAUNCHER%%/*}"; check "the game is still there" "$(adb shell pm path $GAME)" "package:"
+shot 12-normal
+
+echo; echo "$fails failed"; [ $fails = 0 ]

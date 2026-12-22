@@ -24,6 +24,7 @@
     "serve": "node tools/serve-build.mjs",
     "privacy": "node tools/privacy-check.mjs",
     "apk": "node tools/apk.mjs",
+    "flip-lock": "node tools/flip-lock.mjs",
     "site": "node tools/site.mjs"
   },
   "dependencies": {
