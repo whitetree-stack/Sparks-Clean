@@ -2,6 +2,17 @@
 
 Newest first.
 
+### No more flashing pixels at the sides of the screen (2026-12-22)
+
+Ryan, on the Flip 2: some pixels along the left and right sides flash or show the wrong colours at certain points.
+
+- Vine Blaster: its painted backdrop (`minigames/vine_blaster/canopy_backdrop`) had been missing from every packed build, and the plain stand-in had rounded corners and stopped 4 px short of each side. Nothing cleared the canvas there, so old frames stayed and the glows piled up on them. The stand-in now reaches the edges (Book Catch's too). The painted sky was found in the minigames preview; a copy for `drops/minigames/vine_blaster/` is in the project files.
+- Hold the Light: a screen shake in a corner of the plateau looked past the edge of the ground, with the same result. The shake now stays on the ground.
+- Every minigame frame starts from black (`Host.paint`), so a spot a game leaves bare can no longer flash.
+- Story: `# shake:` slid the whole scene and showed up to 24 px of black at the sides. The scene now grows by up to about 2% as it shakes, enough to cover it.
+- The stage is fitted to the page's exact size, not the rounded one, so screens whose width is not a whole number of CSS pixels get no thin uncovered line.
+- Tests: `npm test` passed. Every minigame was drawn over a magenta canvas for 160 frames, with shakes at full strength, and the outer 12 px checked: Vine Blaster and Hold the Light showed magenta before, none do now. In Chromium 101: no gap at any edge over 4,800 moments of the strongest story shake, nor at six screen densities. Not yet tried on the Flip 2.
+
 ### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
 
 - Ryan: the shove stayed inside the house. The squirrel now leans out over the sill, in front of the frame, and shoves his acorn out; it flies up and into the gears, which jam when it lands instead of before. Then he slips back in with empty paws. He always turns toward the gears, so at the left-hand doors he shoves to the right.

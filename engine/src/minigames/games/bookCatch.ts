@@ -64,6 +64,15 @@ function standIn(w: number, h: number, colour: string, label = ""): HTMLCanvasEl
   return c;
 }
 
+/** One colour to the very edges, for when the backdrop picture is missing. */
+function plain(colour: string): HTMLCanvasElement {
+  const c = canvas(W, H);
+  const g = c.getContext("2d")!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, W, H);
+  return c;
+}
+
 /** The first row of a picture that is mostly solid, as a fraction of its height: where a ledge strip's ledge starts. */
 function solidFrom(img: Img): number {
   const w = 200, h = Math.round((200 * img.height) / img.width);
@@ -954,7 +963,7 @@ export const bookCatch: MinigameDef<Art> = {
     })();
     const sparkImg = twinkle();
     return {
-      backdrop: backdrop ?? standIn(1920, 1080, "#3a2412"),
+      backdrop: backdrop ?? plain("#3a2412"),
       strip: stripArt,
       ledgeAt: solidFrom(stripArt),
       open: open ? trimmed(open) : standIn(400, 190, "#c9a46a", "open"),

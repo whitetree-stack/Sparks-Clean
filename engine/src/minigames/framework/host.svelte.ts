@@ -327,21 +327,21 @@ export class Host {
 
     if (this.ui.paused) {
       this.pauseMenu(input);
-      level.draw(this.ctx, 0);
+      this.paint(level, 0);
       return;
     }
     if (input.pressed("start")) {
       this.ui.paused = true;
       this.ui.menu = 0;
       this.sfx.pop(0.15);
-      level.draw(this.ctx, 0);
+      this.paint(level, 0);
       return;
     }
 
     // B on any card steps back: to the list from the arcade, to the pause menu in the story (which can skip).
     if (this.ui.phase !== "play" && input.pressed("b")) {
       this.back();
-      level.draw(this.ctx, dt * 0.5);
+      this.paint(level, dt * 0.5);
       return;
     }
 
@@ -369,8 +369,21 @@ export class Host {
         break;
     }
     // Behind the cards the level keeps breathing (glows, drifting motes), it just doesn't take input.
-    level.draw(this.ctx, this.ui.phase === "play" ? dt : dt * 0.5);
+    this.paint(level, this.ui.phase === "play" ? dt : dt * 0.5);
   };
+
+  /** One frame, from black: any spot a game leaves bare would otherwise keep old frames and flash as glows pile up. */
+  private paint(level: Level, dt: number): void {
+    const g = this.ctx;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, W, H);
+    g.restore();
+    level.draw(g, dt);
+  }
 
   private end(level: Level): void {
     const id = this.o.def.id;
