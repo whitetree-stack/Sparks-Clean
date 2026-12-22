@@ -102,6 +102,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 | `npm run placeholders` | Redraws the placeholder pictures for the example story. |
 | `npm run build` | Builds the web version into `engine/dist/`. `npm run serve` plays it. |
 | `npm run site` | Builds the game as a private website for a TV browser (Edge on an Xbox) into `engine/release-site/`. `-- --deploy` puts it on Cloudflare Pages behind a password. See "On an Xbox" below. |
+| `npm run flip-lock` | Locks the Flip 2 to the game over USB, or unlocks it: `-- check`, `setup`, `lock`, `unlock`, `remove`. See "Locking the Flip 2" below. |
 | `npm run release` | Builds the Windows program into `engine/release/` (needs Rust). |
 | `npm run privacy` | Looks through what would be published for anything that identifies you. |
 
@@ -110,6 +111,23 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
 With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+
+## Locking the Flip 2
+
+**Sparks Lock** (`engine/android-lock/`) is a small app of its own that turns the handheld into a machine that only plays the game. The game's app is not changed by it. The Android lock workflow builds it and tries it on an Android 13 emulator (`engine/tools/android/lock-test.sh`).
+
+While locked, the device starts straight into the game. Other apps, Settings, the notification shade, recent apps, Wi-Fi and safe mode are all closed off. The volume buttons, sleep, charging and Power off (hold the power button) work as usual. The Home button opens a small panel with brightness, sound and the battery level.
+
+**To lock it.** Remove every account in Settings > Passwords & accounts (Android refuses otherwise; no factory reset is needed). Pair any Bluetooth controller first. Turn on USB debugging, plug the device in, then from `engine/`:
+
+1. `npm run flip-lock -- check` says what is in the way. It changes nothing.
+2. `npm run flip-lock -- setup` installs Sparks Lock and opens it. Choose a PIN on the device and press "Lock to the game".
+
+**To get back in.** Press Home in the game, hold L1 and R1 for 3 seconds (or a finger on the title), type the PIN and choose "Unlock the device". Open Sparks Lock to lock it again. From the computer that set it up: `npm run flip-lock -- unlock`, and `lock`.
+
+**To undo it for good.** `npm run flip-lock -- remove`, or "Remove the lock for good" in Sparks Lock once it is unlocked. The game and its saves stay. If the PIN is forgotten and no computer is trusted, the recovery menu's factory reset still works, and erases everything.
+
+The game can be updated while locked: `adb install -r` as usual.
 
 ## On an Xbox
 

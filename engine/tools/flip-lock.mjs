@@ -32,6 +32,26 @@ function tell(action) {
   console.log(data);
 }
 
+/** Two device settings Sparks Lock isn't allowed to change itself. The old values are kept on the device for "remove". */
+const SETTINGS = {
+  adb_allowed_connection_time: "0", // Android forgets a trusted computer after 7 days without use, and could not ask again while locked
+  power_button_long_press: "1", // holding power offers "Power off" (on some devices it opens the Assistant)
+};
+function applySettings() {
+  for (const [name, value] of Object.entries(SETTINGS)) {
+    if (shell(`settings get global sparks_before_${name}`) === "null") shell(`settings put global sparks_before_${name} old:${shell(`settings get global ${name}`)}`);
+    shell(`settings put global ${name} ${value}`);
+  }
+}
+function restoreSettings() {
+  for (const name of Object.keys(SETTINGS)) {
+    const old = shell(`settings get global sparks_before_${name}`);
+    if (old === "null") continue;
+    shell(old === "old:null" ? `settings delete global ${name}` : `settings put global ${name} ${old.slice(4)}`);
+    shell(`settings delete global sparks_before_${name}`);
+  }
+}
+
 /** What stands in the way of the lock, in words. */
 function problems() {
   const found = [];
@@ -68,8 +88,7 @@ try {
         const made = shell(`dpm set-device-owner ${LOCK}/.AdminReceiver`);
         if (!made.startsWith("Success")) throw new Error(made);
       }
-      // Android forgets a trusted computer after 7 days without use, and could not ask again while locked.
-      shell("settings put global adb_allowed_connection_time 0");
+      applySettings();
       shell(`am start -n ${LOCK}/.HomeActivity`);
       console.log("Now choose a PIN on the device and press \"Lock to the game\".");
     }
@@ -77,7 +96,7 @@ try {
   else if (command === "unlock") tell("UNLOCK");
   else if (command === "remove") {
     tell("REMOVE");
-    shell("settings delete global adb_allowed_connection_time");
+    restoreSettings();
     console.log(adb("uninstall", LOCK).text);
   } else throw new Error(`Unknown command "${command}": check, setup, lock, unlock or remove.`);
 } catch (e) {

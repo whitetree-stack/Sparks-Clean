@@ -14,8 +14,12 @@ permissions:
   contents: write
 
 jobs:
-  lock:
+  try:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [escape, grown-ups]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -28,10 +32,10 @@ jobs:
           gradle-version: "8.9"
       - name: Build
         run: |
-          (cd engine/android-lock && gradle --no-daemon assembleRelease assembleDebug)
+          (cd engine/android-lock && gradle --no-daemon assembleDebug)
           # A stand-in for the game that counts its starts in localStorage, where the game keeps its saves.
           mkdir -p engine/android/app/src/debug/assets/www
-          echo '<!DOCTYPE html><html><head></head><body><h1 id="n"></h1><script>localStorage.n=1+Number(localStorage.n||0);n.textContent="Start number "+localStorage.n</script></body></html>' > engine/android/app/src/debug/assets/www/index.html
+          echo '<!DOCTYPE html><html><head></head><body style="color:white"><h1 id="n"></h1><script>localStorage.n=1+Number(localStorage.n||0);n.textContent="Start number "+localStorage.n</script></body></html>' > engine/android/app/src/debug/assets/www/index.html
           (cd engine/android && gradle --no-daemon assembleDebug)
       - name: Let the emulator use KVM
         run: |
@@ -45,13 +49,29 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_5
-          script: bash engine/tools/android/lock-test.sh engine/android/app/build/outputs/apk/debug/app-debug.apk engine/android-lock/app/build/outputs/apk/debug/app-debug.apk shots
+          script: bash engine/tools/android/lock-test.sh engine/android/app/build/outputs/apk/debug/app-debug.apk engine/android-lock/app/build/outputs/apk/debug/app-debug.apk shots ${{ matrix.part }}
       # As text in the log, so they can be read with the log alone: base64 -d | tar xz
       - name: Screenshots
         if: always()
         run: |
           command -v mogrify && mogrify -resize 900x -format jpg -quality 70 shots/*.png && rm shots/*.png
           echo "SHOTS:$(tar cz shots | base64 -w0)"
+
+  publish:
+    needs: try
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build
+        working-directory: engine/android-lock
+        run: gradle --no-daemon assembleRelease
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

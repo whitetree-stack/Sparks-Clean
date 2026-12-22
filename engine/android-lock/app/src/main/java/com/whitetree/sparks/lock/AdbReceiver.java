@@ -17,6 +17,7 @@ public class AdbReceiver extends BroadcastReceiver {
         try {
             switch (action) {
                 case "LOCK":
+                    if (!Lock.isOwner(context)) throw new IllegalStateException("this app is not the device owner yet");
                     if (pin != null) Pin.set(context, pin);
                     if (!Pin.isSet(context)) throw new IllegalStateException("choose a PIN first");
                     Lock.on(context);
