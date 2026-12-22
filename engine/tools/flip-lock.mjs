@@ -28,12 +28,13 @@ function adb(...args) {
 }
 const shell = (line) => adb("shell", line).text;
 
-function tell(action) {
+function ask(action) {
   const answer = shell(`am broadcast -n ${LOCK}/.AdbReceiver -a ${action}`);
   const data = /data="([^"]*)"/.exec(answer)?.[1];
   if (!/result=0/.test(answer) || !data) throw new Error(data ?? answer);
-  console.log(data);
+  return data;
 }
+const tell = (action) => console.log(ask(action));
 
 /** Two device settings Sparks Lock isn't allowed to change itself. The old values are kept on the device for "remove". */
 const SETTINGS = {
@@ -58,11 +59,12 @@ function restoreSettings() {
 /**
  * Retroid's side bar: a strip over the right edge of every game that slides out a panel. It belongs to the system, so
  * the lock can't stop it. Its switch is private to its app and only the "Floating Icon" quick settings tile flips it, so
- * that tile is pressed. The strip shows only over a game; `is_show_floatingIcon` says whether it is showing right now.
+ * that tile is pressed. The tile doesn't answer while locked, so this comes before locking. The strip shows only over a
+ * game; `is_show_floatingIcon` says whether it is showing right now.
  */
 const TILE = "com.rp.gameassistant/com.ro.gameassistant.service.FloatingWindowTileService";
 const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
-async function hideSideBar() {
+async function hideSideBar(locked) {
   const showing = () => shell("settings get system is_show_floatingIcon");
   if (showing() === "null") return; // not a Retroid
   shell(`am start -n ${GAME}/.MainActivity`); // the game has to be in front
@@ -70,12 +72,12 @@ async function hideSideBar() {
   if (!shell("dumpsys activity activities | grep -m1 topResumedActivity").includes(`${GAME}/`)) {
     return console.log("Side bar: not checked, because the game isn't in front. Open it and run lock again.");
   }
-  if (showing() === "1") {
+  if (showing() === "1" && !locked) {
     shell(`cmd statusbar click-tile ${TILE}`);
     await pause(3);
     if (showing() === "0") shell("settings put global sparks_side_bar off");
   }
-  console.log(showing() === "0" ? "Retroid's side bar is off." : "Retroid's side bar is STILL ON: unlock, swipe down and turn off \"Floating Icon\", then lock again.");
+  console.log(showing() === "0" ? "Retroid's side bar is off." : `Retroid's side bar is STILL ON. ${locked ? "Its switch doesn't answer while locked: run unlock, then lock." : "Swipe down over the game and turn off \"Floating Icon\", then lock."}`);
 }
 function restoreSideBar() {
   if (shell("settings get global sparks_side_bar") !== "off") return;
@@ -122,13 +124,17 @@ try {
         if (!made.startsWith("Success")) throw new Error(made);
       }
       applySettings();
-      shell(`am start -n ${LOCK}/.HomeActivity`);
-      console.log("Now choose a PIN on the device and press \"Lock to the game\". Then run: flip-lock lock (it also switches off Retroid's side bar).");
+      const locked = ask("STATUS").includes("locked=true");
+      await hideSideBar(locked);
+      if (!locked) {
+        shell(`am start -n ${LOCK}/.HomeActivity`);
+        console.log("Now choose a PIN on the device and press \"Lock to the game\".");
+      }
     }
   } else if (command === "lock") {
     applySettings();
+    await hideSideBar(ask("STATUS").includes("locked=true"));
     tell("LOCK");
-    await hideSideBar();
   } else if (command === "clock") {
     tell(`CLOCK --el ms ${Date.now() + 200}`); // the call takes about that long to arrive
     console.log(shell("date"));
