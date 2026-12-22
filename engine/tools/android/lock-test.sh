@@ -16,7 +16,7 @@ top() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|
 mode() { adb shell dumpsys activity activities | grep -m1 mLockTaskModeState | tr -d '\r '; }
 screen() { adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v '""' | tr '\n' ' '; }
 # how often the stand-in game has started, from the page itself (a web page's text can take a few tries to show up)
-starts() { local n i; for i in 1 2 3 4 5 6; do n=$(screen | grep -o 'Start number [0-9]*' | grep -o '[0-9]*$'); [ "$n" ] && break; sleep 2; done; echo "${n:-none}"; }
+starts() { local n i; for i in 1 2 3 4 5 6; do n=$(screen | grep -o 'Start number [0-9]*' | grep -o '[0-9]*$'); [ "$n" ] && break; sleep 2; done; echo "${n:-0}"; }
 created() { adb logcat -b events -d | grep -E 'wm_(create_activity|relaunch\w*|restart_activity|destroy_activity|finish_activity)' | grep sparks | cut -c1-200; }
 shot() { adb exec-out screencap -p > "$SHOTS/$1.png"; }
 say() { adb shell am broadcast -n $LOCK/.AdbReceiver "$@" | tr -d '\r' | grep -o 'result=.*'; }
@@ -68,7 +68,7 @@ adb shell input keyevent SLEEP; sleep 3; adb shell input keyevent WAKEUP; sleep 
 adb shell am crash $GAME; sleep 6; check "a crash restarts the game" "$(top)" "$GAME/"; check "still locked" "$(mode)" "=LOCKED"
 sleep 8; saved=$(starts)
 restart; check "starts into the game" "$(top)" "$GAME/"; check "locked after a restart" "$(mode)" "=LOCKED"; shot 6-restarted
-now=$(starts); check "saves survive a restart ($saved, then $now)" "$((now > saved && saved > 0))" 1; saved=$now
+now=$(starts); check "saves survive a restart ($saved, then $now)" "$((now > saved && saved > 0))" 1; created | tail -6; saved=$now
 adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked" "$(top)" "$GAME/|$LOCK/"
 now=$(starts); check "saves survive an update ($saved, then $now)" "$((now > saved && saved > 0))" 1
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset
@@ -90,7 +90,7 @@ tap "Unlock the device"; sleep 5; shot 11-unlocked
 check "unlocked" "$(mode)" "=NONE"; check "Settings opens" "$(top)" "com.android.settings"
 check "Wi-Fi is back" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "enabled"
 adb shell input keyevent HOME; sleep 3; check "the old home screen is back" "$(top)" "${LAUNCHER%%/*}"
-saved=$(adb shell am start -n $GAME/.MainActivity >/dev/null; sleep 5; starts)
+adb shell am start -n $GAME/.MainActivity >/dev/null; sleep 5; saved=$(starts)
 checknot "no app is still frozen" "$(adb shell dumpsys package | grep -E 'suspended=true')" "suspended=true"
 checknot "no restriction is left" "$(adb shell dumpsys device_policy | grep -A12 -i userRestrictions)" "no_safe_boot|no_config_wifi"
 
@@ -100,7 +100,7 @@ check "unlocks over adb" "$(flip unlock)" "locked=false"; sleep 3; check "unlock
 say -a LOCK; sleep 5; check "removes and uninstalls over adb" "$(flip remove | tr '\n' ' ')" "owner=false locked=false.*Success"; sleep 3
 check "its two settings are as before" "$(adb shell settings get global power_button_long_press) $(adb shell settings list global | grep -c sparks_before)" "^null 0"
 restart; check "a normal device after a restart" "$(top)" "${LAUNCHER%%/*}"; check "the game is still there" "$(adb shell pm path $GAME)" "package:"
-adb shell am start -n $GAME/.MainActivity >/dev/null; sleep 8; now=$(starts); check "so are its saves ($saved, then $now)" "$((now > saved && saved > 0))" 1
+adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; adb shell am start -n $GAME/.MainActivity >/dev/null; sleep 8; now=$(starts); check "so are its saves ($saved, then $now)" "$((now > saved && saved > 0))" 1
 shot 12-normal
 fi
 
