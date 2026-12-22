@@ -2,6 +2,16 @@
 
 Newest first.
 
+### Rune Match, and the rest of Bedimurk's pictures (2026-12-22)
+
+- Ryan, after the Flip 2 playtest: Aunt Kayla's second minigame and Bedimurk's insert pictures are missing. The game had never been built, and only 3 of the 11 pictures had a place in the story.
+- Rune Match (`games/runeMatch.ts`, with its rules in `runeMatchBoard.ts` and its walls in `runeMatchLevels.ts`): swap two rune stones side by side and line up three of a kind to light the Lantern of Knowledge. Four in a line leaves an arrow stone that clears a row or column, an L or T leaves a burst, and five leaves a prism that clears one kind. Later walls have ink stains to wipe away and torn pages to bring down. 40 walls, 8 of them in the story, after Book Catch, with a short scene leading in. A swap that lines nothing up costs nothing; easy mode gives half as many swaps again and quicker hints.
+- Seven new lines in the library (to be recorded): three for the narrator, one each for Henry and Tristan, and two for Aunt Kayla.
+- Pictures now shown: `bedimurk_library`, `_valley`, `_crossroads`, `_conservatory`, `_asleep`, `_awake`, `_bridge` and `_clues`, and `dad_workbench`. Each goes away at the next line somebody on stage speaks, or a little later where the moment is longer.
+- The words inside every minigame are now in the game's own typefaces. They asked for "Cinzel" and "Alegreya", but the fonts are called "Cinzel Variable" and "Alegreya Variable", so they had been falling back to a plain serif.
+- `npm test` has a new check, `rune-match-test`: the rules, and that a simple player wins every wall in its swaps (story walls at least 9 times in 10).
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. Walls of Rune Match were played through the controls in the dev build, from the scene before it to the line after, and every new picture was looked at in its scene.
+
 ### The intro film goes in; a reason to visit the boys' room (2026-12-22)
 
 - Ryan's intro film (`FHD_intro.mp4`, 4:41) is `clips/story/opening_film`. It covers the whole of the old bedroom opening, from the rain on the window to Henry grabbing the lantern and the title, so those scenes are out of `act1.ink` and the story picks up in the realm. The menu's music stops before the film, which has its own sound. The clip was made at 1080p24, about 3.7 Mbps VP9, for the Flip 2.

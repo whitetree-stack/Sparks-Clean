@@ -630,12 +630,12 @@ class Cuckoo implements Level {
     g.fill();
     g.stroke();
     g.fillStyle = "#fffaf0";
-    g.font = def.left ? "700 26px Alegreya, serif" : "700 32px Cinzel, serif";
+    g.font = def.left ? "700 26px Alegreya Variable, serif" : "700 32px Cinzel Variable, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(def.label, x, y + 2);
     if (!this.padSeen && !this.touch) {
-      g.font = "600 22px Alegreya, serif";
+      g.font = "600 22px Alegreya Variable, serif";
       g.strokeStyle = "rgba(20,12,4,0.85)";
       g.lineWidth = 5;
       g.strokeText(def.key, x + 52, y + 2);
@@ -705,7 +705,7 @@ class Cuckoo implements Level {
     for (const w of this.words) {
       const t = w.t / 1.1;
       g.globalAlpha = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-      g.font = `700 ${Math.round(46 + 8 * (1 - t))}px Cinzel, serif`;
+      g.font = `700 ${Math.round(46 + 8 * (1 - t))}px Cinzel Variable, serif`;
       g.lineWidth = 8;
       g.strokeStyle = "rgba(20,12,4,0.85)";
       g.strokeText(w.text, w.x, w.y - t * 50);

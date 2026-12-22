@@ -159,10 +159,10 @@ On it stood a hunched figure in a long, midnight-blue robe, both paws pressed ov
 # face: henry determined
 Tristan: There he is. # face: unsure
 # sound: boss_roar # music: bedimurk 1 # shake: 0.5 # push: 12
-Bedimurk turned toward them, squinting through his fingers.
+Bedimurk turned toward them, squinting through his fingers. # picture: bedimurk_bridge, none
 Bedimurk: YOU again! Ugh, it's so BRIGHT! You lit all the lanterns, didn't you?! # face: angry
 Bedimurk: Why can't you just leave things DARK, like they're supposed to be?! # face: pointing
-Henry: Because everybody needs the light! We're gonna stop you! # face: determined
+Henry: Because everybody needs the light! We're gonna stop you! # face: determined # picture: none
 # sound: boss_attack
 Bedimurk: Stop ME? I'm trying to make things FAIR! # face: angry
 Bedimurk: Everybody else gets to love the daytime! Picnics in the sunshine! Playing outside!
@@ -226,12 +226,12 @@ Henry: Hey. It's okay. We're not gonna hurt you. # face: unsure
 Bedimurk: You're not? But I tried to wreck everything you love! # face: surprised
 Tristan knelt down on his other side, and opened his little red pouch.
 Tristan: Bedimurk, I think I figured it out. # face: unsure
-He laid the clues out on the bridge, one at a time.
+He laid the clues out on the bridge, one at a time. # picture: bedimurk_clues, none # push: 20
 Tristan: Your goggles were all dark and smoky, but one of them was cracked. # face: unsure
 Tristan: You wear that big robe with the hood so you can hide from the sun.
 Tristan: You scratched TOO BRIGHT into a crystal. And you made these out of acorn caps, to cover your eyes so you could sleep in the daytime.
 Tristan: You're not trying to be mean. The light just really hurts your eyes. # face: sad
-Bedimurk lowered his paws, just a little.
+Bedimurk lowered his paws, just a little. # picture: none
 Bedimurk: ...Nobody ever figured that out before. # face: sad
 Bedimurk: Everybody else loves the sunshine. But for me, it's like having somebody shine a flashlight right in my face, all day long.
 Bedimurk: So I thought, if it was dark everywhere, then maybe I'd finally fit in.
