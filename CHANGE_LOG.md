@@ -6,9 +6,10 @@ Newest first.
 
 - Ryan: the shove looked awkward, because it pushed the acorn out over the ledge and then the acorn flew up. Now the squirrel winds up and throws it overhand; it leaves his paw, arcs up into the gears, and they jam when it lands.
 - The throw uses two new pictures, `squirrel_windup` and `squirrel_throw`. Until Ryan's new sheet is in, the older pictures stand in for them.
+- Ryan's new squirrel sheet goes in `drops/sheets/cuckoo_chaos_squirrel` (2x2: crouched, hurt, wind-up, throw). The guests sheet now gives only the shard squirrel, which is resized to match the new one, and the acorn. The throw's poses are lined up by the feet, so he doesn't slide.
 - A squirrel holding the golden shard no longer throws: he ducks back in with it. It still costs a heart.
 - `sfx.whoosh` takes a `delay`.
-- Tests: the scripts behind `npm test` and the type check passed. A bot won hours 1, 2, 5 and 8, and lost by flashing the cuckoo and by doing nothing. The throw and the shard squirrel were stepped through in the dev build. Not tried on the Flip 2.
+- Tests: the scripts behind `npm test` and the type check passed. A bot won hours 1, 2, 5 and 8, and lost by flashing the cuckoo and by doing nothing. The throw and the shard squirrel were stepped through in the dev build, with the first version of the new sheet. Its throw pose uses the wrong arm and is being redrawn. Not tried on the Flip 2.
 
 ### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
 

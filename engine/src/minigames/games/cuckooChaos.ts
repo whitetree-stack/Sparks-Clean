@@ -85,7 +85,7 @@ const THROW = { wind: 0.12, go: 0.46, back: 0.74, done: 0.98 };
 /** Seconds an acorn is in the air. */
 const FLIGHT = 0.7;
 /** Where his throwing paw is in the throw picture, from the middle of his feet, and the acorn's height: in picture heights. */
-const PAW = { x: -0.45, y: -0.45, size: 0.3 };
+const PAW = { x: -0.54, y: -0.82, size: 0.25 };
 /** How far up a peeking squirrel comes: to his whiskers. */
 const PEEK = 0.62;
 /** After a flash at an empty door the lantern needs a moment, so mashing every button doesn't work. */
@@ -105,8 +105,8 @@ interface Art {
   squirrel: Img;
   squirrelShard: Img;
   squirrelStartled: Img;
-  /** The throw: ready, wound up with the acorn behind his head, and just after it has left his paw; each with its soft shadow. */
-  throwing: Record<"ready" | "windup" | "thrown", { img: Img; shade: Img }>;
+  /** The throw: ready, wound up with the acorn behind his head, and just after it has left his paw; each with its soft shadow, and how far across his feet are. */
+  throwing: Record<"ready" | "windup" | "thrown", { img: Img; shade: Img; feet: number }>;
   /** The clock's bird on its sled; a dark copy for when it is inside, and its soft shadow. */
   cuckoo: Img;
   cuckooDark: Img;
@@ -676,13 +676,23 @@ class Cuckoo implements Level {
       g.drawImage(a.contact, x - w * 0.54, base - h * 0.155, w * 1.0, h * 0.22);
       g.restore();
     }
-    drawCentred(g, img, x, feet - tall / 2, tall, { rot, flip: guest.carry === "none" && facing(x) < 0 });
+    if (guest.carry === "none") {
+      // on his way in after the throw: his feet stay where the throw left them
+      const wide = (tall * img.width) / img.height, dir = facing(x);
+      drawCentred(g, img, x + dir * (this.stance() - (a.throwing.thrown.feet - 0.5) * wide), feet - tall / 2, tall, { flip: dir < 0 });
+    } else drawCentred(g, img, x, feet - tall / 2, tall, { rot });
   }
 
   /** Screen pixels to one of the squirrel pictures' pixels. */
   private squirrelUnit(): number {
     const { house, squirrel } = this.c.art, { w, h } = house.open;
-    return Math.min((h * 0.95) / squirrel.height, (w * 0.98) / squirrel.width);
+    return Math.min((h * 0.95) / squirrel.height, (w * 1.08) / squirrel.width);
+  }
+
+  /** Where the middle of his feet goes, from the middle of the doorway, so the poses of the throw share one spot. */
+  private stance(): number {
+    const { ready } = this.c.art.throwing;
+    return (ready.feet - 0.5) * ready.img.width * this.squirrelUnit();
   }
 
   /** A throwing squirrel `t` seconds in: which picture, how far out he is, how he stands, and where his empty paw is. */
@@ -705,12 +715,13 @@ class Cuckoo implements Level {
       lean = 0.17 * (1 - k);
       stretch = 0.93 + 0.07 * k;
     }
-    const tall = pose.img.height * this.squirrelUnit() * lerp(1, 1.16, z);
+    const tall = pose.img.height * this.squirrelUnit() * lerp(1, 1.1, z);
     const foot = lerp(base - house.open.h * 0.03, base + 6, z);
     // painted throwing left; at the left-hand doors he turns round, toward the gears
     const dir = facing(x);
-    const paw = { x: x + dir * (PAW.x + lean * PAW.y) * tall, y: foot + PAW.y * tall * stretch };
-    return { pose, z, tall, foot, lean, stretch, dir, paw, size: PAW.size * tall };
+    const at = x + dir * this.stance();
+    const paw = { x: at + dir * (PAW.x + lean * PAW.y) * tall, y: foot + PAW.y * tall * stretch };
+    return { pose, z, tall, foot, lean, stretch, dir, at, paw, size: PAW.size * tall };
   }
 
   /** The squirrel out over the sill, in front of the frame, throwing his acorn at the gears. */
@@ -720,14 +731,14 @@ class Cuckoo implements Level {
     const put = (picture: Img, dx: number, dy: number, alpha: number) => {
       g.save();
       g.globalAlpha = alpha;
-      g.transform(p.dir, 0, p.dir * p.lean, p.stretch, x + dx, p.foot + dy);
-      g.drawImage(picture, -wide / 2, -p.tall, wide, p.tall);
+      g.transform(p.dir, 0, p.dir * p.lean, p.stretch, p.at + dx, p.foot + dy);
+      g.drawImage(picture, -wide * p.pose.feet, -p.tall, wide, p.tall);
       g.restore();
     };
     put(shade, 9, 11, 0.5 * p.z);
     g.save();
     g.globalAlpha = 0.6 + 0.4 * p.z;
-    g.drawImage(this.c.art.contact, x - wide * 0.55, p.foot - 11, wide * 1.1, 22);
+    g.drawImage(this.c.art.contact, p.at - wide * 0.5, p.foot - 11, wide, 22);
     g.restore();
     put(img, 0, 0, 1);
   }
@@ -959,6 +970,24 @@ function blurred(img: Img, by: number): HTMLCanvasElement {
   g.filter = `blur(${Math.max(1, Math.round(img.width * by))}px)`;
   g.drawImage(img, 0, 0);
   return c;
+}
+
+/** A copy `tall` pixels high: the shard squirrel comes from another sheet, so it is brought to the size of the rest. */
+function resized(img: Img, tall: number): HTMLCanvasElement {
+  const c = canvas(Math.round((img.width * tall) / img.height), tall), g = c.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** How far across a picture (0 to 1) the middle of the feet is, from its lowest rows. */
+function footing(img: Img): number {
+  const deep = Math.ceil(img.height * 0.05), c = canvas(img.width, deep), g = c.getContext("2d")!;
+  g.drawImage(img, 0, deep - img.height);
+  const px = g.getImageData(0, 0, c.width, deep).data;
+  let from = c.width, to = -1;
+  for (let i = 0; i < c.width * deep; i++) if (px[i * 4 + 3] > 128) { from = Math.min(from, i % c.width); to = Math.max(to, i % c.width); }
+  return to < 0 ? 0.5 : (from + to + 1) / 2 / c.width;
 }
 
 /** A pair of doors measured just above their foot: how wide they are there, and where their middle is. */
@@ -1359,7 +1388,7 @@ export const cuckooChaos: MinigameDef<Art> = {
     const acorn = acornArt ?? drawAcorn();
     const shardImg = shard();
     const squirrel = squirrelArt ?? drawSquirrel("acorn", acorn, shardImg);
-    const shaded = (img: Img) => ({ img, shade: blurred(silhouette(img), 0.02) });
+    const shaded = (img: Img) => ({ img, shade: blurred(silhouette(img), 0.02), feet: footing(img) });
     const cuckoo = cuckooArt ?? drawCuckoo();
     const none = canvas(1, 1);
     const icon = canvas(80, 80);
@@ -1373,7 +1402,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       gearLargeShade: gearLarge ? silhouette(gearLarge) : none,
       gearMediumShade: gearMedium ? silhouette(gearMedium) : none,
       squirrel,
-      squirrelShard: shardArt ?? drawSquirrel("shard", acorn, shardImg),
+      squirrelShard: shardArt ? resized(shardArt, squirrel.height) : drawSquirrel("shard", acorn, shardImg),
       squirrelStartled: startledArt ?? drawSquirrel("startled", acorn, shardImg),
       throwing: { ready: shaded(squirrel), windup: shaded(windupArt ?? squirrel), thrown: shaded(throwArt ?? squirrel) },
       cuckoo,

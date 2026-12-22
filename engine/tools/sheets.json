@@ -419,12 +419,23 @@
     "cols": 3,
     "align": "center",
     "files": [
-      "minigames/cuckoo_chaos/squirrel",
+      null,
       "minigames/cuckoo_chaos/squirrel_shard",
-      "minigames/cuckoo_chaos/squirrel_startled",
+      null,
       null,
       null,
       "minigames/cuckoo_chaos/acorn"
+    ]
+  },
+  "cuckoo_chaos_squirrel": {
+    "rows": 2,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/cuckoo_chaos/squirrel",
+      "minigames/cuckoo_chaos/squirrel_startled",
+      "minigames/cuckoo_chaos/squirrel_windup",
+      "minigames/cuckoo_chaos/squirrel_throw"
     ]
   },
   "cuckoo_chaos_house": {
