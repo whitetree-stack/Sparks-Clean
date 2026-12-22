@@ -24,6 +24,9 @@ engine/dist-htl-lab/
 engine/android/.gradle/
 engine/android/build/
 engine/android/app/build/
+engine/android-lock/.gradle/
+engine/android-lock/build/
+engine/android-lock/app/build/
 engine/release-apk/
 engine/dist-android/
 engine/release-site/

@@ -2,6 +2,19 @@
 
 Newest first.
 
+### Sparks Lock: the Flip 2 as a machine that only plays the game (2026-12-22)
+
+- Ryan: he'd give the boys the Flip 2, but not a device with a browser and the internet. `engine/android-lock/` is a second, small app that locks the device to the game. The game's own app is unchanged, and nothing happens to a device until the lock is switched on.
+- It uses Android's own kiosk mode (device owner and lock task mode). The device starts into the game; other apps, Settings, the notification shade, recent apps, Wi-Fi and safe mode are closed off; the other apps are frozen as well. Home opens a small panel with brightness, sound and battery. A PIN lets a grown-up in, and everything can be undone without losing the saves.
+- A battery warning at 15, 10 and 5 percent, because the lock hides Android's own.
+- `npm run flip-lock` sets it up, locks, unlocks and removes it over USB; `npm run apk -- --lock` signs it. See "Locking the Flip 2" in `README.md`.
+- On the Flip 2 itself (locked by Ryan): only the game could open, but Retroid's own side bar (`com.rp.gameassistant`) still sat over the game's right edge. Only its "Floating Icon" quick settings tile switches it off, and that tile did nothing while the device was locked, so `flip-lock -- setup` and `lock` press it before locking, and `remove` presses it again. On the device, unlocked, one press followed by opening quick settings switched the bar off, and it stayed off after locking again. `flip-lock -- clock` sets the clock, which was 12 hours off.
+- If the game can't start at once (it is being updated), the lock keeps trying instead of leaving its own screen up.
+- Updating Sparks Lock itself ends Android's lock mode while the rules stay on (seen on the Flip 2). `flip-lock -- lock` now asks Android whether it is really locked, and opens the lock's Home screen to start lock mode again if not.
+- After a big game update on the Flip 2, the lock stayed on "The game stopped. Let's try again!": pressing Home there (or closing the lid) cancelled the next try. It now tries again.
+- Ryan couldn't disconnect his Bluetooth headphones once it was locked: the grown-ups' screen behind the PIN now turns Bluetooth off and on.
+- Tests: all of `npm test` passed (its parts run side by side). On an Android 13 emulator (GitHub, `lock-test.sh`): locked with a PIN chosen on the device; Settings, Chrome, web links, the shade, recent apps and Wi-Fi all stayed shut; sleep, a crash and a restart came back to the game with its saves; Power off stayed available; the PIN, unlocking and removal put everything back.
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).
