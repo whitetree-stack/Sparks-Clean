@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Cuckoo Chaos ready for painted art (2026-12-22)
+
+- Ryan: the squirrel game's art is too clipart-like. Three pictures replace every shape that was drawn in code: `drops/sheets/cuckoo_chaos_guests.png` (3 x 2: the squirrel with an acorn, with a shard, startled and pushing his acorn in; the cuckoo; the acorn), `drops/sheets/cuckoo_chaos_house.png` (1 x 2: the clock house with a black, empty doorway, and its pair of doors) and `drops/minigames/cuckoo_chaos/bg.png` (the wall the clocks hang on). Both sheets are in `tools/sheets.json`. Until they are made, the old shapes stand in.
+- The game finds the doorway in the house picture by itself, cuts it out, fits the doors to it, and stands the squirrel behind it. If it can't find one it keeps the drawn house.
+- The plain clock face is gone, because it covered the painted clock. Gear Fit's brass gears turn in its place; they shudder and stick when an acorn gets in.
+- The clock houses are about a quarter bigger and further apart, they cast a shadow, and the buttons under them are brass-ringed stones. The d-pad's houses are shut and dim until hour 4, instead of see-through with a bar across.
+- Tests: `npm test` passed. Both sheets and the wall were tried with dummy pictures through `npm run drops`. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
 ### Rune Match, and the rest of Bedimurk's pictures (2026-12-22)
 
 - Ryan, after the Flip 2 playtest: Aunt Kayla's second minigame and Bedimurk's insert pictures are missing. The game had never been built, and only 3 of the 11 pictures had a place in the story.
