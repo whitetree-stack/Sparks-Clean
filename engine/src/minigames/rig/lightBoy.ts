@@ -1,23 +1,24 @@
 // A boy seen from behind who aims his light: one painted body standing, one lunging, and his right arm drawn apart so
-// it can turn at the shoulder. Shared by Cuckoo Chaos and Vine Blaster. Henry's lantern is a piece of its own and hangs
-// from his fist, so it stays upright whatever the arm does. The whole boy is mirrored to aim at things on his left.
+// it can turn at the shoulder. Shared by Cuckoo Chaos and Vine Blaster. The arm goes under the body, so the shoulder
+// plate painted on the body covers the joint and never moves. What he holds is a piece of its own: Tristan's Cutter
+// turns with his arm, Henry's lantern hangs straight. The whole boy is mirrored to aim at things on his left.
 import { clamp, damp, W } from "../framework/draw";
 import type { Vec, Who } from "./boy";
 import type { Img } from "./spider";
 
-const PIECES = ["stand", "lunge", "arm", "lantern"] as const;
+const PIECES = ["stand", "lunge", "arm", "tool"] as const;
 type Piece = (typeof PIECES)[number];
 
-/** A body picture: where the arm joins, the foot that stays put, the ground line, and where the head ends (it goes over the arm). */
-interface Body { shoulder: Vec; foot: number; ground: number; head: number }
+/** A body picture: where the arm joins (under the shoulder plate), the foot that stays put, and the ground line. */
+interface Body { shoulder: Vec; foot: number; ground: number }
 interface Def {
   stand: Body;
   lunge: Body;
-  /** The arm picture: the shoulder it turns on, the fist, the point the aim goes through, and its size against the bodies. */
-  arm: { shoulder: Vec; fist: Vec; tip: Vec; size: number };
-  /** The lantern picture: where it hangs from, and its flame. */
-  lantern?: { hook: Vec; flame: Vec };
-  /** The arm's angle at rest, and the steepest it goes standing and lunging: 0 is straight up, positive to his right. */
+  /** The arm picture: the shoulder it turns on, the middle of the fist, and its size against the bodies. */
+  arm: { shoulder: Vec; fist: Vec; size: number };
+  /** What he holds: the point in his fist, where its light is, its size against the bodies, and whether it hangs. */
+  tool: { grip: Vec; light: Vec; size: number; hangs: boolean };
+  /** The arm's angle at rest, and the steepest it goes standing and lunging, so his hand stays clear of his hair: 0 is straight up, positive to his right. */
   rest: number;
   steepest: [stand: number, lunge: number];
 }
@@ -25,17 +26,19 @@ interface Def {
 /** Measured from the cut pictures, in their own pixels. A redrawn sheet needs measuring again. */
 const DEFS: Record<Who, Def> = {
   tristan: {
-    stand: { shoulder: { x: 292, y: 302 }, foot: 72, ground: 1000, head: 232 },
-    lunge: { shoulder: { x: 480, y: 292 }, foot: 66, ground: 840, head: 226 },
-    arm: { shoulder: { x: 78, y: 920 }, fist: { x: 143, y: 525 }, tip: { x: 148, y: 75 }, size: 0.76 },
-    rest: 2.45,
-    steepest: [-0.2, 0.3],
+    stand: { shoulder: { x: 286, y: 302 }, foot: 72, ground: 1000 },
+    lunge: { shoulder: { x: 471, y: 293 }, foot: 66, ground: 840 },
+    // sized so the forearm guard and hand match his other arm
+    arm: { shoulder: { x: 78, y: 920 }, fist: { x: 143, y: 525 }, size: 0.6 },
+    tool: { grip: { x: 151, y: 525 }, light: { x: 148, y: 75 }, size: 0.4, hangs: false },
+    rest: 2.6,
+    steepest: [0.1, 0.62],
   },
   henry: {
-    stand: { shoulder: { x: 322, y: 338 }, foot: 85, ground: 992, head: 276 },
-    lunge: { shoulder: { x: 502, y: 328 }, foot: 62, ground: 850, head: 270 },
-    arm: { shoulder: { x: 110, y: 681 }, fist: { x: 340, y: 80 }, tip: { x: 340, y: 80 }, size: 0.46 },
-    lantern: { hook: { x: 78, y: 9 }, flame: { x: 82, y: 385 } },
+    stand: { shoulder: { x: 316, y: 335 }, foot: 85, ground: 992 },
+    lunge: { shoulder: { x: 496, y: 325 }, foot: 62, ground: 850 },
+    arm: { shoulder: { x: 160, y: 701 }, fist: { x: 271, y: 67 }, size: 0.46 },
+    tool: { grip: { x: 78, y: 9 }, light: { x: 82, y: 385 }, size: 0.46, hangs: true },
     rest: 2.95,
     steepest: [0.75, 1.0],
   },
@@ -44,14 +47,13 @@ const DEFS: Record<Who, Def> = {
 /** Pictures are kept this much finer than they are drawn, so a turned arm stays sharp. */
 const FINE = 1.5;
 
-export interface LightBoyArt { who: Who; pieces: Partial<Record<Piece, Img>> }
+export interface LightBoyArt { who: Who; pieces: Record<Piece, Img> }
 
 /** The boy's pictures, or null when any is missing (the older boys stand in). */
 export async function loadLightBoy(image: (name: string) => Promise<Img | null>, who: Who): Promise<LightBoyArt | null> {
-  const need = PIECES.filter((p) => p !== "lantern" || DEFS[who].lantern);
-  const got = await Promise.all(need.map((p) => image(`minigames/boys/${who}_${p}`)));
+  const got = await Promise.all(PIECES.map((p) => image(`minigames/boys/${who}_${p}`)));
   if (!got.every(Boolean)) return null;
-  return { who, pieces: Object.fromEntries(need.map((p, i) => [p, got[i]!])) };
+  return { who, pieces: Object.fromEntries(PIECES.map((p, i) => [p, got[i]!])) as Record<Piece, Img> };
 }
 
 
@@ -70,10 +72,12 @@ export class LightBoy {
 
   private def: Def;
   private k: number;
-  private pieces: Partial<Record<Piece, Img>> = {};
+  private pieces = {} as Record<Piece, Img>;
   /** Which way he faces: 1 right, -1 left (mirrored). He turns in one frame, with a small give that settles. */
   private side: number;
   private give = 0;
+  /** The side the middle of the screen is on. */
+  private inward: number;
   private lunge = 0;
   private angle: number;
   private sway = { t: 0, v: 0, x: 0 };
@@ -85,12 +89,11 @@ export class LightBoy {
     this.k = at.height / this.def.stand.ground;
     this.angle = this.def.rest;
     // he starts facing the middle of the screen
-    this.side = at.x > W / 2 ? -1 : 1;
+    this.side = this.inward = at.x > W / 2 ? -1 : 1;
     this.aim = { x: at.x + 200 * this.side, y: at.ground - at.height * 2 };
     for (const p of PIECES) {
       const img = art.pieces[p];
-      if (!img) continue;
-      const s = this.k * FINE * (p === "arm" || p === "lantern" ? this.def.arm.size : 1);
+      const s = this.k * FINE * (p === "arm" || p === "tool" ? this.def[p].size : 1);
       const c = document.createElement("canvas"), g = c.getContext("2d")!;
       c.width = Math.ceil(img.width * s);
       c.height = Math.ceil(img.height * s);
@@ -105,8 +108,9 @@ export class LightBoy {
 
   update(dt: number): void {
     this.time += dt;
-    // he turns round for things well to his left, and stays turned until they are well to his right
-    if (this.raise > 0.2 && (this.aim.x - this.at.x) * this.side < -70) { this.side = -this.side; this.give = 1; }
+    // he looks where he aims, turning only for things well behind him; at rest he looks into the scene, never off screen
+    const behind = this.raise > 0.2 ? (this.aim.x - this.at.x) * this.side < -70 : this.side !== this.inward;
+    if (behind) { this.side = -this.side; this.give = 1; }
     this.give = damp(this.give, 0, 14, dt);
     this.lunge = damp(this.lunge, this.lunging ? 1 : 0, this.lunging ? 26 : 12, dt);
     this.kick = Math.max(0, this.kick - dt * 6);
@@ -140,38 +144,22 @@ export class LightBoy {
   draw(ctx: CanvasRenderingContext2D): void {
     const g = this.c.getContext("2d")!, w = this.c.width, h = this.c.height, ox = w / 2, oy = h - 20;
     const b = this.body(), body = this.pieces[this.lunge > 0.5 ? "lunge" : "stand"]!;
-    const { arm, lantern } = this.def, m = this.k * arm.size;
+    const { arm, tool } = this.def;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
-    // from here on: his own space, feet on y = 0, facing right
-    const own = () => g.setTransform(this.turn, 0, 0, 1, ox, oy);
-    const drawBody = () => {
-      own();
-      g.transform(1, 0, -this.lean(), this.breath(), this.foot(), 0);
-      g.drawImage(body, -b.foot * this.k, -b.ground * this.k, body.width / FINE, body.height / FINE);
+    // his own space: feet on y = 0, facing right
+    const put = (img: Img, pin: Vec, size: number, at: Vec, turn: number) => {
+      g.setTransform(this.turn, 0, 0, 1, ox, oy);
+      g.translate(at.x, at.y);
+      g.rotate(turn);
+      g.drawImage(img, -pin.x * size, -pin.y * size, img.width / FINE, img.height / FINE);
     };
-    drawBody();
-    if (lantern) {
-      const f = this.reach(arm.fist);
-      own();
-      g.translate(f.x, f.y);
-      g.rotate(this.sway.t);
-      g.drawImage(this.pieces.lantern!, -lantern.hook.x * m, -lantern.hook.y * m, this.pieces.lantern!.width / FINE, this.pieces.lantern!.height / FINE);
-    }
-    const s = this.shoulder();
-    own();
-    g.translate(s.x, s.y);
-    g.rotate(this.angle - this.straight());
-    g.drawImage(this.pieces.arm!, -arm.shoulder.x * m, -arm.shoulder.y * m, this.pieces.arm!.width / FINE, this.pieces.arm!.height / FINE);
-    // the arm reaches away from us, so his head goes over it
-    g.save();
-    own();
+    // what he holds goes behind his fingers, and the arm under the body and its shoulder plate
+    put(this.pieces.tool, tool.grip, this.k * tool.size, this.reach(arm.fist), this.toolTurn());
+    put(this.pieces.arm, arm.shoulder, this.k * arm.size, this.shoulder(), this.angle - this.straight());
+    g.setTransform(this.turn, 0, 0, 1, ox, oy);
     g.transform(1, 0, -this.lean(), this.breath(), this.foot(), 0);
-    g.beginPath();
-    g.rect(-w, -b.ground * this.k - 50, w * 2, b.head * this.k + 50);
-    g.clip();
     g.drawImage(body, -b.foot * this.k, -b.ground * this.k, body.width / FINE, body.height / FINE);
-    g.restore();
 
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-atop";
@@ -206,8 +194,12 @@ export class LightBoy {
   private lean(): number { return this.lunge > 0.5 ? -0.16 * (1 - this.lunge) * 2 : 0.24 * this.lunge * 2; }
   private breath(): number { return 1 + Math.sin(this.time * 2.1) * 0.004; }
   private straight(): number {
-    const { shoulder, tip } = this.def.arm;
-    return Math.atan2(tip.x - shoulder.x, shoulder.y - tip.y);
+    const { shoulder, fist } = this.def.arm;
+    return Math.atan2(fist.x - shoulder.x, shoulder.y - fist.y);
+  }
+  private toolTurn(): number {
+    const { tool } = this.def;
+    return tool.hangs ? this.sway.t : this.angle - Math.atan2(tool.light.x - tool.grip.x, tool.grip.y - tool.light.y);
   }
   private shoulder(): Vec {
     const b = this.body(), y = (b.shoulder.y - b.ground) * this.k * this.breath();
@@ -221,10 +213,9 @@ export class LightBoy {
     return { x: s.x + x * Math.cos(a) - y * Math.sin(a), y: s.y + x * Math.sin(a) + y * Math.cos(a) };
   }
   private light(): Vec {
-    const { arm, lantern } = this.def;
-    if (!lantern) return this.reach(arm.tip);
-    const f = this.reach(arm.fist), m = this.k * arm.size, x = (lantern.flame.x - lantern.hook.x) * m, y = (lantern.flame.y - lantern.hook.y) * m;
-    return { x: f.x + x * Math.cos(this.sway.t) - y * Math.sin(this.sway.t), y: f.y + x * Math.sin(this.sway.t) + y * Math.cos(this.sway.t) };
+    const { arm, tool } = this.def, f = this.reach(arm.fist), m = this.k * tool.size, a = this.toolTurn();
+    const x = (tool.light.x - tool.grip.x) * m, y = (tool.light.y - tool.grip.y) * m;
+    return { x: f.x + x * Math.cos(a) - y * Math.sin(a), y: f.y + x * Math.sin(a) + y * Math.cos(a) };
   }
   private place(p: Vec): Vec { return { x: this.at.x + p.x * this.turn, y: this.at.ground + p.y }; }
 }
