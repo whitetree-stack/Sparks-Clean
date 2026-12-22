@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Cuckoo Chaos: the painted art is in (2026-12-22)
+
+- Ryan made the three pictures: the squirrels, cuckoo and acorn, the clock house with its doors, and the clock wall. They replace every drawn shape; the pictures themselves stay on disk (`drops/`), as always.
+- The doorway is a dim wooden box with a low warm light, a floor, and shade under the arch, and each squirrel has a shadow under his feet, so he stands in the house instead of on top of it. Squirrels keep one size in every pose.
+- Ryan: the cuckoo looked like a sprite pasted on another sprite. It now stands on a wooden sled that rides two brass rails from the dark back of the clock, over the sill and out in front of the frame, growing and catching the light as it comes. Its shadow falls on the house and the shelf, and it bows as it sings. The picture is a file of its own, `drops/minigames/cuckoo_chaos/cuckoo.png`: Ryan's bird without its sideways spring and wall plate, on a sled cut from the house's own wood. The guests sheet's fifth cell is no longer used.
+- A squirrel who gets his acorn in shoves it out of sight past the frame. A peeking squirrel comes up to his whiskers. The doors' hinges lap over the brass frame. The houses are a little taller and the gears a little darker.
+- Tests: `npm test` passed. Every pose was looked at close up in the doorway. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing. Not yet tried on the Flip 2.
+
 ### Cuckoo Chaos ready for painted art (2026-12-22)
 
 - Ryan: the squirrel game's art is too clipart-like. Three pictures replace every shape that was drawn in code: `drops/sheets/cuckoo_chaos_guests.png` (3 x 2: the squirrel with an acorn, with a shard, startled and pushing his acorn in; the cuckoo; the acorn), `drops/sheets/cuckoo_chaos_house.png` (1 x 2: the clock house with a black, empty doorway, and its pair of doors) and `drops/minigames/cuckoo_chaos/bg.png` (the wall the clocks hang on). Both sheets are in `tools/sheets.json`. Until they are made, the old shapes stand in.
