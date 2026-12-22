@@ -6,16 +6,18 @@
 //   npm run flip-lock -- unlock    everything back as it was; Sparks Lock stays ready
 //   npm run flip-lock -- remove    unlock, give up the device owner role and uninstall Sparks Lock
 //
-// The app comes from release-apk/SparksLock.apk (SPARKS_LOCK=<path> for another). Needs adb and USB debugging.
+// The app is SparksLock.apk beside this file or in release-apk/ (made by npm run apk -- --lock), or SPARKS_LOCK=<path>.
+// This file needs nothing else from the project, so the two can be copied to any computer with Node and adb.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT } from "./lib/story.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const GAME = "com.whitetree.sparks";
 const LOCK = "com.whitetree.sparks.lock";
-const APK = process.env.SPARKS_LOCK ?? join(ROOT, "release-apk", "SparksLock.apk");
+const HERE = dirname(fileURLToPath(import.meta.url));
+const APK = process.env.SPARKS_LOCK ?? [join(HERE, "SparksLock.apk"), join(HERE, "..", "release-apk", "SparksLock.apk")].find(existsSync);
 const command = process.argv[2] ?? "check";
 
 function adb(...args) {
@@ -66,13 +68,11 @@ function problems() {
   return found;
 }
 
-const devices = adb("devices").text.split("\n").slice(1).filter((l) => l.trim());
-if (devices.length !== 1 || !devices[0].endsWith("device")) {
-  console.error(devices.length ? `Expected one ready device, found:\n${devices.join("\n")}` : "No device. Plug the Flip 2 in and turn USB debugging on.");
-  process.exit(1);
-}
-
 try {
+  const devices = adb("devices").text.split("\n").slice(1).filter((l) => l.trim());
+  if (devices.length !== 1 || !devices[0].endsWith("device")) {
+    throw new Error(devices.length ? `Expected one ready device, found:\n${devices.join("\n")}` : "No device. Plug the Flip 2 in and turn USB debugging on.");
+  }
   if (command === "check" || command === "setup") {
     const prop = (name) => shell(`getprop ${name}`);
     console.log(`${prop("ro.product.model")}, Android ${prop("ro.build.version.release")} (${prop("ro.build.display.id")})`);
@@ -81,7 +81,7 @@ try {
     if (!found.length) console.log("Ready: no factory reset needed.");
     if (command === "setup") {
       if (found.length) process.exit(1);
-      if (!existsSync(APK)) throw new Error(`No ${APK}`);
+      if (!APK || !existsSync(APK)) throw new Error("No SparksLock.apk: run `npm run apk -- --lock` first.");
       const install = adb("install", "-r", APK);
       if (!install.ok) throw new Error(install.text);
       if (!shell("dumpsys device_policy").includes(`package=${LOCK}`)) {

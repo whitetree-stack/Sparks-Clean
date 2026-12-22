@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Sparks Lock: the Flip 2 as a machine that only plays the game (2026-12-22)
+
+- Ryan: he'd give the boys the Flip 2, but not a device with a browser and the internet. `engine/android-lock/` is a second, small app that locks the device to the game. The game's own app is unchanged, and nothing happens to a device until the lock is switched on.
+- It uses Android's own kiosk mode (device owner and lock task mode). The device starts into the game; other apps, Settings, the notification shade, recent apps, Wi-Fi and safe mode are closed off; the other apps are frozen as well. Home opens a small panel with brightness, sound and battery. A PIN lets a grown-up in, and everything can be undone without losing the saves.
+- A battery warning at 15, 10 and 5 percent, because the lock hides Android's own.
+- `npm run flip-lock` sets it up, locks, unlocks and removes it over USB; `npm run apk -- --lock` signs it. See "Locking the Flip 2" in `README.md`.
+- Tests: TESTS_HERE
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).

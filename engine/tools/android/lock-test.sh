@@ -4,6 +4,8 @@
 # The two halves run side by side on GitHub: "escape" tries to leave the game, "grown-ups" the panel, PIN and removal.
 # NOT for the real device: it locks, restarts, guesses PINs and removes the lock.
 set -u
+cd "$(dirname "$0")/../../.." || exit 2 # paths are from the repository's root
+flip() { SPARKS_LOCK=$LOCK_APK node engine/tools/flip-lock.mjs "$@" 2>&1; }
 GAME_APK=$1 LOCK_APK=$2 SHOTS=$3 PART=$4
 GAME=com.whitetree.sparks LOCK=com.whitetree.sparks.lock
 fails=0
@@ -34,13 +36,13 @@ adb install "$GAME_APK"; adb install "$LOCK_APK"
 adb shell svc wifi enable; sleep 5
 adb shell settings put secure immersive_mode_confirmations confirmed # Android's one-time "viewing full screen" tip
 LAUNCHER=$(adb shell cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | tr -d '\r')
-adb shell settings put global power_button_long_press 1 # as flip-lock.mjs does; this emulator opens the Assistant instead
 checknot "installing does not take the home screen" "$LAUNCHER" "$LOCK"
 check "refuses to lock before setup" "$(say -a LOCK --es pin 2468)" "result=1.*device owner"
-check "device owner without a reset" "$(adb shell dpm set-device-owner $LOCK/.AdminReceiver 2>&1)" "Success"
+check "the computer's check" "$(flip check)" "no factory reset needed"
+check "device owner without a reset" "$(flip setup)" "choose a PIN"
 
 echo "--- choosing a PIN and locking on the device"
-adb shell am start -n $LOCK/.HomeActivity; sleep 3; shot 1-setup; echo "      $(screen)"
+sleep 3; shot 1-setup; echo "      $(screen)"
 tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; echo "      $(screen)"; type_pin 2468; sleep 6; shot 3-locked
 check "the game is on" "$(top)" "$GAME/"
 check "locked" "$(mode)" "=LOCKED"
@@ -93,10 +95,10 @@ checknot "no app is still frozen" "$(adb shell dumpsys package | grep -E 'suspen
 checknot "no restriction is left" "$(adb shell dumpsys device_policy | grep -A12 -i userRestrictions)" "no_safe_boot|no_config_wifi"
 
 echo "--- lock again, wrong PINs, unlock and remove over adb"
-check "locks again over adb" "$(say -a LOCK)" "locked=true"; sleep 6; check "back in the game" "$(top)" "$GAME/"
-check "unlocks over adb" "$(say -a UNLOCK)" "locked=false"; sleep 3; check "unlocked" "$(mode)" "=NONE"
-say -a LOCK; sleep 5; check "removes over adb" "$(say -a REMOVE)" "owner=false locked=false"; sleep 3
-check "uninstalls" "$(adb uninstall $LOCK)" "Success"
+check "locks again over adb" "$(flip lock)" "locked=true"; sleep 6; check "back in the game" "$(top)" "$GAME/"
+check "unlocks over adb" "$(flip unlock)" "locked=false"; sleep 3; check "unlocked" "$(mode)" "=NONE"
+say -a LOCK; sleep 5; check "removes and uninstalls over adb" "$(flip remove | tr '\n' ' ')" "owner=false locked=false.*Success"; sleep 3
+check "its two settings are as before" "$(adb shell settings get global power_button_long_press) $(adb shell settings list global | grep -c sparks_before)" "^null 0"
 restart; check "a normal device after a restart" "$(top)" "${LAUNCHER%%/*}"; check "the game is still there" "$(adb shell pm path $GAME)" "package:"
 adb shell am start -n $GAME/.MainActivity >/dev/null; sleep 8; now=$(starts); check "so are its saves ($saved, then $now)" "$((now > saved && saved > 0))" 1
 shot 12-normal
