@@ -214,14 +214,14 @@ With one last push, the brothers' light burst out across the platform!
 # face: bedimurk surprised
 The light swept over Bedimurk, and he stumbled backward with a yelp.
 Bedimurk: AAAH! Too bright! TOO BRIGHT!
-# face: bedimurk defeated
+# face: bedimurk defeated # picture: bedimurk_curled, none # push: 14
 He tripped over his own robe, landed in a heap, and curled up into a little ball.
 All of a sudden, he didn't look scary at all. He just looked like a small, frightened raccoon, hiding from the light.
 # face: henry surprised
 Henry: Tristan... he's not fighting anymore. # face: unsure
 Bedimurk: Please make it stop. The light HURTS. It always, always hurts. # face: sad
 Bedimurk pressed his paws over his eyes, and his shoulders shook.
-Henry walked right up to him, slowly, and knelt down beside him. # music: heartfelt 3
+Henry walked right up to him, slowly, and knelt down beside him. # music: heartfelt 3 # picture: none
 Henry: Hey. It's okay. We're not gonna hurt you. # face: unsure
 Bedimurk: You're not? But I tried to wreck everything you love! # face: surprised
 Tristan knelt down on his other side, and opened his little red pouch.
@@ -249,14 +249,15 @@ Henry: Come on, come on... # face: determined
 # sound: truck_vroom
 # enter: logan # face: logan happy
 Then Logan came toddling across the bridge on his walking feet, holding his truck out in front of him.
+# picture: bedimurk_truck, none # push: 14
 He walked right up to Bedimurk and held out his truck.
 Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
-# face: logan laughing
+# face: logan laughing # picture: none
 And Logan laughed, the biggest, happiest laugh in the whole realm.
 # sound: magic_shimmer # burst: gold logan 0.4
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
-# burst: gold bedimurk 0.7 # sparkles: gold 0.5
+# picture: bedimurk_glasses, none # burst: gold middle 0.7 # sparkles: gold 0.5 # push: 20
 All at once, the light pulled together, and settled onto Bedimurk's nose as a pair of glasses, glowing as soft and warm as a sunrise.
 Bedimurk: Oh! What's... what's happening? # face: surprised
 Bedimurk opened his eyes. All the way, for the very first time.
@@ -264,6 +265,7 @@ Bedimurk: I can see! It doesn't hurt! I can really, really SEE! # face: happy
 Bedimurk: The colors! And the clouds! Is that what the sky looks like?!
 For the first time, Bedimurk looked out at the realm he had tried so hard to darken, and saw how beautiful it was.
 Bedimurk: Oh... I had no idea. It's wonderful. # face: happy
+# picture: none
 Bedimurk: And I was trying to take this away from everybody. # face: sad
 Henry: You didn't know what you were missing! # face: smiling
 Bedimurk: I'm so sorry. I'm really, really sorry.
@@ -296,6 +298,7 @@ Bedimurk: You gave me something I've never had before. Hope. And friends who are
 # sound: beacon_activate
 At the end of the bridge, the Great Beacon blazed to life, brighter than ever before.
 # sound: victory # music: finale 1
+# picture: realm_lit, none # push: 14
 The light from all five lanterns streamed together across the sky.
 And all across the realm, the colors came rushing back, and the dark melted away from every corner.
 -> skybridge_finale
@@ -303,14 +306,16 @@ And all across the realm, the colors came rushing back, and the dark melted away
 // --- FINALE ---
 = skybridge_finale
 # sound: magic_shimmer
-# with: tristan, henry, gmom, logan, pipwick # face: logan cheering
+# picture: none # with: tristan, henry, gmom, logan, pipwick # face: logan cheering
 The bridge turned solid under their feet as the light came home to the realm.
 G-Mom came hurrying over, with Logan bouncing along right beside her.
 # face: tristan cheering # face: henry cheering # face: pipwick happy
 G-Mom: YOU DID IT! My brave, wonderful boys! # face: cheering
 Pipwick: INCREDIBLE! ABSOLUTELY INCREDIBLE! # face: excited
+# picture: hug_gmom, none # push: 14
 G-Mom pulled both boys in tight, and her eyes were full of happy tears.
 G-Mom: I knew you could do it. I always knew. # face: happy
+# picture: none
 Tristan: We couldn't have done it without everybody. Aunt Kayla, Uncle Ryan, Mom, Dad... # face: smiling
 Henry: And you, G-Mom! And Logan! Logan did the most important part! # face: excited
 Logan: I did the spark! # face: cheering
@@ -341,62 +346,95 @@ They felt themselves lifting, floating, rising up through the clouds and the sta
 And all around them, they could hear the voices of everyone they loved...
 Aunt Kayla: Bravo, mes chéris!
 Uncle Ryan: That's my nephews!
-Mom: I'm so proud of you, Sheehan boys!
-Dad: Love you guys!
-G-Mom: We love you!
+Mom: I'm so proud of you, Sheehan boys! # picture: hug_mom, lantern_light
+Dad: Love you guys! # picture: hug_dad, lantern_light
+G-Mom: We love you! # picture: hug_gmom, lantern_light
+# picture: lantern_light
 And then... everything was quiet.
 # wait: 1.0
 # picture: none
 -> game_epilogue
 
 // --- EPILOGUE ---
+// The family comes through the bedroom door one at a time, G-Mom last. Each picture has one person in it (the art
+// can't hold a crowd), and "# picture: door_mom, none" falls back to the sprites in the room until it is made.
 = game_epilogue
-# room: bedroom # time: day # with: nobody # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas # push: 20
+# room: bedroom # time: day # with: tristan, henry # music: epilogue 2 # wear: tristan pajamas # wear: henry pajamas # face: tristan surprised # face: henry surprised # picture: bed_morning, none # push: 24
 ...
 Tristan opened his eyes slowly.
 He was in his own bed. The storm was gone, and bright morning sunshine was pouring in through the window.
 G-Mom's little crystal still hung there on its string, sparkling in the sun.
-# enter: tristan # face: tristan surprised
 Across the room, Henry was sitting straight up in bed, with his hair sticking out everywhere.
-# enter: henry # face: henry surprised
 Tristan: Henry... was that real? # face: surprised
 Henry: I think so! I remember everything! The library, and the giant tree, and the crystals... # face: excited
 Tristan: And the giant metal spiders. # face: smiling
 Henry: And Bedimurk's new glasses! # face: excited
 They looked at each other, both wondering the very same thing.
-# face: henry happy
-Tristan: We actually did it. # face: happy
-Henry: We saved the realm! # face: excited
-Mom: Boys? Are you up? Everybody's here! # face: neutral
-# enter: mom # face: mom happy
-Mom poked her head in the door, looking completely normal.
+Tristan: We actually did it. # face: happy # picture: morning_tristan, bed_morning, none
+Henry: We saved the realm! # face: excited # picture: morning_henry, bed_morning, none
+
+# picture: door_open, none # push: 14
+Mom: Boys? Are you up? Everybody's here! # wait: 0.6
+# with: tristan, henry, mom # face: mom happy # picture: door_mom, none # push: 18
+Mom leaned in through the doorway, with her book tucked under one arm.
 Mom: Good morning, sleepyheads! G-Mom's downstairs, and Aunt Kayla and Uncle Ryan just got here with Logan.
 Tristan: Mom... do you remember anything? About a Crystal Conservatory? # face: confused
 Mom: A crystal what? # face: surprised
 Mom: That sounds like a book I'd love. Did you have a fun dream? # face: happy
 Henry: It wasn't a dream! We— # face: worried
-# enter: gmom # face: gmom neutral
-Henry stopped, because G-Mom had appeared in the doorway behind Mom.
-She caught the boys' eyes, and gave them the tiniest wink.
+
+# with: tristan, henry, ryan # face: ryan happy # picture: door_ryan, none # push: 18
+Uncle Ryan ducked under the doorway on his way in.
+Uncle Ryan: Morning, fellas! You two look like you climbed a mountain in your sleep.
+
+# with: tristan, henry, kayla # picture: door_kayla, none # push: 18
+Aunt Kayla came in right behind him, still working her crochet hook on a little red pouch with a black drawstring.
+Henry: Aunt Kayla! What are you making? # face: surprised
+Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head. # face: shrug
+Aunt Kayla: I was thinking one for Tristan in red and black, and something in blue and gold for you, Henry. # face: presenting
+# face: tristan smiling # face: henry happy
+The brothers looked at each other, and tried very hard not to grin.
+
+# with: tristan, henry, dad # picture: door_dad, none # push: 18
+And Dad was already down on one knee by the door with a wrench, fixing a squeaky hinge that nobody else had even noticed.
+Dad: Nope, I've got it! Don't need any help! # face: proud
+Dad: ...Actually, Tristan, could you grab me that crescent wrench? # face: neutral
+
+# with: tristan, henry, mom # face: mom presenting # picture: door_mom, none
+Mom was telling everybody about the book she was reading, acting out all the best parts.
+# with: tristan, henry, logan # face: logan happy # picture: door_logan, none # push: 14
+And Logan was zooming his toy truck all over the floor.
+# face: logan laughing # face: tristan laughing # face: henry laughing # picture: morning_henry, none
+The whole room was full of noise and laughing, and it was the best sound the boys had ever heard.
+
+# with: tristan, henry, gmom # face: gmom neutral # face: tristan surprised # face: henry surprised # picture: door_gmom, none # push: 30
+Then the boys looked up, and there was G-Mom. # wait: 1.2
+She didn't say a word. She just stood in the doorway and looked at them, and they looked at her. # wait: 0.8
+She caught the boys' eyes, and gave them the tiniest wink. # wait: 0.8
 G-Mom: Let them wake up, Lauren. They look like they've had quite the adventure. # face: neutral
-Mom: Adventure? They've been asleep all night! # face: skeptical
+Mom: Adventure? They've been asleep all night!
 G-Mom: Well I think sometimes dreaming is the best kind of adventure. # face: shrug
 # sound: lantern_glow
 For just a moment, the boys could have sworn they saw a little spark of light in her eyes.
 G-Mom: Now, come on down when you're ready. I brought a carrot cake. # face: happy
-Mom: For breakfast?! # face: surprised
+Mom: For breakfast?!
 G-Mom: It's healthy! It has carrots in it. # face: shrug
-# exit: mom
-Mom laughed and headed back downstairs. G-Mom came in and sat down on the edge of Tristan's bed.
+
+# picture: none # with: tristan, henry, logan, gmom # face: tristan smiling # face: henry happy # face: logan happy
+Everybody headed downstairs for cake, laughing and talking all at once. Only Logan stayed, driving his truck around the rug.
+G-Mom came all the way in, and closed the door behind her. It didn't squeak one bit.
+# exit: logan
 She glanced at the door to make sure nobody was listening, then leaned in close.
 G-Mom: You want to know how I knew about the carrot cake, don't you? # face: presenting
 Tristan: G-Mom... were you really there? Or was it just... # face: surprised
 G-Mom: Just a dream? # face: neutral
+# picture: gmom_crystal, none # push: 24
 G-Mom reached into her cardigan pocket and pulled out something small and glowing.
 It was a crystal, just like the ones that sang in the Conservatory.
 Henry: That's—! # face: surprised
 G-Mom: I was just about your age when Pipwick first came knocking on my window. # face: presenting
 G-Mom: The Crystal Conservatory was always my favorite place. That's where I learned the song of light.
+# picture: none
 Tristan: The song the crystals sang! The one you sang to Mom! # face: surprised
 G-Mom: The very same. # face: happy
 Henry: You were a Luminari too?! # face: excited
@@ -413,41 +451,35 @@ G-Mom: But for now, you've earned a rest. And a big slice of carrot cake. # face
 Tristan: With the cream cheese frosting? # face: smiling
 G-Mom: Would I make it any other way? # face: happy
 
-# room: living_room # with: nobody
-The whole family was gathered in the living room downstairs.
-Uncle Ryan ducked under the doorway on his way in.
-Uncle Ryan: Morning, fellas! You two look like you climbed a mountain in your sleep.
-Aunt Kayla was curled up on the couch with her crochet hook, working on a little red pouch with a black drawstring.
-Henry: Aunt Kayla! What are you making?
-Aunt Kayla: I'm not sure, actually. I just woke up this morning with the idea stuck in my head.
-Aunt Kayla: I was thinking one for Tristan in red and black, and something in blue and gold for you, Henry.
-The brothers looked at each other, and tried very hard not to grin.
-In the kitchen, Dad was lying on his back under the sink with a wrench, fixing a drip that nobody else had even noticed.
-Dad: Nope, I've got it! Don't need any help!
-Dad: ...Actually, Tristan, could you grab me that crescent wrench?
-Mom was telling everybody about the book she was reading, acting out all the best parts.
-And Logan was zooming his toy truck all over the floor.
-# sound: lantern_glow
+# enter: logan # face: logan happy # sound: lantern_glow # picture: truck_glow, none # push: 14
 Then, just for a second, the truck's little headlights flickered with a soft golden glow.
-Logan: My truck did a spark!
+Logan: My truck did a spark! # face: cheering
+# picture: none # face: tristan surprised # face: henry surprised
 Tristan and Henry looked at Logan. Then they looked at G-Mom.
+# face: gmom happy
 G-Mom just smiled, and took another sip of her tea.
 G-Mom: Well. I suppose Pipwick had better start learning about trucks.
-And Tristan and Henry sat side by side, sharing their secret smiles.
+
+// The last words, over what they did, then the table the whole family is about to sit down at.
+# with: nobody # picture: realm_lit, lantern_light # push: 14
 They had saved a realm.
+# picture: bedimurk_glasses, lantern_light # push: 14
 They had made a new friend out of someone who only needed to be understood.
+# picture: hug_mom, lantern_light # push: 14
 And they had found out that family, whether in a magical kingdom or around the kitchen table,
+# picture: cake_table, bed_morning, none # push: 30
 is the brightest light of all.
 // The Ren'Py version unlocks the arcade (minigame replays) here; it comes back with the new minigames.
 # wait: 1.0
 THE END
-# wait: 2.0
+# wait: 2.0 # picture: hug_dad, bed_morning, none # push: 14
 Thank you for playing
+# picture: title
 SPARKS OF THE BEACON
-# wait: 2.0
+# wait: 2.0 # picture: bed_morning, none # push: 24
 Created with love for
 Tristan and Henry
-# wait: 2.0
+# wait: 2.0 # picture: lantern_light
 May your light always shine bright.
 # wait: 3.0
 -> END

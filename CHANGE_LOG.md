@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The bedroom door ending (2026-12-22)
+
+- Ryan: the ending's group shots and the living room can't be drawn, so the epilogue is now his Rivendell idea. The boys wake, and the family comes through the bedroom door one at a time: Mom with her book, Uncle Ryan ducking, Aunt Kayla crocheting, Dad fixing the squeaky hinge (it was the kitchen sink), Logan's truck, and G-Mom last with a quiet look. Then her secret, the truck's spark, and a table laid for everyone. The living room is no longer used. Every character's recorded line there is kept as it was; 8 narrator lines are new and 7 are gone (`voice-tags.json`).
+- Pictures that were made but never shown are wired in: Bedimurk curled up, taking the truck and getting his glasses; the three hugs (G-Mom's on the bridge, then Mom's, Dad's and G-Mom's as their voices play on the ride home); the boys waking up; and a few of them behind the closing words.
+- `# picture: door_mom, none`: a list shows the first picture that is made (`firstMade` in the director), so the ending plays today with sprites and each new picture takes over once it is in. 13 are to be made: `door_open`, `door_mom`, `door_ryan`, `door_kayla`, `door_dad`, `door_logan`, `door_gmom`, `gmom_crystal`, `truck_glow`, `cake_table`, `morning_tristan`, `morning_henry`, `realm_lit`.
+- `# clip: opening_film` opens the story. Until Ryan's film is in, `drops/videos/opening_film.mp4` is a 5 s stand-in card and the bedroom scene plays on after it. The parts the film covers come out when it goes in.
+- Tests: `npm test` passed. The ending was played from Bedimurk's defeat to the last line in the dev build, with every change of picture looked at.
+
 ### No tunnel, door creak or snoring (2026-12-21)
 
 - Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). The Crossroads `# sound: wind` (hub) is cut too (Ryan). Every sound the story asks for is now in the game.

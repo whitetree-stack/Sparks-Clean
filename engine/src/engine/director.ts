@@ -14,7 +14,8 @@
 //   # wear: pip raincoat       a change of outfit: sprites/pip_raincoat_<face>
 //   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
 //   # look: left               which way the speaker faces (left, right, or auto: toward whoever speaks); "# look: mo right"
-//   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down
+//   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down;
+//                              "# picture: kite, map, none" shows the first of them that is made
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
 //   # ambience: rain           the same for background sound
@@ -840,7 +841,7 @@ export class Director {
           this.scene.time = step.value;
           break;
         case "picture":
-          this.scene.picture = step.value === "none" ? "" : step.value;
+          this.scene.picture = this.firstMade(step.value);
           break;
         case "with":
           this.scene.cast = step.who.filter((who) => this.known(who)).map((who) => this.member(who));
@@ -901,6 +902,13 @@ export class Director {
   }
 
   private made = (name: string): boolean => this.media.image(name) !== null;
+
+  /** The first picture in "kite, map, none" that is in the game; "none" is no picture. With none of them made, the first, so its card shows. */
+  private firstMade(value: string): string {
+    const names = value.split(",").map((name) => name.trim()).filter(Boolean);
+    const pick = names.find((name) => name === "none" || this.made(`pictures/${name}`)) ?? names[0] ?? "none";
+    return pick === "none" ? "" : pick;
+  }
 
   /**
    * Draw the scene: its picture, then its characters. Returns the length of the dip to black when the place, the
