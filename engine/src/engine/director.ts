@@ -903,6 +903,19 @@ export class Director {
 
   private made = (name: string): boolean => this.media.image(name) !== null;
 
+  /** Whether a still ("sprites/kayla_everyday_neutral") has a looking-down picture fit to use (config.ts: lookDown). */
+  private looksDown(sprite: string): boolean {
+    return this.cfg.lookDown.includes(sprite.replace(/^.*\//, "")) && this.made(`${sprite}_down`);
+  }
+
+  /** Whether a sprite file may come on stage at all, so ones switched off in config.ts are never loaded. */
+  private usable(path: string): boolean {
+    const name = path.replace(/^.*\//, "").replace(/\.[a-z0-9]+$/i, "");
+    if (name.endsWith("_talk") && !this.cfg.talkingMouths) return false;
+    const still = name.replace(/_talk$/, "");
+    return !still.endsWith("_down") || this.cfg.lookDown.includes(still.slice(0, -"_down".length));
+  }
+
   /** The first picture in "kite, map, none" that is in the game; "none" is no picture. With none of them made, the first, so its card shows. */
   private firstMade(value: string): string {
     const names = value.split(",").map((name) => name.trim()).filter(Boolean);
@@ -947,9 +960,9 @@ export class Director {
       let sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
       // Facing someone shorter, a still lowers its eyes (<sprite>_down), as the figures do.
       const at = looks[i];
-      if (sprite && at !== null && heightOf(shown[at].who) < this.cfg.lookDownBelow * heightOf(member.who) && this.made(`${sprite}_down`)) sprite = `${sprite}_down`;
+      if (sprite && at !== null && heightOf(shown[at].who) < this.cfg.lookDownBelow * heightOf(member.who) && this.looksDown(sprite)) sprite = `${sprite}_down`;
       const file = sprite ? this.media.image(sprite) : null;
-      const talk = sprite ? this.media.image(`${sprite}_talk`) ?? undefined : undefined;
+      const talk = sprite && this.cfg.talkingMouths ? this.media.image(`${sprite}_talk`) ?? undefined : undefined;
       if (!file) {
         this.warnOnce(`sprite ${member.who} ${member.outfit}`, `No sprite for ${member.who} in "${member.outfit}" (assets/images/sprites/${member.who}_${member.outfit}_${defaults.face}); not shown.`);
         return [];
@@ -957,7 +970,7 @@ export class Director {
       return [{ who: member.who, outfit: member.outfit, face: member.face, path: file, talk, x: spots[i], flip: flips[i], ...placeFor(sizeOf(member.who), floor) }];
     });
     // The other faces of everyone here are loaded ahead, so a change of face has nothing to wait for.
-    this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)));
+    this.ui.warmSprites(shown.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)).filter((path) => this.usable(path)));
     this.ui.sprites(list);
     // Where each character's chest is, for effects aimed at them ("# burst: gold pipwick").
     this.spots = new Map(list.map((s) => [s.who, { x: s.x, y: s.top + s.height * 0.4 }]));

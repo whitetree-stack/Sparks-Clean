@@ -21,6 +21,9 @@ const image = (name: string) => new Promise<Img | null>((done) => {
   i.src = assetUrl(`images/${name}.png`);
 });
 
+/** The open-mouth heads are left out while talking mouths are off (config.ts). */
+const picture = (name: string) => (!config.talkingMouths && /_talk\//.test(name) ? Promise.resolve(null) : image(name));
+
 /** Starts loading every figure. */
 export function loadFigures(): void {
   if (started) return;
@@ -28,7 +31,7 @@ export function loadFigures(): void {
   for (const id of Object.keys(figureDefs)) {
     const cut = id.indexOf("_");
     if (!config.figures.includes(id.slice(0, cut))) continue;
-    void loadFigure(image, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
+    void loadFigure(picture, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
   }
 }
 
@@ -80,7 +83,7 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
     rig.calm = motion(1) === 0;
     rig.feel(sprite.figure!.emotion);
     rig.talking = view.line?.who === sprite.who && !view.choices.length;
-    rig.mouth = mouthOpen(sprite.who, now);
+    rig.mouth = config.talkingMouths && mouthOpen(sprite.who, now);
     rig.lookAt = target(canvas, sprite, rig);
     rig.update((now - last) / 1000);
     last = now;

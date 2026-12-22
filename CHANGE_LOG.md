@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Faces hold still while someone speaks (2026-12-22)
+
+- Ryan, after playing on the Flip 2: the sprites look awful, as if the faces were being animated. They were. The open-mouth pictures (`_talk`) swapped in with the voice, and some of them smear the face: on Aunt Kayla's first line an eye landed on her cheek. Talking mouths are now off for everyone, the boys' figures included (`talkingMouths` in `config.ts`).
+- Most looking-down stills (`_down`) were drawn with a bigger or bent head, so the head jumped when they swapped in. Measured against their stills, 10 of 53 only move the eyes (all of Aunt Kayla's and three of G-Mom's); only those are used (`lookDown` in `config.ts`). The other grown-ups look level.
+- Pictures that are switched off are no longer loaded, so the Flip 2 keeps fewer in memory. No picture or story file changed.
+- Tests: `npm test` passed. Played in the dev build with the Flip 2 build's own pictures: Aunt Kayla's arrival, the end of the Clocktower and the end of the Conservatory.
+
 ### The intro film goes in; a reason to visit the boys' room (2026-12-22)
 
 - Ryan's intro film (`FHD_intro.mp4`, 4:41) is `clips/story/opening_film`. It covers the whole of the old bedroom opening, from the rain on the window to Henry grabbing the lantern and the title, so those scenes are out of `act1.ink` and the story picks up in the realm. The menu's music stops before the film, which has its own sound. The clip was made at 1080p24, about 3.7 Mbps VP9, for the Flip 2.
