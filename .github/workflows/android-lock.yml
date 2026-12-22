@@ -29,6 +29,9 @@ jobs:
       - name: Build
         run: |
           (cd engine/android-lock && gradle --no-daemon assembleRelease assembleDebug)
+          # A stand-in for the game that counts its starts in localStorage, where the game keeps its saves.
+          mkdir -p engine/android/app/src/debug/assets/www
+          echo '<!DOCTYPE html><html><head></head><body><h1 id="n"></h1><script>localStorage.n=1+Number(localStorage.n||0);n.textContent="Start number "+localStorage.n</script></body></html>' > engine/android/app/src/debug/assets/www/index.html
           (cd engine/android && gradle --no-daemon assembleDebug)
       - name: Let the emulator use KVM
         run: |
@@ -43,13 +46,12 @@ jobs:
           arch: x86_64
           profile: pixel_5
           script: bash engine/tools/android/lock-test.sh engine/android/app/build/outputs/apk/debug/app-debug.apk engine/android-lock/app/build/outputs/apk/debug/app-debug.apk shots
-      - name: Keep the screenshots
+      # As text in the log, so they can be read with the log alone: base64 -d | tar xz
+      - name: Screenshots
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lock-screens
-          path: shots
-          retention-days: 7
+        run: |
+          command -v mogrify && mogrify -resize 900x -format jpg -quality 70 shots/*.png && rm shots/*.png
+          echo "SHOTS:$(tar cz shots | base64 -w0)"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

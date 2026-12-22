@@ -28,14 +28,15 @@ type_pin() { local i; for ((i = 0; i < ${#1}; i++)); do tap "${1:i:1}"; done; ta
 
 adb install "$GAME_APK"; adb install "$LOCK_APK"
 adb shell svc wifi enable; sleep 5
+adb shell settings put secure immersive_mode_confirmations confirmed # Android's one-time "viewing full screen" tip
 LAUNCHER=$(adb shell cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | tr -d '\r')
 checknot "installing does not take the home screen" "$LAUNCHER" "$LOCK"
 check "refuses to lock before setup" "$(say -a LOCK --es pin 2468)" "result=1.*device owner"
 check "device owner without a reset" "$(adb shell dpm set-device-owner $LOCK/.AdminReceiver 2>&1)" "Success"
 
 echo "--- choosing a PIN and locking on the device"
-adb shell am start -n $LOCK/.HomeActivity; sleep 3; shot 1-setup
-tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; type_pin 2468; sleep 6; shot 3-locked
+adb shell am start -n $LOCK/.HomeActivity; sleep 3; shot 1-setup; echo "      $(screen)"
+tap "Lock to the game"; type_pin 2468; shot 2-choose-pin; echo "      $(screen)"; type_pin 2468; sleep 6; shot 3-locked
 check "the game is on" "$(top)" "$GAME/"
 check "locked" "$(mode)" "=LOCKED"
 check "Wi-Fi is off" "$(adb shell dumpsys wifi | grep -m1 'Wi-Fi is')" "disabled"
@@ -56,8 +57,11 @@ adb shell input keyevent BACK; sleep 2
 echo "--- sleep, crash, restart"
 adb shell input keyevent SLEEP; sleep 3; adb shell input keyevent WAKEUP; sleep 3; check "wakes in the game" "$(top)" "$GAME/"
 adb shell am crash $GAME; sleep 6; check "a crash restarts the game" "$(top)" "$GAME/"; check "still locked" "$(mode)" "=LOCKED"
+sleep 10; saved=$(screen | grep -o 'Start number [0-9]*' | grep -o '[0-9]*$')
 restart; check "starts into the game" "$(top)" "$GAME/"; check "locked after a restart" "$(mode)" "=LOCKED"; shot 6-restarted
+check "saves survive a restart (was ${saved:-?})" "$(screen)" "Start number $((${saved:-0} + 1))\""
 adb install -r "$GAME_APK"; sleep 6; check "the game can be updated while locked" "$(top)" "$GAME/|$LOCK/"
+check "saves survive an update" "$(screen)" "Start number $((${saved:-0} + 2))\""
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 14; sleep 2; shot 7-battery; adb shell dumpsys battery reset
 
 echo "--- the panel and the PIN"
