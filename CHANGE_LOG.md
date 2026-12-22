@@ -8,7 +8,8 @@ Newest first.
 - It uses Android's own kiosk mode (device owner and lock task mode). The device starts into the game; other apps, Settings, the notification shade, recent apps, Wi-Fi and safe mode are closed off; the other apps are frozen as well. Home opens a small panel with brightness, sound and battery. A PIN lets a grown-up in, and everything can be undone without losing the saves.
 - A battery warning at 15, 10 and 5 percent, because the lock hides Android's own.
 - `npm run flip-lock` sets it up, locks, unlocks and removes it over USB; `npm run apk -- --lock` signs it. See "Locking the Flip 2" in `README.md`.
-- Tests: `npm test` passed. On an Android 13 emulator (GitHub, `lock-test.sh`): locked with a PIN chosen on the device; Settings, Chrome, web links, the shade, recent apps and Wi-Fi all stayed shut; sleep, a crash and a restart came back to the game with its saves; Power off stayed available; the PIN, unlocking and removal put everything back. Not yet tried on the Flip 2 itself.
+- On the Flip 2 itself (locked by Ryan): only the game could open, but Retroid's own side bar (`com.rp.gameassistant`) still sat over the game's right edge. `flip-lock` now switches it off with its own setting, and `remove` puts it back. `flip-lock -- clock` sets the clock, which was 12 hours off.
+- Tests: `npm test` passed. On an Android 13 emulator (GitHub, `lock-test.sh`): locked with a PIN chosen on the device; Settings, Chrome, web links, the shade, recent apps and Wi-Fi all stayed shut; sleep, a crash and a restart came back to the game with its saves; Power off stayed available; the PIN, unlocking and removal put everything back.
 
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 

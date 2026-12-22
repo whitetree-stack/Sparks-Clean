@@ -128,7 +128,7 @@ While locked, the device starts straight into the game. Other apps, Settings, th
 
 **To undo it for good.** `npm run flip-lock -- remove`, or "Remove the lock for good" in Sparks Lock once it is unlocked. The game and its saves stay. If the PIN is forgotten and no computer is trusted, the recovery menu's factory reset still works, and erases everything.
 
-The game can be updated while locked: `adb install -r` as usual.
+The game can be updated while locked: `adb install -r` as usual. After updating Sparks Lock itself, run `npm run flip-lock -- lock` so its new rules apply. `-- clock` sets the clock from the computer's, since the device has no internet to get the time from.
 
 ## On an Xbox
 

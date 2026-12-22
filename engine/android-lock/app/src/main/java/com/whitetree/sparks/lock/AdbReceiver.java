@@ -6,8 +6,8 @@ import android.content.Intent;
 
 /**
  * The way in from a computer that the device already trusts (tools/flip-lock.mjs):
- *   adb shell am broadcast -n com.whitetree.sparks.lock/.AdbReceiver -a LOCK | UNLOCK | REMOVE | STATUS
- * LOCK takes "--es pin 1234" to set the PIN at the same time.
+ *   adb shell am broadcast -n com.whitetree.sparks.lock/.AdbReceiver -a LOCK | UNLOCK | REMOVE | CLOCK | STATUS
+ * LOCK takes "--es pin 1234" to set the PIN at the same time, CLOCK takes "--el ms <Unix time in milliseconds>".
  */
 public class AdbReceiver extends BroadcastReceiver {
     @Override
@@ -30,6 +30,9 @@ public class AdbReceiver extends BroadcastReceiver {
                 case "REMOVE":
                     Lock.remove(context);
                     Lock.goHome(context);
+                    break;
+                case "CLOCK":
+                    Lock.setClock(context, intent.getLongExtra("ms", 0));
                     break;
                 case "STATUS":
                     break;

@@ -164,6 +164,13 @@ final class Lock {
         });
     }
 
+    /** Settings is closed while locked, so the computer sets the clock (it has no Wi-Fi to get the time from). */
+    static void setClock(Context c, long millis) {
+        if (!isOwner(c)) throw new IllegalStateException("this app is not the device owner yet");
+        dpm(c).setAutoTimeEnabled(admin(c), false); // Android refuses a set time while it keeps its own
+        if (!dpm(c).setTime(admin(c), millis)) throw new IllegalStateException("the clock could not be set");
+    }
+
     static int brightness(Context c) {
         return Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
     }
