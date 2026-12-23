@@ -2,6 +2,11 @@
 
 Newest first.
 
+### The last four story objects are painted (2026-12-23)
+
+- Ryan painted the `story_items` sheet: the "Games for Two" book, the pebble and the checkers board now show in the story, and a sharper crystal chip, with "TOO BRIGHT" clearly scratched into it, replaces the one cut from the finale's painting. No code changed.
+- Tests: `npm run check` finds nothing missing. Every scene that shows one of the four was looked at in the running game: library, conservatory, clocktower, Crossroads and Skybridge. The rest of `npm test` was not run again, since only pictures were added.
+
 ### Aunt Kayla holds out the pouch and the lantern (2026-12-23)
 
 - Ryan: the gifts should appear in Aunt Kayla's hand, held out to the boys, then grow larger on the screen before fading off. The pouch now sits on her open palm and the lantern hangs from it by its strap; on the next line each one comes up large in the middle while the room dims, and then it fades off. The magic shimmer moved to the line where the lantern first appears. No spoken words changed.
