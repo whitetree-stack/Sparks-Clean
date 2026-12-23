@@ -108,7 +108,7 @@ Henry: What's that noise? # face: surprised
 Dad: Oh, that? I've been hearing it for two days. I figured it was a bad blower motor in the walls. # face: neutral
 Tristan: Dad... I think that's snoring. # face: unsure
 Henry held his lantern up and squeezed in behind the gears, with everybody else right behind him.
-# wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry surprised
+# wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry surprised # face: pipwick nervous
 There, curled up in a nest of old blankets in the darkest corner, was a raccoon in a long robe, fast asleep. # picture: bedimurk_asleep, none # push: 14
 The lantern light fell across his face. His eyes popped open, and he threw both paws over them. # picture: bedimurk_awake, none
 Bedimurk: Ugh! Too bright! It's the middle of the DAY! # face: angry

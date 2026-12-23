@@ -155,11 +155,11 @@ The last beacon shard clicked into place!
 A bridge of pure light stretched out in front of them, all the way to a dark platform far away.
 Logan: Big road! # face: cheering
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # music: tension 2
-On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes.
+On it stood a hunched figure in a long, midnight-blue robe, both paws pressed over his eyes. # picture: bedimurk_bridge, none
 # face: henry determined
 Tristan: There he is. # face: unsure
 # sound: boss_roar # music: bedimurk 1 # shake: 0.5 # push: 12
-Bedimurk turned toward them, squinting through his fingers. # picture: bedimurk_bridge, none
+Bedimurk turned toward them, squinting through his fingers.
 Bedimurk: YOU again! Ugh, it's so BRIGHT! You lit all the lanterns, didn't you?! # face: angry
 Bedimurk: Why can't you just leave things DARK, like they're supposed to be?! # face: pointing
 Henry: Because everybody needs the light! We're gonna stop you! # face: determined # picture: none
@@ -192,12 +192,11 @@ Side by side, the brothers pushed their light into Bedimurk's darkness, one step
 { bedimurk_reached: -> skybridge_victory | -> skybridge_boss_retry }
 
 = skybridge_boss_retry
-# room: skybridge # with: tristan, henry, bedimurk, gmom, logan # face: logan nervous # face: tristan frustrated # face: henry frustrated # face: bedimurk happy
+# room: skybridge # with: tristan, henry, pipwick, gmom, logan, bedimurk # face: logan nervous # face: pipwick nervous # face: tristan frustrated # face: henry frustrated # face: bedimurk powerful
 Bedimurk's darkness pushed them back, and they couldn't get close enough.
 Bedimurk: Ha! Can't see where you're going, can you? NOW you know how I feel!
 G-Mom: Don't give up! You're so close! # face: worried
 G-Mom: Stay together, and keep your light steady! # face: presenting
-# enter: pipwick
 Pipwick: There are gaps in his darkness! Push through when you see one! # face: worried
     + [Try again!]
         -> skybridge_boss
@@ -221,17 +220,18 @@ All of a sudden, he didn't look scary at all. He just looked like a small, frigh
 Henry: Tristan... he's not fighting anymore. # face: unsure
 Bedimurk: Please make it stop. The light HURTS. It always, always hurts. # face: sad
 Bedimurk pressed his paws over his eyes, and his shoulders shook.
-Henry walked right up to him, slowly, and knelt down beside him. # music: heartfelt 3 # picture: none
+Henry walked right up to him, slowly, and knelt down beside him. # music: heartfelt 3
 Henry: Hey. It's okay. We're not gonna hurt you. # face: unsure
 Bedimurk: You're not? But I tried to wreck everything you love! # face: surprised
-Tristan knelt down on his other side, and opened his little red pouch.
+Tristan knelt down on his other side, and opened his little red pouch. # picture: bedimurk_kneel, bedimurk_curled, none # push: 14
 Tristan: Bedimurk, I think I figured it out. # face: unsure
-He laid the clues out on the bridge, one at a time. # picture: bedimurk_clues, none # push: 20
+// The close view keeps the clues clear of the words; in the whole picture the box covers them.
+He laid the clues out on the bridge, one at a time. # picture: bedimurk_clues_close, bedimurk_clues, none
 Tristan: Your goggles were all dark and smoky, but one of them was cracked. # face: unsure
 Tristan: You wear that big robe with the hood so you can hide from the sun.
 Tristan: You scratched TOO BRIGHT into a crystal. And you made these out of acorn caps, to cover your eyes so you could sleep in the daytime.
-Tristan: You're not trying to be mean. The light just really hurts your eyes. # face: sad
-Bedimurk lowered his paws, just a little. # picture: none
+Tristan: You're not trying to be mean. The light just really hurts your eyes. # face: sad # picture: bedimurk_kneel, bedimurk_curled, none
+Bedimurk lowered his paws, just a little. # picture: none # face: bedimurk defeated
 Bedimurk: ...Nobody ever figured that out before. # face: sad
 Bedimurk: Everybody else loves the sunshine. But for me, it's like having somebody shine a flashlight right in my face, all day long.
 Bedimurk: So I thought, if it was dark everywhere, then maybe I'd finally fit in.
@@ -253,11 +253,12 @@ Then Logan came toddling across the bridge on his walking feet, holding his truc
 He walked right up to Bedimurk and held out his truck.
 Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
-# face: logan laughing # picture: none
+// The picture stays through the laugh: Bedimurk has the truck now, and every sprite of Logan holds it.
+# face: logan laughing
 And Logan laughed, the biggest, happiest laugh in the whole realm.
-# sound: magic_shimmer # burst: gold logan 0.4
+# sound: magic_shimmer # burst: gold left 0.4
 A tiny spark leapt from Logan's laugh, bright as a firefly, and landed right in the middle of the swirling light.
-# picture: bedimurk_glasses, none # burst: gold middle 0.7 # sparkles: gold 0.5 # push: 20
+# picture: bedimurk_glasses, none # wear: bedimurk glasses # burst: gold middle 0.7 # sparkles: gold 0.5 # push: 20
 All at once, the light pulled together, and settled onto Bedimurk's nose as a pair of glasses, glowing as soft and warm as a sunrise.
 Bedimurk: Oh! What's... what's happening? # face: surprised
 Bedimurk opened his eyes. All the way, for the very first time.
@@ -265,7 +266,8 @@ Bedimurk: I can see! It doesn't hurt! I can really, really SEE! # face: happy
 Bedimurk: The colors! And the clouds! Is that what the sky looks like?!
 For the first time, Bedimurk looked out at the realm he had tried so hard to darken, and saw how beautiful it was.
 Bedimurk: Oh... I had no idea. It's wonderful. # face: happy
-# picture: none
+// He keeps the glasses on from here. Logan steps out until he has his truck back.
+# picture: none # exit: logan
 Bedimurk: And I was trying to take this away from everybody. # face: sad
 Henry: You didn't know what you were missing! # face: smiling
 Bedimurk: I'm so sorry. I'm really, really sorry.
@@ -277,7 +279,7 @@ Bedimurk: You'd let me help? After everything I did? # face: surprised
 G-Mom: That's how saying sorry works, dear. It isn't about being perfect. # face: neutral
 G-Mom: It's about trying to do better from now on.
 Bedimurk: Then I'll try. I'll try really, really hard. # face: thinking
-Then Bedimurk looked up at the sky, and his ears drooped.
+Then Bedimurk looked up at the sky, and his ears drooped. # face: bedimurk sad
 Bedimurk: But I'm still a raccoon. I sleep all day, and I'm awake all night. # face: sad
 Bedimurk: And at night, everybody else is asleep. It's just me, all by myself.
 Henry reached into his pocket and pulled out the pebble from the clocktower.
@@ -292,7 +294,7 @@ Pipwick: A night watchman! And I'll stay up with you on Tuesdays. Fair warning, 
 G-Mom: And what do we say, when somebody helps us? # face: presenting
 Bedimurk: ...Thank you. # face: happy
 Bedimurk: Thank you, Luminari. And thank you, little one.
-He handed the truck back to Logan, very carefully.
+He handed the truck back to Logan, very carefully. # enter: logan # face: logan neutral
 Logan: You're welcome! # face: happy
 Bedimurk: You gave me something I've never had before. Hope. And friends who are awake when I am. # face: happy
 # sound: beacon_activate
@@ -306,7 +308,7 @@ And all across the realm, the colors came rushing back, and the dark melted away
 // --- FINALE ---
 = skybridge_finale
 # sound: magic_shimmer
-# picture: none # with: tristan, henry, gmom, logan, pipwick # face: logan cheering
+# picture: none # with: tristan, henry, gmom, logan, pipwick, bedimurk # face: logan cheering # face: bedimurk happy
 The bridge turned solid under their feet as the light came home to the realm.
 G-Mom came hurrying over, with Logan bouncing along right beside her.
 # face: tristan cheering # face: henry cheering # face: pipwick happy
@@ -328,7 +330,7 @@ Tristan: Will we ever come back? Will we see everybody again? # face: unsure
 G-Mom: That depends on whether the realm needs you again. # face: presenting
 G-Mom: But you'll see all of us at home, won't you? Aunt Kayla, Uncle Ryan, your mom, your dad.
 G-Mom: They won't remember any of this when they wake up. But they'll love you every bit as much.
-Pipwick: It's time, Luminari. Put your hands on the lantern, one last time. # face: happy
+Pipwick: It's time, Luminari. Put your hands on the lantern, one last time. # face: happy # face: bedimurk neutral
 # sound: lantern_glow
 Pipwick held out his lantern, now shining with the light of all five lanterns at once.
 Henry: Bye, Pipwick. Thanks for picking us. # face: smiling
