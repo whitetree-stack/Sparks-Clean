@@ -188,8 +188,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     const sfx = this.c.sfx;
     if (b.jumped || b.kicked || b.doubled) this.spring = { s: b.jumped ? -0.24 : -0.18, v: 0 };
     else if (b.landed > 120) this.spring = { s: clamp(b.landed / 900, 0.14, 0.26), v: 0 };
-    if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); sfx.sample("jump", 0.25); this.dust(b.x, b.y, 4); }
-    if (b.kicked) { sfx.whoosh({ gain: 0.1, length: 0.25, from: 600, to: 1500 }); this.kickT = 0; this.dust(b.x + b.wallSide * 6, b.y - 14, 5); }
+    if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); sfx.sample("jump", 0.25); if (!(Math.abs(b.vx) > 60 && this.fx.play("dash", b.x - b.facing * 12, b.y - 15, { flip: b.facing < 0, scale: 0.5 }))) this.dust(b.x, b.y, 4); }
+    if (b.kicked) { sfx.whoosh({ gain: 0.1, length: 0.25, from: 600, to: 1500 }); this.kickT = 0; if (!this.fx.play("land", b.x + b.wallSide * 2, b.y - 14, { angle: (-b.wallSide * Math.PI) / 2, scale: 0.75 })) this.dust(b.x + b.wallSide * 6, b.y - 14, 5); }
     if (b.doubled) {
       sfx.whoosh({ gain: 0.1, length: 0.3, from: 700, to: 1800 });
       this.doubleT = 0;
@@ -198,7 +198,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
         this.dots.push({ x: b.x + Math.cos(a) * 6, y: b.y - 2 + Math.sin(a) * 2, vx: Math.cos(a) * 55, vy: Math.sin(a) * 14 + 10, life: 0.35, max: 0.35, colour: "255,250,230", grav: 0 });
       }
     }
-    if (b.landed > 120) { sfx.thud(Math.min(0.3, b.landed / 900)); this.landT = 0; this.dust(b.x, b.y, 6); }
+    if (b.landed > 120) { sfx.thud(Math.min(0.3, b.landed / 900)); this.landT = 0; if (!this.fx.play("land", b.x, b.y - 5, { scale: b.landed > 200 ? 1 : 0.75 })) this.dust(b.x, b.y, 6); }
     if (b.grabbed) sfx.thud(0.12);
     if (b.climbed) sfx.pop(0.08);
   }

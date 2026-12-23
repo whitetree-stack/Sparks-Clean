@@ -1,10 +1,10 @@
 // Checks the Climb's critters (src/minigames/games/climbFoes.ts) do what they're meant to, on small test maps with a
 // stand-in hero: beetles keep to their ledge and bounce a stomping hero, bats stay out of the rock, cobras turn to the boy and spit
-// globs that stop at rock, hoppers leap and land, lurkers drop and reel back, gust blooms push only along their row, and the
-// B tool shoos them for good. Run from engine/.
+// globs that stop at rock, hoppers leap and land, lurkers drop and reel back, gust blooms push only along their row, the newer
+// five as their own notes say, and the B tool shoos them for good. Run from engine/.
 import { newBody, TILE } from "../src/minigames/platformer/physics.ts";
-import { parse } from "../src/minigames/games/climbLevels.ts";
-import { Foes, BEETLE, BAT, SPITTER, GUST, HOPPER } from "../src/minigames/games/climbFoes.ts";
+import { coins, parse, STRETCHES } from "../src/minigames/games/climbLevels.ts";
+import { Foes, BEETLE, BAT, SPITTER, GUST, HOPPER, EMBER, OOZE, NEST, GAZER } from "../src/minigames/games/climbFoes.ts";
 
 let problems = 0;
 const fail = (why) => { problems++; console.error("  " + why); };
@@ -133,6 +133,83 @@ function setup(rows, heroAt = [0, 0]) {
   run(60);
   if (!foes.list[0].gone) fail("a shooed beetle came back");
 }
+// ember: asleep it hurts nobody; it swoops at a boy below, never into rock, and gets back to its perch
+{
+  const { L, foes, body, log, run } = setup(["############", "#..........#", "#...d......#", "#..........#", "#..........#", "#..........#", "#..........#", "############"].map((r, y) => (y === 1 ? "############" : r)), [500, 100]);
+  const d = foes.list[0];
+  body.x = d.x; body.y = d.y + 8;
+  run(0.5);
+  if (log.hurt || d.phase) fail("a sleeping ember bat woke for, or hurt, a boy right beside it");
+  body.x = d.x + 60; body.y = 7 * TILE;
+  let low = d.y;
+  run(EMBER.wake + 4, () => {
+    low = Math.max(low, d.y);
+    if (d.phase >= 2) body.x = 500;
+    if (L.grid.cells[Math.floor(d.y / TILE) * L.grid.w + Math.floor(d.x / TILE)] === 1) fail("ember bat flew into rock");
+  });
+  if (low < 5 * TILE) fail("ember bat didn't swoop");
+  if (d.phase !== 0 || Math.abs(d.y - d.hy) > 0.5) fail("ember bat didn't get home");
+}
+// grub: bounces a boy again and again, and stays
+{
+  const { foes, body, log, run } = setup(["##########", "#........#", "#...u....#", "##########"]);
+  const u = foes.list[0];
+  for (let i = 0; i < 3; i++) {
+    body.x = u.x; body.y = u.y - 20; body.vy = 120; body.mode = "air";
+    run(DT);
+    body.y = 0;
+    run(0.5);
+  }
+  if (log.bounce !== 3 || u.gone || log.hurt) fail(`grub: ${log.bounce} bounces of 3, ${log.hurt} hurts, ${u.gone ? "gone" : "still there"}`);
+}
+// ooze: a stomp bursts it, its seed is harmless, and it grows back whole
+{
+  const { foes, body, log, run } = setup(["############", "#..........#", "#....o.....#", "############"]);
+  const o = foes.list[0];
+  body.x = o.x; body.y = o.y - 26; body.vy = 120; body.mode = "air";
+  run(DT);
+  if (log.bounce !== 1 || o.phase !== 1) fail("stomping an ooze didn't burst it");
+  body.x = o.x; body.y = o.y; body.vy = 0;
+  run(OOZE.burst + OOZE.seed - 0.1);
+  if (log.hurt) fail("an ooze's seed hurt");
+  body.x = 500;
+  run(OOZE.grow + 0.3);
+  if (o.phase !== 0) fail("ooze didn't grow back");
+}
+// nest: hatches for a boy nearby, and the spiderling runs at him but keeps to its ledge
+{
+  const { foes, body, run } = setup(["################", "#..............#", "#....n.........#", "#..#######.....#", "#..............#", "################"], [500, 48]);
+  const n = foes.list[0];
+  run(1);
+  if (n.phase) fail("nest hatched with nobody near");
+  body.x = n.x + 60; body.y = n.y;
+  run(NEST.crack + 0.3);
+  if (n.phase !== 2) fail("nest didn't hatch");
+  body.x = 15 * TILE;
+  run(5);
+  if (n.x > 10 * TILE || n.x < 7 * TILE) fail(`spiderling is at ${n.x.toFixed(0)}, not at the end of its ledge`);
+}
+// gazer: fires straight out from what it's stuck to, and the spark stops at rock
+for (const [rows, dx, dy, on] of [
+  [["##########", "#........#", "#z.......#", "#........#", "##########"], 1, 0, "left wall"],
+  [["##########", "#........#", "#.......z#", "#........#", "##########"], -1, 0, "right wall"],
+  [["##########", "#........#", "#........#", "#...z....#", "##########"], 0, -1, "floor"],
+  [["##########", "#...z....#", "#........#", "#........#", "##########"], 0, 1, "ceiling"],
+]) {
+  const { foes, run } = setup(rows, [500, 40]);
+  let first = null;
+  run(GAZER.shut + GAZER.open + GAZER.charge + 0.1, () => { first ??= foes.seeds[0] ?? null; });
+  if (!first) { fail(`gazer on the ${on} never fired`); continue; }
+  if (Math.sign(first.vx) !== dx || Math.sign(first.vy) !== dy) fail(`gazer on the ${on} fired the wrong way`);
+  run(1.6);
+  if (first.life > 0) fail(`gazer on the ${on}: its spark went on through rock`);
+}
+// coins: every stretch has some, none inside rock or thorns
+STRETCHES.forEach((s, i) => {
+  const L = parse(s.rows), c = coins(s.rows, L.exitY);
+  if (c.length < 25) fail(`stretch ${i + 1} has only ${c.length} coins`);
+  if (c.some((k) => L.grid.cells[Math.floor(k.y / TILE) * L.grid.w + Math.floor(k.x / TILE)])) fail(`stretch ${i + 1} has a coin in rock`);
+});
 
 if (problems) { console.error(`climb-foes-test: ${problems} problem(s)`); process.exit(1); }
-console.log("climb-foes-test: beetle, bat, spitter, hopper, lurker, gust and shooing (for good) all behave");
+console.log("climb-foes-test: beetle, bat, spitter, hopper, lurker, gust, ember, grub, ooze, nest, gazer, coins and shooing (for good) all behave");

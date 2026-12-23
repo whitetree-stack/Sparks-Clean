@@ -34,20 +34,36 @@ export const FX = {
   popRed: { w: 32, h: 32, n: 7, file: "pop", y: 672 },
   popPurple: { w: 32, h: 32, n: 7, file: "pop", y: 704 },
   popGold: { w: 32, h: 32, n: 7, file: "pop", y: 736 },
-} as const satisfies Record<string, { w: number; h: number; n: number; file?: string; y?: number }>;
+  // Ryan's new packs (2026-12-23)
+  land: { w: 52, h: 12, n: 10 }, // dust thrown out both ways: a landing, or a kick off a wall (turned on its side)
+  dash: { w: 64, h: 32, n: 9 }, // dust kicked up behind a running start
+  toon: { w: 48, h: 48, n: 8 }, // comic impact: a stomp
+  glint: { w: 32, h: 32, n: 14 }, // gold sparkle: a coin picked up
+  cureBack: { w: 64, h: 64, n: 35, file: "cureback" }, // green healing light, the half behind the hero
+  cureFront: { w: 64, h: 64, n: 35, file: "curefront" }, // and the half in front
+  hatch: { w: 32, h: 32, n: 17 }, // violet summoning puff: a spider's egg opening
+  boltpop: { w: 32, h: 32, n: 7 }, // a gazer's spark hitting rock
+  firework: { w: 96, h: 96, n: 15 },
+  party: { w: 128, h: 128, n: 34, cols: 16 }, // streamers
+  clear: { w: 256, h: 96, n: 44, cols: 8 }, // the word CLEAR!
+} as const satisfies Record<string, { w: number; h: number; n: number; file?: string; y?: number; cols?: number }>;
 const fileOf = (n: FxName): string => ("file" in FX[n] ? (FX[n] as { file: string }).file : n);
 const rowOf = (n: FxName): number => ("y" in FX[n] ? (FX[n] as { y: number }).y : 0);
+/** Long strips are wrapped into rows of this many cells: a handheld's largest texture is 4096 px. */
+const colsOf = (n: FxName): number => ("cols" in FX[n] ? (FX[n] as { cols: number }).cols : Infinity);
 export type FxName = keyof typeof FX;
-export type FxSheets = Partial<Record<FxName | "gem", Img>>;
+/** Loops the games draw themselves: the blue gem's icon, the same gem turning, and a spinning coin. */
+const LOOPS = ["gem", "gemspin", "coin"] as const;
+export type FxSheets = Partial<Record<FxName | (typeof LOOPS)[number], Img>>;
 const FPS = 15;
 
-/** Every sheet that's there, plus the blue gem icon (32 px, from the item icon set) for the Climb's light shard. */
+/** Every sheet that's there, and the loops (LOOPS): the gem 32 px, turning in 7 frames; the coin 16 px, in 14. */
 export async function loadFx(image: (name: string) => Promise<Img | null>): Promise<FxSheets> {
-  const names = [...(Object.keys(FX) as FxName[]), "gem" as const];
+  const names = [...(Object.keys(FX) as FxName[]), ...LOOPS];
   // several effects can share one sheet: load each file once
   const files = new Map<string, Promise<Img | null>>();
   const load = (f: string) => files.get(f) ?? files.set(f, image(`minigames/fx/pixel_fx_${f}`)).get(f)!;
-  const imgs = await Promise.all(names.map((n) => load(n === "gem" ? n : fileOf(n))));
+  const imgs = await Promise.all(names.map((n) => load(n in FX ? fileOf(n as FxName) : n)));
   return Object.fromEntries(names.map((n, i) => [n, imgs[i]]).filter(([, i]) => i)) as FxSheets;
 }
 
@@ -92,12 +108,12 @@ export class FxPlayer {
   draw(g: CanvasRenderingContext2D, back = false): void {
     for (const p of this.list) {
       if (p.t < 0 || p.back !== back) continue;
-      const { w, h } = FX[p.name], f = Math.floor(p.t * FPS), dw = w * p.scale, dh = h * p.scale;
+      const { w, h } = FX[p.name], f = Math.floor(p.t * FPS), cols = colsOf(p.name), dw = w * p.scale, dh = h * p.scale;
       g.save();
       g.translate(Math.round(p.x), Math.round(p.y));
       if (p.angle) g.rotate(p.angle);
       if (p.flip) g.scale(-1, 1);
-      g.drawImage(this.sheets[p.name] as CanvasImageSource, f * w, rowOf(p.name), w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
+      g.drawImage(this.sheets[p.name] as CanvasImageSource, (cols < Infinity ? f % cols : f) * w, rowOf(p.name) + Math.floor(f / cols) * h, w, h, -Math.round(dw / 2), -Math.round(dh / 2), dw, dh);
       g.restore();
     }
   }
