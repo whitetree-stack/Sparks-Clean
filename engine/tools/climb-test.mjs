@@ -1,7 +1,8 @@
 // Plays every Climb stretch with the game's own moves (src/minigames/platformer/physics.ts) to prove the way out at the
 // top and the light shard can both be reached from the start, without touching thorns, and that the map is tidy
-// (lib/climb-lint.mjs: nothing hangs from nothing, no cramped gaps). The search is in
-// lib/platform-search.mjs. Spiders and falling scrap are left out: they can be dodged or shooed. Run from engine/.
+// (lib/climb-lint.mjs: nothing hangs from nothing, no cramped gaps), with moss rings often enough. The search is in
+// lib/platform-search.mjs. Spiders and critters are left out: they can be dodged or
+// shooed, and since a shooed one never comes back, no way up may need one to bounce on. Run from engine/.
 // Flags: --verbose, --map (prints each map with the reached standing spots), or a stretch number from 0.
 import { TILE } from "../src/minigames/platformer/physics.ts";
 import { parse, STRETCHES, STORY_STRETCHES } from "../src/minigames/games/climbLevels.ts";
@@ -26,6 +27,10 @@ function check(stretch) {
   if (!out) bad.push(`the top can't be reached (highest standing feet: row ${Math.floor(highest / TILE)})`);
   if (!shard) bad.push("the shard can't be reached");
   if (stretch.rows.some((r) => r.length !== L.grid.w)) bad.push("rows of different lengths");
+  // out of hearts, he wakes at the last moss ring: no more than this many rows to climb again
+  const wakes = [L.start.y, ...L.checkpoints.map((k) => k.y), L.exitY].sort((a, b) => a - b);
+  const far = Math.max(...wakes.slice(1).map((y, i) => (y - wakes[i]) / TILE));
+  if (far > 40) bad.push(`${far} rows with no moss ring`);
   for (const p of lint(stretch.rows)) bad.push(`row ${p.y}, column ${p.x}: ${p.why}`);
   if (process.argv.includes("--map")) showMap(stretch.rows, seen);
   return { bad, spots: seen.size };

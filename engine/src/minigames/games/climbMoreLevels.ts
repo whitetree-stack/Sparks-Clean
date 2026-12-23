@@ -701,7 +701,7 @@ export const MORE_STRETCHES: Stretch[] = [
       "###........................###",
       "###......=====.............###",
       "##.........................###",
-      "##...............p..K......###",
+      "##...............b..K......###",
       "##...............======....###",
       "##..........................##",
       "##..........................##",
@@ -732,7 +732,7 @@ export const MORE_STRETCHES: Stretch[] = [
   },
   {
     name: "Hollow Scaffolds",
-    goal: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
+    goal: "Rats run back and forth on the ledges. Bounce off one to skip a jump.",
     look: { moss: 0.28 },
     rows: [
       "##############################",
@@ -1309,7 +1309,7 @@ export const MORE_STRETCHES: Stretch[] = [
       "##.........................###",
       "##........................####",
       "##...............CCCCCCC....##",
-      "##.........K..p.............##",
+      "##.........K..b.............##",
       "##.....########.............##",
       "##.....#######..............##",
       "##.................b........##",
@@ -1600,7 +1600,7 @@ export const MORE_STRETCHES: Stretch[] = [
   },
   {
     name: "Rusted Scaffolds",
-    goal: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
+    goal: "Rats run back and forth on the ledges. Bounce off one to skip a jump.",
     look: { moss: 0.45 },
     rows: [
       "##############################",
@@ -1676,7 +1676,7 @@ export const MORE_STRETCHES: Stretch[] = [
   },
   {
     name: "Creaking Burrows",
-    goal: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
+    goal: "Rats run back and forth on the ledges. Bounce off one to skip a jump.",
     look: { moss: 0.46 },
     rows: [
       "##############################",
@@ -1755,7 +1755,7 @@ export const MORE_STRETCHES: Stretch[] = [
   },
   {
     name: "Glimmering Spires",
-    goal: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
+    goal: "Rats run back and forth on the ledges. Bounce off one to skip a jump.",
     look: { moss: 0.48 },
     rows: [
       "##############################",

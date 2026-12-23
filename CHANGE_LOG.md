@@ -2,6 +2,15 @@
 
 Newest first.
 
+### The Climb: twice as long, and kinder (2026-12-23)
+
+- Ryan: "falling stones should not do damage. They are too fast to dodge." Falling scrap is now only for show: it crumbles to dust on the boy's head. No new hazard took its place.
+- Ryan: critters should stay beaten. A rat, bat, cobra, slime, lurker, imp or spider that is shooed or bounced on is gone for the rest of the try. No way up needs one to bounce on: `climb-test` climbs every stretch without them.
+- Ryan: the levels were over in under 30 seconds, so all 50 are about twice as long. Each has a new upper half on top of the one he knows, with a landing between them that catches falls. The story's six are hand-made (2.0 to 2.4 times the fastest run of before); the 44 arcade ones come from `climb-gen.mjs --upper` (`climbMoreUpper.ts`), which now also builds free-standing chimneys to spring up and turns down a half that doesn't make the climb 1.75 to 2.6 times as long. In the first stretch and every other arcade stretch the light shard moved to the new half.
+- Because a try is longer: a moss ring is also where the boy wakes, with all his hearts, when they run out (before the first ring the stretch still starts over). There is never more than 40 rows to the next one, which `climb-test` checks. Three stars now allow one bump, two stars three.
+- Critters off the screen sleep, and only what's in view is drawn, so the longer maps cost no more per frame.
+- Tests: `npm test` passed here, and on a merge with the build that is on the Flip 2 now (dev mode and the extra arcade levels). `climb-foes-test` checks that a shooed critter stays away; `climb-test` also checks the rings, and that no cobra spits at one. A scripted player climbed all 50 stretches in the real game, critters and all (on stretch 42 its last run was the new half only, and on 48 one gust imp was shooed first). Not tried on the Flip 2.
+
 ### Wall jumps that carry you, and Henry's lantern swing (2026-12-23)
 
 - Ryan: wall jumps were "difficult and 100% manual". Now A on a wall springs the boy off it and carries him to the wall opposite, where he clings by himself, so tapping A alone zigzags up a shaft. The d-pad still steers him in the air, still climbs a single wall when held toward it, and down lets go (`platformer/physics.ts`).
