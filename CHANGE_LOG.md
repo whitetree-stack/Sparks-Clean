@@ -2,6 +2,14 @@
 
 Newest first.
 
+### Cuckoo Chaos and Crystal Song laid out like the Flip 2's buttons (2026-12-23)
+
+- Ryan: the buttons in the two diamond games were labelled for an Xbox controller. The Flip 2 has X at the top, Y on the left, A on the right and B at the bottom, so the doors and the crystals now wear those letters, and each letter works the door or crystal it is on. Colours, notes and songs stay where they were.
+- The layout is in one place, `FACES` in `src/minigames/framework/input.ts`, and the on-screen touch buttons follow it. The hosted web build, played with an Xbox controller, keeps the Xbox layout.
+- Every other prompt names a button by its letter rather than its place, so none of them changed.
+- This counts on the Flip 2 sending the letter printed on the button (its "Retro" controller style), not the letter an Xbox pad has at that spot.
+- Tests: every part of `npm test` passed. In the dev build with the Flip 2 build's pictures and an imitated controller, each of the four buttons reached the right door and the right crystal, and the hosted build's layout was still the Xbox one. Not tried on the Flip 2 yet.
+
 ### Dev mode: jump anywhere (2026-12-23)
 
 - Ryan: a dev mode in the unlocked game, to jump into any scene, minigame or anything else. "Dev mode" on the title page and in the pause menu opens a page with every scene and, inside it, every line, choice and minigame, and a second tab with every level of every minigame. It is made for the gamepad; the README has the buttons.

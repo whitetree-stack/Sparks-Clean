@@ -5,7 +5,7 @@
 export interface Hour {
   name: string;
   goal: string;
-  /** 4: the right doors (A B X Y). 8: the left ones too (the d-pad). */
+  /** 4: the right doors (the face buttons). 8: the left ones too (the d-pad). */
   doors: 4 | 8;
   /** Squirrels to shoo. */
   shoo: number;

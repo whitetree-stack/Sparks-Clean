@@ -3,11 +3,11 @@
 //
 //   D-pad / left stick   move between buttons (left/right also nudge a volume slider); up from the text reaches the
 //                        reading bar (Auto, Skip, Hide, Log, Menu)
-//   A (bottom)           press the focused button, else go on to the next line
-//   B (right)            close the open panel or menu
+//   A                    press the focused button, else go on to the next line
+//   B                    close the open panel or menu
 //   Start                open or close the menu
-//   X (left)             auto-play on or off
-//   Y (top)              hide the interface
+//   X                    auto-play on or off
+//   Y                    hide the interface
 //   L1                   history
 //   R1                   skip read text on or off
 //   R2 (held)            skip read text while held

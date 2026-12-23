@@ -2,7 +2,7 @@
 // time, like the story's; the others are real songs that children know, picked because their first lines need only four
 // notes. All the songs are old ones that belong to everybody.
 
-/** One note of a tune: one crystal, or two at once (a chord); long notes are held. Crystals count A, B, X, Y. */
+/** One note of a tune: one crystal, or two at once (a chord); long notes are held. Crystals count bottom, right, left, top. */
 export interface Note {
   k: number[];
   long: boolean;
@@ -23,9 +23,9 @@ export interface Verse {
   chords: number;
   /** The long notes and chords can come anywhere, not just in the part the first round plays. */
   spread?: boolean;
-  /** What the crystals A, X, B, Y sing, low to high, in steps of the chime scale (0 is C, then D E G A, C again). */
+  /** What the bottom, left, right and top crystals sing, low to high, in steps of the chime scale (0 is C, then D E G A, C again). */
   tuning?: [number, number, number, number];
-  /** A real song: a letter for each crystal, "~" for a long note, "-" for a breath; and how many notes each round plays. */
+  /** A real song: a letter for each crystal (a bottom, x left, b right, y top, whatever the pad calls them), "~" for a long note, "-" for a breath; and how many notes each round plays. */
   song?: { notes: string; rounds: number[] };
 }
 
