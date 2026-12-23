@@ -2,13 +2,16 @@
 // button, in the same spot as the button on the pad: Y at the top, X left, B right, A at the bottom. The crystals sing
 // a tune; the player sings it back. Each round the tune grows by a note, and each tune sung right melts more of the
 // frost, until the conservatory blooms. Later verses add long notes (hold the button till the ring fills) and
-// two-crystal chords (press both together).
+// two-crystal chords (press both together). The verses themselves are in crystalVerses.ts; some of the Minigames
+// page's are real songs.
 
 import { canvas, clamp, damp, drawCentred, drawCover, glowOf, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Button, Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
+import { restored } from "../framework/progress";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { readSong, roundsOf, STORY_VERSES, VERSES, type Note, type Verse } from "./crystalVerses";
 
 // --- the crystals ----------------------------------------------------------------------------------------------------
 
@@ -31,38 +34,15 @@ const LANTERN = { x: 1735, y: 300, h: 300 };
 const GROUND = 1062;
 const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 300, height: 290 }, henry: { x: 530, height: 275 } };
 
-// --- the verses (levels) ---------------------------------------------------------------------------------------------
-
-interface Verse {
-  /** Notes in the first round's tune and the last's: each round adds one. */
-  from: number;
-  to: number;
-  /** Seconds per beat when the crystals sing. */
-  beat: number;
-  /** Long notes and two-crystal chords per tune, once the tune is long enough. */
-  held: number;
-  chords: number;
-}
-
-const VERSES: Verse[] = [
-  { from: 3, to: 5, beat: 0.62, held: 0, chords: 0 },
-  { from: 4, to: 6, beat: 0.56, held: 0, chords: 0 },
-  { from: 3, to: 6, beat: 0.56, held: 1, chords: 0 },
-  { from: 4, to: 6, beat: 0.52, held: 0, chords: 1 },
-  { from: 5, to: 7, beat: 0.48, held: 1, chords: 1 },
-];
-
-/** One note of a tune: one crystal, or two at once (a chord); long notes are held. */
-interface Note {
-  k: number[];
-  long: boolean;
-}
+/** The crystals from the lowest note to the highest, A X B Y, as places in a verse's tuning. */
+const RANK = [0, 2, 1, 3];
 
 /**
- * A tune that grows: the first `to` notes, of which each round plays the first `from + round`. Never the same crystal
+ * A tune that grows: `to` notes, of which each round plays a longer part from the start. A song is as written. Never the same crystal
  * three times running; long notes and chords never come first or side by side.
  */
 function compose(v: Verse): Note[] {
+  if (v.song) return readSong(v.song.notes);
   const notes: Note[] = [];
   for (let i = 0; i < v.to; i++) {
     let k: number;
@@ -70,8 +50,8 @@ function compose(v: Verse): Note[] {
     while (i >= 2 && notes[i - 1].k[0] === k && notes[i - 2].k[0] === k);
     notes.push({ k: [k], long: false });
   }
-  // place the specials in the part every round plays, so even the first round has them
-  const spots = Array.from({ length: v.from - 1 }, (_, i) => i + 1);
+  // place the specials in the part every round plays, so even the first round has them (unless they're spread out)
+  const spots = Array.from({ length: (v.spread ? v.to : v.from) - 1 }, (_, i) => i + 1);
   const take = (): number | undefined => {
     for (let tries = 0; tries < 20 && spots.length; tries++) {
       const at = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
@@ -144,6 +124,8 @@ class VerseLevel implements Level {
   private v: Verse;
   private tune: Note[];
   private round = 0;
+  /** How many notes each round plays. */
+  private lengths: number[];
   private rounds: number;
   private phase: Phase = "intro";
   private phaseT = 0;
@@ -183,9 +165,10 @@ class VerseLevel implements Level {
   constructor(private c: LevelContext<Art>) {
     this.v = VERSES[Math.min(c.level, VERSES.length - 1)];
     this.tune = compose(this.v);
-    this.rounds = this.v.to - this.v.from + 1;
+    this.lengths = roundsOf(this.v);
+    this.rounds = this.lengths.length;
     this.hearts = c.easy ? 5 : 3;
-    this.thaw = c.cleared / c.levels;
+    this.thaw = restored(c.level, STORY_VERSES, 0);
     this.aim = { x: CRYSTALS[0].x, y: CRYSTALS[0].y };
     this.boys = { tristan: this.makeBoy("tristan"), henry: this.makeBoy("henry") };
     this.hud = { hearts: this.hearts, heartsMax: this.hearts, progress: 0, goal: this.rounds, icons: [c.art.icon], active: -1, note: "Listen…" };
@@ -196,7 +179,12 @@ class VerseLevel implements Level {
   }
 
   private get length(): number {
-    return Math.min(this.tune.length, this.v.from + this.round);
+    return this.lengths[Math.min(this.round, this.rounds - 1)];
+  }
+
+  /** The note a crystal sings, as a step of the chime scale. */
+  private step(k: number): number {
+    return this.v.tuning?.[RANK[k]] ?? CRYSTALS[k].step;
   }
 
   private makeBoy(p: Player): BoyRig {
@@ -241,7 +229,7 @@ class VerseLevel implements Level {
         const note = this.tune[i];
         const len = note.long ? b * 2.2 : b * 0.78;
         this.cues.push({ at, len, note, index: i });
-        at += len + b * 0.36;
+        at += len + b * (note.rest ? 1 : 0.36);
       }
     }
     this.cued = 0;
@@ -291,7 +279,7 @@ class VerseLevel implements Level {
     for (const w of this.waves) w.t += dt;
     this.waves = this.waves.filter((w) => w.t < 0.9);
     if (this.shardFly) this.shardFly.t += dt;
-    this.thaw = damp(this.thaw, (this.c.cleared + this.round / this.rounds) / this.c.levels, 1.6, dt);
+    this.thaw = damp(this.thaw, restored(this.c.level, STORY_VERSES, this.round / this.rounds), 1.6, dt);
 
     this.hud.hearts = this.hearts;
     this.hud.progress = this.round;
@@ -325,14 +313,14 @@ class VerseLevel implements Level {
     for (const k of note.k) this.flash(k, byPlayer);
     if (note.long) {
       this.callStop?.();
-      this.callStop = this.c.sfx.sustain(CRYSTALS[note.k[0]].step, { gain: 0.24 });
+      this.callStop = this.c.sfx.sustain(this.step(note.k[0]), { gain: 0.24 });
       const k = note.k[0];
       const started = this.phaseT;
       this.crystals[k].ring = 0.001;
       // filled and let go in stepCrystals, by the clock
       this.longCall = { k, from: started, len };
     } else {
-      for (const k of note.k) this.c.sfx.chime(CRYSTALS[k].step, { gain: note.k.length > 1 ? 0.26 : 0.34, length: 1.1 });
+      for (const k of note.k) this.c.sfx.chime(this.step(k), { gain: note.k.length > 1 ? 0.26 : 0.34, length: 1.1 });
     }
   }
 
@@ -366,7 +354,7 @@ class VerseLevel implements Level {
         h.stop();
         this.holding = null;
         this.crystals[h.k].ring = 0;
-        this.c.sfx.chime(CRYSTALS[h.k].step + 5, { gain: 0.2, length: 0.6 });
+        this.c.sfx.chime(this.step(h.k) + 5, { gain: 0.2, length: 0.6 });
         this.fx.burst(CRYSTALS[h.k].x, CRYSTALS[h.k].y, this.c.art.spark[h.k], { count: 20, speed: 420, size: 44, life: 0.8, gravity: -30 });
         this.good();
       } else if (!input.held(KEYS[h.k])) {
@@ -404,7 +392,7 @@ class VerseLevel implements Level {
       }
       if (note.k.length > 1) {
         this.flash(k, true);
-        this.c.sfx.chime(CRYSTALS[k].step, { gain: 0.26, length: 1.1 });
+        this.c.sfx.chime(this.step(k), { gain: 0.26, length: 1.1 });
         if (!this.chord) {
           this.chord = { got: k, t: 0 };
           continue;
@@ -415,11 +403,11 @@ class VerseLevel implements Level {
       }
       if (note.long) {
         this.flash(k, true);
-        this.holding = { k, t: 0, stop: this.c.sfx.sustain(CRYSTALS[k].step, { gain: 0.24 }) };
+        this.holding = { k, t: 0, stop: this.c.sfx.sustain(this.step(k), { gain: 0.24 }) };
         return;
       }
       this.flash(k, true);
-      this.c.sfx.chime(CRYSTALS[k].step, { gain: 0.34, length: 1.1 });
+      this.c.sfx.chime(this.step(k), { gain: 0.34, length: 1.1 });
       this.good();
       return;
     }
@@ -712,10 +700,16 @@ class VerseLevel implements Level {
     const n = this.length;
     const widths = this.tune.slice(0, n).map((note) => (note.long ? 96 : 52));
     const gap = 18;
-    const total = widths.reduce((s, w) => s + w, 0) + gap * (n - 1);
-    let x = CRYSTALS[0].x - total / 2;
-    const y = 1010;
+    // a line of a song ends with a wider gap
+    const after = this.tune.slice(0, n - 1).map((note) => gap * (note.rest ? 2.4 : 1));
+    const total = widths.reduce((s, w) => s + w, 0) + after.reduce((s, w) => s + w, 0);
+    let x = -total / 2;
+    const y = 0;
     g.save();
+    // a long song's strip is drawn smaller, so it stays between the boys and the lantern
+    const fit = Math.min(1, 1000 / total);
+    g.translate(CRYSTALS[0].x + 20 * (1 - fit), 1010);
+    g.scale(fit, fit);
     g.fillStyle = "rgba(20,14,8,0.45)";
     g.beginPath();
     g.roundRect(x - 26, y - 40, total + 52, 80, 40);
@@ -745,7 +739,7 @@ class VerseLevel implements Level {
           g.stroke();
         }
       }
-      x += w + gap;
+      x += w + (after[i] ?? 0);
     }
     g.restore();
   }
@@ -848,27 +842,21 @@ export const crystalSong: MinigameDef<Art> = {
   title: "Crystal Song",
   place: "The Crystal Conservatory · Mom",
   levels: VERSES.length,
+  storyLevels: STORY_VERSES,
   touchPad: "faces",
   levelName: (i) => `Verse ${i + 1}`,
-  goal: (i) =>
-    [
-      "Listen to the crystals, then sing their tune back. Each crystal sits where its button is on the pad, and wears its letter.",
-      "Longer tunes. Every tune you sing back grows by one note.",
-      "Some notes are long! Hold the button until the ring fills.",
-      "Some notes are two crystals at once. Press both together.",
-      "The whole song: long notes, two-at-once notes, and faster.",
-    ][i] ?? "Sing the tune back.",
+  goal: (i) => VERSES[i]?.goal ?? "Sing the tune back.",
   hint: (i) =>
-    i === 2
-      ? "Watch the ring around the crystal: keep holding until it goes all the way round."
-      : i >= 3
-        ? "A doubled gem on the strip means two crystals at once. Press R1 to hear the tune again."
+    VERSES[i]?.chords
+      ? "A doubled gem on the strip means two crystals at once. Press R1 to hear the tune again."
+      : VERSES[i]?.held
+        ? "Watch the ring around the crystal: keep holding until it goes all the way round."
         : "Say the colours to yourself as they play: green, blue, gold… Press R1 to hear it again.",
   controls: (i) => [
     ["A B X Y", "sing the crystal in that spot"],
     ["R1", "hear the tune again"],
-    ...((i === 2 || i >= 4 ? [["Hold", "a long note, until the ring fills"]] : []) as [string, string][]),
-    ...((i >= 3 ? [["2 at once", "press both crystals together"]] : []) as [string, string][]),
+    ...((VERSES[i]?.held ? [["Hold", "a long note, until the ring fills"]] : []) as [string, string][]),
+    ...((VERSES[i]?.chords ? [["2 at once", "press both crystals together"]] : []) as [string, string][]),
   ],
   doneText: "The crystals remember their song!",
   music: "none", // the crystals' tune has to be heard on its own
