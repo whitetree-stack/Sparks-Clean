@@ -19,7 +19,7 @@ type Lab = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const SPEEDS = { pause: 0, slow: 0.25, half: 0.5, normal: 1 } as const;
 const CRITTERS = { none: 0, some: 1, lots: 3 } as const;
-const KIND_NAMES: Record<string, string> = { rat: "Rat", bat: "Bat", mite: "Mite", slime: "Spiked slime", flapper: "Flapper", biter: "Bush biter", zapper: "Zapper", imp: "Gust imp" };
+const KIND_NAMES: Record<string, string> = { rat: "Rat", bat: "Bat", mite: "Mite", slime: "Spiked slime", flapper: "Flapper", biter: "Bush biter", zapper: "Zapper", imp: "Gust imp", pumpkin: "Pumpkin", skitter: "Skitter", goo: "Skull goo", mud: "Mudman", spirit: "Spirit", crab: "Crab", nest: "Nest", king: "Pumpkin King", mantis: "Mantis" };
 /** Every card, in the order the card menu pages through them. */
 const CARDS: Card[] = [...T.WEAPONS.map((id) => ({ id })), ...T.WEAPONS.map((id) => ({ id, gold: true })), ...T.BOOSTS.map((id) => ({ id })), { id: "cake" }];
 
@@ -65,7 +65,7 @@ function makeLevel(): void {
 
 /** Hearts follow the Warm Heart boost, as they would in a run. */
 function fitHearts(): void {
-  lv.heartsMax = 5 + run.ups.heart;
+  lv.heartsMax = 6 + run.ups.heart;
   lv.hearts = lv.heartsMax;
 }
 

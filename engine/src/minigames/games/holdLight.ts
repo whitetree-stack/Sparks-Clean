@@ -1,5 +1,5 @@
-// Hold the Light (Region 5, the Skybridge: Bedimurk's darkness): a wave-survival game. The boy stands on a snowy
-// plateau at the end of the bridge of light while shadow critters pour out of Bedimurk's storm. His light shines by
+// Hold the Light (Region 5, the Skybridge: Bedimurk's darkness): a wave-survival game. The boy stands in a forest
+// clearing at the end of the bridge of light while shadow critters pour out of Bedimurk's storm. His light shines by
 // itself (Tristan's Cutter sweeps an arc, Henry's lantern sends out a ring); he only has to keep moving. Popped
 // critters leave motes of light, and each time the bar fills he picks one of three cards: a light power that fights by
 // itself (sparks, darts, zaps, notes, frost, flames, stars, fireworks), a boost, or a gold power once a full light power
@@ -7,18 +7,26 @@
 // brothers take a wave each and the powers carry over, so they build one light together. The story plays four waves;
 // the Minigames page adds more nights of four (holdWaves.ts), and an endless mode with a best time.
 //
-// Everything is drawn in art px at 3x on the same pixel grid as the platformers: the boys' pixel sheets, the Climb's
-// and the Skybridge's critter sheets, the pack's pixel effects and item icons, and Ryan's snowy scenery (tiles_deco).
+// Every night has its own place in the forest (holdPlaces.ts), with trees, rocks and stone terraces that he and the
+// critters on the ground have to go round (holdMaps.ts); flyers go straight over. Beacon stones and snacks are out
+// there to run for.
+//
+// Everything is drawn in art px at 3x on the same pixel grid as the platformers: the boys' pixel sheets, the critters
+// (holdFoes.ts), the packs' pixel effects (platformer/fx.ts and holdFx.ts), and Ryan's forest pack (holdForest.ts).
 
 import { canvas, clamp, pick, rand, softLight, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
 import { FX, FxPlayer, loadFx, type FxName, type FxSheets } from "../platformer/fx";
 import { drawHero, FEET, heroMid, loadHeroes, type Anim as HeroAnim, type HeroArt } from "../platformer/hero";
-import { loadFoeSprites, type Anim as FoeAnim, type FoeSprites } from "./climbFoes";
+import type { Anim as FoeAnim } from "./climbFoes";
+import { KIND_LIST, KINDS, loadHoldFoes, type HoldFoeArt } from "./holdFoes";
+import { drawStand, growForest, loadForest, type Forest, type ForestArt } from "./holdForest";
+import { HoldFx, loadHoldFx, type HoldFxSheets } from "./holdFx";
+import { Flow, HoldMap, TILE } from "./holdMaps";
+import { PLACES } from "./holdPlaces";
 import { ENDLESS, STORY_WAVES, WAVES, type HoldWave, type Kind } from "./holdWaves";
 import { loadPickups, type PickupArt } from "./pickups";
-import { loadSkyFoes, type SkyFoeArt } from "./skyFoes";
 import { voiceFile } from "../../engine/voices.mjs";
 import { sandbox } from "../../shell/sandbox";
 
@@ -27,30 +35,30 @@ import { sandbox } from "../../shell/sandbox";
 /** Screen px per art px: 3, a wider view than the platformers' 4, so he sees the critters coming. */
 const S = 3;
 const VIEW = { w: 640, h: 360 };
-/** The plateau, and the part of it he can walk on (the trees and the storm are round the edge). */
-const ARENA = { w: 1000, h: 660 };
-const WALK = { x0: 50, y0: 122, x1: 950, y1: 612 };
 const HERO = { speed: 74, r: 6, invuln: 1.25 };
 const MOTE = { reach: 18, pull: 210, life: 40 };
 const FLARE = { cool: 14, r: 80 };
+/** A beacon stone: how near he has to come to light it, how far its light reaches and how long, and its rest after. */
+const BEACON = { near: 30, r: 74, life: 9, rest: 40 };
+/** Snacks lie about for him to find: a heart each. */
+const SNACK = { first: 14, every: 20, most: 3 };
+const SNACKS = ["cupcake", "cookie", "watermelon", "cherry", "strawberry", "banana"];
 const BEST_KEY = "sparks.hold_light.best";
 
-/** Each critter: hit points, speed, size, whether it flies, the pop it goes off in, motes dropped, the wave it starts. */
-const KINDS: Record<Kind, { hp: number; speed: number; r: number; fly: boolean; pop: FxName; motes: number; from: number; weight: number }> = {
-  rat: { hp: 1, speed: 30, r: 7, fly: false, pop: "popOrange", motes: 1, from: 0, weight: 3 },
-  bat: { hp: 1, speed: 40, r: 6, fly: true, pop: "popPurple", motes: 1, from: 0, weight: 2 },
-  mite: { hp: 2, speed: 27, r: 6, fly: false, pop: "popRed", motes: 1, from: 1, weight: 2 },
-  slime: { hp: 3, speed: 34, r: 8, fly: false, pop: "popGreen", motes: 2, from: 1, weight: 2 },
-  flapper: { hp: 1.5, speed: 46, r: 6, fly: true, pop: "popGreen", motes: 1, from: 2, weight: 2 },
-  biter: { hp: 6, speed: 21, r: 10, fly: false, pop: "popGreen", motes: 3, from: 2, weight: 1 },
-  zapper: { hp: 3, speed: 24, r: 13, fly: true, pop: "popPink", motes: 2, from: 3, weight: 1 },
-  imp: { hp: 4, speed: 30, r: 12, fly: true, pop: "popRed", motes: 3, from: 3, weight: 1 },
-};
 /** The sides of the view that critters come in from; the storm is at the top. */
 const EDGES = ["top", "right", "bottom", "left"] as const;
-const KIND_LIST = Object.keys(KINDS) as Kind[];
 /** A giant: twice the size and much tougher, but slower. */
 const GIANT = { size: 2, hp: 9, speed: 0.7 };
+/** What the banner says when one of these comes. */
+const ARRIVES: Partial<Record<Kind, string>> = { king: "The Pumpkin King!", mantis: "Look out, a mighty mantis!", nest: "A nest! Pop it quick!" };
+/** The Pumpkin King's hop: a rest, then the jump, and how far his landing shakes the ground. */
+const KING = { rest: 1.4, jump: 14 / 15, speed: 130, r: 36 };
+/** The mantis's swipe: how long it is, when in it the swipe comes, and how far that reaches. */
+const MANTIS = { swipe: 20 / 18, hit: 0.62, r: 46 };
+/** The goo with the skull in it: melting, bare, pulling itself together. */
+const GOO = { melt: 22 / 20, bare: 2.6, mend: 35 / 20 };
+/** Critters further from him than this give up and come in again nearer by. */
+const FAR = 470;
 /** How big a critter is, from its middle. */
 const radius = (f: Foe): number => KINDS[f.kind].r * f.size;
 
@@ -150,7 +158,7 @@ function takeCard(run: RunState, card: Card): void {
 
 // --- the family's help -----------------------------------------------------------------------------------------------
 
-/** Now and then a picture lies on the snow: running over it calls a family member, who slides in with a line and helps
+/** Now and then a picture lies on the grass: running over it calls a family member, who slides in with a line and helps
  *  across the whole screen. Logan has no picture, so his truck comes on instead. */
 type Helper = "mom" | "ryan" | "dad" | "kayla" | "gmom" | "logan";
 const HELPERS: Record<Helper, { name: string; line: string; sprite: string | null; icon: [number, number] | "oak" | "notes" | "truck"; colour: string }> = {
@@ -174,13 +182,15 @@ type Hold = "ice" | "yarn";
 interface Art {
   heroes: Record<"tristan" | "henry", HeroArt>;
   fx: FxSheets;
-  climb: FoeSprites;
-  sky: SkyFoeArt;
+  foes: HoldFoeArt;
+  hfx: HoldFxSheets;
   pickups: PickupArt;
-  /** Snowy ground with the rune circle, baked once. */
-  ground: HTMLCanvasElement;
-  /** Trees and snow mounds round the edge, each standing on its own bottom middle. */
-  scenery: { img: HTMLCanvasElement; x: number; y: number }[];
+  forest: ForestArt | null;
+  /** The place grown last: a whole night is played in one. */
+  place: Place | null;
+  /** Motes, hearts and snacks: spinning gems, 7 frames of 16 px. */
+  gems: { small: Img | null; gold: Img | null; heart: Img | null };
+  snacks: Img[];
   icons: Record<UpId | "cake", Img>;
   warm: HTMLCanvasElement;
   cool: HTMLCanvasElement;
@@ -200,6 +210,9 @@ interface Art {
   run: { start: { level: number; state: RunState } | null; end: { level: number; state: RunState } | null };
 }
 
+/** A night's place: its map, the way to him through it, and its picture. */
+interface Place { i: number; map: HoldMap; flow: Flow; forest: Forest }
+
 // --- the level -----------------------------------------------------------------------------------------------------
 
 interface Foe {
@@ -209,6 +222,8 @@ interface Foe {
   x: number;
   y: number;
   hp: number;
+  /** The big ones' hit points at the start, for the bar over their heads. */
+  full: number;
   t: number;
   /** Knocked back this fast; fades. */
   kx: number;
@@ -230,7 +245,14 @@ interface Foe {
   /** Popping in the wave's last chain, after this delay. */
   popAt: number;
   dead: boolean;
+  /** On the ground: when to look again whether the straight way to him is open, whether it was, and where it stood. */
+  look: number;
+  straight: boolean;
+  lx: number;
+  ly: number;
 }
+interface Beacon { x: number; y: number; /** Seconds it still shines, and until it can be lit again. */ lit: number; rest: number; tick: number }
+interface Snack { x: number; y: number; t: number; img: number }
 
 interface Mote { x: number; y: number; big: boolean; t: number; pulled: boolean }
 /** Darts, notes and stars are his; a spark is a zapper's. A note spins out from where it was sung (o, a, r). */
@@ -246,7 +268,7 @@ interface Shot {
   o?: { x: number; y: number; a: number; r: number };
 }
 interface Ember { x: number; y: number; t: number; life: number; r: number }
-/** A little flying bit of a helper's effect, in art px with a height (z) above the snow. */
+/** A little flying bit of a helper's effect, in art px with a height (z) above the ground. */
 interface Part {
   x: number;
   y: number;
@@ -274,8 +296,11 @@ class HoldLight implements Level {
   shards = 0;
 
   private run: RunState;
-  private x = (WALK.x0 + WALK.x1) / 2;
-  private y = (WALK.y0 + WALK.y1) / 2 + 20;
+  private place: Place;
+  private map: HoldMap;
+  /** Where he stands (the effects that move with him read it). */
+  x: number;
+  y: number;
   private aim = { x: 1, y: 0 };
   private facing: 1 | -1 = 1;
   private moving = false;
@@ -297,6 +322,11 @@ class HoldLight implements Level {
   private motes: Mote[] = [];
   private shots: Shot[] = [];
   private fx: FxPlayer;
+  private hfx: HoldFx;
+  private beacons: Beacon[];
+  private snacks: Snack[] = [];
+  private snackT = SNACK.first;
+  private trailT = 0;
   private spawnAcc = 0;
   private rings = new Set<number>();
   private giants = 0;
@@ -319,7 +349,7 @@ class HoldLight implements Level {
   private guardT = 0;
   private songHealT = 0;
   private flareCd = 3;
-  /** The family's help: the picture on the snow, the one coming on now, and what they're doing. */
+  /** The family's help: the picture on the grass, the one coming on now, and what they're doing. */
   private helpT = HELP.first;
   private helpItem: { who: Helper; x: number; y: number; t: number } | null = null;
   private lastHelper: Helper | null = null;
@@ -355,9 +385,16 @@ class HoldLight implements Level {
     this.wave = this.endless ? null : WAVES[c.level];
     this.len = this.wave?.secs ?? Infinity;
     this.run = this.startRun();
-    this.heartsMax = (c.easy ? 8 : 5) + this.run.ups.heart;
+    this.heartsMax = (c.easy ? 9 : 6) + this.run.ups.heart;
     this.hearts = this.heartsMax;
     this.fx = new FxPlayer(c.art.fx);
+    this.hfx = new HoldFx(c.art.hfx);
+    this.place = placeFor(c.art, this.endless ? PLACES.length - 1 : Math.floor(c.level / 4));
+    this.map = this.place.map;
+    this.x = this.map.start.x;
+    this.y = this.map.start.y;
+    this.beacons = this.map.beacons.map((b) => ({ ...b, lit: 0, rest: 0, tick: 0 }));
+    for (const st of this.place.forest.stands) st.alpha = 1;
     this.best = this.endless ? Number(localStorage.getItem(BEST_KEY) ?? 0) || 0 : 0;
     this.hud = {
       hearts: this.hearts,
@@ -413,6 +450,7 @@ class HoldLight implements Level {
     }
     this.time += dt;
     this.fx.update(dt);
+    this.hfx.update(dt);
     if (this.banner.t >= 0) this.banner.t += dt;
     this.sounds.pop = Math.max(0, this.sounds.pop - dt);
     this.sounds.mote = Math.max(0, this.sounds.mote - dt);
@@ -422,6 +460,7 @@ class HoldLight implements Level {
       this.spawn(dt);
       this.shine(dt);
       this.helpers(dt);
+      this.treats(dt);
       if (input.pressed("b")) this.flare();
       if (!this.endless && this.t >= this.len) this.clearWave();
     } else this.moving = false;
@@ -432,6 +471,7 @@ class HoldLight implements Level {
     this.updateLights(dt);
     this.updateHelp(dt);
     this.updateMotes(dt);
+    this.updateBeacons(dt);
     if (this.hurtT >= 0 && (this.hurtT += dt) > 0.3) this.hurtT = -1;
     this.invuln = Math.max(0, this.invuln - dt);
     this.helpSafe = Math.max(0, this.helpSafe - dt);
@@ -459,8 +499,15 @@ class HoldLight implements Level {
       if (Math.abs(ix) > 0.2) this.facing = ix > 0 ? 1 : -1;
       this.runPhase += dt * 14 * Math.min(1, m + 0.3);
     }
-    this.x = clamp(this.x + (ix * sp + this.push.x) * dt, WALK.x0, WALK.x1);
-    this.y = clamp(this.y + (iy * sp + this.push.y) * dt, WALK.y0, WALK.y1);
+    const p = { x: this.x + (ix * sp + this.push.x) * dt, y: this.y + (iy * sp + this.push.y) * dt };
+    this.map.keepOut(p, 5);
+    this.x = p.x;
+    this.y = p.y;
+    // a little dust off the paths
+    if (this.moving && (this.trailT -= dt) <= 0) {
+      this.trailT = 0.28;
+      if (this.map.dirt[this.map.cell(p.x, p.y)]) this.hfx.play("trail", p.x - this.aim.x * 6, p.y + 1, { under: true, alpha: 0.6 });
+    }
     this.push.x *= Math.exp(-3 * dt);
     this.push.y *= Math.exp(-3 * dt);
   }
@@ -477,13 +524,13 @@ class HoldLight implements Level {
     const k = this.endless ? 1 + Math.min(2.5, this.t / 150) : 1 + 1.0 * (this.t / this.len);
     // bursts: 11 s of them, then 7 s with hardly any
     const burst = this.wave?.bursts ? (this.t % 18 < 11 ? 1.4 : 0.2) : 1;
-    const rate = (0.9 + 0.35 * Math.min(w, 6)) * k * (this.c.easy ? 0.7 : 1) * (this.wave?.crowd ?? 1) * burst;
+    const rate = (0.74 + 0.31 * Math.min(w, 6)) * k * (this.c.easy ? 0.7 : 1) * (this.wave?.crowd ?? 1) * burst;
     this.spawnAcc += rate * dt;
     const cap = 70 + 20 * Math.min(w, 5);
     while (this.spawnAcc >= 1) {
       this.spawnAcc--;
       if (this.foes.length >= cap) continue;
-      this.add(this.kindFor(w), this.offScreen());
+      this.arrive(this.kindFor(w));
     }
     // swarms close in from all round at half way and near the end (endless: every 45 s)
     const marks = this.endless ? [Math.floor(this.t / 45)] : (this.wave?.rings ?? [0.5, 0.88]).map((at, i) => (this.t >= this.len * at ? i + 1 : 0));
@@ -493,21 +540,47 @@ class HoldLight implements Level {
       const n = 14 + 4 * Math.min(w, 5), kind: Kind = this.wave?.ringOf ?? (w >= 2 ? "flapper" : "bat");
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        const f = this.add(kind, { x: this.x + Math.cos(a) * 190, y: this.y + Math.sin(a) * 130 });
+        let at = { x: this.x + Math.cos(a) * 190, y: this.y + Math.sin(a) * 130 };
+        if (KINDS[kind].fly) at = this.inside(at);
+        else {
+          at = this.map.freeSpot(at.x, at.y);
+          // walled off on that side: this one comes in from further away
+          if (Math.hypot(at.x - this.x, at.y - this.y) < 90) at = this.offScreen(kind);
+        }
+        const f = this.add(kind, at);
+        if (this.seen(at)) this.hfx.play("spawn", at.x, at.y - 8, { scale: 0.5 });
         f.ring = { x: this.x, y: this.y };
       }
       this.bannerSay("Here they come!");
       this.c.sfx.sample("htl_wave", 0.5);
     }
     const giants = this.wave?.giants;
-    if (giants && this.giants < giants.at.length && this.t >= this.len * giants.at[this.giants]) {
-      this.giants++;
-      const f = this.add(giants.kind, this.offScreen());
+    if (giants && this.giants < giants.at.length && this.t >= this.len * giants.at[this.giants]) this.big([giants.kind].flat()[this.giants++ % [giants.kind].flat().length]);
+    // endless: a big one every minute, each kind in turn
+    if (this.endless && this.t >= 60 * (this.giants + 1)) this.big((["nest", "king", "mantis"] as const)[this.giants++ % 3]);
+  }
+
+  /** One of the big ones: a boss, or a critter twice its size. */
+  private big(kind: Kind): void {
+    const boss = KINDS[kind].boss;
+    // a nest is simply there, a way off, somewhere he can see it
+    let at = this.offScreen(kind);
+    if (KINDS[kind].still) {
+      for (let i = 0; i < 40; i++) {
+        const a = Math.random() * Math.PI * 2, p = this.map.freeSpot(this.x + Math.cos(a) * 190, this.y + Math.sin(a) * 120), d = Math.hypot(p.x - this.x, p.y - this.y);
+        if (d > 110 && d < 260 && this.seen(p, -20)) { at = p; break; }
+      }
+      this.hfx.play("spawn", at.x, at.y - 14);
+    }
+    const f = this.add(kind, at);
+    if (!boss) {
       f.size = GIANT.size;
       f.hp *= GIANT.hp;
-      this.bannerSay("Here comes a big one!");
-      this.c.sfx.sample("htl_wave", 0.5);
     }
+    f.act = 0;
+    f.full = f.hp;
+    this.bannerSay(ARRIVES[kind] ?? "Here comes a big one!");
+    this.c.sfx.sample("htl_wave", 0.5);
   }
 
   private kindFor(w: number): Kind {
@@ -520,31 +593,62 @@ class HoldLight implements Level {
     return open[0];
   }
 
-  /** Just outside the view, mostly from the storm's side; at the plateau's edge they come out of the trees. */
-  private offScreen(): { x: number; y: number } {
-    const edges = this.wave?.from;
-    const side = edges ? EDGES.indexOf(pick(edges)) : Math.random() < 0.45 ? 0 : Math.floor(rand(1, 4));
-    const { x: cx, y: cy } = this.cam, m = 18;
-    let x: number, y: number;
-    if (side === 0) { x = rand(cx, cx + VIEW.w); y = cy - m; }
-    else if (side === 1) { x = cx + VIEW.w + m; y = rand(cy, cy + VIEW.h); }
-    else if (side === 2) { x = rand(cx, cx + VIEW.w); y = cy + VIEW.h + m; }
-    else { x = cx - m; y = rand(cy, cy + VIEW.h); }
-    x = clamp(x, WALK.x0 - 30, WALK.x1 + 30);
-    y = clamp(y, WALK.y0 - 40, WALK.y1 + 24);
-    if (x > this.cam.x - 4 && x < this.cam.x + VIEW.w + 4 && y > this.cam.y - 4 && y < this.cam.y + VIEW.h + 4) this.fx.play("puff", x, y - 6, { scale: 0.75 });
-    return { x, y };
+  private seen(p: { x: number; y: number }, m = 8): boolean {
+    const c = this.cam;
+    return p.x > c.x - m && p.x < c.x + VIEW.w + m && p.y > c.y - m && p.y < c.y + VIEW.h + m;
+  }
+
+  /** The same spot, kept on the map (flyers may be anywhere on it). */
+  private inside(p: { x: number; y: number }): { x: number; y: number } {
+    return { x: clamp(p.x, 10, this.map.W - 10), y: clamp(p.y, 24, this.map.H - 6) };
+  }
+
+  /** Just outside the view, mostly from the storm's side. Where the woods or a wall leave no room there, a critter on
+   *  the ground comes in at the nearest open spot well away from him. */
+  private offScreen(kind: Kind): { x: number; y: number } {
+    const edges = this.wave?.from, fly = KINDS[kind].fly, { x: cx, y: cy } = this.cam, m = 18;
+    let spare: { x: number; y: number } | null = null;
+    for (let i = 0; i < 14; i++) {
+      const side = edges && i < 10 ? EDGES.indexOf(pick(edges)) : Math.random() < 0.45 ? 0 : Math.floor(rand(1, 4));
+      const p = side === 0 ? { x: rand(cx, cx + VIEW.w), y: cy - m } : side === 1 ? { x: cx + VIEW.w + m, y: rand(cy, cy + VIEW.h) } : side === 2 ? { x: rand(cx, cx + VIEW.w), y: cy + VIEW.h + m } : { x: cx - m, y: rand(cy, cy + VIEW.h) };
+      const at = fly ? this.inside(p) : this.map.freeSpot(p.x, p.y);
+      if (!this.seen(at, 6)) return at;
+      if (!spare && Math.hypot(at.x - this.x, at.y - this.y) > 110) spare = at;
+    }
+    return spare ?? this.map.freeSpot(this.x + (this.x < this.map.W / 2 ? 200 : -200), this.y);
+  }
+
+  /** One more critter; one that turns up in plain sight comes out of a ring of the storm's magic. */
+  private arrive(kind: Kind): Foe {
+    let at = this.offScreen(kind);
+    // the mudman comes up out of the ground close by
+    if (kind === "mud") at = this.nearby(120, 180) ?? at;
+    const f = this.add(kind, at);
+    if (kind !== "mud" && this.seen(at)) this.hfx.play("spawn", at.x, at.y - 8, { scale: 0.5 });
+    return f;
+  }
+
+  /** An open spot between so near and so far from him, or null. */
+  private nearby(from: number, to: number): { x: number; y: number } | null {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, d = rand(from, to), p = this.map.freeSpot(this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.7);
+      if (Math.hypot(p.x - this.x, p.y - this.y) > from * 0.65 && this.seen(p, -12)) return p;
+    }
+    return null;
   }
 
   private add(kind: Kind, at: { x: number; y: number }): Foe {
     const hp = KINDS[kind].hp * (1 + 0.15 * Math.min(this.stage, 8));
-    const f: Foe = { kind, size: 1, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", tumble: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
+    const f: Foe = { kind, size: 1, x: at.x, y: at.y, hp, full: hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", tumble: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false, look: rand(0, 0.25), straight: true, lx: at.x, ly: at.y };
+    if (kind === "mud") f.act = 0;
     this.foes.push(f);
     return f;
   }
 
   private updateFoes(dt: number): void {
     const easy = (this.c.easy ? 0.85 : 1) * (1 - 0.07 * this.run.ups.slow);
+    this.place.flow.to(this.x, this.y);
+    const hatched: { x: number; y: number }[] = [];
     for (const f of this.foes) {
       f.flash = Math.max(0, f.flash - dt);
       for (const k in f.cd) f.cd[k as keyof Foe["cd"]] -= dt;
@@ -571,7 +675,28 @@ class HoldLight implements Level {
       const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1;
       let sp = K.speed * easy * (f.size > 1 ? GIANT.speed : 1);
       let ux = dx / d, uy = dy / d;
-      if (f.ring && d < 10) f.ring = undefined;
+      if (f.ring && d < 10 && f.kind !== "king") f.ring = undefined;
+      // left behind: it comes in again nearer by
+      if (d > FAR && !f.ring && !K.still && this.playing) {
+        Object.assign(f, this.offScreen(f.kind));
+        f.look = 0;
+        continue;
+      }
+      if (!K.fly && !K.still && d > 14) {
+        // straight at him while nothing is in the way, else round the trees and walls
+        if ((f.look -= dt) <= 0) {
+          // walking straight but getting nowhere: caught on something
+          const caught = f.straight && Math.hypot(f.x - f.lx, f.y - f.ly) < 1.5 && f.phase === 0 && sp > 0;
+          f.straight = !caught && this.map.clear(f.x, f.y, tx, ty);
+          f.look = caught ? 1 : rand(0.2, 0.32);
+          f.lx = f.x;
+          f.ly = f.y;
+          if (!f.straight && f.kind !== "king") f.ring = undefined;
+        }
+        if (!f.straight) ({ x: ux, y: uy } = this.place.flow.way(f.x, f.y));
+      }
+      // while it's in the ground, a puddle or thin air it can't bump him
+      let there = true;
       switch (f.kind) {
         case "bat": {
           // a fluttering zigzag
@@ -612,63 +737,178 @@ class HoldLight implements Level {
           if (f.phase === 1) sp = 0;
           break;
         }
+        case "pumpkin": {
+          // a rest, then a hop
+          f.act += dt;
+          const k = f.act % 1.45;
+          f.phase = k < 0.52 ? 0 : 1;
+          sp = k > 0.7 && k < 1.25 ? sp * 2.2 : 0;
+          break;
+        }
+        case "skitter":
+          // dash, stop, dash
+          f.act += dt;
+          f.phase = f.act % 1.7 < 1.1 ? 0 : 1;
+          if (f.phase) sp = 0;
+          break;
+        case "goo":
+          if (f.phase === 0) break;
+          f.act += dt;
+          sp = 0;
+          there = false;
+          if (f.phase === 1 && f.act > GOO.melt) { f.phase = 2; f.act = 0; }
+          else if (f.phase === 2 && f.act > GOO.bare) { f.phase = 3; f.act = 0; }
+          else if (f.phase === 3 && f.act > GOO.mend) { f.phase = 0; f.hp = f.full * 0.6; }
+          break;
+        case "mud":
+          // up out of the ground, a slow walk, and down again to come up nearer when he gets away
+          f.act += dt;
+          if (f.phase === 0 && f.act > 0.6) { f.phase = 1; f.act = 0; }
+          else if (f.phase === 1 && f.act > 6 && d > 130) { f.phase = 2; f.act = 0; }
+          else if (f.phase === 2 && f.act > 0.6) {
+            const at = this.nearby(110, 170);
+            if (at) Object.assign(f, at);
+            f.phase = 0;
+            f.act = 0;
+          }
+          if (f.phase !== 1) { sp = 0; there = false; }
+          break;
+        case "spirit":
+          // winks out and comes back nearer
+          f.act += dt;
+          if (f.phase === 0 && f.act > 4 && d > 110) { f.phase = 1; f.act = 0; }
+          else if (f.phase === 1 && f.act > 0.6) {
+            f.phase = 2;
+            f.act = 0;
+            const a = Math.atan2(-dy, -dx) + rand(-0.9, 0.9);
+            Object.assign(f, this.inside({ x: this.x + Math.cos(a) * 84, y: this.y + Math.sin(a) * 70 }));
+          } else if (f.phase === 2 && f.act > 0.6) { f.phase = 0; f.act = 0; }
+          if (f.phase) { sp = 0; there = false; }
+          break;
+        case "nest":
+          // a skitter crawls out every few seconds
+          f.act += dt;
+          if (f.phase === 0 && f.act > 3.2) { f.phase = 1; f.act = 0; }
+          else if (f.phase === 1 && f.act > 17 / 15) {
+            f.phase = 0;
+            f.act = 0;
+            if (this.playing && this.foes.length < 120) for (const side of [-1, 1]) hatched.push({ x: f.x + side * 12, y: f.y + 5 });
+          }
+          break;
+        case "king":
+          // waits, then a great hop to where the boy was standing (a ring shows the spot); the ground shakes as he lands
+          f.act += dt;
+          if (f.phase === 0 && f.act > KING.rest) {
+            f.phase = 1;
+            f.act = 0;
+            const far = Math.min(1, (KING.speed * 0.48) / d);
+            f.ring = { x: f.x + dx * far, y: f.y + dy * far };
+          } else if (f.phase === 1 && f.act > KING.jump) {
+            f.phase = 0;
+            f.act = 0;
+            this.hfx.play("shock", f.x, f.y + 4, { under: true });
+            this.hfx.play("dust", f.x, f.y + 4, { under: true });
+            this.shake = Math.max(this.shake, 5);
+            this.c.sfx.thud(0.35);
+            f.ring = undefined;
+            if (Math.hypot(this.x - f.x, this.y - f.y) < KING.r) this.knock(f.x, f.y);
+          }
+          sp = f.phase && f.act > 0.27 && f.act < 0.75 && d > 3 ? KING.speed : 0;
+          there = f.phase === 0;
+          break;
+        case "mantis":
+          // stalks up to him, rears back, then swipes
+          f.act += dt;
+          if (f.phase === 0 && d < 52 && f.act > 1.4) { f.phase = 1; f.act = 0; f.flip = dx < 0; this.fx.play("alert", f.x, f.y - 60, { scale: 0.5 }); }
+          else if (f.phase === 1) {
+            if (f.act >= MANTIS.hit && f.act - dt < MANTIS.hit && Math.hypot(dx - (f.flip ? -14 : 14), dy * 1.3) < MANTIS.r) this.knock(f.x, f.y);
+            if (f.act > MANTIS.swipe) { f.phase = 0; f.act = 0; }
+          }
+          if (f.phase) sp = 0;
+          break;
       }
       if (!this.playing && this.lostT >= 0) sp *= 0.3;
       f.x += (ux * sp + f.kx) * dt;
       f.y += (uy * sp + f.ky) * dt;
       f.kx *= Math.exp(-6 * dt);
       f.ky *= Math.exp(-6 * dt);
-      if (Math.abs(ux) > 0.15) f.flip = ux < 0;
+      if (Math.abs(ux) > 0.15 && !(f.kind === "mantis" && f.phase)) f.flip = ux < 0;
       // a bump
-      if (this.playing && this.invuln <= 0 && f.tumble <= 0 && !this.helped && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < radius(f) + HERO.r) this.bump(f.x, f.y);
+      if (there && f.tumble <= 0 && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < radius(f) * (K.boss ? 0.75 : 1) + HERO.r) this.knock(f.x, f.y);
     }
+    for (const at of hatched) this.add("skitter", at);
     // critters jostle instead of piling up on one spot
     const list = this.foes;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j], dx = b.x - a.x, dy = b.y - a.y, r = radius(a) + radius(b) - 2;
-        if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+        // (flyers are above it all: a hovering one must not block the way of those below)
+        if (Math.abs(dx) > r || Math.abs(dy) > r || KINDS[a.kind].fly !== KINDS[b.kind].fly) continue;
         const d = Math.hypot(dx, dy);
         if (d >= r || d < 0.01) continue;
         const k = ((r - d) / d) * 0.5;
-        a.x -= dx * k; a.y -= dy * k;
-        b.x += dx * k; b.y += dy * k;
+        // a nest stays put
+        if (!KINDS[a.kind].still) { a.x -= dx * k; a.y -= dy * k; }
+        if (!KINDS[b.kind].still) { b.x += dx * k; b.y += dy * k; }
       }
+    }
+    // nobody on the ground ends up inside a tree, a rock or a wall
+    for (const f of list) {
+      if (KINDS[f.kind].fly) Object.assign(f, this.inside(f));
+      else this.map.keepOut(f, Math.min(KINDS[f.kind].r, 7));
     }
     this.foes = this.foes.filter((f) => !f.dead);
   }
 
+  /** Something got him, unless he can't be hurt just now. */
+  private knock(x: number, y: number): void {
+    if (this.playing && this.invuln <= 0 && !this.helped) this.bump(x, y);
+  }
+
   private hurtFoe(f: Foe, dmg: number, fromX: number, fromY: number, knock = 60): void {
     if (f.dead || f.popAt >= 0) return;
+    // the hit that melts the goo can't get the skull too
+    if (f.kind === "goo" && f.phase === 1 && f.act < 0.4) return;
     f.hp -= dmg;
     f.flash = 0.12;
     const dx = f.x - fromX, dy = f.y - fromY, d = Math.hypot(dx, dy) || 1;
-    const heavy = f.size > 1 ? 0.15 : f.kind === "biter" ? 0.4 : 1;
+    const heavy = KINDS[f.kind].still ? 0 : f.size > 1 || KINDS[f.kind].boss ? 0.12 : f.kind === "crab" || f.kind === "biter" ? 0.4 : 1;
     f.kx += (dx / d) * knock * heavy;
     f.ky += (dy / d) * knock * heavy;
-    if (f.hp <= 0) this.pop(f, true);
+    if (f.hp > 0) return;
+    if (f.kind === "goo" && f.phase === 0) { f.phase = 1; f.act = 0; f.hp = 1.5; }
+    else this.pop(f, true);
   }
 
   private pop(f: Foe, drop: boolean): void {
     if (f.dead) return;
     f.dead = true;
-    const lift = (KINDS[f.kind].fly ? 18 : 8) * f.size;
-    if (!this.fx.play(KINDS[f.kind].pop, f.x, f.y - lift)) this.fx.play("smoke", f.x, f.y - lift, { scale: 0.6 });
+    const K = KINDS[f.kind], lift = (K.mid + 3) * f.size, big = f.size > 1 || K.boss;
+    if (!this.fx.play(K.pop, f.x, f.y - lift, { scale: K.boss ? 2 : 1 })) this.fx.play("smoke", f.x, f.y - lift, { scale: 0.6 });
     if (this.sounds.pop <= 0) { this.c.sfx.sample("htl_pop", 0.22); this.sounds.pop = 0.06; }
-    if (f.size > 1) this.fx.play("flare", f.x, f.y - lift);
+    if (big) {
+      this.fx.play("flare", f.x, f.y - lift);
+      this.hfx.play("boom", f.x, f.y);
+    }
     if (!drop) return;
-    // a giant leaves a ring of big motes and a heart
-    if (f.size > 1) {
-      for (let i = 0; i < 6; i++) this.motes.push({ x: f.x + Math.cos(i * 1.05) * 16, y: f.y + Math.sin(i * 1.05) * 11, big: true, t: 0, pulled: false });
-      this.motes.push({ x: f.x, y: f.y, big: false, t: -1, pulled: false });
+    // the big ones leave a ring of big motes and a heart
+    if (big) {
+      const n = K.boss ? 9 : 6;
+      for (let i = 0; i < n; i++) this.drop(f.x + Math.cos((i / n) * 6.28) * 18, f.y + Math.sin((i / n) * 6.28) * 12, true);
+      this.drop(f.x, f.y, false, true);
       return;
     }
     const luck = this.run.ups.clover;
-    const n = KINDS[f.kind].motes + (Math.random() < 0.12 * luck ? 1 : 0);
-    if (n >= 3) this.motes.push({ x: f.x, y: f.y, big: true, t: 0, pulled: false });
-    else for (let i = 0; i < n; i++) this.motes.push({ x: f.x + rand(-4, 4), y: f.y + rand(-3, 3), big: false, t: 0, pulled: false });
-    if (this.hearts < this.heartsMax && Math.random() < (1 + 0.6 * luck) / 55) this.motes.push({ x: f.x + 4, y: f.y, big: false, t: -1, pulled: false });
+    const n = K.motes + (Math.random() < 0.12 * luck ? 1 : 0);
+    if (n >= 3) this.drop(f.x, f.y, true);
+    else for (let i = 0; i < n; i++) this.drop(f.x + rand(-4, 4), f.y + rand(-3, 3), false);
+    if (this.hearts < this.heartsMax && Math.random() < (1 + 0.6 * luck) / 55) this.drop(f.x + 4, f.y, false, true);
+  }
+
+  /** A mote or a heart, where he can get to it. */
+  private drop(x: number, y: number, big: boolean, heart = false): void {
+    this.motes.push({ ...this.map.freeSpot(x, y), big, t: heart ? -1 : 0, pulled: false });
   }
 
   private bump(fx: number, fy: number): void {
@@ -744,7 +984,7 @@ class HoldLight implements Level {
 
   /** Where a critter's middle is (flyers hover). */
   private mid(f: Foe): number {
-    return f.y - (KINDS[f.kind].fly ? 14 : 5) * f.size;
+    return f.y - KINDS[f.kind].mid * f.size;
   }
 
   private shine(dt: number): void {
@@ -762,9 +1002,16 @@ class HoldLight implements Level {
     if (this.isGold("song") && (this.songHealT += dt) > 25 && this.hearts < this.heartsMax) {
       this.songHealT = 0;
       this.hearts++;
-      this.fx.play("heart", this.x, this.y - 14, { scale: 0.5 });
+      this.cured();
       this.c.sfx.sample("htl_heart", 0.4);
     }
+  }
+
+  /** A heart back: stars circle him. */
+  private cured(): void {
+    this.fx.play("heart", this.x, this.y - 14, { scale: 0.5 });
+    this.hfx.play("cureBack", 0, 2, { on: this, under: true });
+    this.hfx.play("cureFront", 0, 2, { on: this });
   }
 
   /** The boy's own light, on its own beat: the Cutter's sweep or the lantern's ring. */
@@ -864,6 +1111,7 @@ class HoldLight implements Level {
       for (let i = 1; i < steps; i++) pts.push({ x: from.x + ((at.x - from.x) * i) / steps + rand(-5, 5), y: from.y + ((at.y - from.y) * i) / steps + rand(-5, 5) });
       pts.push(at);
       this.fx.play("zap", at.x, at.y, { scale: 0.75 });
+      if (gold && hit.size <= 6) this.hfx.play("bolt", f.x, f.y, { delay: hit.size * 0.03 });
       this.hurtFoe(f, dmg, from.x, from.y, 30);
       let next: Foe | null = null, bd = 75 * this.area;
       for (const g of this.foes) {
@@ -900,12 +1148,13 @@ class HoldLight implements Level {
     if (!near.length) { this.frostCd = 0.4; return; }
     this.frostCd = (5 - 0.3 * L) * this.quickK * (gold ? 0.5 : 1);
     this.pulses.push({ x: this.x, y: this.y - 8, r: R, t: 0 });
+    if (gold) this.hfx.play("blizzard", this.x, this.y - 8, { alpha: 0.7 });
     const hold = 1 + 0.25 * L + (gold ? 1 : 0);
     near.forEach((f, i) => {
       f.frozen = Math.max(f.frozen, hold);
       f.hold = "ice";
       this.hurtFoe(f, 0.5 * this.power, this.x, this.y, 0);
-      if (i < 14) this.fx.play("sparkle", f.x, this.mid(f), { scale: 0.75, delay: i * 0.02 });
+      if (i < 10) this.hfx.play("ice", f.x, this.mid(f), { scale: 0.5, delay: i * 0.02 });
     });
     this.c.sfx.chime(11, { gain: 0.16, length: 0.7 });
   }
@@ -953,6 +1202,7 @@ class HoldLight implements Level {
   private burst(x: number, y: number, small: boolean): void {
     const L = this.run.ups.fireworks, R = (22 + 3 * L) * this.area * (small ? 0.6 : 1), dmg = (3 + L) * this.power * (small ? 0.6 : 1);
     this.fx.play("magic", x, y, { scale: Math.max(0.5, Math.round((R / 24) * 4) / 4) });
+    if (!small) this.hfx.play("boom2", x, y, { scale: 0.5 });
     this.fx.play("sparkleRed", x, y, { scale: small ? 0.75 : 1.25 });
     for (const f of this.foes) if (Math.hypot(f.x - x, this.mid(f) - y) < R + radius(f)) this.hurtFoe(f, dmg, x, y, 90);
     if (this.sounds.pop <= 0) { this.c.sfx.pop(0.25); this.sounds.pop = 0.06; }
@@ -1002,6 +1252,8 @@ class HoldLight implements Level {
       }
       if (s.life <= 0) continue;
       if (s.kind === "spark") {
+        // trees, rocks and walls are cover
+        if (this.map.hits(s.x, s.y + 12)) { s.life = 0; this.fx.play("hitBlue", s.x, s.y, { scale: 0.5 }); continue; }
         if (this.playing && this.invuln <= 0 && !this.helped && Math.hypot(s.x - this.x, s.y - (this.y - 12)) < 7) {
           s.life = 0;
           this.bump(s.x - s.vx, s.y - s.vy);
@@ -1072,7 +1324,7 @@ class HoldLight implements Level {
         if (heart) {
           if (this.hearts < this.heartsMax) this.hearts++;
           else this.gain(3);
-          this.fx.play("heart", this.x, this.y - 14, { scale: 0.5 });
+          this.cured();
           this.c.sfx.sample("htl_heart", 0.5);
         } else this.gain(m.big ? 4 : 1);
       }
@@ -1105,6 +1357,7 @@ class HoldLight implements Level {
     const ch = this.choice!;
     ch.t += dt;
     this.fx.update(dt * 0.25);
+    this.hfx.update(dt * 0.25);
     if (ch.t < 0.35) return;
     const n = ch.options.length;
     if (input.pressed("left")) { ch.at = (ch.at + n - 1) % n; this.c.sfx.pop(0.12); }
@@ -1121,12 +1374,13 @@ class HoldLight implements Level {
     this.invuln = Math.max(this.invuln, 0.8);
     if (!this.c.sfx.sample("htl_upgrade", 0.45)) this.c.sfx.chime(8, { gain: 0.2 });
     this.fx.play(card.gold ? "flare" : "sparkle", this.x, this.y - 14, { scale: card.gold ? 1 : 1 });
+    this.hfx.play("power", 0, 0, { on: this });
     if (card.gold) this.bannerSay(EVOS[card.id as Weapon].name + "!");
   }
 
   // --- the family's help -------------------------------------------------------------------------------------------
 
-  /** A picture comes to lie on the snow near him now and then; running over it calls that helper. */
+  /** A picture comes to lie on the grass near him now and then; running over it calls that helper. */
   private helpers(dt: number): void {
     const item = this.helpItem;
     if (item) {
@@ -1148,13 +1402,60 @@ class HoldLight implements Level {
     let x = 0, y = 0;
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2, d = rand(70, 140);
-      x = clamp(this.x + Math.cos(a) * d, WALK.x0 + 20, WALK.x1 - 20);
-      y = clamp(this.y + Math.sin(a) * d * 0.7, WALK.y0 + 20, WALK.y1 - 10);
+      ({ x, y } = this.map.freeSpot(this.x + Math.cos(a) * d, this.y + Math.sin(a) * d * 0.7));
       if (x > this.cam.x + 30 && x < this.cam.x + VIEW.w - 30 && y > this.cam.y + 40 && y < this.cam.y + VIEW.h - 30) break;
     }
     this.helpItem = { who, x, y, t: 0 };
     this.fx.play("sparkle", x, y - 10);
     this.c.sfx.chime(7, { gain: 0.2, length: 0.8 });
+  }
+
+  /** Snacks turn up here and there in the clearing: something to run for. */
+  private treats(dt: number): void {
+    if ((this.snackT -= dt) <= 0) {
+      this.snackT = SNACK.every;
+      const spot = this.map.open[Math.floor(Math.random() * this.map.open.length)], x = (spot % this.map.w) * TILE + 8, y = Math.floor(spot / this.map.w) * TILE + 10;
+      if (this.snacks.length < SNACK.most && !this.map.stairs.has(spot)) this.snacks.push({ x, y, t: 0, img: Math.floor(Math.random() * SNACKS.length) });
+    }
+    for (const s of this.snacks) {
+      s.t += dt;
+      if (Math.hypot(s.x - this.x, s.y - this.y) > 15) continue;
+      s.t = -1;
+      if (this.hearts < this.heartsMax) this.hearts++;
+      else this.gain(5);
+      this.cured();
+      this.c.sfx.sample("htl_heart", 0.5);
+    }
+    this.snacks = this.snacks.filter((s) => s.t >= 0);
+  }
+
+  /** A beacon stone lights when he comes near: for a while no critter can stay in its light. Then it rests. */
+  private updateBeacons(dt: number): void {
+    for (const b of this.beacons) {
+      b.rest = Math.max(0, b.rest - dt);
+      if (this.playing && !b.lit && !b.rest && Math.hypot(b.x - this.x, b.y - this.y) < BEACON.near) {
+        b.lit = BEACON.life;
+        this.hfx.play("swirl", b.x, b.y);
+        this.hfx.play("fireburst", b.x, b.y - 34);
+        this.waves.push({ x: b.x, y: b.y - 4, r: BEACON.r, t: 0, life: 0.6, col: "#ffd36a", w: 5 });
+        this.c.sfx.sample("htl_shine", 0.5);
+        this.c.sfx.chime(7, { gain: 0.2, length: 1 });
+        this.flashScreen("#ffe2a0", 0.25);
+      }
+      if (!b.lit) continue;
+      if ((b.lit = Math.max(0, b.lit - dt)) === 0) b.rest = BEACON.rest;
+      const hit = (b.tick -= dt) <= 0;
+      if (hit) b.tick = 0.5;
+      for (const f of this.foes) {
+        const dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy / 0.8) || 1;
+        if (d > BEACON.r || f.popAt >= 0) continue;
+        const k = KINDS[f.kind].still ? 0 : KINDS[f.kind].boss || f.size > 1 ? 200 : 520;
+        f.kx += (dx / d) * k * dt;
+        f.ky += (dy / d) * k * dt;
+        if (hit) this.hurtFoe(f, this.power, b.x, b.y, 0);
+      }
+      for (const s of this.shots) if (s.kind === "spark" && Math.hypot(s.x - b.x, s.y - b.y) < BEACON.r) s.life = 0;
+    }
   }
 
   /** The critters he can see (the helpers' reach). */
@@ -1174,7 +1475,7 @@ class HoldLight implements Level {
     this.flashScreen(HELPERS[who].colour, 0.55);
     switch (who) {
       case "mom": {
-        // a blizzard roars across the snow; every critter freezes solid in a burst of ice
+        // a blizzard roars across the clearing; every critter freezes solid in a burst of ice
         this.blizzard = 0;
         this.shake = Math.max(this.shake, 5);
         for (let i = 0; i < 2; i++) this.pulses.push({ x: this.x, y: this.y - 8, r: 420, t: -i * 0.2 });
@@ -1205,6 +1506,7 @@ class HoldLight implements Level {
         // a great wall of warm air rolls across the whole screen and tumbles the critters away
         this.wind = { t: 0, dir: seen.filter((f) => f.x > this.x).length >= seen.length / 2 ? 1 : -1, hit: new Set() };
         this.shake = Math.max(this.shake, 4);
+        for (let i = 0; i < 5; i++) this.hfx.play("wind", c.x + VIEW.w * (this.wind.dir > 0 ? 0.1 + i * 0.2 : 0.9 - i * 0.2), c.y + VIEW.h * (i % 2 ? 0.3 : 0.7), { delay: i * 0.2 });
         this.c.sfx.whoosh({ gain: 0.45, length: 1.6, from: 150, to: 700 });
         break;
       case "kayla":
@@ -1247,7 +1549,7 @@ class HoldLight implements Level {
     }
   }
 
-  /** A burst of little bits: ice, stones, sparks, dust, notes or hearts. They fly in art px, with height (z) above the snow. */
+  /** A burst of little bits: ice, stones, sparks, dust, notes or hearts. They fly in art px, with height (z) above the ground. */
   private spray(x: number, y: number, n: number, o: { col?: string[]; speed: [number, number]; up?: [number, number]; g?: number; life: [number, number]; size: [number, number]; kind?: Part["kind"]; add?: boolean; img?: Img; delay?: number; dir?: number }): void {
     for (let i = 0; i < n && this.parts.length < 700; i++) {
       const a = o.dir !== undefined ? o.dir + rand(-0.5, 0.5) : rand(0, Math.PI * 2), sp = rand(...o.speed);
@@ -1294,7 +1596,7 @@ class HoldLight implements Level {
         this.spray(s.x, s.y, s.big ? 26 : 8, { col: ["#8a7a6a", "#a89884", "#6a5d52", "#d8ccb8"], speed: [30, s.big ? 160 : 90], up: [40, s.big ? 200 : 120], g: 420, life: [0.6, 1.1], size: [1.5, s.big ? 4 : 3], kind: "pebble" });
         this.spray(s.x, s.y, s.big ? 14 : 5, { col: ["rgba(235,230,220,0.8)", "rgba(200,195,190,0.7)"], speed: [20, 60], up: [5, 25], g: 0, life: [0.5, 0.9], size: [5, s.big ? 14 : 8], kind: "puff" });
         this.fx.play("stomp", s.x, s.y - 6, { scale: s.big ? 2 : 1 });
-        if (s.big) { this.fx.play("smoke", s.x, s.y - 10, { scale: 2 }); this.flashScreen("#fff4dc", 0.4); }
+        if (s.big) { this.hfx.play("spikes", s.x, s.y + 10); this.fx.play("smoke", s.x, s.y - 10, { scale: 2 }); this.flashScreen("#fff4dc", 0.4); }
         this.shake = Math.min(14, this.shake + (s.big ? 12 : 2.5));
         if (this.sounds.pop <= 0 || s.big) { this.c.sfx.thud(s.big ? 0.5 : 0.2); this.sounds.pop = 0.05; }
       }
@@ -1579,7 +1881,7 @@ class HoldLight implements Level {
     g.restore();
   }
 
-  /** The picture on the snow, bobbing in a ring of light, blinking when it's about to go. */
+  /** The picture on the grass, bobbing in a ring of light, blinking when it's about to go. */
   private drawHelpItem(g: CanvasRenderingContext2D): void {
     const it = this.helpItem;
     if (!it || (it.t > HELP.life - 4 && Math.floor(it.t * 6) % 2)) return;
@@ -1724,7 +2026,7 @@ class HoldLight implements Level {
   }
 
   private camFollow(dt: number): void {
-    const tx = clamp(this.x - VIEW.w / 2, 0, ARENA.w - VIEW.w), ty = clamp(this.y - 12 - VIEW.h / 2, 0, ARENA.h - VIEW.h);
+    const tx = clamp(this.x - VIEW.w / 2, 0, this.map.W - VIEW.w), ty = clamp(this.y - 12 - VIEW.h / 2, 0, this.map.H - VIEW.h);
     const k = 1 - Math.exp(-8 * dt);
     this.cam.x += (tx - this.cam.x) * k;
     this.cam.y += (ty - this.cam.y) * k;
@@ -1733,28 +2035,46 @@ class HoldLight implements Level {
   // --- drawing -----------------------------------------------------------------------------------------------------
 
   draw(g: CanvasRenderingContext2D): void {
-    const a = this.c.art;
+    const { forest } = this.place;
     const sh = this.shake > 0.3 ? this.shake : 0;
     // A shake stays on the ground, even in a corner: past its edge nothing is drawn and old pixels would show.
     const look = (at: number, most: number) => Math.round(clamp(at + rand(-sh, sh) / S, 0, most) * S) / S;
-    const cx = look(this.cam.x, ARENA.w - VIEW.w), cy = look(this.cam.y, ARENA.h - VIEW.h);
+    const cx = look(this.cam.x, this.map.W - VIEW.w), cy = look(this.cam.y, this.map.H - VIEW.h);
     const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
     art();
-    g.drawImage(a.ground, cx, cy, VIEW.w, VIEW.h, cx, cy, VIEW.w, VIEW.h);
+    g.drawImage(forest.ground, cx, cy, VIEW.w, VIEW.h, cx, cy, VIEW.w, VIEW.h);
     this.drawMotes(g, true);
     this.drawShadows(g);
     this.drawEmbers(g);
     this.fx.draw(g, true);
+    this.hfx.draw(g, true);
     this.drawBeamUnder(g);
-    // scenery, critters and the boy, back to front
-    const items: { y: number; draw: () => void }[] = [];
-    for (const s of a.scenery) if (s.x + s.img.width / 2 > cx - 8 && s.x - s.img.width / 2 < cx + VIEW.w + 8 && s.y - s.img.height < cy + VIEW.h) items.push({ y: s.y, draw: () => g.drawImage(s.img, Math.round(s.x - s.img.width / 2), Math.round(s.y - s.img.height)) });
-    for (const f of this.foes) if (f.x > cx - 40 && f.x < cx + VIEW.w + 40 && f.y > cy - 40 && f.y < cy + VIEW.h + 60) items.push({ y: f.y, draw: () => this.drawFoe(g, f) });
+    this.drawTreats(g);
+    // trees, rocks, critters and the boy, back to front; the flyers are over them all
+    const items: { y: number; draw: () => void }[] = [], over: Foe[] = [], boy = { x: this.x, y: this.y };
+    const foes = this.foes.filter((f) => f.x > cx - 70 && f.x < cx + VIEW.w + 70 && f.y > cy - 40 && f.y < cy + VIEW.h + 80);
+    for (const f of foes) {
+      if (KINDS[f.kind].fly) over.push(f);
+      else items.push({ y: f.y, draw: () => this.drawFoe(g, f) });
+    }
+    const flash = this.flareT >= 0 ? Math.sin(this.flareT * 45) * 3 * (1 - this.flareT / 0.6) : 0;
+    for (const s of forest.stands) {
+      const { fx, fy, img } = s.p, x0 = s.x - fx, y0 = s.y - fy;
+      if (s.y < cy - 8 || y0 > cy + VIEW.h || x0 > cx + VIEW.w + 4 || x0 + img.width < cx - 4) continue;
+      // see-through while he or a critter is behind it
+      const hides = (p: { x: number; y: number }) => p.y < s.y && p.y - 4 > y0 && p.x > x0 + 1 && p.x < x0 + img.width - 1;
+      const want = hides(boy) ? 0.35 : items.length && foes.some((f) => !KINDS[f.kind].fly && hides(f)) ? 0.55 : 1;
+      s.alpha += clamp(want - s.alpha, -0.08, 0.08);
+      items.push({ y: s.y, draw: () => drawStand(g, s, this.time, flash && Math.hypot(s.x - this.x, s.y - this.y) < this.flareR * 1.6 ? flash : 0) });
+    }
+    for (const b of this.beacons) items.push({ y: b.y, draw: () => this.drawBeacon(g, b) });
     items.push({ y: this.y, draw: () => this.drawBoy(g) });
     items.sort((p, q) => p.y - q.y);
     for (const it of items) it.draw();
+    over.sort((p, q) => p.y - q.y);
+    for (const f of over) this.drawFoe(g, f);
     this.drawMotes(g, false);
     this.drawHelpItem(g);
     // the storm and the dark, in screen px; then his lights and their glow, which the dark never dims
@@ -1765,6 +2085,9 @@ class HoldLight implements Level {
     this.drawLights(g);
     this.drawHelp(g);
     this.fx.draw(g);
+    this.hfx.draw(g, false);
+    this.drawBars(g);
+    if (this.map.place.autumn) this.drawLeaves(g, cx, cy);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGlows(g, cx, cy);
     this.drawHelpScreen(g, cx);
@@ -1780,36 +2103,49 @@ class HoldLight implements Level {
   }
 
   private drawShadows(g: CanvasRenderingContext2D): void {
-    g.fillStyle = "rgba(40,60,90,0.22)";
+    g.fillStyle = "rgba(12,22,20,0.4)";
     const blob = (x: number, y: number, r: number) => {
       g.beginPath();
       g.ellipse(Math.round(x), Math.round(y), r, Math.max(1.5, r * 0.4), 0, 0, Math.PI * 2);
       g.fill();
     };
-    for (const f of this.foes) if (f.popAt < 0) blob(f.x, f.y, radius(f) * (KINDS[f.kind].fly ? 0.7 : 1));
+    for (const f of this.foes) if (f.popAt < 0 && this.seen(f, 30) && !(f.kind === "mud" && f.phase !== 1)) blob(f.x, f.y, radius(f) * (KINDS[f.kind].fly ? 0.7 : 1));
     blob(this.x, this.y, 7);
   }
 
-  private anim(f: Foe): FoeAnim | null {
-    const c = this.c.art.climb, s = this.c.art.sky;
+  /** What a critter is doing now: the frames, and which one. */
+  private pose(f: Foe): [FoeAnim, number] | null {
+    const a = this.c.art.foes[f.kind];
+    if (!a) return null;
+    /** Round and round; or once through, from its own clock. */
+    const loop = (an?: FoeAnim): [FoeAnim, number] | null => (an ? [an, Math.floor(f.t * an.fps) % an.frames.length] : null);
+    const once = (an: FoeAnim | undefined, k: number): [FoeAnim, number] | null => (an ? [an, clamp(Math.floor(k * an.frames.length), 0, an.frames.length - 1)] : null);
+    const played = (an: FoeAnim | undefined): [FoeAnim, number] | null => once(an, an ? (f.act * an.fps) / an.frames.length : 0);
     switch (f.kind) {
-      case "rat": return c.beetle?.run ?? null;
-      case "bat": return c.bat?.fly ?? null;
-      case "slime": return (f.phase ? c.hopper?.jump : c.hopper?.idle) ?? null;
-      case "imp": return (f.phase === 2 ? c.gust?.blow : f.phase === 1 ? c.gust?.puff : c.gust?.idle) ?? null;
-      case "mite": return s.mite?.walk ?? null;
-      case "flapper": return s.flapper?.fly ?? null;
-      case "biter": return s.biter?.walk ?? null;
-      case "zapper": return (f.phase > 0 ? s.zapper?.zap : s.zapper?.idle) ?? null;
+      case "rat": return loop(a.run);
+      case "bat": case "flapper": return loop(a.fly);
+      case "mite": case "biter": return loop(a.walk);
+      case "slime": return f.phase ? once(a.jump, ((f.act % 1.3) - 0.5) / 0.8) : loop(a.idle);
+      case "imp": return loop(f.phase === 2 ? a.blow : f.phase === 1 ? a.puff : a.idle);
+      case "zapper": return f.phase > 0 ? once(a.zap, 1 - f.phase / 0.9) : loop(a.idle);
+      case "pumpkin": return f.phase ? once(a.jump, ((f.act % 1.45) - 0.52) / 0.93) : loop(a.idle);
+      case "skitter": return loop(f.phase ? a.idle : a.move);
+      case "goo": return f.phase === 1 ? played(a.melt) : f.phase === 3 ? played(a.mend) : loop(f.phase ? a.bare : a.move);
+      case "mud": return f.phase === 1 ? loop(a.move) : played(f.phase ? a.sink : a.rise);
+      case "spirit": return f.phase ? played(f.phase === 1 ? a.out : a.in) : loop(a.idle);
+      case "crab": return loop(a.move);
+      case "nest": return f.phase ? played(a.hatch) : loop(a.idle);
+      case "king": return f.phase ? played(a.jump) : loop(a.idle);
+      case "mantis": return f.phase ? played(a.attack) : loop(a.move);
     }
   }
 
   private drawFoe(g: CanvasRenderingContext2D, f: Foe): void {
     if (f.popAt >= 0 && f.popAt < 0.05) return;
-    const K = KINDS[f.kind], an = this.anim(f);
-    const bob = K.fly ? 12 + Math.sin(f.t * 4) * 2 : 0;
+    const K = KINDS[f.kind], pose = this.pose(f), ghost = f.kind === "spirit";
+    const bob = ghost ? 4 + Math.sin(f.t * 3) * 2 : K.fly ? 12 + Math.sin(f.t * 4) * 2 : 0;
     const x = Math.round(f.x), y = Math.round(f.y - bob);
-    if (!an) {
+    if (!pose) {
       g.fillStyle = f.flash > 0 ? "#fff" : f.frozen > 0 && f.hold === "ice" ? "#9fd8ff" : "#2a1d3a";
       g.beginPath();
       g.arc(x, y - K.r, K.r, 0, Math.PI * 2);
@@ -1819,15 +2155,12 @@ class HoldLight implements Level {
       g.fillRect(x + 1, y - K.r - 2, 2, 2);
       return;
     }
-    let fr: number;
-    if (f.kind === "slime" && f.phase) fr = Math.min(an.frames.length - 1, Math.floor((((f.act % 1.3) - 0.5) / 0.8) * an.frames.length));
-    else if (f.kind === "zapper" && f.phase > 0) fr = Math.min(an.frames.length - 1, Math.floor((1 - f.phase / 0.9) * an.frames.length));
-    else fr = Math.floor(f.t * an.fps) % an.frames.length;
+    const [an, fr] = pose;
     // the imp's sheet is anchored on the back of its head (it hovers off a wall in the Climb): draw it by its middle
     const ax = f.kind === "imp" ? an.ax + 20 : an.ax;
     const ay = an.ay;
     g.save();
-    g.translate(x, f.kind === "bat" || f.kind === "flapper" || f.kind === "zapper" || f.kind === "imp" ? y - 4 : y);
+    g.translate(x, K.fly && !ghost ? y - 4 : y);
     if (f.tumble > 0) {
       g.translate(0, -K.r);
       g.rotate(f.tumble * 14 * (f.kx >= 0 ? 1 : -1));
@@ -1837,6 +2170,7 @@ class HoldLight implements Level {
     if (f.size > 1) g.scale(f.size, f.size);
     // frozen critters turn icy blue, flickering back to their own colours just before they thaw
     const icy = f.frozen > 0 && f.hold === "ice" && !(f.frozen < 0.4 && Math.floor(f.frozen * 20) % 2);
+    if (ghost) g.globalAlpha = 0.85;
     g.drawImage(icy ? icyFrame(an.frames[fr]) : an.frames[fr], -ax, -ay);
     if (f.flash > 0) {
       g.globalCompositeOperation = "lighter";
@@ -1845,6 +2179,30 @@ class HoldLight implements Level {
     }
     g.restore();
     if (f.frozen > 0 && f.hold === "yarn") this.drawYarn(g, x, y - (K.fly ? 4 : 0) - radius(f), radius(f), f.frozen);
+  }
+
+  /** Golden leaves blowing past, more of them where more trees have turned. */
+  private drawLeaves(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const n = Math.round(4 + 16 * this.map.place.autumn), W = VIEW.w + 40, H = VIEW.h + 40;
+    for (let i = 0; i < n; i++) {
+      const v = 14 + (i % 5) * 4, x = i * 131 + this.time * v * 1.4 + Math.sin(this.time * 1.7 + i) * 9, y = i * 89 + this.time * v;
+      const px = Math.round(cx + ((((x - cx) % W) + W) % W) - 20), py = Math.round(cy + ((((y - cy) % H) + H) % H) - 20), turn = Math.floor(this.time * 5 + i) % 3;
+      g.fillStyle = ["#e0a030", "#c8702a", "#e8c050"][i % 3];
+      g.fillRect(px, py, turn ? 2 : 3, turn === 1 ? 2 : 1);
+      g.fillRect(px + 1, py + (turn === 1 ? -1 : 1), 1, 1);
+    }
+  }
+
+  /** How much light the big ones can still take, over their heads. */
+  private drawBars(g: CanvasRenderingContext2D): void {
+    for (const f of this.foes) {
+      if (!(f.size > 1 || KINDS[f.kind].boss) || f.popAt >= 0) continue;
+      const w = 34, x = Math.round(f.x - w / 2), y = Math.round(f.y - (KINDS[f.kind].mid * 2 + (KINDS[f.kind].fly ? 14 : 8)) * f.size);
+      g.fillStyle = "rgba(14,10,30,0.75)";
+      g.fillRect(x - 1, y - 1, w + 2, 5);
+      g.fillStyle = "#ffb04a";
+      g.fillRect(x, y, Math.max(1, Math.round((w * f.hp) / f.full)), 3);
+    }
   }
 
   /** A critter tied up in Aunt Kayla's yarn. */
@@ -1873,7 +2231,7 @@ class HoldLight implements Level {
     drawHero(g, art[anim][frame], this.x, this.y, facing, { x: heroMid(art, anim), y: FEET.y }, blink ? 0.35 : 1);
   }
 
-  /** The Cutter's sweep, the lantern's ring and the frost rings, on the snow under the critters. */
+  /** The Cutter's sweep, the lantern's ring and the frost rings, on the ground under the critters. */
   private drawBeamUnder(g: CanvasRenderingContext2D): void {
     g.save();
     for (const p of this.pulses) {
@@ -1923,7 +2281,7 @@ class HoldLight implements Level {
     g.restore();
   }
 
-  /** Warm Embers: little pixel flames flickering on the snow. */
+  /** Warm Embers: little pixel flames flickering in the grass. */
   private drawEmbers(g: CanvasRenderingContext2D): void {
     for (const e of this.embers) {
       const fade = Math.min(1, (e.life - e.t) / 0.5), s = Math.max(1, Math.round((e.r / 7) * fade * 2) / 2);
@@ -2050,15 +2408,19 @@ class HoldLight implements Level {
     }
   }
 
-  /** Motes of light (little blue diamonds, big gold ones) and hearts; `under` is the ones lying on the snow. */
+  /** Motes of light (little blue diamonds, big gold ones) and hearts; `under` is the ones lying on the ground. */
   private drawMotes(g: CanvasRenderingContext2D, under: boolean): void {
     for (const m of this.motes) {
       if (m.pulled === under) continue;
       const fade = m.t > MOTE.life - 3 && Math.floor(m.t * 8) % 2 ? 0.4 : 1;
       const x = Math.round(m.x), y = Math.round(m.y - 3 - (Math.sin(this.time * 4 + m.x) > 0.6 ? 1 : 0));
       g.globalAlpha = fade;
-      if (m.t < 0) {
-        // a heart
+      const gems = this.c.art.gems, img = m.t < 0 ? gems.heart : m.big ? gems.gold : gems.small;
+      if (img) {
+        // gems spin, a beat apart
+        const fr = m.t < 0 ? 0 : Math.floor(this.time * 12 + m.x * 0.7) % 7;
+        g.drawImage(img as CanvasImageSource, fr * 16, 0, 16, 16, x - 8, y - 9, 16, 16);
+      } else if (m.t < 0) {
         g.fillStyle = "#c81e3c";
         g.fillRect(x - 3, y - 2, 2, 2); g.fillRect(x + 1, y - 2, 2, 2);
         g.fillRect(x - 4, y - 1, 8, 2); g.fillRect(x - 3, y + 1, 6, 1); g.fillRect(x - 2, y + 2, 4, 1); g.fillRect(x - 1, y + 3, 2, 1);
@@ -2081,7 +2443,53 @@ class HoldLight implements Level {
     }
   }
 
-  /** Bedimurk's storm along the top of the plateau, squinting out at all the light. */
+  /** Snacks bobbing in the grass, and the light round each lit beacon stone. */
+  private drawTreats(g: CanvasRenderingContext2D): void {
+    for (const b of this.beacons) {
+      if (!b.lit) continue;
+      const k = Math.min(1, b.lit / 0.6, (BEACON.life - b.lit) / 0.3), r = BEACON.r * k;
+      g.fillStyle = "rgba(255,214,120,0.16)";
+      g.strokeStyle = `rgba(255,226,150,${0.55 + 0.25 * Math.sin(this.time * 5)})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(b.x, b.y - 2, r, r * 0.8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    // where the Pumpkin King will come down
+    for (const f of this.foes) if (f.kind === "king" && f.phase === 1 && f.ring) {
+      g.strokeStyle = `rgba(255,110,70,${0.5 + 0.4 * Math.sin(this.time * 24)})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(f.ring.x, f.ring.y, KING.r, KING.r * 0.7, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    for (const s of this.snacks) {
+      const img = this.c.art.snacks[s.img], x = Math.round(s.x), y = Math.round(s.y - 2 - Math.abs(Math.sin(this.time * 3 + s.x)) * 3);
+      g.strokeStyle = "rgba(255,170,190,0.8)";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.ellipse(x, s.y, 9, 4, 0, 0, Math.PI * 2);
+      g.stroke();
+      if (img) g.drawImage(img, x - 8, y - 15);
+      else { g.fillStyle = "#ff9ab0"; g.fillRect(x - 4, y - 9, 8, 8); }
+    }
+  }
+
+  /** A beacon stone: an old standing stone with a rune, glowing when it's ready and burning bright when lit. */
+  private drawBeacon(g: CanvasRenderingContext2D, b: Beacon): void {
+    if (!this.seen(b, 60)) return;
+    const x = Math.round(b.x), y = Math.round(b.y), ready = !b.lit && !b.rest;
+    g.fillStyle = "#3a3f4c"; g.fillRect(x - 9, y - 5, 18, 6); g.fillRect(x - 7, y - 26, 14, 22);
+    g.fillStyle = "#59606e"; g.fillRect(x - 8, y - 5, 15, 3); g.fillRect(x - 6, y - 28, 11, 25);
+    g.fillStyle = "#78808c"; g.fillRect(x - 6, y - 28, 3, 23); g.fillRect(x - 6, y - 28, 11, 2); g.fillRect(x - 8, y - 5, 14, 1);
+    // the rune: a little lantern shape
+    g.fillStyle = b.lit ? "#fff2b8" : ready ? (Math.sin(this.time * 3 + b.x) > -0.2 ? "#ffd36a" : "#d9a640") : "#3c414d";
+    g.fillRect(x - 1, y - 22, 2, 2); g.fillRect(x - 3, y - 19, 6, 1); g.fillRect(x - 3, y - 19, 1, 8); g.fillRect(x + 2, y - 19, 1, 8); g.fillRect(x - 3, y - 11, 6, 1); g.fillRect(x - 1, y - 16, 2, 3);
+    if (b.lit) this.hfx.frame(g, "fire", this.time, x, y - 26, 1, Math.min(1, b.lit / 0.5));
+  }
+
+  /** Bedimurk's storm along the top of the woods, squinting out at all the light. */
   private drawStorm(g: CanvasRenderingContext2D, cx: number, cy: number): void {
     if (this.storm <= 0) return;
     const top = (0 - cy) * S, bottom = (64 - cy) * S;
@@ -2095,14 +2503,14 @@ class HoldLight implements Level {
     g.fillStyle = grad;
     g.fillRect(0, top, VIEW.w * S, bottom + 60 - top);
     // rolling cloud puffs
-    for (let i = 0; i < 34; i++) {
+    for (let i = Math.max(0, Math.floor(cx / 32) - 2), end = i + VIEW.w / 32 + 5; i < end; i++) {
       const wx = i * 32 + Math.sin(this.time * 0.6 + i) * 8, wy = 44 + Math.sin(this.time * 0.9 + i * 1.7) * 6 + (i % 3) * 5;
       const X = (wx - cx) * S, Y = (wy - cy) * S, r = (16 + (i % 4) * 5) * S;
       if (X < -r || X > VIEW.w * S + r) continue;
       g.drawImage(this.c.art.puff, X - r * 1.6, Y - r * 1.6, r * 3.2, r * 3.2);
     }
     // two narrowed eyes in the dark, blinking now and then
-    const ex = (ARENA.w / 2 - cx) * S, ey = (26 - cy) * S;
+    const ex = ((VIEW.w + (this.map.W / 2 - cx - VIEW.w / 2) * 0.5) / 2) * S, ey = (26 - cy) * S;
     const open = (this.time % 5.2) > 0.15;
     if (open && ex > -200 && ex < VIEW.w * S + 200) {
       g.fillStyle = "#ffd84a";
@@ -2119,7 +2527,7 @@ class HoldLight implements Level {
 
   /** The dark closing in, worse each wave, with a hole of light round the boy that grows with Brighter Light. */
   private drawDark(g: CanvasRenderingContext2D, cx: number, cy: number): void {
-    const amount = (0.2 + 0.07 * Math.min(this.stage, 5)) * (this.wonT >= 0 ? Math.max(0, 1 - this.wonT) : 1);
+    const amount = (0.12 + 0.055 * Math.min(this.stage, 5)) * (this.wonT >= 0 ? Math.max(0, 1 - this.wonT) : 1);
     if (amount <= 0.01) return;
     const d = this.dark, dg = d.getContext("2d")!, k = d.width / VIEW.w;
     dg.globalCompositeOperation = "source-over";
@@ -2161,6 +2569,17 @@ class HoldLight implements Level {
       const s = m.big ? 44 : 26;
       g.drawImage(m.big || m.t < 0 ? a.warm : a.cool, mx - s / 2, my - s / 2, s, s);
     }
+    // fireflies drifting over the grass, each blinking in its own time
+    for (let i = 0; i < 12; i++) {
+      const wrap = (v: number, m: number) => ((v % m) + m) % m, t = this.time * 0.25 + i * 7.3;
+      const px = wrap(i * 173 + Math.sin(t) * 60 - cx, VIEW.w + 40) - 20, py = wrap(i * 97 + Math.cos(t * 1.3) * 40 - cy, VIEW.h + 40) - 20;
+      const lit = Math.max(0, Math.sin(this.time * 1.3 + i * 2.1));
+      if (lit < 0.05) continue;
+      g.globalAlpha = lit * 0.8;
+      g.drawImage(a.warm, px * S - 20, py * S - 20, 40, 40);
+      g.fillStyle = "#fff6b0";
+      g.fillRect(Math.round(px) * S, Math.round(py) * S, S, S);
+    }
     // a glow round every light he sends out
     const glow = (img: HTMLCanvasElement, x: number, y: number, size: number, alpha: number) => {
       const X2 = (x - cx) * S, Y2 = (y - cy) * S;
@@ -2168,6 +2587,8 @@ class HoldLight implements Level {
       g.globalAlpha = alpha;
       g.drawImage(img, X2 - size / 2, Y2 - size / 2, size, size);
     };
+    for (const b of this.beacons) if (b.lit || !b.rest) glow(a.warm, b.x, b.y - (b.lit ? 34 : 16), b.lit ? 460 : 130, b.lit ? 0.6 * Math.min(1, b.lit) : 0.4 + 0.15 * Math.sin(this.time * 3 + b.x));
+    for (const s of this.snacks) glow(a.pink, s.x, s.y - 8, 90, 0.5);
     const gold = this.isGold("orbit");
     for (const o of this.orbitSpots()) glow(a.warm, o.x, o.y, gold ? 110 : 80, 0.75);
     for (const s of this.shots) {
@@ -2384,91 +2805,22 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[
   return lines;
 }
 
-/** A piece of a pixel sheet, cropped exactly to its drawn pixels (whole pixels, so it stays crisp at 4x). */
-function cut(img: Img, x: number, y: number, w: number, h: number): HTMLCanvasElement | null {
-  const c = canvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img as CanvasImageSource, x, y, w, h, 0, 0, w, h);
-  const px = g.getImageData(0, 0, w, h).data;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++)
-      if (px[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-  if (x1 < 0) return null;
-  const out = canvas(x1 - x0 + 1, y1 - y0 + 1);
-  out.getContext("2d")!.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-  return out;
-}
-
-/** Where things are on Ryan's scenery sheet (tiles_deco, 1024 x 288). */
-const DECO = {
-  bare: [[16, 16, 108, 112], [124, 8, 98, 152], [220, 8, 92, 152], [318, 16, 108, 112]],
-  pines: [[836, 16, 168, 144], [8, 160, 80, 128], [88, 188, 66, 100], [160, 224, 52, 64], [222, 236, 48, 52]],
-  thicket: [[456, 16, 156, 176], [640, 16, 166, 176]],
-  mounds: [[284, 200, 98, 56], [390, 228, 96, 28], [286, 258, 94, 30], [380, 258, 108, 30]],
-} as const;
-
-/** A random that gives the same plateau every time. */
-function seeded(seed: number): () => number {
-  let s = seed;
-  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-}
-
-function buildScenery(deco: Img | null): { ground: HTMLCanvasElement; scenery: Art["scenery"] } {
-  const R = seeded(7);
-  const ground = canvas(ARENA.w, ARENA.h), g = ground.getContext("2d")!;
-  // snow, in soft drifts with a few specks
-  g.fillStyle = "#dbe5ee";
-  g.fillRect(0, 0, ARENA.w, ARENA.h);
-  for (let i = 0; i < 420; i++) {
-    const x = Math.floor(R() * ARENA.w), y = Math.floor(R() * ARENA.h), w = 6 + Math.floor(R() * 26), h = 2 + Math.floor(R() * 4);
-    g.fillStyle = R() < 0.5 ? "#cfdbe6" : "#eaf1f6";
-    g.fillRect(x, y, w, h);
-    g.fillRect(x + 2, y - 1, w - 4, 1);
-    g.fillRect(x + 2, y + h, w - 4, 1);
-  }
-  for (let i = 0; i < 500; i++) {
-    g.fillStyle = R() < 0.6 ? "#b9c9d8" : "#ffffff";
-    g.fillRect(Math.floor(R() * ARENA.w), Math.floor(R() * ARENA.h), 1, 1);
-  }
-  // the old rune circle in the middle, where the boy starts
-  const cx = Math.round((WALK.x0 + WALK.x1) / 2), cy = Math.round((WALK.y0 + WALK.y1) / 2 + 20);
-  g.fillStyle = "#b7a676";
+/** The place for a night, grown now unless it's the one already there. */
+function placeFor(art: Art, i: number): Place {
+  if (art.place?.i === i) return art.place;
+  const map = new HoldMap(PLACES[i]), forest = growForest(map, art.forest), g = forest.ground.getContext("2d")!, { x: cx, y: cy } = map.start;
+  // the old rune circle where he starts
+  g.fillStyle = "#c9b77c";
   for (let a = 0; a < Math.PI * 2; a += 0.012) {
     g.fillRect(Math.round(cx + Math.cos(a) * 46), Math.round(cy + Math.sin(a) * 26), 1, 1);
     g.fillRect(Math.round(cx + Math.cos(a) * 38), Math.round(cy + Math.sin(a) * 21), 1, 1);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * 42), y = Math.round(cy + Math.sin(a) * 23.5);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * 42), y = Math.round(cy + Math.sin(a) * 23.5);
     g.fillRect(x - 1, y - 1, 3, 1);
     g.fillRect(x, y - 2, 1, 3);
   }
-  const scenery: Art["scenery"] = [];
-  if (!deco) return { ground, scenery };
-  const pieces = (list: readonly (readonly number[])[]) => list.map(([x, y, w, h]) => cut(deco, x, y, w, h)).filter((c): c is HTMLCanvasElement => !!c);
-  const bare = pieces(DECO.bare), pines = pieces(DECO.pines), thicket = pieces(DECO.thicket), mounds = pieces(DECO.mounds);
-  const trees = [...bare, ...pines, ...pines];
-  if (!trees.length) return { ground, scenery };
-  const place = (img: HTMLCanvasElement, x: number, y: number) => scenery.push({ img, x, y });
-  const any = (list: HTMLCanvasElement[]) => list[Math.floor(R() * list.length)];
-  // a wall of trees along the top under the storm, thickets in its corners
-  for (let x = 10; x < ARENA.w; x += 28 + R() * 20) place(any(trees), x, WALK.y0 - 18 + R() * 8);
-  if (thicket[0]) place(thicket[0], 40, WALK.y0 - 6);
-  if (thicket[1]) place(thicket[1], ARENA.w - 50, WALK.y0 - 4);
-  // smaller trees down the sides, and only low pines and drifts along the bottom, so they don't hide him
-  for (let y = WALK.y0 + 40; y < ARENA.h; y += 30 + R() * 18) {
-    place(any([...bare, ...pines.slice(1)]), 8 + R() * 16, y);
-    place(any([...bare, ...pines.slice(1)]), ARENA.w - 8 - R() * 16, y);
-  }
-  if (mounds.length) for (let x = 0; x < ARENA.w; x += 40 + R() * 24) place(any(mounds), x, ARENA.h + 12 + R() * 6);
-  // a few low drifts out on the snow, kept off the middle
-  for (let i = 0; i < 8; i++) {
-    const list = mounds;
-    if (!list.length) continue;
-    let x = 0, y = 0;
-    do { x = WALK.x0 + 40 + R() * (WALK.x1 - WALK.x0 - 80); y = WALK.y0 + 40 + R() * (WALK.y1 - WALK.y0 - 60); } while (Math.hypot(x - cx, (y - cy) * 1.6) < 110);
-    place(list[Math.floor(R() * list.length)], x, y);
-  }
-  return { ground, scenery };
+  return (art.place = { i, map, flow: new Flow(map), forest });
 }
 
 /** One frame of a pixel effect sheet, for a power's picture. */
@@ -2630,7 +2982,7 @@ export const holdLight: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => (i < WAVES.length ? `Wave ${i + 1}` : "Endless"),
   goal: (i) => WAVES[i]?.goal ?? "How long can you hold the light? The shadows never stop coming. Beat your best time!",
-  hint: () => "Keep moving and run round the critters, not through them. When they crowd in, press B for a big flash! When a glowing picture shows up on the snow, run over it: the family comes to help.",
+  hint: () => "Keep moving and run round the critters, not through them. When they crowd in, press B for a big flash! When a glowing picture shows up on the grass, run over it: the family comes to help. Run past a beacon stone to light it!",
   controls: () => [
     ["◀ ▶ ▲ ▼", "run (your light shines by itself)"],
     ["B", "Beacon flash, when it's charged"],
@@ -2641,21 +2993,24 @@ export const holdLight: MinigameDef<Art> = {
   sounds: ["htl_mote", "htl_mote2", "htl_levelup", "htl_pop", "htl_upgrade", "htl_bump", "htl_wave", "htl_heart", "htl_shine", "htl_swing", ...HELPER_LIST.map(shoutOf)],
 
   async load(image) {
-    const [heroes, fx, climb, sky, pickups, deco, iconSheet, bigTruck, ...faces] = await Promise.all([
+    const [heroes, fx, hfx, foes, forest, pickups, iconSheet, bigTruck, small, gold, heart, snacks, ...faces] = await Promise.all([
       loadHeroes(image),
       loadFx(image),
-      loadFoeSprites(image),
-      loadSkyFoes(image),
+      loadHoldFx(image),
+      loadHoldFoes(image),
+      loadForest(image),
       loadPickups(image),
-      image("minigames/skybridge/tiles_deco"),
       image("minigames/fx/pixel_icons"),
       image("minigames/hold_light/pixel_truck"),
+      image("minigames/hold_light/pixel_gem_small"),
+      image("minigames/hold_light/pixel_gem_gold"),
+      image("minigames/hold_light/pixel_heart"),
+      Promise.all(SNACKS.map((n) => image(`minigames/hold_light/pixel_snack_${n}`))),
       ...HELPER_LIST.map((h) => (HELPERS[h].sprite ? image(HELPERS[h].sprite!) : Promise.resolve(null))),
     ]);
     const family: Art["family"] = {};
     // Logan is a toddler, with a bigger head for his height: a little more of him reaches his waist
     HELPER_LIST.forEach((h, i) => { if (faces[i]) family[h] = bust(faces[i]!, h === "logan" ? 0.62 : 0.5); });
-    const { ground, scenery } = buildScenery(deco);
     // each power's picture from the 32 px item icon set; without the sheet, the shared pickup pictures stand in
     const cell = ([col, row]: [number, number]): Img => {
       const c = canvas(32, 32);
@@ -2690,11 +3045,13 @@ export const holdLight: MinigameDef<Art> = {
     return {
       heroes,
       fx,
-      climb,
-      sky,
+      hfx,
+      foes,
+      forest,
+      place: null,
+      gems: { small, gold, heart },
+      snacks: snacks.filter((i): i is Img => !!i),
       pickups,
-      ground,
-      scenery,
       icons,
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(170,215,255,0.85)", 128),
