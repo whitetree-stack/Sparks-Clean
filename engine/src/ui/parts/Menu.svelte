@@ -4,7 +4,8 @@
   Save, Load, History, Settings or Extras swaps that page for a larger one.
 
   On the title screen the page hangs down the left side like a banner, over a
-  clip (or picture) that fills the screen.
+  picture that fills the screen. A looping clip fades in over the picture once
+  it has a frame to show; if it can't play, the picture simply stays.
 -->
 <script lang="ts">
   import { getContext } from "svelte";
@@ -25,9 +26,28 @@
     extras: "Extras",
   };
   const pop = () => ({ start: 0.95, duration: motion(180) });
+
+  /** The title clip has put a frame on screen. Until then the picture shows, not an empty video box. */
+  let clipShown = $state(false);
+  let clipEl = $state<HTMLVideoElement>();
+
+  function awaitFrame(el: HTMLVideoElement) {
+    clipShown = false;
+    const shown = () => (clipShown = true);
+    if ("requestVideoFrameCallback" in el) el.requestVideoFrameCallback(shown);
+    else (el as HTMLVideoElement).addEventListener("timeupdate", shown, { once: true });
+  }
+
+  /** Closing the lid can leave the clip paused; carry on when the game is back in front. */
+  function resumeClip() {
+    if (!document.hidden && clipEl?.paused) void clipEl.play().catch(() => {});
+  }
+
   // "Sparks of the Beacon" is set as two big words with a small "of the" between them.
   const titleParts = $derived(view.title.match(/^(.+?)\s+(of the|of)\s+(.+)$/i));
 </script>
+
+<svelte:document onvisibilitychange={resumeClip} />
 
 {#snippet page(panel: Panel, disabled = false)}
   <button class="pill" {disabled} onclick={() => actions.openPanel(panel)}>{names[panel]}</button>
@@ -36,11 +56,10 @@
 <div id="menu" class:title={onTitle}>
   {#if onTitle}
     <div class="frame dotted">
+      {#if view.titleImage}<img src={view.titleImage} alt="" />{/if}
       {#if view.titleClip}
         <!-- Muted, so it may play before the first click. -->
-        <video src={view.titleClip} muted loop autoplay playsinline disablepictureinpicture></video>
-      {:else if view.titleImage}
-        <img src={view.titleImage} alt="" />
+        <video bind:this={clipEl} use:awaitFrame class:shown={clipShown} src={view.titleClip} muted loop autoplay playsinline disablepictureinpicture></video>
       {/if}
     </div>
   {/if}
@@ -133,10 +152,21 @@
 
   .frame img,
   .frame video {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .frame video {
+    opacity: 0;
+    transition: opacity 0.8s linear;
+  }
+
+  .frame video.shown {
+    opacity: 1;
   }
 
   /* --- the menu page ------------------------------------------------------ */

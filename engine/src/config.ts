@@ -4,8 +4,9 @@ export const config = {
   title: "Sparks of the Beacon",
 
   /** A clip that loops, without sound, on the title screen: "<folder>/<name>" under assets/clips, or "" for none. */
-  titleClip: "",
-  /** A picture there instead, by its name under assets/images ("pictures/title"), or "" for none. */
+  titleClip: "story/title_loop",
+  /** The picture under it, by its name under assets/images ("pictures/title"), or "" for none: seen until the clip's
+   * first frame is ready, or all along if the clip is missing. Best a still of the clip, so the change doesn't show. */
   titleImage: "pictures/title",
   /** The game's name as lettered art (see-through), shown on the title page in place of the typed name; "" or a
    * missing picture falls back to `title` set in the theme's --fancy font. Ryan's lockup is in SwashingtonJF, an
