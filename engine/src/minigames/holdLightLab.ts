@@ -247,7 +247,7 @@ function buildPanel(): void {
   section(
     "Who",
     choices("", { tristan: "Tristan (Cutter)", henry: "Henry (lantern)" }, () => opts.who, (v) => { opts.who = v; makeLevel(); }),
-    choices("Wave", { 0: "1", 1: "2", 2: "3", 3: "4", 4: "Endless" } as Record<string, string>, () => String(opts.wave), (v) => { opts.wave = Number(v); makeLevel(); }),
+    choices("Wave", { 0: "1", 1: "2", 2: "3", 3: "4", [T.ENDLESS]: "Endless" } as Record<string, string>, () => String(opts.wave), (v) => { opts.wave = Number(v); makeLevel(); }),
   );
 
   const all = el("div", "choices");

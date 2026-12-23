@@ -20,7 +20,7 @@
     "save-check": "node --no-warnings tools/save-check.mjs",
     "staging": "node --no-warnings tools/staging-test.mjs --print",
     "typecheck": "svelte-check",
-    "test": "node --no-warnings tools/light-bounce-test.mjs && node --no-warnings tools/climb-test.mjs && node --no-warnings tools/climb-foes-test.mjs && node --no-warnings tools/wall-kick-test.mjs && node --no-warnings tools/skybridge-test.mjs && node --no-warnings tools/gear-fit-test.mjs && node --no-warnings tools/rune-match-test.mjs && node tools/story-test.mjs && node tools/voice-test.mjs && node tools/sprite-test.mjs && node --no-warnings tools/staging-test.mjs && node tools/sheet-test.mjs && node tools/creature-test.mjs && node tools/check.mjs && svelte-check",
+    "test": "node --no-warnings tools/light-bounce-test.mjs && node --no-warnings tools/climb-test.mjs && node --no-warnings tools/climb-foes-test.mjs && node --no-warnings tools/wall-kick-test.mjs && node --no-warnings tools/skybridge-test.mjs && node --no-warnings tools/vine-blaster-test.mjs && node --no-warnings tools/more-levels-test.mjs && node --no-warnings tools/gear-fit-test.mjs && node --no-warnings tools/rune-match-test.mjs && node tools/story-test.mjs && node tools/voice-test.mjs && node tools/sprite-test.mjs && node --no-warnings tools/staging-test.mjs && node tools/sheet-test.mjs && node tools/creature-test.mjs && node tools/check.mjs && svelte-check",
     "licenses": "node tools/licenses.mjs",
     "release": "node tools/release.mjs",
     "serve": "node tools/serve-build.mjs",

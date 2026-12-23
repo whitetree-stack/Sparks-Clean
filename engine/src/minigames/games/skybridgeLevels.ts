@@ -20,6 +20,7 @@
 
 import { Cell, TILE, type Grid } from "../platformer/physics.ts";
 import type { SkyFoeKind } from "./skyFoes.ts";
+import { MORE_STRETCHES } from "./skybridgeMoreLevels.ts";
 
 export interface Stretch {
   name: string;
@@ -100,6 +101,41 @@ export function parse(rows: string[]): Parsed {
     }
   });
   return out;
+}
+
+// --- the clockwork, shared with tools/lib/sky-timed.mjs ------------------------------------------------------------------
+
+/** Light planks: a 4 s beat, showing for the first 2.6 s (blinking in the last 0.6). */
+export const GHOST = { beat: 4, on: 2.6, warn: 0.6 };
+/** Gusts: calm, streaks as a warning, then the push. */
+export const GUST = { calm: 2.6, warn: 0.8, blow: 1.8, push: 50 };
+const MOVER_SPEED = 30;
+
+/** Where in its beat the light plank starting at column `cx` is, and whether it shows. */
+export const BEAT = {
+  at: (t: number, cx: number) => (((t - cx * 0.11) % GHOST.beat) + GHOST.beat) % GHOST.beat,
+  on: (t: number, cx: number) => BEAT.at(t, cx) < GHOST.on,
+};
+
+/** A moving plank's place at time `t`: it starts where the map put it and swings softly from end to end. */
+export function moverAt(track: Track, t: number): { x: number; y: number } {
+  const span = Math.max(1, track.hi - track.lo);
+  const period = Math.max(3, (2 * span) / MOVER_SPEED);
+  const at = Math.min(1, Math.max(0, ((track.axis === "x" ? track.x : track.y) - track.lo) / span));
+  const turn = t + (Math.acos(1 - 2 * at) / (2 * Math.PI)) * period;
+  const pos = track.lo + (track.hi - track.lo) * (0.5 - 0.5 * Math.cos((2 * Math.PI * turn) / period));
+  return track.axis === "x" ? { x: pos, y: track.y } : { x: track.x, y: pos };
+}
+
+/** Each gust's own clock starts a little after the one before. */
+export const gustClock = (i: number, t: number) => (i * 2.1 + t) % (GUST.calm + GUST.warn + GUST.blow);
+
+/** The push of the wind at `x` (art px) and time `t`. */
+export function windAt(winds: Stretch["wind"], x: number, t: number): number {
+  const cx = x / TILE;
+  for (const [i, w] of (winds ?? []).entries())
+    if (cx >= w.from && cx <= w.to && gustClock(i, t) > GUST.calm + GUST.warn) return w.dir * GUST.push;
+  return 0;
 }
 
 export const STRETCHES: Stretch[] = [
@@ -221,5 +257,6 @@ export const STRETCHES: Stretch[] = [
   },
 ];
 
-/** The story plays them all. */
+/** The story plays these four; the Minigames page goes on to the rest. */
 export const STORY_STRETCHES = STRETCHES.length;
+STRETCHES.push(...MORE_STRETCHES);

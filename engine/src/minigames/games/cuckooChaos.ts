@@ -3,13 +3,15 @@
 // sit on the pad: A B X Y in a diamond on the right, and (from the fourth level) the d-pad's four on the left. Flash a
 // squirrel with its door's button before it pushes its acorn in. Leave the clock's own cuckoo bird alone, though: it is
 // only singing the hour. Later levels open two doors at once, and some squirrels peek out at one door and pop up at
-// another.
+// another. The hours themselves are in cuckooHours.ts.
 
 import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeInOut, easeOut, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Button, Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
+import { restored } from "../framework/progress";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { HOURS, STORY_HOURS, type Hour } from "./cuckooHours";
 import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
 
 // --- the doors -------------------------------------------------------------------------------------------------------
@@ -52,32 +54,10 @@ const LIGHT_STAND: Record<Player, { x: number; height: number }> = { tristan: { 
 
 // --- the levels ------------------------------------------------------------------------------------------------------
 
-interface Stage {
-  name: string;
-  goal: string;
-  doors: 4 | 8;
-  /** Squirrels to shoo. */
-  shoo: number;
-  /** Seconds between doors opening, and how long a squirrel waits before it pushes its acorn in. */
-  gap: [number, number];
-  stay: number;
-  /** Chance that a door holds the cuckoo, that two open at once, and that a squirrel peeks first. */
-  cuckoo: number;
-  pair: number;
-  peek: number;
-}
-
-const STAGES: Stage[] = [
-  { name: "First Knock", goal: "Flash each squirrel with its door's button.", doors: 4, shoo: 8, gap: [1.3, 1.9], stay: 2.3, cuckoo: 0, pair: 0, peek: 0 },
-  { name: "Cuckoo!", goal: "The clock's cuckoo pops out too. Leave the bird alone!", doors: 4, shoo: 10, gap: [1.1, 1.7], stay: 2.1, cuckoo: 0.28, pair: 0, peek: 0 },
-  { name: "Two at Once", goal: "Sometimes two doors open together.", doors: 4, shoo: 12, gap: [1.05, 1.6], stay: 1.9, cuckoo: 0.22, pair: 0.3, peek: 0 },
-  { name: "Eight Doors", goal: "The left doors open too: they go with the d-pad.", doors: 8, shoo: 12, gap: [1.05, 1.55], stay: 2.1, cuckoo: 0.2, pair: 0.12, peek: 0 },
-  { name: "Peekaboo", goal: "Some squirrels peek out, duck, and pop up at another door.", doors: 8, shoo: 14, gap: [0.95, 1.45], stay: 1.9, cuckoo: 0.25, pair: 0.2, peek: 0.35 },
-  { name: "Busy Hour", goal: "Quicker squirrels, and more of them.", doors: 8, shoo: 16, gap: [0.85, 1.25], stay: 1.65, cuckoo: 0.25, pair: 0.3, peek: 0.3 },
-  { name: "Chime Storm", goal: "The cuckoo is singing a lot tonight. Careful!", doors: 8, shoo: 18, gap: [0.75, 1.15], stay: 1.5, cuckoo: 0.35, pair: 0.35, peek: 0.35 },
-  { name: "Midnight Rush", goal: "Every door at once, nearly. Quick eyes!", doors: 8, shoo: 20, gap: [0.65, 1.05], stay: 1.35, cuckoo: 0.3, pair: 0.45, peek: 0.4 },
-];
-const STORY_STAGES = 5;
+/** The doors in the order a clock's hand passes them: the right four, then the left four. */
+const ROUND = [0, 2, 3, 1, 4, 6, 7, 5];
+/** The door with the same place on the other side. */
+const mirrorOf = (k: number) => (k + 4) % 8;
 const COUNT_IN = 1.3;
 /** The cuckoo comes through the doorway this far along its rails: behind the frame before, in front of it after. */
 const AT_SILL = 0.4;
@@ -147,8 +127,9 @@ interface Guest {
   stay: number;
   /** What he holds; nothing once he has thrown it. */
   carry: "acorn" | "shard" | "none";
-  /** Peekers: the door they pop up at next. */
+  /** Peekers: the door they pop up at next, and how many more peeks they take first. */
   next: number;
+  more: number;
 }
 
 interface Door {
@@ -183,7 +164,7 @@ class Cuckoo implements Level {
   state: Level["state"] = "playing";
   shards = 0;
 
-  private stage: Stage;
+  private stage: Hour;
   private doors: Door[];
   private time = 0;
   private next = COUNT_IN;
@@ -191,7 +172,9 @@ class Cuckoo implements Level {
   private spawned = 0;
   private misses = 0;
   private fizzle = 0;
-  private pending: { door: number; at: number; carry: Guest["carry"] }[] = [];
+  private pending: { door: number; at: number; carry: Guest["carry"]; peeks: number }[] = [];
+  /** Which way the doors have got to, for the hours that open them in an order. */
+  private at = -1;
   private stayK: number;
   private gapK: number;
   private shardAt: number;
@@ -215,7 +198,7 @@ class Cuckoo implements Level {
   private touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
   constructor(private c: LevelContext<Art>) {
-    this.stage = STAGES[Math.min(c.level, STAGES.length - 1)];
+    this.stage = HOURS[Math.min(c.level, HOURS.length - 1)];
     this.stayK = c.easy ? 1.45 : 1;
     this.gapK = c.easy ? 1.25 : 1;
     this.doors = DOORS.map((def) => ({ def, open: 0, guest: null, flash: 0, missFlash: 0, shake: 0 }));
@@ -244,7 +227,7 @@ class Cuckoo implements Level {
   }
 
   private usable(k: number): boolean {
-    return this.stage.doors === 8 || !DOORS[k].left;
+    return DOORS[k].left ? this.stage.doors === 8 : !this.stage.leftOnly;
   }
 
   private free(): number[] {
@@ -268,7 +251,7 @@ class Cuckoo implements Level {
       if (this.time >= this.next) this.spawn();
       for (const p of this.pending.filter((p) => this.time >= p.at)) {
         this.pending.splice(this.pending.indexOf(p), 1);
-        if (!this.doors[p.door].guest) this.doors[p.door].guest = this.guest("squirrel", p.carry);
+        if (!this.doors[p.door].guest) this.pop(p.door, p.carry, p.peeks);
       }
     }
 
@@ -316,7 +299,7 @@ class Cuckoo implements Level {
     this.fx.update(dt);
 
     this.hud.progress = Math.min(this.shooed, this.stage.shoo);
-    this.hud.note = this.stage.doors === 8 ? "◀▲▼▶ left doors · A B X Y right doors" : "";
+    this.hud.note = this.stage.leftOnly ? "◀▲▼▶ left doors" : this.stage.doors === 8 ? "◀▲▼▶ left doors · A B X Y right doors" : "";
     if (this.wonT < 0 && this.shooed >= this.stage.shoo) {
       this.wonT = 0;
       this.pending = [];
@@ -338,37 +321,81 @@ class Cuckoo implements Level {
   private guest(kind: Kind, carry: Guest["carry"] = "acorn"): Guest {
     const s = this.stage.stay * this.stayK;
     const stay = kind === "cuckoo" ? 1.55 : kind === "peek" ? 0.5 : s * rand(0.9, 1.1);
-    return { kind, phase: "out", t: 0, age: 0, stay, carry, next: -1 };
+    return { kind, phase: "out", t: 0, age: 0, stay, carry, next: -1, more: 0 };
   }
 
-  /** Open a door or two. Squirrels stop coming once enough are out to finish the level. */
+  /** A squirrel turns up at a door: only peeking if he still has peeks to take. */
+  private pop(k: number, carry: Guest["carry"], peeks: number): void {
+    const elsewhere = this.free().filter((o) => o !== k);
+    const g = this.guest(peeks > 0 && elsewhere.length ? "peek" : "squirrel", carry);
+    if (g.kind === "peek") {
+      g.next = pick(elsewhere);
+      g.more = peeks - 1;
+    }
+    this.doors[k].guest = g;
+  }
+
+  /** The next door to open, out of the free ones. `first` is the one opened just before it, in the same moment. */
+  private choose(open: number[], first: number): number {
+    const { order } = this.stage;
+    if (order === "round") {
+      const ring = ROUND.filter((k) => this.usable(k));
+      for (let i = 1; i <= ring.length; i++) {
+        const at = (this.at + i) % ring.length;
+        if (open.includes(ring[at])) { this.at = at; return ring[at]; }
+      }
+    }
+    if (order === "sides") {
+      this.at = this.at === 1 ? 0 : 1;
+      const side = open.filter((k) => DOORS[k].left === (this.at === 1));
+      if (side.length) return pick(side);
+    }
+    if (order === "mirror") {
+      if (first >= 0 && open.includes(mirrorOf(first))) return mirrorOf(first);
+      const both = open.filter((k) => open.includes(mirrorOf(k)));
+      if (first < 0 && both.length) return pick(both);
+    }
+    return pick(open);
+  }
+
+  /** Open a door, or two or three. Squirrels stop coming once enough are out to finish the level. */
   private spawn(): void {
     const st = this.stage;
     this.next = this.time + rand(st.gap[0], st.gap[1]) * this.gapK;
     const need = st.shoo - this.shooed - this.squirrelsLeft();
     const free = this.free();
     if (!free.length) { this.next = this.time + 0.25; return; }
-    const two = need > 1 && free.length > 1 && Math.random() < st.pair;
-    const count = two ? 2 : 1;
+    if (need > 0 && free.length > 2 && Math.random() < (st.choir ?? 0)) return this.choir(free);
+    const roll = Math.random(), triple = st.triple ?? 0;
+    const count = Math.min(roll < triple ? 3 : roll < triple + st.pair ? 2 : 1, Math.max(1, need), free.length);
+    let last = -1;
     for (let i = 0; i < count; i++) {
       const open = this.free();
       if (!open.length) break;
-      const k = pick(open);
-      const cuckoo = this.spawned > 0 && Math.random() < st.cuckoo && !(i === 1 && this.doors.some((d) => d.guest?.kind === "cuckoo"));
+      const k = (last = this.choose(open, last));
+      const cuckoo = this.spawned > 0 && Math.random() < st.cuckoo && !(i > 0 && this.doors.some((d) => d.guest?.kind === "cuckoo"));
       if (cuckoo || need - i <= 0) {
         if (need - i <= 0 && !cuckoo) break;
         this.doors[k].guest = this.guest("cuckoo");
         continue;
       }
-      const carry = this.spawned === this.shardAt && !this.shards ? "shard" : "acorn";
-      this.spawned++;
-      if (Math.random() < st.peek && open.length > 1) {
-        const g = this.guest("peek", carry);
-        g.next = pick(open.filter((o) => o !== k));
-        this.doors[k].guest = g;
-      } else this.doors[k].guest = this.guest("squirrel", carry);
-      this.chitter();
+      this.squirrel(k);
     }
+  }
+
+  private squirrel(k: number): void {
+    const carry = this.spawned === this.shardAt && !this.shards ? "shard" : "acorn";
+    this.spawned++;
+    this.pop(k, carry, Math.random() < this.stage.peek ? this.stage.peeks ?? 1 : 0);
+    this.chitter();
+  }
+
+  /** Two or three cuckoos sing together, with one squirrel among them. */
+  private choir(free: number[]): void {
+    const doors = [...free];
+    const take = () => doors.splice(Math.floor(Math.random() * doors.length), 1)[0];
+    this.squirrel(take());
+    for (let n = Math.min(doors.length, Math.random() < 0.5 ? 2 : 3); n > 0; n--) this.doors[take()].guest = this.guest("cuckoo");
   }
 
   /** A peeker ducks, and pops up at another door a moment later. */
@@ -378,7 +405,7 @@ class Cuckoo implements Level {
     g.t = 0;
     let to = g.next;
     if (to < 0 || this.doors[to].guest || this.pending.some((p) => p.door === to)) to = pick(this.free().filter((o) => o !== k).concat([k]));
-    this.pending.push({ door: to, at: this.time + 0.4, carry: g.carry });
+    this.pending.push({ door: to, at: this.time + 0.4, carry: g.carry, peeks: g.more });
   }
 
   private flash(k: number): void {
@@ -895,7 +922,7 @@ class Cuckoo implements Level {
 
   private drawLantern(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
-    const light = clamp((this.c.cleared + Math.min(1, this.shooed / this.stage.shoo)) / this.c.levels, 0, 1);
+    const light = restored(this.c.level, STORY_HOURS, this.shooed / this.stage.shoo);
     if (light > 0.02) {
       g.save();
       g.globalCompositeOperation = "lighter";
@@ -1377,15 +1404,15 @@ export const cuckooChaos: MinigameDef<Art> = {
   id: "cuckoo_chaos",
   title: "Cuckoo Chaos",
   place: "The Clocktower · Dad",
-  levels: STAGES.length,
-  storyLevels: STORY_STAGES,
+  levels: HOURS.length,
+  storyLevels: STORY_HOURS,
   touchPad: "stickFaces",
   levelName: (i) => `Hour ${i + 1}`,
-  goal: (i) => (STAGES[i] ? `${STAGES[i].name}. ${STAGES[i].goal} Shoo ${STAGES[i].shoo} squirrels.` : "Shoo the squirrels out of the clock."),
+  goal: (i) => (HOURS[i] ? `${HOURS[i].name}. ${HOURS[i].goal} Shoo ${HOURS[i].shoo} squirrels.` : "Shoo the squirrels out of the clock."),
   hint: () => "Watch for the tail, then press the button under that door. The blue bird is the clock's cuckoo: let it sing.",
   controls: (i) => [
-    ["A B X Y", "flash the door with that button"],
-    ...(((STAGES[i]?.doors ?? 4) === 8 ? [["◀ ▲ ▼ ▶", "flash the left doors"]] : []) as [string, string][]),
+    ...((HOURS[i]?.leftOnly ? [] : [["A B X Y", "flash the door with that button"]]) as [string, string][]),
+    ...(((HOURS[i]?.doors ?? 4) === 8 ? [["◀ ▲ ▼ ▶", "flash the left doors"]] : []) as [string, string][]),
   ],
   doneText: "Every squirrel is shooed, the acorns are out of the gears, and the cuckoo sings the hour in peace!",
   music: ["arcade", "game_cuckoo_chaos_2", "game_book_catch_2"],

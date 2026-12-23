@@ -4,28 +4,20 @@
 // only thing that stops the thick old vines. Spitting vines lob slow spores at the Beacon, to be shot down. Hits fill
 // the Beacon's flare: L1 lets it go, a ring of light that drives every vine back. A vine that reaches the Beacon
 // drains its light. The last wave is the Bramble Heart: three great vines that can only be hurt while their pods are
-// open. Five waves; the brothers take turns.
+// open. Five waves in the story and more on the Minigames page (vineWaves.ts); the brothers take turns.
 
 import { VineRig, type VineArt } from "../rig/vine";
 import { vineDef } from "../rig/vineDef";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
 import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
+import { STORY_WAVES, WAVES, type Side, type WaveSpec } from "./vineWaves";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
 import { canvas, clamp, damp, drawCover, H, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 
 type Kind = "vine" | "tendril" | "spitter" | "old" | "heart";
-
-/** Each wave: how many of each vine, how fast they creep (px/s), how often a new one comes and how many at once. */
-const WAVES = [
-  { vine: 6, tendril: 0, spitter: 0, old: 0, heart: 0, creep: 26, every: 3.4, at: 2 },
-  { vine: 6, tendril: 0, spitter: 3, old: 0, heart: 0, creep: 30, every: 3, at: 3 },
-  { vine: 5, tendril: 5, spitter: 3, old: 0, heart: 0, creep: 34, every: 2.5, at: 3 },
-  { vine: 6, tendril: 4, spitter: 2, old: 2, heart: 0, creep: 38, every: 2.3, at: 4 },
-  { vine: 0, tendril: 7, spitter: 0, old: 0, heart: 3, creep: 40, every: 3.2, at: 5 },
-];
 
 const KINDS: Record<Kind, { scale: number; hp: number; speed: number }> = {
   vine: { scale: 0.78, hp: 3, speed: 1 },
@@ -235,7 +227,7 @@ class Wave implements Level {
   shards = 0;
   hud: Hud;
 
-  private cfg: (typeof WAVES)[number];
+  private cfg: WaveSpec;
   private queue: Kind[];
   private vines: Vine[] = [];
   private orbs: Orb[] = [];
@@ -266,22 +258,32 @@ class Wave implements Level {
   private drops: { id: PickupId; x: number; y: number; vx: number; t: number; life: number }[] = [];
   private effects = new Effects();
   private callouts = new Callouts();
-  private moteIn = rand(14, 22);
+  private moteIn: number;
+  /** How far the Beacon was free before this wave, and how much of it this wave frees. */
+  private freed: { before: number; share: number };
+  /** Packs sent so far, for the waves that say where each one comes from. */
+  private packs = 0;
 
   constructor(private c: LevelContext<Art>) {
     this.cfg = WAVES[Math.min(c.level, WAVES.length - 1)];
     const kinds: Kind[] = [];
     const add = (k: Kind, n: number) => { for (let i = 0; i < n; i++) kinds.push(k); };
-    add("vine", this.cfg.vine);
-    add("tendril", this.cfg.tendril);
-    add("spitter", this.cfg.spitter);
+    const { vine = 0, tendril = 0, spitter = 0, old = 0, heart = 0 } = this.cfg;
+    add("vine", vine);
+    add("tendril", tendril);
+    add("spitter", spitter);
     this.queue = shuffle(kinds);
     // the old vines come in the second half of the wave; the Bramble Heart's three come first
-    for (let i = 0; i < this.cfg.old; i++) this.queue.splice(Math.floor(this.queue.length * (0.5 + 0.4 * (i / Math.max(1, this.cfg.old)))), 0, "old");
-    for (let i = 0; i < this.cfg.heart; i++) this.queue.splice(i * 2, 0, "heart");
+    // (a wave with many old vines spreads them all through)
+    const first = old > 2 ? 0.1 : 0.5;
+    for (let i = 0; i < old; i++) this.queue.splice(Math.floor(this.queue.length * (first + (0.9 - first) * (i / Math.max(1, old)))), 0, "old");
+    for (let i = 0; i < heart; i++) this.queue.splice(i * 2, 0, "heart");
     this.total = this.queue.length;
     this.energy = c.easy ? 5 : 3;
-    this.light = (c.cleared + 0) / c.levels;
+    // The story frees the Beacon bit by bit over its waves; each extra wave frees it from caged to shining by itself.
+    this.freed = c.level < STORY_WAVES ? { before: c.level / STORY_WAVES, share: 1 / STORY_WAVES } : { before: 0, share: 1 };
+    this.light = this.freed.before;
+    this.moteIn = this.moteGap() * 0.85;
     this.wispAt = rand(6, 14);
     this.boys = {
       tristan: this.makeBoy("tristan"),
@@ -290,6 +292,10 @@ class Wave implements Level {
     const light = c.art.lightBoys;
     if (light) this.lightBoys = { tristan: new LightBoy(light.tristan, { ...STAND.tristan, ground: GROUND }), henry: new LightBoy(light.henry, { ...STAND.henry, ground: GROUND }) };
     this.hud = { hearts: this.energy, heartsMax: this.energy, progress: 0, goal: this.total, icons: [], active: -1, note: "" };
+  }
+
+  private moteGap(): number {
+    return (this.cfg.motes ?? 21) * rand(0.76, 1.24);
   }
 
   private makeBoy(p: Player): BoyRig {
@@ -355,13 +361,16 @@ class Wave implements Level {
       this.spawnIn -= dt;
       const alive = this.vines.filter((v) => !v.gone && !v.rig.withered).length;
       if (this.queue.length && (this.spawnIn <= 0 || alive === 0) && alive < this.cfg.at) {
-        this.spawn(this.queue.shift()!);
+        const side = this.cfg.from?.[this.packs % this.cfg.from.length];
+        // a pack of two or three from different sides comes from all of them at once
+        for (let i = 0; i < (this.cfg.pack ?? 1) && this.queue.length; i++) this.spawn(this.queue.shift()!, this.cfg.from && this.cfg.spread ? this.cfg.from[(this.packs + i) % this.cfg.from.length] : side);
+        this.packs++;
         this.spawnIn = this.cfg.every * rand(0.8, 1.25) / (easy ? 0.8 : 1);
       }
       this.effects.tick(dt);
       // From the second wave, Gloom Motes float across now and then: leave them be
       if (this.c.level >= 1 && this.time > this.moteIn) {
-        this.moteIn = this.time + rand(16, 26);
+        this.moteIn = this.time + this.moteGap();
         const left = Math.random() < 0.5;
         this.drops.push({ id: "gloom", x: left ? -60 : W + 60, y: rand(180, 520), vx: left ? 110 : -110, t: 0, life: 30 });
       }
@@ -385,7 +394,7 @@ class Wave implements Level {
     this.recoil = Math.max(0, this.recoil - dt * 6);
     if (this.flareRing >= 0) this.flareRing += dt;
     if (this.flareRing > 1.2) this.flareRing = -1;
-    const goal = (this.c.cleared + this.cleared / this.total) / this.c.levels;
+    const goal = this.freed.before + this.freed.share * (this.cleared / this.total);
     this.light = damp(this.light, goal, 2.5, dt);
 
     this.hud.hearts = this.energy;
@@ -526,10 +535,10 @@ class Wave implements Level {
     if (before < 1 && this.flare >= 1) this.c.sfx.chime(10, { gain: 0.25, length: 1 });
   }
 
-  private spawn(kind: Kind): void {
+  private spawn(kind: Kind, comes?: Side): void {
     // In from the left, the right or the sky, never from below the boys. Every vine starts the same way out.
     const heartSides = ["left", "top", "right"] as const;
-    const side = kind === "heart" ? heartSides[this.vines.filter((v) => v.kind === "heart").length % 3] : pick(["left", "right", "top", "left", "right"] as const);
+    const side = kind === "heart" ? heartSides[this.vines.filter((v) => v.kind === "heart").length % 3] : comes ?? pick(["left", "right", "top", "left", "right"] as const);
     const angle = side === "left" ? rand(-0.8, 0.05) : side === "right" ? Math.PI - rand(-0.8, 0.05) : -Math.PI / 2 + rand(-0.6, 0.6);
     const from = { x: BEACON.x + Math.cos(angle) * 1050, y: BEACON.y + Math.sin(angle) * 1050 };
     const dir = { x: -Math.cos(angle), y: -Math.sin(angle) };
@@ -583,7 +592,7 @@ class Wave implements Level {
           // holds off and spits now and then
           if (!v.rig.busy && v.rest <= 0) {
             v.rig.strike(...xy(this.toRig(v, BEACON)));
-            v.rest = easy ? 4.6 : 3.6;
+            v.rest = (this.cfg.spit ?? 3.6) * (easy ? 1.28 : 1);
           }
         } else if (!v.rig.busy) {
           if (near < BEACON.r + 70 && v.rest <= 0) {
@@ -774,7 +783,7 @@ class Wave implements Level {
     this.cleared++;
     this.gainFlare(v.kind === "heart" ? 0.3 : 0.12);
     // A withered pod sometimes lets go a power-up (a Bramble Heart always does)
-    if (v.kind === "heart" || Math.random() < (this.c.easy ? 0.4 : 0.3)) {
+    if (v.kind === "heart" || Math.random() < (this.cfg.gifts ?? 0.3) * (this.c.easy ? 1.33 : 1)) {
       const at = this.toScreen(v, v.rig.center);
       const id = pick(["twin", "quickfire", "beacon_ward", "flare_shard"] as PickupId[]);
       this.drops.push({ id, x: clamp(at.x, 80, W - 80), y: clamp(at.y, 140, 760), vx: rand(-30, 30), t: 0, life: 7 });
@@ -1078,19 +1087,13 @@ export const vineBlaster: MinigameDef<Art> = {
   title: "Vine Blaster",
   place: "Ironwood Valley · Uncle Ryan",
   levels: WAVES.length,
-  levelName: (i) => (i === 4 ? "The Bramble Heart" : `Wave ${i + 1}`),
-  goal: (i) =>
-    [
-      "Vines are creeping in! Keep them away from the Beacon.",
-      "Some vines spit spores at the Beacon. Shoot the spores down!",
-      "Quick little tendrils now, and more spitters.",
-      "A thick old vine is coming. Hold A to charge a big shot!",
-      "The Bramble Heart! Hit its three great vines while their pods are open.",
-    ][i] ?? "Keep the vines away from the Beacon.",
+  storyLevels: STORY_WAVES,
+  levelName: (i) => (i < STORY_WAVES ? WAVES[i].name : `Wave ${i + 1}`),
+  goal: (i) => (i < STORY_WAVES ? WAVES[i].goal : `${WAVES[i].name}. ${WAVES[i].goal}`),
   hint: (i) =>
-    i >= 4
+    WAVES[i].heart
       ? "A closed heart shrugs off every shot. Wait for the gold ring, then fire everything."
-      : i >= 3
+      : WAVES[i].old
         ? "Thick vines only feel a charged shot: hold A until the ring glows white, then let go."
         : i >= 1
           ? "Every hit fills the gold ring around the Beacon. When it's full, press L1 for a Beacon Flare."
@@ -1102,7 +1105,7 @@ export const vineBlaster: MinigameDef<Art> = {
     ...((i >= 3 ? [["A", "hold, then let go: big shot"]] : []) as [string, string][]),
   ],
   doneText: "The Ironwood Beacon is free!",
-  music: ["game_vine_blaster", "game_vine_blaster_2", "game_vine_blaster", "game_vine_blaster_2", "game_vine_blaster_boss"],
+  music: WAVES.map((w, i) => (w.heart ? "game_vine_blaster_boss" : i % 2 ? "game_vine_blaster_2" : "game_vine_blaster")),
   sounds: ["fire_weapon_shoot", "vine_destroy"],
 
   async load(image) {
