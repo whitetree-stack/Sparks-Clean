@@ -2,6 +2,14 @@
 
 Newest first.
 
+### The Ironwood Beacon, choked in vines (2026-12-23)
+
+- Ryan: there should be a picture of the Ironwood Beacon when Uncle Ryan explains what is wrong with it. It was made (`rooms/valley_canopy_dark`) but nothing used it. It now comes up as he points to the sky and stays until he has told the boys about the vines.
+- The claw marks line moved from the middle of that talk to just after it, so it brings the scene back to the forest floor and leads into "Was it Bedimurk?". Its recording is unchanged.
+- The boys now also reach the top of the tree with the Beacon still dark, before and during Vine Blaster; the lit picture comes up, with a gold flash, on "The Ironwood Beacon blazed to life". Before, it was already lit when they got there.
+- `# picture: rooms/<name>` shows a room's picture as a full picture, so it needs no second copy.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. Both scenes were played in the dev build with the Flip 2 build's own pictures and looked at line by line.
+
 ### Rune Match recorded; Logan stays silent (2026-12-22)
 
 - The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.
