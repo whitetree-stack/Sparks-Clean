@@ -99,10 +99,16 @@
           <button id="menu-back" class="pill" disabled={!view.canGoBack} onclick={actions.back}>
             Back to last choice
           </button>
-          <button id="menu-title" class="pill" onclick={actions.toTitle}>Title screen</button>
+          {#if view.dev.offered}<button class="pill" onclick={() => actions.dev(true)}>{view.dev.on ? "Jump somewhere else" : "Dev mode"}</button>{/if}
+          {#if view.dev.on}
+            <button class="pill" onclick={() => actions.dev(false)}>Leave dev mode</button>
+          {:else}
+            <button id="menu-title" class="pill" onclick={actions.toTitle}>Title screen</button>
+          {/if}
         {/if}
       </div>
     </nav>
+    {#if onTitle && view.dev.offered}<button id="dev" class="pill" onclick={() => actions.dev(true)}>Dev mode</button>{/if}
   {/if}
 </div>
 
@@ -364,5 +370,12 @@
 
   :global(#stage.portrait) section {
     inset: 60px 40px;
+  }
+
+  /* Out of the banner's way: only there while the device is unlocked. */
+  #dev {
+    position: absolute;
+    right: 40px;
+    bottom: 36px;
   }
 </style>
