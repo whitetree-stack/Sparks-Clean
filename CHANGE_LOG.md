@@ -2,6 +2,33 @@
 
 Newest first.
 
+### The Climb: twice as long, and kinder (2026-12-23)
+
+- Ryan: "falling stones should not do damage. They are too fast to dodge." Falling scrap is now only for show: it crumbles to dust on the boy's head. No new hazard took its place.
+- Ryan: critters should stay beaten. A rat, bat, cobra, slime, lurker, imp or spider that is shooed or bounced on is gone for the rest of the try. No way up needs one to bounce on: `climb-test` climbs every stretch without them.
+- Ryan: the levels were over in under 30 seconds, so all 50 are about twice as long. Each has a new upper half on top of the one he knows, with a landing between them that catches falls. The story's six are hand-made (2.0 to 2.4 times the fastest run of before); the 44 arcade ones come from `climb-gen.mjs --upper` (`climbMoreUpper.ts`), which now also builds free-standing chimneys to spring up and turns down a half that doesn't make the climb 1.75 to 2.6 times as long. In the first stretch and every other arcade stretch the light shard moved to the new half.
+- Because a try is longer: a moss ring is also where the boy wakes, with all his hearts, when they run out (before the first ring the stretch still starts over). There is never more than 40 rows to the next one, which `climb-test` checks. Three stars now allow one bump, two stars three.
+- Critters off the screen sleep, and only what's in view is drawn, so the longer maps cost no more per frame.
+- Tests: `npm test` passed here, and on a merge with the build that is on the Flip 2 now (dev mode and the extra arcade levels). `climb-foes-test` checks that a shooed critter stays away; `climb-test` also checks the rings, and that no cobra spits at one. A scripted player climbed all 50 stretches in the real game, critters and all (on stretch 42 its last run was the new half only, and on 48 one gust imp was shooed first). Not tried on the Flip 2.
+
+### Wall jumps that carry you, and Henry's lantern swing (2026-12-23)
+
+- Ryan: wall jumps were "difficult and 100% manual". Now A on a wall springs the boy off it and carries him to the wall opposite, where he clings by himself, so tapping A alone zigzags up a shaft. The d-pad still steers him in the air, still climbs a single wall when held toward it, and down lets go (`platformer/physics.ts`).
+- Kinder timing: he holds still a moment before he slides, A pressed just before the wall is kept for the spring, A just after leaving it still counts, and a quick tap springs as far as a long press. Jump at a wall and let go of the d-pad, and he still clings.
+- Henry now swings his lantern when he shoos critters, with a golden arc, and the flash comes from the lantern. His poses are the sword frames already on his sheet, with the sword painted out and a lantern drawn in by code, so there is no new picture (`platformer/hero.ts`).
+- Skybridge Crossing shares both changes. No map changed; The Climb's hints say how to spring.
+- New `wall-kick-test`: tapping A alone climbs shafts 3 to 6 cells wide with quick and slow taps. It fails under the old rules.
+- Tests: `npm test` passed, which includes every stretch of The Climb and Skybridge; the 40 Skybridge stretches of the "more arcade levels" branch also passed with the new rules. Not yet tried on the Flip 2.
+
+### The Climb: a dark trunk lit by the lantern (2026-12-23)
+
+- Ryan: a first, small pass at Celeste's look for the tree climb. The trunk is now dark, and the boy's lantern lights the stone round him, with soft shadows behind every ledge. Crystals, moss and moss rings glow, and shafts of daylight come down as the top gets near (`platformer/lighting.ts`, plain 2D canvas so the Flip 2's Chrome 101 can run it).
+- Nothing that hurts hides in the dark: every critter, spider and falling scrap carries its own pool of light and is drawn again over the dark, bats have a violet halo, and the edges you can stand on stay faintly visible everywhere.
+- Dust hangs in the air, brighter near the light, and stirs as the boy rushes by. He stretches on jumps and squashes on landings (`springy` in `runner.ts`; looks only, his box never changes).
+- The back wall is brighter in itself, and its red paint is faded so it doesn't look like danger. If a screen can't keep up, the glows and dust switch off and the light stays.
+- Controls, physics, maps and critters are untouched. Skybridge Crossing shares the code but doesn't opt in: 40 of 40 sampled frames came out identical to before.
+- Tests: `npm test` passed; after a last change to how crumbling rock and critters are drawn, `climb-test` and the type check were run again and passed. All six story stretches were run from the bottom to the shard and the top in the real game. Drawn in Chromium 101 too. Not yet tried on the Flip 2 itself.
+
 ### Rune Match recorded; Logan stays silent (2026-12-22)
 
 - The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.

@@ -6,15 +6,22 @@
 // (lib/platform-search.mjs) until the top can be reached; a failed try starts again with the next seed. The shard goes
 // on a reachable side shelf, moss rings on reachable ledges, and critters on reachable footing, introduced one kind at
 // a time and then set in pairs that work together. The same seed always makes the same stretches.
+//
+// Every stretch is two halves (Ryan wanted them twice as long). `--upper` makes the upper halves instead
+// (climbMoreUpper.ts), each to stand on its lower half's top shelf (`stack` in climbLevels.ts), and checks the joined
+// map. If the lower halves are made again, make the upper ones again after them.
 
 import fs from "fs";
 import { TILE } from "../src/minigames/platformer/physics.ts";
-import { parse } from "../src/minigames/games/climbLevels.ts";
+import { parse, stack } from "../src/minigames/games/climbLevels.ts";
+import { MORE_STRETCHES } from "../src/minigames/games/climbMoreLevels.ts";
 import { search } from "./lib/platform-search.mjs";
+import { fastestRun } from "./lib/platform-fastest.mjs";
 import { lint, GAP, HEAD } from "./lib/climb-lint.mjs";
 
 const COUNT = +(process.env.CLIMB_GEN_COUNT ?? 44), W = 30, L = 2, R = 27;
-const OUT = "src/minigames/games/climbMoreLevels.ts";
+const UPPER = process.argv.includes("--upper");
+const OUT = `src/minigames/games/${UPPER ? "climbMoreUpper" : "climbMoreLevels"}.ts`;
 
 let seed = 1;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -28,8 +35,8 @@ const pickW = (pairs) => {
 
 // critters arrive one kind at a time, every 4 stretches, then everything mixes
 const INTRO = ["beetle", "bat", "lurker", "spitter", "hopper", "gust"];
-const LETTER = { beetle: "b", bat: "a", spitter: "p", hopper: "h", lurker: "l", gust: "g", spider: "S", scrap: "F" };
-const known = (n) => ["spider", "scrap", ...INTRO.slice(0, Math.min(INTRO.length, Math.floor(n / 4) + 1))];
+const LETTER = { beetle: "b", bat: "a", spitter: "p", hopper: "h", lurker: "l", gust: "g", spider: "S" };
+const known = (n) => ["spider", ...INTRO.slice(0, Math.min(INTRO.length, Math.floor(n / 4) + 1))];
 
 const NEW_GOAL = {
   beetle: "Rats scurry along their ledges. Jump on a rat's back to bounce up high!",
@@ -44,7 +51,7 @@ const COMBO_GOAL = {
   gustThorns: "A gust imp blows toward the thorns. Wait for it to stop, or jump into the wind.",
   gustBat: "The wind pushes you into a soot bat's path. Shoo the bat or the imp first.",
   lurkHop: "A slime guards the ledge under a lurker. One bounce, then go!",
-  beetleScrap: "Scrap falls on the rats' ledge. Bounce off a rat to get clear.",
+  ratRun: "Rats run back and forth on the ledges. Bounce off one to skip a jump.",
   batPair: "Two soot bats cross the same gap at different heights.",
   spiderSpit: "Globs fly across a spider's thread. Wait for both to clear.",
   hopCrumble: "Slimes on crumbling rock: they'll wait for it to break under you.",
@@ -86,7 +93,7 @@ function difficulty(n) {
     rise: d < 0.25 ? [2, 3] : d < 0.6 ? [2, 4] : [3, 4],
     crumble: 0.05 + d * 0.3,
     plank: 0.3 - d * 0.1,
-    beats: [["ledges", 4], ["shaft", 0.6 + d * 2], ["thorns", 0.6 + d * 2], ["crumbles", d > 0.15 ? 0.5 + d * 1.5 : 0], ["planks", 1.2]],
+    beats: [["ledges", 4], ["shaft", 0.6 + d * 2], ["thorns", 0.6 + d * 2], ["crumbles", d > 0.15 ? 0.5 + d * 1.5 : 0], ["planks", 1.2], ["chimney", UPPER ? 0.7 + d : 0]],
     hang: 0.1 + d * 0.4,
   };
 }
@@ -173,6 +180,19 @@ function build(n, D) {
       for (let x = mid - Math.floor(tw / 2); x < mid - Math.floor(tw / 2) + tw; x++) g[y - 1][x] = "^";
       cur = side > 0 ? { y, x0: mid + Math.ceil(tw / 2) + 1, x1, kind: "rock" } : { y, x0, x1: mid - Math.floor(tw / 2) - 2, kind: "rock" };
       side = -side;
+    } else if (beat === "chimney") {
+      // two pillars standing free over the ledge below, to spring up between; either one's top is the next ledge
+      const sw = ri(4, 5), pw = ri(2, 3), tall = ri(7, 10), foot = cur.y - 5, top = foot - tall + 1, wide = sw + pw * 2;
+      const x0 = Math.min(R - GAP - wide + 1, Math.max(L + GAP, Math.round((cur.x0 + cur.x1 - wide) / 2) + ri(-2, 2))), x1 = x0 + wide - 1;
+      // some footing right below the gap
+      const under = cur.x0 <= x0 + pw + sw - 2 && cur.x1 >= x0 + pw + 1;
+      let roomy = top >= 11 && under;
+      for (let y = top - HEAD; roomy && y < cur.y; y++) for (let x = x0 - GAP; x <= x1 + GAP; x++) if (hard(g[y][x]) && x >= L && x <= R) roomy = false;
+      if (!roomy) { stuck++; continue; }
+      for (let y = top; y <= foot; y++) for (let x = 0; x < pw; x++) g[y][x0 + x] = g[y][x1 - x] = "#";
+      const left = { y: top, x0, x1: x0 + pw - 1, kind: "rock", thick: tall, pillar: true }, right = { ...left, x0: x1 - pw + 1, x1 };
+      plats.push(left, right);
+      cur = side > 0 ? right : left;
     } else if (beat === "shaft") {
       // a wall-kick shaft between a side wall and a rock pillar; the pillar's top is the next ledge
       const left = (cur.x0 + cur.x1) / 2 < W / 2, sw = ri(4, 5), pw = ri(2, 3), tall = ri(7, 10 + Math.round(D.d * 4));
@@ -352,14 +372,13 @@ function place(g, kind, surfs, near) {
       let room = 0;
       for (let dx = -3; dx <= 3; dx++) if (free(g, x + dx, y) && free(g, x + dx, y - 1) && free(g, x + dx, y + 1)) room++;
       if (room < 7) continue;
-    } else if (kind === "lurker" || kind === "scrap" || kind === "spider") {
+    } else if (kind === "lurker" || kind === "spider") {
       x = ri(s.x0, s.x1);
       let up = s.y - 1;
       while (up > 4 && free(g, x, up - 1)) up--;
       if (s.y - up < 4 || s.y - up > 10 || up <= 4) continue;
       y = kind === "spider" ? s.y - 2 : up;
-      if (kind === "scrap" && !"#=".includes(g[y - 1][x])) continue;
-      if (kind !== "scrap" && g[up - 1][x] !== "#") continue;
+      if (g[up - 1][x] !== "#") continue;
     } else {
       // gust: by the side wall (or a pillar) a row or two above the surface, facing across
       y = s.y - ri(1, 2);
@@ -397,7 +416,7 @@ function combo(g, name, surfs) {
   }
   if (name === "gustBat") return !!(place(g, "gust", surfs, s) && place(g, "bat", surfs, s));
   if (name === "lurkHop") return !!(place(g, "hopper", surfs, s) && place(g, "lurker", surfs, s));
-  if (name === "beetleScrap") return !!(place(g, "beetle", surfs, s) && place(g, "scrap", surfs, s));
+  if (name === "ratRun") return !!(place(g, "beetle", surfs, s) && place(g, "beetle", surfs));
   if (name === "batPair") return !!(place(g, "bat", surfs, s) && place(g, "bat", surfs, s));
   if (name === "spiderSpit") return !!(place(g, "spider", surfs, s) && place(g, "spitter", surfs, s));
   if (name === "hopCrumble") {
@@ -408,7 +427,7 @@ function combo(g, name, surfs) {
   return false;
 }
 
-const COMBOS = { crossfire: ["spitter"], gustThorns: ["gust"], gustBat: ["gust", "bat"], lurkHop: ["lurker", "hopper"], beetleScrap: ["beetle"], batPair: ["bat"], spiderSpit: ["spitter"], hopCrumble: ["hopper"] };
+const COMBOS = { crossfire: ["spitter"], gustThorns: ["gust"], gustBat: ["gust", "bat"], lurkHop: ["lurker", "hopper"], ratRun: ["beetle"], batPair: ["bat"], spiderSpit: ["spitter"], hopCrumble: ["hopper"] };
 
 function dress(n, D, g, spots) {
   const H = g.length;
@@ -472,10 +491,34 @@ function why(r, g, at) {
   reasons[r] = (reasons[r] ?? 0) + 1;
   if (process.env.DEBUG && g && (reasons[r] <= 1)) console.error(r, at ? `row ${at.y} col ${at.x}` : "", "\n" + g.map((x, i) => String(i).padStart(3) + " " + x.join("")).join("\n"));
 }
-function make(n) {
+/** The upper half of a made stretch, with the joined map tidy and about twice as long to climb. Every other one has the shard; the side shelf without it gets a moss ring. */
+function makeUpper(n) {
+  const low = MORE_STRETCHES[n], shard = n % 2 === 1, was = fastestRun(parse(low.rows)).length;
+  // when ten in a row are too quick (the lower half's shard can be a long way round), the next ten are taller
+  for (let skip = 0; skip < 60; skip++) {
+    const { rows, tried } = make(n, 50021 + skip * 611953, 1 + 0.2 * Math.floor(skip / 10));
+    // its floor is the lower half's shelf; a moss ring stands where he'd have started
+    const half = rows.slice(0, -2).map((r) => r.replace("P", "K")).map((r) => (shard ? r : r.replace("*", "K")));
+    const whole = stack({ rows: half, shard }, low.rows);
+    const bad = lint(whole);
+    if (bad.length) { why("joined: " + bad[0].why); continue; }
+    // about twice as long to climb, not just twice as tall
+    const run = fastestRun(parse(whole));
+    if (!run) { why("joined: not climbable"); continue; }
+    const longer = run.length / was;
+    if (longer < 1.75 || longer > 2.6) { why(`joined: ${longer.toFixed(1)}x as long`); continue; }
+    console.error(`  ${n + 7} ${low.name}: ${low.rows.length} + ${half.length} rows, ${longer.toFixed(2)}x as long, half ${skip + 1}, try ${tried}`);
+    return { rows: half, shard };
+  }
+  throw new Error(`stretch ${n + 7}: no upper half ${JSON.stringify(reasons)}`);
+}
+
+/** `salt` makes other tries at the same stretch; `tall` stretches it. */
+function make(n, salt = 0, tall = 1) {
   for (let attempt = 0; attempt < +(process.env.TRIES ?? 400); attempt++) {
-    seed = 7919 * (n + 1) + attempt * 104729;
+    seed = 7919 * (n + 1) + attempt * 104729 + salt;
     const D = difficulty(n);
+    D.height = Math.round(D.height * tall);
     const built = build(n, D);
     if (!built) { why("stuck building"); continue; }
     const { g, plats } = built;
@@ -496,8 +539,8 @@ function make(n) {
     const rows = g.map((r) => r.join(""));
     if (lint(rows).length) continue;
     const name = `${PLACE[(n * 5 + 3) % PLACE.length]} ${THING[(n * 7 + 1) % THING.length]}`;
-    console.error(`  ${n + 7} ${name}: ${rows.length} rows, try ${attempt + 1}`);
-    return { name, goal, rows, look: { moss: +(0.1 + (n / 43) * 0.6).toFixed(2) } };
+    if (!UPPER) console.error(`  ${n + 7} ${name}: ${rows.length} rows, try ${attempt + 1}`);
+    return { name, goal, rows, tried: attempt + 1, look: { moss: +(0.1 + (n / 43) * 0.6).toFixed(2) } };
   }
   throw new Error(`stretch ${n + 7}: no good layout ${JSON.stringify(reasons)}`);
 }
@@ -505,14 +548,22 @@ function make(n) {
 const only = process.argv.slice(2).filter((a) => /^\d+$/.test(a)).map(Number);
 // CLIMB_GEN_FROM / CLIMB_GEN_COUNT make part of the set (into the cache folder, for running several at once);
 // --assemble writes the TS from the cache without making anything.
-const CACHE = "/tmp/climb-gen";
+const CACHE = `/tmp/climb-gen${UPPER ? "-upper" : ""}`;
 fs.mkdirSync(CACHE, { recursive: true });
 const FROM = +(process.env.CLIMB_GEN_FROM ?? 0);
-if (!process.argv.includes("--assemble")) for (let n = FROM; n < COUNT; n++) if (!only.length || only.includes(n + 7)) fs.writeFileSync(`${CACHE}/${n}.json`, JSON.stringify(make(n)));
+if (!process.argv.includes("--assemble")) for (let n = FROM; n < COUNT; n++) if (!only.length || only.includes(n + 7)) fs.writeFileSync(`${CACHE}/${n}.json`, JSON.stringify(UPPER ? makeUpper(n) : make(n)));
 if (process.env.CLIMB_GEN_FROM && !process.argv.includes("--assemble")) process.exit(0);
 const all = [];
 for (let n = 0; n < 44; n++) all.push(JSON.parse(fs.readFileSync(`${CACHE}/${n}.json`, "utf8")));
-const ts = `// Made by tools/climb-gen.mjs: don't edit by hand, run it again. Levels 7 to ${all.length + 6} of the Climb, after the story's
+const upperTs = () => `// Made by tools/climb-gen.mjs --upper: don't edit by hand, run it again. The upper halves of levels 7 to ${all.length + 6}
+// of the Climb: \`stack\` (climbLevels.ts) stands each on its lower half (climbMoreLevels.ts).
+import type { Upper } from "./climbLevels.ts";
+
+export const MORE_UPPERS: Upper[] = [
+${all.map((s) => `  {\n    shard: ${s.shard},\n    rows: [\n${s.rows.map((r) => `      "${r}",`).join("\n")}\n    ],\n  },`).join("\n")}
+];
+`;
+const lowerTs = () => `// Made by tools/climb-gen.mjs: don't edit by hand, run it again. Levels 7 to ${all.length + 6} of the Climb, after the story's
 // six (climbLevels.ts), ramping up; critters arrive one kind at a time (see climbFoes.ts), then in pairs.
 import type { Stretch } from "./climbLevels.ts";
 
@@ -520,5 +571,5 @@ export const MORE_STRETCHES: Stretch[] = [
 ${all.map((s) => `  {\n    name: ${JSON.stringify(s.name)},\n    goal: ${JSON.stringify(s.goal)},\n    look: { moss: ${s.look.moss} },\n    rows: [\n${s.rows.map((r) => `      "${r}",`).join("\n")}\n    ],\n  },`).join("\n")}
 ];
 `;
-fs.writeFileSync(OUT, ts);
+fs.writeFileSync(OUT, UPPER ? upperTs() : lowerTs());
 console.log(`climb-gen: wrote ${all.length} stretches to ${OUT}`);

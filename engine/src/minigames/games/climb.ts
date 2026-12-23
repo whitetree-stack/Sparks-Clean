@@ -1,22 +1,43 @@
 // The Climb (Region 2, Ironwood Valley): a side-view platformer up the inside of a hollow metal tree, one screen wide
 // and many tall. Run, jump (hold A to go higher), slide down walls and kick off them, grab ledges and pull up. Thorny
-// crystal spikes, iron spiders bobbing on their threads, scrap falling from above and crumbling rock stand in the way,
-// and rats, bats, cobras, spiked slimes and gust imps (climbFoes.ts), one new kind per story stretch from the second on;
-// moss rings give back a heart. Reach the light at the top.
+// crystal spikes, iron spiders bobbing on their threads and crumbling rock stand in the way (scrap falls too, but only for
+// show), and rats, bats, cobras, spiked slimes and gust imps (climbFoes.ts), one new kind per story stretch from the second on;
+// moss rings give back a heart, and the last one touched is where he wakes when his hearts run out. A critter shooed is
+// gone for good. Reach the light at the top.
 //
 // Everything is drawn at the pixel art's own size and blown up 4x (480 x 270 art pixels on screen), from Ryan's tile
-// sheets and the boys' old-build animation sheets. The rules are in ../platformer/physics.ts; the maps in climbLevels.ts.
+// sheets and the boys' old-build animation sheets. The trunk is dark, lit by the boy's lantern, the crystals, the moss and
+// the daylight at the top (../platformer/lighting.ts); everything that can hurt brings its own light, so it is always
+// seen in time. The rules are in ../platformer/physics.ts; the maps in climbLevels.ts.
 
-import { canvas, clamp, damp, rand, shard, softLight, vignette, type Img } from "../framework/draw";
+import { canvas, clamp, damp, rand, shard, softLight, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef, Player } from "../framework/types";
 import { loadFx, type FxSheets } from "../platformer/fx";
 import { loadHeroes, type HeroArt } from "../platformer/hero";
+import { Dust, Lighting, type Lamp, type Rgb } from "../platformer/lighting";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
-import { Runner, S, VIEW } from "../platformer/runner";
-import { crumbleTile, drawBackWall, drawTerrain, mossTile, type TerrainArt } from "../platformer/terrain";
+import { Runner, S, TOOL_TIME, VIEW } from "../platformer/runner";
+import { crumbleTile, drawBackWall, drawLips, drawTerrain, mossRuns, mossTile, type TerrainArt, type TerrainLook } from "../platformer/terrain";
 import { foeFrames, Foes, loadFoeSprites, type FoeArt, type FoeHost } from "./climbFoes";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
+
+/** The colours of the light. */
+const LIGHT = {
+  /** With no lamp near, at the bottom of a stretch and at its top. */
+  low: [60, 74, 126] as Rgb,
+  high: [112, 108, 136] as Rgb,
+  lantern: { tristan: [255, 194, 128] as Rgb, henry: [255, 208, 136] as Rgb },
+  reach: 128,
+  day: [255, 226, 168] as Rgb,
+  crystal: [120, 226, 255] as Rgb,
+  moss: [128, 236, 140] as Rgb,
+  shard: [120, 200, 255] as Rgb,
+  danger: [255, 150, 130] as Rgb,
+  foe: [255, 236, 224] as Rgb,
+  eyes: [255, 60, 40] as Rgb,
+  bat: [176, 120, 255] as Rgb,
+};
 
 const CRUMBLE = { shake: 0.5, gone: 3.5 };
 
@@ -33,7 +54,6 @@ interface Art {
   shardGlow: Img;
   warm: Img;
   fx: FxSheets;
-  vignette: Img;
   icon: string;
 }
 
@@ -43,8 +63,8 @@ interface Spider {
   bottom: number;
   y: number;
   t: number;
-  /** Shooed: zipping up the thread, then hiding a while. */
-  away: number;
+  /** Shooed: it zips up its thread and stays there. */
+  gone: boolean;
 }
 
 interface Dropper {
@@ -60,24 +80,38 @@ class Climb extends Runner<Art> {
 
   private L: Parsed;
   private terrain: HTMLCanvasElement | null;
+  private lips: HTMLCanvasElement | null;
   private cam: number;
   private crumbling = new Map<number, number>();
   private spiders: Spider[];
   private droppers: Dropper[];
   private rings: { x: number; y: number; used: boolean; glow: number }[];
+  /** The last moss ring touched. */
+  private camp: { x: number; y: number } | null = null;
   private shardAt: { x: number; y: number } | null;
   private shardT = -1;
   private heightRows: number;
   private foes: Foes;
   private foeHost: FoeHost;
+  private lights: Lighting;
+  private motes = new Dust(VIEW);
+  /** Where the lantern's light is: it swings after the hand that holds it. */
+  private lamp: { x: number; y: number };
+  /** Runs on behind the cards too, for flicker and shimmer. */
+  private shine = 0;
+  protected springy = true;
+  /** The usual frame time while playing. A screen that can't keep up loses the glows and the dust, never the light. */
+  private pace = 1 / 60;
+  private plain = false;
 
   constructor(c: LevelContext<Art>) {
     const L = parse(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].rows);
     super(c, L.grid, L.start);
     this.L = L;
     this.terrain = c.art.terrain ? drawTerrain(this.L.grid, c.art.terrain, STRETCHES[Math.min(c.level, STRETCHES.length - 1)].look) : null;
+    this.lips = this.terrain && drawLips(this.L.grid, this.terrain);
     this.cam = this.camTarget();
-    this.spiders = this.L.spiders.map((s, i) => ({ ...s, y: s.top + 8, t: i * 1.3, away: 0 }));
+    this.spiders = this.L.spiders.map((s, i) => ({ ...s, y: s.top + 8, t: i * 1.3, gone: false }));
     this.droppers = this.L.droppers.map((d, i) => ({ ...d, wait: 1.5 + i * 0.9, warn: 0, rock: null }));
     this.rings = this.L.checkpoints.map((k) => ({ ...k, used: false, glow: 0 }));
     this.foes = new Foes(L.grid, L.foes);
@@ -106,9 +140,44 @@ class Climb extends Runner<Art> {
       },
     };
     this.shardAt = this.L.shard;
+    this.lamp = this.lampAt();
+    this.lights = this.lightUp(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].look);
     const hearts = c.easy ? 5 : 3;
     this.heightRows = Math.max(1, Math.round((this.L.start.y - this.L.exitY) / TILE));
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: this.heightRows, icons: [c.art.icon], active: -1, note: "" };
+  }
+
+  /** Every light that stays put: the daylight, the crystals and the moss. */
+  private lightUp(look?: TerrainLook): Lighting {
+    const g = this.L.grid, lamps: Lamp[] = [];
+    for (let cy = 0; cy < g.h; cy++)
+      for (let cx = 0; cx < g.w; cx++) {
+        const cell = g.cells[cy * g.w + cx];
+        if (cell !== Cell.Thorns && cell !== Cell.ThornsDown) continue;
+        const y = cy * TILE + (cell === Cell.Thorns ? 9 : 7);
+        // a long row's lights add up, so each gives less
+        let row = 0;
+        for (let k = -2; k <= 2; k++) if (g.cells[cy * g.w + cx + k] === cell) row++;
+        lamps.push({ x: cx * TILE + 8, y, r: 40, colour: LIGHT.crystal, power: 1.25 / (row + 1), bloom: 0.42 / (row + 1) });
+      }
+    for (const m of mossRuns(g, look))
+      for (let cx = m.c0; cx <= m.c1; cx += 2)
+        lamps.push({ x: (Math.min(cx + 0.5, m.c1) + 0.5) * TILE, y: m.cy * TILE - 3, r: 34, colour: LIGHT.moss, power: 0.34, bloom: 0.09 });
+    const top = this.L.exitY / (g.h * TILE);
+    const mix = (k: number): Rgb => {
+      // the last stretch below the way out warms into day
+      const day = clamp(1 - (1 - k - top) * g.h / 11, 0, 1) ** 2;
+      const at = (i: number) => Math.round((LIGHT.low[i] + (LIGHT.high[i] - LIGHT.low[i]) * k) * (1 - day) + LIGHT.day[i] * day);
+      return [at(0), at(1), at(2)];
+    };
+    return new Lighting(g, VIEW, mix, lamps);
+  }
+
+  /** The hand that holds the lantern. */
+  private lampAt(): { x: number; y: number } {
+    const b = this.body, out = this.lanternOut();
+    if (out) return out;
+    return b.mode === "hang" || b.mode === "climb" ? { x: b.x, y: b.y - 18 } : { x: b.x + b.facing * 4, y: b.y - 18 };
   }
 
   private camTarget(): number {
@@ -120,6 +189,8 @@ class Climb extends Runner<Art> {
 
   update(dt: number, input: Input): void {
     this.time += dt;
+    this.pace = damp(this.pace, dt, 0.8, dt);
+    if (this.pace > 1 / 42) this.plain = true;
     const b = this.body;
     const playing = this.playing;
     const pad = this.readPad(input);
@@ -196,10 +267,10 @@ class Climb extends Runner<Art> {
   private useTool(): void {
     this.foes.shoo((box) => this.toolHits(box), this.foeHost);
     for (const s of this.spiders) {
-      if (s.away > 0) continue;
+      if (s.gone) continue;
       // legs and all (its frame is 21 x 15)
       if (this.toolHits({ x0: s.x - 10, y0: s.y - 7, x1: s.x + 10, y1: s.y + 7 })) {
-        s.away = 5;
+        s.gone = true;
         // the blade's impact (or sparks off the iron), and he shoots back up his thread
         if (!this.shooFx(s.x, s.y, false)) {
           this.burst(s.x, s.y, 14, "255,230,170", 110, 0.45, 120);
@@ -214,12 +285,7 @@ class Climb extends Runner<Art> {
   private updateSpiders(dt: number): void {
     const b = this.body;
     for (const s of this.spiders) {
-      if (s.away > 0) {
-        s.away -= dt;
-        s.y = Math.max(s.top - 14, s.y - 260 * dt);
-        if (s.away <= 0) s.t = 0;
-        continue;
-      }
+      if (s.gone) { s.y = Math.max(s.top - 14, s.y - 260 * dt); continue; }
       // down the thread to the bottom, a pause, back up, a pause
       s.t += dt * this.speed;
       const T = 3.4, k = (s.t % T) / T;
@@ -244,8 +310,10 @@ class Climb extends Runner<Art> {
           if (Math.abs(cy * TILE - (this.cam + VIEW.h / 2)) < VIEW.h) this.c.sfx.thud(0.12);
           d.rock = null;
           d.wait = rand(2.2, 3.4) / this.speed;
-        } else if (this.invuln <= 0 && Math.abs(d.x - b.x) < 5 + P.w / 2 && d.rock.y + 4 > b.y - P.h && d.rock.y - 4 < b.y) {
-          this.hurt(false, d.x);
+        } else if (Math.abs(d.x - b.x) < 5 + P.w / 2 && d.rock.y + 4 > b.y - P.h && d.rock.y - 4 < b.y) {
+          // it falls too fast to dodge (Ryan), so it never hurts: it crumbles to dust on his head
+          this.burst(d.x, d.rock.y, 14, "225,205,180", 60, 0.5, 200);
+          this.c.sfx.pop(0.06);
           d.rock = null;
           d.wait = rand(2.2, 3.4) / this.speed;
         }
@@ -270,6 +338,7 @@ class Climb extends Runner<Art> {
       r.glow = damp(r.glow, r.used ? 0.35 : 1, 3, dt);
       if (!r.used && Math.abs(r.x - b.x) < 14 && Math.abs(r.y - b.y) < 20) {
         r.used = true;
+        this.camp = { x: r.x, y: r.y };
         this.hud.hearts = Math.min(this.hud.heartsMax, this.hud.hearts + 1);
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
         this.c.sfx.sample("item_pickup", 0.35);
@@ -278,6 +347,21 @@ class Climb extends Runner<Art> {
         });
       }
     }
+  }
+
+  /** Out of hearts: he wakes at the last moss ring with all of them back. Without one, the stretch starts over. */
+  protected hurt(back: boolean, from?: number): void {
+    super.hurt(back, from);
+    if (this.hud.hearts > 0 || !this.camp) return;
+    this.lostT = -1;
+    this.hud.hearts = this.hud.heartsMax;
+    this.safe = { ...this.camp, facing: 1 };
+    this.respawnAt = { ...this.safe };
+  }
+
+  /** The stretches are long, so one bump still earns three stars. */
+  stars(): number {
+    return this.lost <= 1 ? 3 : this.lost <= 3 ? 2 : 1;
   }
 
   private updateShard(): void {
@@ -294,8 +378,9 @@ class Climb extends Runner<Art> {
 
   // --- drawing -------------------------------------------------------------------------------------------------------
 
-  draw(g: CanvasRenderingContext2D): void {
+  draw(g: CanvasRenderingContext2D, dt = 0): void {
     const a = this.c.art;
+    this.shine += dt;
     const cam = Math.round(this.cam * S) / S;
     g.save();
     g.fillStyle = "#0b0810";
@@ -307,7 +392,6 @@ class Climb extends Runner<Art> {
       const h = a.back.height, off = ((cam * 0.55) % h + h) % h;
       for (let y = -off; y < VIEW.h; y += h) g.drawImage(a.back, 0, Math.round(y * S) / S);
     }
-    this.drawLight(g, cam);
     g.translate(0, -cam);
     if (this.terrain) g.drawImage(this.terrain, 0, cam, VIEW.w, VIEW.h, 0, cam, VIEW.w, VIEW.h);
     else this.drawPlainTerrain(g, cam);
@@ -315,25 +399,99 @@ class Climb extends Runner<Art> {
     this.drawRings(g);
     this.drawDroppers(g);
     this.drawSpiders(g);
-    this.foes.draw(g, this.c.art.foes, this.time);
+    this.foes.draw(g, this.c.art.foes, this.time, cam, cam + VIEW.h);
+    this.light(cam, dt);
+    g.translate(0, cam);
+    this.lights.shade(g);
+    g.globalAlpha = 0.34;
+    if (this.lips) g.drawImage(this.lips, 0, cam, VIEW.w, VIEW.h, 0, 0, VIEW.w, VIEW.h);
+    g.translate(0, -cam);
+    this.drawCrumbles(g);
+    // critters again over the dark, so none is ever hard to see
+    g.globalAlpha = 0.4;
+    this.drawDroppers(g);
+    g.globalAlpha = 0.75;
+    this.drawSpiders(g);
+    this.foes.draw(g, this.c.art.foes, this.time, cam, cam + VIEW.h);
+    g.globalAlpha = 1;
+    g.translate(0, cam);
+    if (!this.plain) this.lights.shine(g);
+    g.translate(0, -cam);
     this.drawToolFx(g);
     this.drawHero(g);
     this.drawDots(g);
+    g.translate(0, cam);
+    if (!this.plain) this.drawDust(g, cam, dt);
     g.restore();
     this.drawShard(g, cam);
-    g.drawImage(a.vignette, 0, 0);
     this.drawFade(g);
   }
 
-  /** Daylight pouring in at the top of the trunk. */
-  private drawLight(g: CanvasRenderingContext2D, cam: number): void {
-    const top = this.L.exitY - 2 * TILE - cam;
-    if (top > VIEW.h) return;
-    const grad = g.createLinearGradient(0, top - 20, 0, top + 160);
-    grad.addColorStop(0, "rgba(255,230,170,0.55)");
-    grad.addColorStop(1, "rgba(255,210,140,0)");
+  /** This frame's lights: the lantern, and a pool round everything that moves. */
+  private light(cam: number, dt: number): void {
+    const L = this.lights, to = this.lampAt(), t = this.shine;
+    if (Math.hypot(to.x - this.lamp.x, to.y - this.lamp.y) > 60) this.lamp = to;
+    this.lamp.x = damp(this.lamp.x, to.x, 16, dt);
+    this.lamp.y = damp(this.lamp.y, to.y, 22, dt);
+    L.begin(cam, 0.85 + 0.15 * Math.sin(t * 1.6));
+    this.daylight(cam);
+    // a flame's flicker, and the B tool's flash on top (Henry's flare reaches far; the Cutter only sparks)
+    const flash = this.tool.t < 0 ? 0 : (1 - this.tool.t / TOOL_TIME[this.tool.kind]) * (this.tool.kind === "shine" ? 1 : 0.25);
+    const r = LIGHT.reach * (1 + 0.025 * Math.sin(t * 9) + 0.02 * Math.sin(t * 23.7) + 0.55 * flash);
+    const flame = LIGHT.lantern[this.c.player];
+    L.lantern(this.lamp.x, this.lamp.y, r, flame, 0.92, 0.15);
+    if (this.hiddenT <= 0) L.glow(this.lamp.x, this.lamp.y, 26, flame, 0.3 + 0.04 * Math.sin(t * 13));
+
+    for (const s of this.spiders) {
+      if (s.y < s.top - 12) continue;
+      L.pool(s.x, s.y, 40, LIGHT.danger, 0.85);
+      L.glow(s.x, s.y - 3, 7, LIGHT.eyes, 0.45);
+    }
+    for (const f of this.foes.list) {
+      if (f.gone) continue;
+      const k = this.foes.box(f);
+      L.pool((k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, 22 + (k.x1 - k.x0) * 0.8, LIGHT.foe, 0.85);
+      // a dusky bat on dusky stone needs a halo
+      if (f.kind === "bat") L.glow(f.x, f.y, 24, LIGHT.bat, 0.4);
+    }
+    for (const s of this.foes.seeds) {
+      L.pool(s.x, s.y, 26, LIGHT.moss, 0.9);
+      L.glow(s.x, s.y, 10, LIGHT.moss, 0.6);
+    }
+    for (const k of this.rings) {
+      L.pool(k.x, k.y - 14, 62, LIGHT.moss, 0.75 * k.glow);
+      L.glow(k.x, k.y - 16, 30, LIGHT.moss, (0.36 + 0.06 * Math.sin(t * 2.2 + k.x)) * k.glow);
+    }
+    if (this.shardAt && !this.shards) L.pool(this.shardAt.x, this.shardAt.y, 58 + 4 * Math.sin(t * 3), LIGHT.shard, 0.8);
+  }
+
+  /** Daylight pouring in at the top of the trunk, in slow slanting shafts. */
+  private daylight(cam: number): void {
+    const top = -cam, long = 246, g = this.lights.air;
+    if (top + long < 0) return;
+    const grad = g.createLinearGradient(0, top, 0, top + long);
+    grad.addColorStop(0, "rgba(255,226,168,0.5)");
+    grad.addColorStop(0.35, "rgba(255,214,150,0.2)");
+    grad.addColorStop(1, "rgba(255,200,130,0)");
     g.fillStyle = grad;
-    g.fillRect(0, top - 20, VIEW.w, 180);
+    g.globalAlpha = 0.45;
+    g.fillRect(0, top, VIEW.w, long);
+    for (let i = 0; i < 6; i++) {
+      const x = 50 + i * 76 + Math.sin(this.shine * 0.21 + i * 2.1) * 12, w = 16 + ((i * 37) % 26);
+      g.globalAlpha = 0.34 + 0.2 * Math.sin(this.shine * 0.6 + i * 1.7);
+      g.beginPath();
+      g.moveTo(x, top);
+      g.lineTo(x + w, top);
+      g.lineTo(x + w * 1.7 - 58, top + long);
+      g.lineTo(x - w * 0.5 - 58, top + long);
+      g.fill();
+    }
+  }
+
+  private drawDust(g: CanvasRenderingContext2D, cam: number, dt: number): void {
+    const b = this.body, lx = this.lamp.x, ly = this.lamp.y - cam, day = this.L.exitY - cam;
+    this.motes.draw(g, dt, cam, { x: b.x, y: b.y - 15 - cam, vx: b.vx, vy: b.vy }, LIGHT.day, (x, y) =>
+      Math.min(1, 0.1 + 0.85 * Math.max(0, 1 - Math.hypot(x - lx, y - ly) / LIGHT.reach) + 0.6 * clamp(1 - (y - day) / 180, 0, 1)));
   }
 
   private drawPlainTerrain(g: CanvasRenderingContext2D, cam: number): void {
@@ -351,7 +509,9 @@ class Climb extends Runner<Art> {
 
   private drawCrumbles(g: CanvasRenderingContext2D): void {
     const grid = this.L.grid, tile = this.c.art.crumble;
-    for (let i = 0; i < grid.cells.length; i++) {
+    // only the rows in view
+    const from = Math.max(0, Math.floor(this.cam / TILE) - 1) * grid.w, to = Math.min(grid.cells.length, from + (Math.ceil(VIEW.h / TILE) + 2) * grid.w);
+    for (let i = from; i < to; i++) {
       if (grid.cells[i] !== Cell.Crumble || grid.gone!.has(i)) continue;
       const t = this.crumbling.get(i);
       const shake = t !== undefined && t < CRUMBLE.shake ? Math.round(Math.sin(this.time * 70) * (t / CRUMBLE.shake) * 1.5) : 0;
@@ -364,11 +524,6 @@ class Climb extends Runner<Art> {
   private drawRings(g: CanvasRenderingContext2D): void {
     const moss = this.c.art.moss;
     for (const r of this.rings) {
-      g.save();
-      g.globalCompositeOperation = "lighter";
-      g.globalAlpha = 0.5 * r.glow;
-      g.drawImage(this.c.art.warm, r.x - 22, r.y - 34, 44, 44);
-      g.restore();
       if (moss) g.drawImage(moss, Math.round(r.x - moss.width / 4), r.y - 6, moss.width / 2, moss.height);
       // the ring: a hoop of glowing moss
       g.strokeStyle = `rgba(150,240,160,${0.35 + 0.55 * r.glow})`;
@@ -382,7 +537,7 @@ class Climb extends Runner<Art> {
   private drawSpiders(g: CanvasRenderingContext2D): void {
     const frames = this.c.art.spider;
     for (const s of this.spiders) {
-      if (s.y < s.top - 12) continue;
+      if (s.y < s.top - 12 || s.y < this.cam - 20 || s.top > this.cam + VIEW.h) continue;
       g.fillStyle = "rgba(210,210,220,0.55)";
       g.fillRect(Math.round(s.x), s.top, 1, Math.max(0, Math.round(s.y - s.top - 4)));
       const f = frames[Math.floor(this.time * 6 + s.x) % frames.length];
@@ -493,12 +648,12 @@ export const climb: MinigameDef<Art> = {
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Climb to the light at the top."),
   hint: (i) =>
     i < 2
-      ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
-      : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
+      ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. On a wall, just tap A: he springs across to the other side by himself."
+      : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for good. Moss rings are where you wake up if you run out of hearts. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
   controls: () => [
     ["◀ ▶", "run"],
-    ["A", "jump (hold for higher), kick off walls"],
-    ["B", "Cutter / lantern: shoo spiders and critters"],
+    ["A", "jump (hold for higher); on a wall, tap to spring across"],
+    ["B", "swing the Cutter / lantern: shoo spiders and critters"],
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
@@ -527,7 +682,6 @@ export const climb: MinigameDef<Art> = {
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       fx,
-      vignette: vignette(0.35),
       icon: icon.toDataURL(),
     };
   },
