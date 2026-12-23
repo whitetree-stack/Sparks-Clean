@@ -2,6 +2,13 @@
 
 Newest first.
 
+### The library moves (2026-12-23)
+
+- Ryan's Grok video of the library: the books turn their pages, the runes drift, the sunbeams and lanterns breathe, and mist and waterfalls move outside. The camera holds still (under a tenth of a pixel of drift, and it lines up with the still picture), so the characters stay planted.
+- The books come back to where they started, so the loop runs between those two moments (5.6 s) with a melt of only 0.4 s and no double image. `tools/loops.json` holds such cuts.
+- `npm run drops` now makes loops with a single keyframe and at a higher quality: a new keyframe every two seconds showed as a faint flicker over a picture that hardly moves. The library's is 2.7 MB. Not in git, like all video.
+- Tests: `npm test` passed on the engine code, which hasn't changed since. In Chromium 101 at 1920 x 1080, with the real loop in Aunt Kayla's first scene: it fades in over the still, loops with no gap over 0.07 s, pauses for the menu and a minigame and carries on, and leaves with the room. Not tried on the Flip 2.
+
 ### Rooms can move (2026-12-23)
 
 - Ryan: loops like the title page's for the backdrops. A room can now have a silent video that loops behind the characters: `assets/clips/rooms/<room>.webm`, named after the room's picture. No story tags change; a room without one keeps its still. The videos themselves are still to be made, so nothing looks different yet.
