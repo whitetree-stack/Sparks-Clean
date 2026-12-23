@@ -18,15 +18,14 @@ Tristan: Whoa... it's like a whole castle made out of crystal. # face: surprised
 Henry: Yeah, but how come they all look so gray and sad? # face: unsure
 Pipwick: Welcome to the Crystal Conservatory, Luminari! # face: happy
 Pipwick: Though I must say, it looked a great deal more impressive the last time I was here.
-# sound: door_creak
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry determined # face: pipwick nervous
-A side door creaked open, and a hunched figure in a long, dark robe crept out, a paw pressed over its eyes.
+A side door creaked open, and a hunched figure in a long, dark robe crept out, a paw pressed over its eyes. # picture: bedimurk_conservatory, none # push: 14
 Henry: It's HIM! Hey, stop! # face: determined
 Henry held his lantern up high. The crystals around the door flickered, and the figure flinched as if it had been splashed with cold water.
 # face: bedimurk angry
 It hissed, pulled its hood down low, and scurried away into the long shadows behind the dome.
 # exit: bedimurk
-Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure
+Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure # picture: none
 Pipwick: And GOOD riddance! # face: offended
 Pipwick: I was, ah, standing guard back here. Behind you. Strategically. # face: nervous
 Henry: You were hiding. # face: skeptical

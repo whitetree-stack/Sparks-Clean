@@ -49,9 +49,9 @@ function tinted(source: CanvasImageSource, w: number, h: number, flip: boolean, 
 export async function sceneThumbnail(): Promise<string | null> {
   const picture = view.image;
   if (!picture) return null;
-  // The newest sprite of each character (an older face may still be fading out under it), less anyone walking off.
+  // The newest sprite of each character, less anyone walking off.
   const newest = new Map<string, (typeof view.sprites)[number]>();
-  for (const s of view.sprites) if (!view.spriteLeaving.includes(s.who) && (newest.get(s.who)?.z ?? -1) < s.z) newest.set(s.who, s);
+  for (const s of view.sprites) if (!(s.who in view.spriteLeaving) && (newest.get(s.who)?.z ?? -1) < s.z) newest.set(s.who, s);
   const sprites = [...newest.values()];
   const [room, ...stills] = await Promise.all([load(picture), ...sprites.map((s) => (s.figure ? null : load(s.src)))]);
   if (!room) return null;

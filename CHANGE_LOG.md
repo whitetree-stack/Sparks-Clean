@@ -2,6 +2,89 @@
 
 Newest first.
 
+### Rune Match recorded; Logan stays silent (2026-12-22)
+
+- The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.
+- Any line without a voice now stays up at least 2.2 s after it is typed out when Auto is on, so "Big road!" can be read. Without Auto, a line waits for the button as before.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly.
+
+### The ending: the family in the doorway, looking at you (2026-12-22)
+
+- Ryan: use the doorway picture as a background and stand the family in it as sprites in their home clothes, looking into the camera, with their true sizes set in the game. The painted picture for each person is gone. The family now gathers in the doorway one by one, and the last line, "is the brightest light of all", is all six of them together.
+- New close rooms (`closeRooms` in `config.ts`): people stand thighs up, are never mirrored, keep the light they were drawn in, and step forward as they come in. Logan kneels in front of the others (`closeInFront`). `tools/closeups.json` holds each picture's true size.
+- G-Mom's talk with the boys is by their window (`rooms/bedroom_window`, cut from `bed_morning`), with her crystal hanging behind her. The boys answer in `morning_tristan` and `morning_henry`.
+- Five recorded lines are out because they don't work to the camera: "The brothers looked at each other...", "She caught the boys' eyes...", "Tristan and Henry looked at Logan...", and G-Mom and Mom's "Let them wake up, Lauren" and "Adventure? They've been asleep all night!". They are kept as comments where they were, with their recordings and voice tags. G-Mom's wink now has no words over it.
+- `staging-test` checks that everyone in a close room faces the player and that no cut edge shows.
+- Tests: every part of `npm test` passed (with `staging-test` and `sprite-test` extended), and so did `npm run save-check -- origin/main`: all 26 saves load exactly. The whole ending was played in the dev build with Ryan's sprites, and every change of picture was looked at.
+
+### One picture per character, and everyone facing the right way (2026-12-22)
+
+- Ryan: sprites sometimes showed twice during changes. A new face or pose was a second picture faded in over the first, which stayed up (at its old spot, if the character had moved) until it was covered. Each character is now one sprite whose picture is swapped in a single frame, with a small give at the knees (`src/ui/settle.ts`, `spriteSettleMs`). The boys' figures change stance the same way; only their features blend, for 90 ms.
+- Someone leaving is gone before the others close up, someone arriving fades in once there is room, and people who swap places fade out and in instead of walking through each other (`SPRITE_EXIT`).
+- When a story picture dissolves in, the people standing on the old one go first, and they come back only once a picture is gone: before, small Tristan stood in front of the painted Tristan for half a second.
+- Turning round is one frame with the same small give. It used to squeeze the character to a thin line half way.
+- Ryan: sprites sometimes looked away from the speaker. The speaker faced whoever stood nearest, so Tristan answered Aunt Kayla with his back to her whenever Henry was a little closer. The speaker now faces whoever they are talking with (`attend` in `sprites.mjs`; `pair` and `also` in `cast.json`), and on narration people keep looking at the same person even when places change.
+- New test, `staging-test`: plays every line of the story through the real director and fails if a listener faces away from the speaker, a speaker faces away from someone they name, or anyone faces off stage. All 1,111 staged lines pass.
+- Tests: `npm test` passed. Filmed in the dev build at every frame: in the Library scene the old version drew someone twice in 7 changes, the new one in none; nor in the ends of the Library, Clocktower and Skybridge. The same four scenes in Chrome 101 (the Flip 2's version): none.
+
+### Rune Match, and the rest of Bedimurk's pictures (2026-12-22)
+
+- Ryan, after the Flip 2 playtest: Aunt Kayla's second minigame and Bedimurk's insert pictures are missing. The game had never been built, and only 3 of the 11 pictures had a place in the story.
+- Rune Match (`games/runeMatch.ts`, with its rules in `runeMatchBoard.ts` and its walls in `runeMatchLevels.ts`): swap two rune stones side by side and line up three of a kind to light the Lantern of Knowledge. Four in a line leaves an arrow stone that clears a row or column, an L or T leaves a burst, and five leaves a prism that clears one kind. Later walls have ink stains to wipe away and torn pages to bring down. 40 walls, 8 of them in the story, after Book Catch, with a short scene leading in. A swap that lines nothing up costs nothing; easy mode gives half as many swaps again and quicker hints.
+- Seven new lines in the library (to be recorded): three for the narrator, one each for Henry and Tristan, and two for Aunt Kayla.
+- Pictures now shown: `bedimurk_library`, `_valley`, `_crossroads`, `_conservatory`, `_asleep`, `_awake`, `_bridge` and `_clues`, and `dad_workbench`. Each goes away at the next line somebody on stage speaks, or a little later where the moment is longer.
+- The words inside every minigame are now in the game's own typefaces. They asked for "Cinzel" and "Alegreya", but the fonts are called "Cinzel Variable" and "Alegreya Variable", so they had been falling back to a plain serif.
+- `npm test` has a new check, `rune-match-test`: the rules, and that a simple player wins every wall in its swaps (story walls at least 9 times in 10).
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. Walls of Rune Match were played through the controls in the dev build, from the scene before it to the line after, and every new picture was looked at in its scene.
+
+### Faces hold still while someone speaks (2026-12-22)
+
+- Ryan, after playing on the Flip 2: the sprites look awful, as if the faces were being animated. They were. The open-mouth pictures (`_talk`) swapped in with the voice, and some of them smear the face: on Aunt Kayla's first line an eye landed on her cheek. Talking mouths are now off for everyone, the boys' figures included (`talkingMouths` in `config.ts`).
+- Most looking-down stills (`_down`) were drawn with a bigger or bent head, so the head jumped when they swapped in. Measured against their stills, 10 of 53 only move the eyes (all of Aunt Kayla's and three of G-Mom's); only those are used (`lookDown` in `config.ts`). The other grown-ups look level.
+- Pictures that are switched off are no longer loaded, so the Flip 2 keeps fewer in memory. No picture or story file changed.
+- Tests: `npm test` passed. Played in the dev build with the Flip 2 build's own pictures: Aunt Kayla's arrival, the end of the Clocktower and the end of the Conservatory.
+
+### The intro film goes in; a reason to visit the boys' room (2026-12-22)
+
+- Ryan's intro film (`FHD_intro.mp4`, 4:41) is `clips/story/opening_film`. It covers the whole of the old bedroom opening, from the rain on the window to Henry grabbing the lantern and the title, so those scenes are out of `act1.ink` and the story picks up in the realm. The menu's music stops before the film, which has its own sound. The clip was made at 1080p24, about 3.7 Mbps VP9, for the Flip 2.
+- The film goes straight past the three questions the boys could ask Pipwick in the bedroom. "This is a dream, right?" and "You sure you got the right kids?" are now asked in the realm with the armor questions, on their recorded clips. "What's a Great Beacon?" is out, since Pipwick has just explained it there.
+- Ryan: Uncle Ryan shouldn't duck, and there has to be a reason for everyone to come into the bedroom. The family is over for breakfast and nobody may start until the boys come down, so each one who goes up to fetch them gets sent for in turn: Mom, Uncle Ryan, Aunt Kayla, Dad (who stops at the squeaky hinge), and at last G-Mom. Told in five new narrator lines; the family's recorded lines are untouched.
+- The door pictures are to be close-ups from the waist up, after Ryan's reference, so the faces hold their likeness. Ryan: the clothes there should not be modern after all, only simpler and more relaxed than the realm outfits, and of the same world: linen, wool and handknits.
+- `save-check` counted a scene's choices while playing them, so it reported good saves as misfits. Fixed; the game's own check was right all along.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. The film was played from New game to the realm in Chromium 101 (the Flip 2's version) from the packed game.
+
+### Back to reality: no realm costumes in the bedroom (2026-12-22)
+
+- Ryan: the morning is a "back to reality" moment, so nobody should be in their realm outfit. The family's sprites only have those costumes, so none are on stage in the epilogue any more. Every picture there now falls back to `bed_morning` (the boys waking up) until it is made, never to sprites.
+- The door pictures' prompts take only the face, hair and build from each character sheet and dress them in ordinary modern clothes in the colours of their realm outfits. G-Mom's secret gets a picture of its own, `gmom_bedside`, and cuts between her and the boys (`morning_tristan`, `morning_henry`). 14 pictures are to be made.
+- No line changed, so every recorded clip still fits.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
+### The bedroom door ending (2026-12-22)
+
+- Ryan: the ending's group shots and the living room can't be drawn, so the epilogue is now his Rivendell idea. The boys wake, and the family comes through the bedroom door one at a time: Mom with her book, Uncle Ryan ducking, Aunt Kayla crocheting, Dad fixing the squeaky hinge (it was the kitchen sink), Logan's truck, and G-Mom last with a quiet look. Then her secret, the truck's spark, and a table laid for everyone. The living room is no longer used. Every character's recorded line there is kept as it was; 8 narrator lines are new and 7 are gone (`voice-tags.json`).
+- Pictures that were made but never shown are wired in: Bedimurk curled up, taking the truck and getting his glasses; the three hugs (G-Mom's on the bridge, then Mom's, Dad's and G-Mom's as their voices play on the ride home); the boys waking up; and a few of them behind the closing words.
+- `# picture: door_mom, none`: a list shows the first picture that is made (`firstMade` in the director), so the ending plays today with sprites and each new picture takes over once it is in. 13 are to be made: `door_open`, `door_mom`, `door_ryan`, `door_kayla`, `door_dad`, `door_logan`, `door_gmom`, `gmom_crystal`, `truck_glow`, `cake_table`, `morning_tristan`, `morning_henry`, `realm_lit`.
+- `# clip: opening_film` opens the story. Until Ryan's film is in, `drops/videos/opening_film.mp4` is a 5 s stand-in card and the bedroom scene plays on after it. The parts the film covers come out when it goes in.
+- Tests: `npm test` passed. The ending was played from Bedimurk's defeat to the last line in the dev build, with every change of picture looked at.
+
+### No tunnel, door creak or snoring (2026-12-21)
+
+- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). The Crossroads `# sound: wind` (hub) is cut too (Ryan). Every sound the story asks for is now in the game.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
+### The title page shows Ryan's lettered name (2026-12-21)
+
+- Ryan set the game's name in SwashingtonJF for the film. It's an Adobe Fonts face, which may not be bundled with the game, so his lockup comes in as a see-through picture: `drops/pictures/title_logo.png` (rendered at 3x from his Illustrator file, 1797 x 1572). `config.titleLogo` names it; the title page shows it in place of the typed name, with a thin brown edge so the gold reads on the vellum. With no such picture the typed name in Cinzel Decorative comes back.
+- Tests: `npm test` passed. Looked at the title page in the dev build at 1920 x 1080.
+
+### Everything lands on main; save check (2026-12-19)
+
+- Ryan: lock the game and merge it all to main. PR 18 (which carried 14 to 17) and then PR 21 (which carried 19 and 20 with their conflicts already resolved) were merged into `main`. 19 and 20 were closed since their commits are all in main. Main is now the same tree as the PR 21 branch.
+- `npm run save-check -- <build>` (new, `tools/save-check.mjs`): takes the story from an older build, makes a save at every choice, and loads each into the current story the way the game does. Old `main` (before the rewrite): 34 saves, 15 load exactly, 19 restart their scene, none go back to the very start. The playtest build (PR 18) and the Xbox build (PR 20): 26 saves, 16 exact, 10 restart their scene, none lost. The save shape (`Scene`) didn't change, so `SAVE_VERSION` stays 2; new settings (effects and voice volume, touch buttons) fill in from the defaults.
+- Voice files on Ryan's PC against the sheet (1,191 lines): every line has a clip except Logan's 14 (no voice ID set for him yet). 8 clips on the sheet are still on the voice maker's cut-off list.
+- Tests: `npm test` passed on the merged tree; `npm run save-check` as above.
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).

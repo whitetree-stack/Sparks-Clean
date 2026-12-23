@@ -391,10 +391,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       if (view.auto && !view.revealing) {
-        // A spoken line is heard to its end, then a short beat; an unspoken one waits long enough to read.
+        // A spoken line is heard to its end, then a short beat; an unspoken one (all of Logan's) waits long enough to read.
         if (sound.speaking()) return;
         const spoken = sound.voiceEndedAt > shownAt;
-        const wait = spoken ? 700 * settings.autoSpeed : (1100 + 40 * view.line.text.length) * settings.autoSpeed;
+        const wait = spoken ? 700 * settings.autoSpeed : Math.max(2200, 1100 + 40 * view.line.text.length) * settings.autoSpeed;
         if (now - Math.max(spoken ? sound.voiceEndedAt : shownAt, typedAt) >= wait) director.advance();
       }
     }, 40);
@@ -661,6 +661,8 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     }
     const picture = config.titleImage && media.image(config.titleImage);
     view.titleImage = picture ? assetUrl(picture) : null;
+    const logo = config.titleLogo && media.image(config.titleLogo);
+    view.titleLogo = logo ? assetUrl(logo) : null;
     view.autosave = autosave;
     view.unlocks = unlockList();
     sound.play("music", config.titleMusic);

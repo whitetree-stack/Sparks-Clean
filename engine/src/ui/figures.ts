@@ -21,6 +21,9 @@ const image = (name: string) => new Promise<Img | null>((done) => {
   i.src = assetUrl(`images/${name}.png`);
 });
 
+/** The open-mouth heads are left out while talking mouths are off (config.ts). */
+const picture = (name: string) => (!config.talkingMouths && /_talk\//.test(name) ? Promise.resolve(null) : image(name));
+
 /** Starts loading every figure. */
 export function loadFigures(): void {
   if (started) return;
@@ -28,7 +31,7 @@ export function loadFigures(): void {
   for (const id of Object.keys(figureDefs)) {
     const cut = id.indexOf("_");
     if (!config.figures.includes(id.slice(0, cut))) continue;
-    void loadFigure(image, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
+    void loadFigure(picture, id.slice(0, cut), id.slice(cut + 1)).then((made) => { if (made) ready.set(id, made); });
   }
 }
 
@@ -39,12 +42,11 @@ export function figureFor(who: string, outfit: string): { art: FigureArt; def: F
 
 type Sprite = (typeof view.sprites)[number];
 
-/** Whose eyes a figure looks at, in its canvas's pixels: the speaker, or if it is speaking, the nearest other character. */
+/** Whose eyes a figure looks at, in its canvas's pixels: whoever the director has it look at, else the nearest. */
 function target(canvas: HTMLCanvasElement, me: Sprite, rig: FigureRig): { x: number; y: number } | null {
   const others = view.sprites.filter((s) => s.who !== me.who);
   if (!others.length) return null;
-  const speaker = view.line?.who;
-  const other = others.find((s) => s.who === speaker && speaker !== me.who)
+  const other = others.find((s) => s.who === me.looksAt)
     ?? others.reduce((a, b) => (Math.abs(b.at.x - me.at.x) < Math.abs(a.at.x - me.at.x) ? b : a));
   const box = canvas.parentElement!, aspect = box.clientWidth / Math.max(1, box.clientHeight);
   const perPicture = canvas.height / me.at.height;
@@ -80,7 +82,7 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
     rig.calm = motion(1) === 0;
     rig.feel(sprite.figure!.emotion);
     rig.talking = view.line?.who === sprite.who && !view.choices.length;
-    rig.mouth = mouthOpen(sprite.who, now);
+    rig.mouth = config.talkingMouths && mouthOpen(sprite.who, now);
     rig.lookAt = target(canvas, sprite, rig);
     rig.update((now - last) / 1000);
     last = now;
@@ -90,7 +92,10 @@ export function figure(canvas: HTMLCanvasElement, first: Sprite) {
   };
   frame = requestAnimationFrame(tick);
   return {
-    update(next: Sprite) { sprite = next; },
+    update(next: Sprite) {
+      if (next.flip !== sprite.flip) rig.nudge();
+      sprite = next;
+    },
     destroy() { cancelAnimationFrame(frame); sizes.disconnect(); },
   };
 }

@@ -67,7 +67,9 @@
     {/key}
   {:else}
     <nav class="card" in:scale={pop()}>
-      {#if onTitle && titleParts}
+      {#if onTitle && view.titleLogo}
+        <h1 class="logo art"><img src={view.titleLogo} alt={view.title} /></h1>
+      {:else if onTitle && titleParts}
         <h1 class="logo"><span>{titleParts[1]}</span><small>{titleParts[2]}</small><span>{titleParts[3]}</span></h1>
       {:else}
         <h1>{onTitle ? view.title : "Paused"}</h1>
@@ -205,6 +207,20 @@
     font-style: italic;
     font-weight: 600;
     line-height: 1.4;
+  }
+
+  /* The lettered name as a picture: as wide as the typed one, with a thin edge added so it reads on the vellum. */
+  .logo.art {
+    padding: 0.35em 1.2em 0;
+  }
+
+  .logo.art img {
+    display: block;
+    width: 100%;
+    max-height: 4.6em;
+    object-fit: contain;
+    /* A thin brown edge so the gold holds up on the pale page. */
+    filter: drop-shadow(0 0 1.5px rgba(74, 42, 12, 0.55));
   }
 
   .logo::after {

@@ -669,12 +669,12 @@ class VerseLevel implements Level {
     g.stroke();
     g.shadowBlur = 0;
     g.fillStyle = "#fff6e0";
-    g.font = "700 48px Cinzel, Georgia, serif";
+    g.font = "700 48px Cinzel Variable, Georgia, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(def.key, x, by + 3);
     if (!this.padSeen && !this.touch) {
-      g.font = "600 26px Alegreya, Georgia, serif";
+      g.font = "600 26px Alegreya Variable, Georgia, serif";
       g.lineWidth = 6;
       g.strokeStyle = "rgba(20,12,6,0.85)";
       g.strokeText(`key ${KEYBOARD[k]}`, x, by + r + 20);

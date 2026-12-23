@@ -38,12 +38,12 @@ Henry: Hello? Anybody here? # face: smiling
 Pipwick: He's here somewhere, I'm sure of it. Probably elbow-deep in something. # face: nervous
 // --- MEETING DAD ---
 # room: clocktower_hall # with: tristan, henry, pipwick # face: henry neutral # face: pipwick neutral
-The group came around a corner and found a man bent over a workbench, with a wrench in one hand and a tiny screwdriver in his teeth.
+The group came around a corner and found a man bent over a workbench, with a wrench in one hand and a tiny screwdriver in his teeth. # picture: dad_workbench, none # push: 14
 He was so busy with a little brass mechanism that he didn't even look up.
 # enter: dad
 Dad: Almost got it... almost... come on, you little guy... # face: neutral
 # face: tristan confused
-Henry: Wait... is that...? # face: surprised
+Henry: Wait... is that...? # face: surprised # picture: none
 Henry: DAD! # face: cheering
 # sound: tetris_drop
 # face: dad surprised
@@ -103,17 +103,16 @@ Dad: Yep. He jammed acorns into the main gearbox. Took me two whole days to pick
 Dad: I had it handled, though. Pretty much. # face: neutral
 Pipwick: Did you, Guardian? # face: neutral
 Dad: ...Mostly handled. # face: laughing
-# sound: snoring
 A strange, rumbly sound drifted down from somewhere behind the big gears.
 Henry: What's that noise? # face: surprised
 Dad: Oh, that? I've been hearing it for two days. I figured it was a bad blower motor in the walls. # face: neutral
 Tristan: Dad... I think that's snoring. # face: unsure
 Henry held his lantern up and squeezed in behind the gears, with everybody else right behind him.
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry surprised
-There, curled up in a nest of old blankets in the darkest corner, was a raccoon in a long robe, fast asleep.
-The lantern light fell across his face. His eyes popped open, and he threw both paws over them.
+There, curled up in a nest of old blankets in the darkest corner, was a raccoon in a long robe, fast asleep. # picture: bedimurk_asleep, none # push: 14
+The lantern light fell across his face. His eyes popped open, and he threw both paws over them. # picture: bedimurk_awake, none
 Bedimurk: Ugh! Too bright! It's the middle of the DAY! # face: angry
-Henry: It's YOU! # face: determined
+Henry: It's YOU! # face: determined # picture: none
 # exit: bedimurk
 Bedimurk scrambled up the gears, quick as anything, and squeezed out through a crack in the wall.
 Dad: Huh. So that's my blower motor. # face: surprised

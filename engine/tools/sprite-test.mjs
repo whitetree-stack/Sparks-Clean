@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, SPRITE_FIT, facings, fitSprite, layered, lookTargets, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -38,19 +38,25 @@ assert.equal(mirrored(0.68), true, "right of the middle: mirrored to face left")
 assert.equal(mirrored(0.5), false, "in the very middle: as drawn");
 assert.equal(mirrored(0.2, "left"), true, "# look: left wins");
 assert.equal(mirrored(0.8, "right"), false, "# look: right wins");
-// Facing whoever speaks (Ryan: Tristan stood with his back to Pipwick while Pipwick talked)
+// Who looks at whom. Henry, Tristan and Kayla in a row, Tristan nearer to Henry than to her.
 {
-  const at = [0.2, 0.4, 0.6, 0.8];
-  const who = (s, extra = {}) => at.map((x, i) => ({ x, speaking: i === s, ...(extra[i] ?? {}) }));
-  assert.deepEqual(facings(who(3)), [false, false, false, true], "everyone turns right to the speaker on the right; the speaker faces left");
-  assert.deepEqual(facings(who(0)), [false, true, true, true], "the speaker on the left faces right; everyone else faces left to them");
-  assert.deepEqual(facings([0.2, 0.45, 0.6, 0.8].map((x, i) => ({ x, speaking: i === 1 }))), [false, false, true, true], "a speaker in the middle faces the nearest other character; the rest face the speaker");
-  assert.deepEqual(facings(who(2, { 0: { look: "right" } })), [false, false, true, true], "# look still wins");
-  assert.deepEqual(lookTargets([0.2, 0.45, 0.6, 0.8].map((x, i) => ({ x, speaking: i === 1 }))), [1, 2, 1, 1], "listeners look at the speaker; the speaker at the nearest other character");
-  assert.deepEqual(lookTargets([{ x: 0.3, speaking: false }, { x: 0.7, speaking: false }]), [null, null], "with nobody speaking, nobody is looked at");
-  assert.deepEqual(facings(at.map((x, i) => ({ x, before: i % 2 === 0 }))), [true, false, true, false], "on narration they keep the way they faced");
-  assert.deepEqual(facings([{ x: 0.3 }, { x: 0.7 }]), [false, true], "at first: toward the middle");
-  assert.deepEqual(facings([{ x: 0.7, speaking: true }]), [true], "someone alone keeps facing the middle");
+  const row = [{ who: "henry", x: 0.25, pair: "b" }, { who: "tristan", x: 0.45, pair: "b" }, { who: "kayla", x: 0.72 }];
+  const looks = (talk, people = row) => attend(people, talk).map((l) => `${l.at}${l.flip ? "<" : ">"}`).join(" ");
+  assert.equal(looks({ speaking: "kayla", heard: ["henry"] }), "kayla> kayla> henry<", "listeners face the speaker; she faces the one she answers");
+  assert.equal(looks({ speaking: "tristan", heard: ["kayla", "henry"] }), "tristan> kayla> tristan<", "a brother answers Kayla, though the other stands nearer and spoke last");
+  assert.equal(looks({ speaking: "tristan", heard: ["kayla"], named: ["henry"] }), "tristan> henry< tristan<", "but turns to his brother when he calls his name");
+  assert.equal(looks({ speaking: "tristan" }), "tristan> henry< tristan<", "with nobody heard yet: the nearest");
+  assert.equal(looks({ arrived: ["kayla"], heard: ["henry", "kayla"] }), "kayla> kayla> henry<", "on narration they turn to whoever walks in");
+  const before = row.map((p, i) => ({ ...p, before: [{ at: "tristan", flip: false }, { at: "henry", flip: true }, { at: "gone", flip: false }][i] }));
+  assert.equal(looks({}, before), "tristan> henry< null<", "on narration they keep looking at the same person; nobody is left facing off stage");
+  assert.equal(looks({ speaking: "kayla", heard: ["henry"] }, row.map((p) => (p.who === "tristan" ? { ...p, look: "left" } : p))), "kayla> kayla< henry<", "# look wins");
+  assert.deepEqual(attend([{ who: "pip", x: 0.7 }], { speaking: "pip" }), [{ at: null, flip: true }], "someone alone faces the middle");
+  const cast = [{ who: "dad", name: "Dad" }, { who: "kayla", name: "Aunt Kayla" }, { who: "henry", name: "Henry", also: ["boys"] }];
+  const called = (text) => calledByName(text, cast).join();
+  assert.equal(called("Thanks, Dad!"), "dad");
+  assert.equal(called("Aunt Kayla?!"), "kayla");
+  assert.equal(called("Go get 'em, boys! And tell your Aunt Kayla I was careful!"), "henry");
+  assert.equal(called("And we saw Dad there. Dad's hammer is huge."), "", "talked about, not talked to");
 }
 
 assert.deepEqual(tintFor([128, 128, 128], 0.5), [1, 1, 1], "plain grey light changes nothing");
@@ -77,4 +83,11 @@ const leaning = { ...anchors, pip_everyday_sad: { size: 1, anchor: [0, -700], he
 const sad = fitSprite("pip_everyday_sad", fig, leaning);
 assert.ok(CANVAS.feet - (sad.y + sad.scale * fig.feet) <= SPRITE_FIT.float + 1e-9, "a crouch lifts the feet only so far");
 assert.equal(fitSprite("pip_everyday_happy", { ...fig, top: 300 }, anchors).anchored, false, "drawn again since measuring: on its feet");
+
+// Close-ups: a whole figure of the height given, its head at the top line, drawn at the same size as a full sprite's.
+const near = fitCloseUp({ top: 10, feet: 2047, middle: 680 }, 3400);
+assert.ok(Math.abs(near.scale * 3400 - CLOSE_UP.figure) < 1e-9 && Math.abs(near.y + near.scale * 10 - CANVAS.top) < 1e-9, "sized by the whole figure, head at the top");
+const seen = placeFor(1.4, 1.6, CLOSE_UP.figure);
+assert.ok(Math.abs(seen.top + (seen.height * CANVAS.top) / CANVAS.height - 0.2) < 1e-9, "the head is one whole figure above the floor");
+assert.deepEqual(layered([{ x: 0.5 }, { x: 0.2, front: true }]).map((s) => s.x), [0.5, 0.2], "whoever is in front is drawn last");
 console.log("sprite-test: all passed");

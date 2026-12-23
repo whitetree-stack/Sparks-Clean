@@ -46,6 +46,8 @@ export const view = $state({
   titleClip: null as string | null,
   /** URL of a picture for that panel when there is no clip. */
   titleImage: null as string | null,
+  /** URL of the game's name as lettered art, used on the title page instead of the typed name. */
+  titleLogo: null as string | null,
   /** True when there is a window of our own to close. */
   canQuit: false,
   /** The autosave, if there is one to continue from. */
@@ -96,10 +98,13 @@ export const view = $state({
     key: string; src: string; talk: string; left: string; top: string; width: string; height: string; z: number;
     /** Drawn mirrored, to face left (every sprite is drawn facing right). */
     flip: boolean;
-    /** Who it is, and the side they leave by: -1 left, 1 right (the nearer edge). */
-    who: string; side: number;
-    /** The filter that tints the sprite to the light of its picture (tints). */
+    who: string;
+    /** Whom they look at (cast id), or null. */
+    looksAt: string | null;
+    /** The filter that tints the sprite to the light of its picture (tints), or "" for none. */
     tint: string;
+    /** A close-up, which steps forward as it comes in. */
+    close: boolean;
     /** Where they stand, as fractions of the picture: x across the middle of the feet, top and height down. */
     at: { x: number; top: number; height: number };
     /** Drawn as a figure (src/ui/figures.ts) in this outfit and feeling instead of the still picture; null for the still. */
@@ -107,12 +112,12 @@ export const view = $state({
     /** The shadows of the characters in front, drawn only on this one. */
     shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],
-  /** How sprites come and go: exactly as the picture does when it changes with them, otherwise a quick crossfade. */
+  /** How sprites come and go: exactly as the picture does when it changes with them, otherwise one after the other. */
   spriteFade: { out: 1, outDelay: 200, in: 200, delay: 0 },
-  /** Who is leaving the picture in this change: they ease out of frame as they fade (sprites.mjs: SPRITE_EXIT). */
-  spriteLeaving: [] as string[],
-  /** The picture stays, so whoever stays glides to their new place rather than jumping. */
-  spriteGlide: false,
+  /** Who is leaving the picture in this change, and the side they ease out by as they fade: -1 left, 1 right, 0 on the spot. */
+  spriteLeaving: {} as Record<string, number>,
+  /** The picture stays, so whoever stays glides to their new place rather than jumping: the wait before it, or null to jump. */
+  spriteGlide: null as number | null,
   /**
    * The light of the last few pictures on the sprites: red, green and blue multipliers (see tintFor in sprites.mjs).
    * One filter per picture, so sprites fading out with the old room keep its light while the new ones take the new.
@@ -149,10 +154,23 @@ const share = (x: number) => Math.min(1, Math.max(0, x));
  * thing runs on the compositor: Svelte's own delay is a timer on the page's thread, and the story's work at a change
  * of scene held it back by a third of a second, leaving the screen black and the sprites late.
  */
-export function fadeIn(_node: Element, { delay = 0, duration = 260 }: { delay?: number; duration?: number } = {}) {
+export function fadeIn(_node: Element, { delay = 0, duration = 260, step = false }: { delay?: number; duration?: number; step?: boolean } = {}) {
+  // Stepping forward: a slower fade, from a little further back (a close-up coming through the door).
+  if (step && motion(1)) return stepIn(delay, 900);
   const total = delay + duration;
   // Never quite 0 while waiting, so the browser paints it (and is ready) before it shows.
   return { duration: Math.max(1, total), css: (t: number) => `opacity: ${Math.max(0.002, share((t * total - delay) / Math.max(1, duration)))}` };
+}
+
+function stepIn(delay: number, duration: number) {
+  const total = delay + duration;
+  return {
+    duration: total,
+    css: (t: number) => {
+      const p = share((t * total - delay) / duration), near = 1 - Math.pow(1 - p, 3);
+      return `opacity: ${Math.max(0.002, share(p * 2.2))}; transform-origin: 50% 45%; transform: translateY(${(1 - near) * 2}%) scale(${0.9 + 0.1 * near})`;
+    },
+  };
 }
 
 /** Ease in and out, for someone walking off. */

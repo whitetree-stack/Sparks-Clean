@@ -170,7 +170,8 @@ function scanFile(file, storyDir, scan) {
       const use = (kind, v) => scan.uses.push({ kind, value: v, file, line });
       const people = () => value.split(/[,\s]+/).filter((w) => w && w !== "nobody" && w !== "and");
       if (!TAGS.includes(key)) scan.unknownTags.push({ tag, file, line });
-      else if (key === "room" || key === "time" || key === "picture" || key === "clip") use(key, value);
+      else if (key === "room" || key === "time" || key === "clip") use(key, value);
+      else if (key === "picture") value.split(",").map((name) => name.trim()).filter(Boolean).forEach((name) => use(key, name));
       else if (key === "music" || key === "ambience") {
         const name = value.replace(/\s+\d+(\.\d+)?$/, "");
         if (name && name !== "stop") use(key, name);
