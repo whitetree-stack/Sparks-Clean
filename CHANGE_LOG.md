@@ -2,6 +2,23 @@
 
 Newest first.
 
+### QC leftovers: Henry's lantern, the film's buttons, and story lines out of order (2026-12-23)
+
+- Ryan: hide the buttons during the film. Auto, Skip, Hide, Log and Menu are put away while a film plays and come back with the first line. Start still opens the menu, and a tap or A still skips a film seen before.
+- Henry wore his lantern on his belt from the first scene, long before Aunt Kayla gives it to him. He now wears the same armor without it (`# wear: henry squire`) until "My very own lantern?!". Six new body pictures, `images/creatures/henry_squire_stances_1` and `_2`, are his own with the lantern painted out, using the belt and tunic from his still sprites; they are not in git. If they are missing he is drawn from his still sprites. `stills` in `story/cast.json` lets an outfit borrow another's still sprites.
+- Tristan only says Bedimurk ran from Henry's lantern "again" once that has happened, at the Crossroads after the second lantern. It was wrong when the Conservatory came first.
+- After the fourth lantern Pipwick no longer says there are more regions to help, in the valley or the Conservatory. In the Conservatory he uses a line already recorded for the clocktower.
+- Six narrator lines straight after minigames were in the present tense while everything round them is in the past. They are cut and kept as `// CUT (recorded...)` comments: the next line tells the same thing. No line needs a new recording.
+- Tests: every part of `npm test` passed; `npm run save-check` against builds 14 and 17: all 43 saves of each load exactly. (A save made in the library before the gift, on an older build, keeps the lantern on his belt until then.) The scene lists before and after differ only in the lines above. Every changed scene was looked at in Chromium 101 (the Flip 2's), and the film was tried with an imitated controller. Not tried on the Flip 2.
+
+### QC scan: closing the game no longer loses a chapter (2026-12-23)
+
+- The game only saved at choices, and whole chapters have none: closing it anywhere after "We're ready! Let's go!" sent Continue back to the Crossroads, even from the last scene, and the library and the second half of each region went the same way. It now also saves when a minigame ends, so at most the stretch since the last choice or minigame is replayed. The save's shape is unchanged, and "Back to last choice" still goes to the last choice.
+- "New game" is one press away from "Continue" and took over its save. A game played for ten minutes or more is now kept, and shows in Load as "Before New game". The quick save, which only a keyboard can make, is left out of Load while it is empty.
+- A on the controller skips the opening film once it has been seen, and cuts short a pause, as a tap on the screen already did.
+- New `save-test`, part of `npm test`: plays the whole story through the real director and checks that every minigame leaves a save that carries on with the very next line, in the same place with the same music.
+- Tests: every part of `npm test` passed on the build waiting to be installed (build 17) plus this change; `npm run save-check` against that build and the one on the Flip 2: all 43 saves of each load exactly. In Chromium 101 (the Flip 2's), finishing the Skybridge Crossing, closing the browser and pressing Continue went back to the Crossroads before and carries on after the game now; with an imitated controller, A skipped the film the second time, and the game before New game loaded from Load. Not tried on the Flip 2.
+
 ### Aunt Kayla holds out the pouch and the lantern (2026-12-23)
 
 - Ryan: the gifts should appear in Aunt Kayla's hand, held out to the boys, then grow larger on the screen before fading off. The pouch now sits on her open palm and the lantern hangs from it by its strap; on the next line each one comes up large in the middle while the room dims, and then it fades off. The magic shimmer moved to the line where the lantern first appears. No spoken words changed.

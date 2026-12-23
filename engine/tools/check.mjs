@@ -64,7 +64,9 @@ for (const use of scan.uses) {
 // Every character needs at least a neutral sprite in every outfit worn.
 for (const [who, worn] of outfits) {
   if (!scan.uses.some((u) => u.kind === "who" && u.value.toLowerCase() === who)) continue;
-  for (const outfit of worn) if (!has("images", `sprites/${who}_${outfit}_neutral`)) want(`assets/images/sprites/${who}_${outfit}_neutral`, "story/cast.json");
+  for (const outfit of new Set([...worn].map((o) => cast[who].stills?.[o] ?? o))) {
+    if (!has("images", `sprites/${who}_${outfit}_neutral`)) want(`assets/images/sprites/${who}_${outfit}_neutral`, "story/cast.json");
+  }
 }
 
 if (missing.length) {

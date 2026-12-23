@@ -228,6 +228,12 @@ export const figureDefs: Record<string, FigureDef> = {
   },
 };
 
+/**
+ * Henry before Aunt Kayla gives him his lantern ("# wear: henry squire"): the same bodies with the lantern painted out,
+ * so the same measurements.
+ */
+figureDefs.henry_squire = figureDefs.henry_armor;
+
 
 /** Redraws a head from another sheet so its size and neck point match `to`, and the rig can treat both sets alike. */
 function refit(img: Img, from: { scale: number; neck: Vec }, to: { scale: number; neck: Vec }): Img {

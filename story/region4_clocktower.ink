@@ -162,7 +162,7 @@ Dad: Watch which ones start turning. If a gear's turning, you're on the right tr
 # sound: game_start
 // Gear Fit plays once this line is read: eight walls, Tristan and Henry taking turns. It sets gears_aligned.
 Dad: You've got this. # game: gear_fit gears_aligned
-The boys hang gear after gear, until the turn runs all the way to the clock hands.
+// CUT (recorded; it was in the present tense): The boys hang gear after gear, until the turn runs all the way to the clock hands.
 { gears_aligned: -> clocktower_gears_victory | -> clocktower_gears_retry }
 
 = clocktower_gears_retry
@@ -217,7 +217,7 @@ Dad: Squirrels out, birds in. Here they come!
 # sound: game_start
 // Cuckoo Chaos plays once this line is read, Tristan and Henry taking turns. It sets clock_cleared.
 The first little door flew open with a clack. # game: cuckoo_chaos clock_cleared
-The boys flash door after door until the last squirrel scampers off with his acorns.
+// CUT (recorded; it was in the present tense): The boys flash door after door until the last squirrel scampers off with his acorns.
 { clock_cleared: -> clocktower_victory | -> clocktower_cuckoos_retry }
 
 = clocktower_cuckoos_retry

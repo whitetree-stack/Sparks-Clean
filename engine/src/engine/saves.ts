@@ -30,11 +30,11 @@ export interface Scene {
   wardrobe: Record<string, string>;
 }
 
-/** A point in the story the game can return to. Always a choice, or the very start. */
+/** A point in the story the game can return to: a choice, the line after a minigame, or the very start. */
 export interface Checkpoint {
   /** Ink's own record of the story: position, variables, what has been visited. */
   ink: string;
-  /** The knot the choice belongs to. If the script has changed so much that `ink` no longer loads, the story restarts from this knot. */
+  /** The knot it belongs to. If the script has changed so much that `ink` no longer loads, the story restarts from this knot. */
   knot: string;
   /** The last line spoken before this point, shown in the slot list. */
   label: string;
@@ -93,6 +93,8 @@ export interface Persistent {
 
 export const AUTO_SLOT = "auto";
 export const QUICK_SLOT = "quick";
+/** The game that was under way when "New game" was last pressed, so a stray press can be undone from Load. */
+export const KEPT_SLOT = "before-new-game";
 export const MANUAL_SLOTS = ["1", "2", "3", "4", "5", "6"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -153,7 +155,7 @@ export class SaveStore {
 
   /** Every slot, in menu order, with null for the empty ones; `newer` and `foreign` mark one this build must not touch. */
   async listSlots(): Promise<{ slot: string; save: SaveFile | null; newer: boolean; foreign: "" | "game" }[]> {
-    const slots = [AUTO_SLOT, QUICK_SLOT, ...MANUAL_SLOTS];
+    const slots = [AUTO_SLOT, KEPT_SLOT, QUICK_SLOT, ...MANUAL_SLOTS];
     return Promise.all(slots.map(async (slot) => ({ slot, ...(await this.inspectSlot(slot)) })));
   }
 

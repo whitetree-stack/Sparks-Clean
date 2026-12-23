@@ -21,7 +21,7 @@ Then open http://localhost:1420. The page reloads when you change the story.
 | Folder | What it holds |
 |---|---|
 | `story/main.ink` | The story. It can `INCLUDE` other `.ink` files in the same folder. |
-| `story/cast.json` | The characters: an id, a name, a colour for their name tab, how tall they stand, and `"apart": true` for someone who keeps a little apart from the group (Bedimurk). |
+| `story/cast.json` | The characters: an id, a name, a colour for their name tab, how tall they stand, and `"apart": true` for someone who keeps a little apart from the group (Bedimurk), and `stills`: an outfit that borrows another's still sprites (Henry's `squire`, his armor before he has his lantern, borrows `armor`'s). |
 | `drops/` | Where you put new pictures, videos and sound. Not published. |
 | `engine/assets/` | What the game plays. Filled by `npm run drops`. |
 | `engine/src/dev/` | Dev mode: the page that jumps anywhere in the game. |
@@ -115,7 +115,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
-With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held. During a film the buttons at the top right are put away; Start still opens the menu, and A skips a film seen before.
 
 ### Dev mode
 
