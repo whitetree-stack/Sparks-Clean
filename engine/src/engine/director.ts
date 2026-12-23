@@ -284,6 +284,8 @@ export class Director {
   private history: Checkpoint[] = [];
   /** For each entry in `history`, how long `said` was when it was taken. */
   private marks: number[] = [];
+  /** Taken when the last minigame ended, until the next choice. Saves use it; "Back to last choice" passes it by. */
+  private afterGame: Checkpoint | null = null;
   /** The last line spoken; names the checkpoint in the save list. */
   private label = "";
   /** True when ink has just been put back on a choice that is already in `history`. */
@@ -373,9 +375,9 @@ export class Director {
     });
   }
 
-  /** Where a save made now would return to: the last choice, or the start. */
+  /** Where a save made now would return to: the last choice or minigame, whichever is later, or the start. */
   checkpoint(): Checkpoint | null {
-    return this.history[this.history.length - 1] ?? null;
+    return this.afterGame ?? this.history[this.history.length - 1] ?? null;
   }
 
   canGoBack(): boolean {
@@ -520,7 +522,11 @@ export class Director {
         const outcome = await this.playGame(run.game);
         // Lines after the game may read its result, so it is set before ink words them.
         this.setResult(run.game, outcome);
-        if (run.choices.length === 0) continue;
+        if (run.choices.length === 0) {
+          // Whole chapters pass without a choice, so a finished minigame is a place to come back to as well.
+          this.onCheckpoint((this.afterGame = this.snapshot(run.lines[run.lines.length - 1]?.knot ?? "")));
+          continue;
+        }
         this.story.state.LoadJson(start);
         this.setResult(run.game, outcome);
         run.choices = this.readRun(true).choices;
@@ -570,8 +576,8 @@ export class Director {
   }
 
   /** Remember the story as it stands now. */
-  private commit(knot: string): Checkpoint {
-    const checkpoint: Checkpoint = {
+  private snapshot(knot: string): Checkpoint {
+    return {
       ink: this.story.state.toJson(),
       knot,
       label: this.label,
@@ -579,6 +585,12 @@ export class Director {
       ambience: this.sound.current("ambience"),
       scene: copyScene(this.scene),
     };
+  }
+
+  /** Make a choice point of where the story stands. */
+  private commit(knot: string): Checkpoint {
+    const checkpoint = this.snapshot(knot);
+    this.afterGame = null;
     this.history.push(checkpoint);
     this.marks.push(this.said.length);
     if (this.history.length > HISTORY) {
@@ -593,6 +605,7 @@ export class Director {
    * @param mark how long `said` was when the checkpoint was taken
    */
   private restore(checkpoint: Checkpoint, mark: number): boolean {
+    this.afterGame = null;
     this.label = checkpoint.label;
     // The line shown again beside the choice: everyone faces its speaker straight away, not from the next line.
     this.speaking = this.speakerOf(checkpoint.label);

@@ -4,15 +4,15 @@
 -->
 <script lang="ts">
   import { getContext } from "svelte";
-  import { AUTO_SLOT, MANUAL_SLOTS, QUICK_SLOT, type SaveFile } from "../../engine/saves";
+  import { AUTO_SLOT, KEPT_SLOT, MANUAL_SLOTS, QUICK_SLOT, type SaveFile } from "../../engine/saves";
   import { view, type Actions } from "../view.svelte";
 
   let { mode }: { mode: "save" | "load" } = $props();
   const actions = getContext<Actions>("actions");
 
-  // Autosave and quick save are written by the game, so they are only loaded.
+  // Autosave, quick save and the game before "New game" are written by the game, so they are only loaded.
   const shown = $derived(
-    mode === "save" ? view.slots.filter(({ slot }) => MANUAL_SLOTS.includes(slot)) : view.slots,
+    mode === "save" ? view.slots.filter(({ slot }) => MANUAL_SLOTS.includes(slot)) : view.slots.filter(({ slot, save }) => save || (slot !== KEPT_SLOT && slot !== QUICK_SLOT)),
   );
 
   /** The slot that has been pressed once and is asking before it is overwritten. */
@@ -34,6 +34,7 @@
   function name(slot: string): string {
     if (slot === AUTO_SLOT) return "Autosave";
     if (slot === QUICK_SLOT) return "Quick save";
+    if (slot === KEPT_SLOT) return "Before New game";
     return `Slot ${slot}`;
   }
 
