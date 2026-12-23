@@ -690,15 +690,11 @@
   },
   "story_items": {
     "rows": 2,
-    "cols": 4,
+    "cols": 2,
     "align": "center",
     "files": [
-      "items/goggles",
-      "items/pouch",
-      "items/robe_scrap",
-      "items/crystal_chip",
-      "items/acorn_caps",
       "items/game_book",
+      "items/crystal_chip",
       "items/pebble",
       "items/checkers_board"
     ]
