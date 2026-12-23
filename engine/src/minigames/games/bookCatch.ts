@@ -2,12 +2,15 @@
 // along the ledge and press A to clap it shut on the runes that match the disc below it; wrong ones bounce off
 // harmlessly. Both halves swing up and meet, so the shut book stands on its spine. Each shelf filled lights more of
 // the Lantern of Knowledge. Later shelves change the rune as you go (the next ones wait beside the disc), drip ink
-// that glues the pages shut for a moment, speed up, and finally blow gusts through the library.
+// that glues the pages shut for a moment, speed up, and finally blow gusts through the library. The shelves themselves
+// are in bookShelves.ts.
 
 import { canvas, clamp, damp, drawCover, easeOut, glowOf, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Sfx } from "../framework/sfx";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
+import { restored } from "../framework/progress";
+import { SHELVES, STORY_SHELVES, type ShelfSpec } from "./bookShelves";
 
 const RUNES = 8;
 
@@ -34,15 +37,6 @@ interface Art {
   warm: Img;
   vignette: Img;
 }
-
-/** How each shelf plays. Easy mode slows it and widens the catch (see `level`). */
-const SHELVES = [
-  { kinds: 3, fall: 140, every: 1.7, need: 6, retarget: 0, ink: 0, gusts: false },
-  { kinds: 4, fall: 160, every: 1.45, need: 8, retarget: 4, ink: 0, gusts: false },
-  { kinds: 4, fall: 165, every: 1.35, need: 10, retarget: 4, ink: 0.18, gusts: false },
-  { kinds: 6, fall: 190, every: 1.15, need: 10, retarget: 3, ink: 0.12, gusts: false },
-  { kinds: 8, fall: 180, every: 1.2, need: 12, retarget: 3, ink: 0.16, gusts: true },
-];
 
 /** Rune kinds that are not runes. */
 const SHARD = -1, INK = -2;
@@ -101,6 +95,10 @@ interface Rune {
   /** Where a caught rune flies to: the book that caught it. */
   into: number;
   from: { x: number; y: number };
+  /** A twin comes along for free: missing it costs nothing. */
+  twin?: boolean;
+  /** It has bounced off the ledge once already. */
+  sprung?: boolean;
 }
 
 type BookState = "open" | "closing" | "shut" | "opening";
@@ -133,7 +131,7 @@ class Shelf implements Level {
   shards = 0;
   hud: Hud;
 
-  private cfg: (typeof SHELVES)[number];
+  private cfg: ShelfSpec;
   private bookW: number;
   private runeH: number;
   private zoneW: number;
@@ -182,7 +180,7 @@ class Shelf implements Level {
     const expected = (this.cfg.need / 0.45) * this.cfg.every;
     this.shardAt = expected * rand(0.3, 0.6);
     for (let i = 0; i < 46; i++) this.dust.push({ x: rand(0, W), y: rand(0, H * 0.85), vx: rand(-8, 8), vy: rand(-6, 10), s: rand(6, 16), a: rand(0.15, 0.5) });
-    this.lantern = (c.cleared + 0) / c.levels;
+    this.lantern = restored(level, STORY_SHELVES, 0);
     this.hud = {
       hearts: this.hearts,
       heartsMax: this.hearts,
@@ -240,7 +238,7 @@ class Shelf implements Level {
     this.runes = this.runes.filter((r) => r.state !== "fizzle" || r.t < 0.6);
 
     // The lantern brightens with the shelf.
-    const goal = (this.c.cleared + Math.min(1, this.caught / this.cfg.need)) / this.c.levels;
+    const goal = restored(this.c.level, STORY_SHELVES, this.caught / this.cfg.need);
     this.lantern = damp(this.lantern, goal, 3, dt);
     this.heartShake = Math.max(0, this.heartShake - dt * 3);
 
@@ -248,7 +246,7 @@ class Shelf implements Level {
     this.stepMotes(dt);
 
     this.hud.hearts = this.hearts;
-    this.hud.progress = this.caught;
+    this.hud.progress = Math.min(this.caught, this.cfg.need);
     this.hud.icons = [this.c.art.runeUrls[book.target]];
   }
 
@@ -326,7 +324,7 @@ class Shelf implements Level {
     const want = this.book.target;
     const onScreen = this.runes.some((r) => r.state === "fall" && r.kind === want);
     // About half the runes match; never too long without one.
-    const match = !onScreen && this.sinceMatch >= 1 ? true : Math.random() < (this.cfg.kinds <= 3 ? 0.5 : 0.45);
+    const match = !onScreen && this.sinceMatch >= 1 ? true : Math.random() < (this.cfg.match ?? (this.cfg.kinds <= 3 ? 0.5 : 0.45));
     const others = this.kinds.filter((k) => k !== want);
     const ink = !isShard && !match && Math.random() < this.cfg.ink / 0.55;
     const kind = isShard ? SHARD : ink ? INK : match || others.length === 0 ? want : pick(others);
@@ -334,11 +332,22 @@ class Shelf implements Level {
     let x = rand(280, 1500);
     for (let i = 0; i < 6 && Math.abs(x - this.lastX) < 220; i++) x = rand(280, 1500);
     this.lastX = x;
-    const fall = this.cfg.fall * this.speedScale * rand(0.9, 1.12) * (isShard ? 0.8 : 1);
-    this.runes.push({
-      kind, x, y: -this.runeH, base: x, vx: 0, vy: fall, fall, phase: rand(0, 6.28), sway: rand(18, 46) * (isShard ? 1.6 : 1),
+    const { mix, sway = 1, twins = 0, crowd = 0 } = this.cfg;
+    const pace = isShard ? 0.8 : mix ? rand(1 - mix, 1 + mix) : rand(0.9, 1.12);
+    const fall = this.cfg.fall * this.speedScale * pace;
+    const rune: Rune = {
+      kind, x, y: -this.runeH, base: x, vx: 0, vy: fall, fall, phase: rand(0, 6.28), sway: rand(18, 46) * (isShard ? 1.6 : sway),
       rot: 0, spin: 0, t: 0, state: "fall", into: 0, from: { x, y: 0 },
-    });
+    };
+    this.runes.push(rune);
+    if (kind === want && Math.random() < twins) {
+      const base = x + (x < 890 ? 1 : -1) * 118;
+      this.runes.push({ ...rune, base, x: base, from: { x: base, y: 0 }, twin: true });
+    } else if (!isShard && others.length && Math.random() < crowd) {
+      // company, well to one side of it
+      const base = x < 890 ? rand(x + 230, 1500) : rand(280, x - 230);
+      this.runes.push({ ...rune, kind: pick(others), base, x: base, y: rune.y - rand(0, 90), phase: rand(0, 6.28), from: { x: base, y: 0 } });
+    }
     if (isShard) this.sfx.chime(9, { gain: 0.12, length: 1.2 });
   }
 
@@ -408,18 +417,27 @@ class Shelf implements Level {
       book.flip = 1;
       this.sfx.whoosh({ gain: 0.12, length: 0.4, from: 900, to: 2400 });
     }
-    if (this.caught >= this.cfg.need) this.win();
+    if (this.caught >= this.cfg.need && this.state === "playing") this.win();
   }
 
   /** A rune that reached the ledge without being caught fades away. A matching one costs a heart. */
   private land(r: Rune): void {
+    if (this.cfg.springs && r.kind >= 0 && !r.sprung && this.state === "playing") {
+      r.sprung = true;
+      r.state = "bounce";
+      r.y = this.ledgeTop - this.runeH * 0.25;
+      r.vy = -rand(620, 720);
+      r.vx = rand(-90, 90);
+      this.sfx.pop(0.08);
+      return;
+    }
     r.state = "fizzle";
     r.t = 0;
     const a = this.c.art;
     for (let i = 0; i < 7; i++) this.fx.add({ x: r.x + rand(-30, 30), y: r.y + rand(-10, 20), vx: rand(-40, 40), vy: rand(-90, -40), img: a.mote, size: rand(20, 40), life: rand(0.5, 0.9), drag: 0.4, grow: 1.6 });
     if (r.kind === INK) this.splat(r.x, this.seat - 6, 0.7);
     if (this.state !== "playing" || r.kind < 0) return;
-    if (r.kind === this.book.target) {
+    if (r.kind === this.book.target && !r.twin) {
       this.hearts--;
       this.lost++;
       this.heartShake = 1;
@@ -451,7 +469,7 @@ class Shelf implements Level {
     return this.lost === 0 ? 3 : this.lost <= slack ? 2 : 1;
   }
 
-  /** Gusts on the last shelf: a whisper of warning, then the air pushes every rune one way. */
+  /** Gusts on the windy shelves: a whisper of warning, then the air pushes every rune one way. */
   private weather(dt: number): void {
     const w = this.wind;
     if (this.cfg.gusts && this.state === "playing") {
@@ -475,7 +493,7 @@ class Shelf implements Level {
       if (w.t > 2.2) {
         w.t = -1;
         w.force = 0;
-        w.next = rand(3.5, 6);
+        w.next = rand(...(this.cfg.gustEvery ?? [3.5, 6]));
       }
     }
     for (const d of this.dust) {
@@ -751,6 +769,8 @@ class Shelf implements Level {
     g.save();
     g.translate(r.x, r.y);
     g.rotate(r.rot);
+    // a coin turns about its middle: full on for a good while, then edge-on for a moment
+    if (this.cfg.coins && r.kind >= 0 && r.state !== "caught") g.scale(clamp(Math.abs(Math.cos(r.t * 1.5 + r.phase)) * 1.6, 0.07, 1), 1);
     g.globalCompositeOperation = "lighter";
     g.globalAlpha = alpha * pulse * 0.8 * boost > 1 ? 1 : alpha * pulse * 0.8 * boost;
     const gs = size * 1.9;
@@ -913,17 +933,11 @@ export const bookCatch: MinigameDef<Art> = {
   title: "Book Catch",
   place: "The Luminous Library · Aunt Kayla",
   levels: SHELVES.length,
+  storyLevels: STORY_SHELVES,
   levelName: (i) => `Shelf ${i + 1}`,
-  goal: (i) =>
-    [
-      "Clap the book shut on the runes that match the disc below it.",
-      "The book wants a new rune as you go. The small discs show what comes next.",
-      "Ink is dripping from the high shelves! Don't catch it, or the pages stick shut.",
-      "More runes, and faster. Keep an eye on the disc.",
-      "A wind is blowing through the library! Runes, ink and gusts.",
-    ][i] ?? "Catch the matching runes.",
+  goal: (i) => SHELVES[i]?.goal ?? "Catch the matching runes.",
   hint: (i) =>
-    i >= 2
+    SHELVES[i]?.ink
       ? "Let the ink drops fall past. If you catch one, the book stays shut for a moment."
       : "Wait until the rune is just above the pages, then press A. Easy mode makes the book bigger.",
   controls: () => [

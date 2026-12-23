@@ -2,6 +2,26 @@
 
 Newest first.
 
+### 92 more arcade levels: Cuckoo Chaos, Book Catch, Crystal Song and Hold the Light (2026-12-23)
+
+- The other four short games. The story still plays exactly the levels it did; Book Catch and Crystal Song now say how many those are (`storyLevels`), so it can't run on into the new ones.
+- Cuckoo Chaos goes from 8 hours to 30 (`games/cuckooHours.ts`): doors that open in turn round the clock, mirrored doors, left doors only, three at once, choirs of cuckoos with one squirrel among them, and squirrels that peek twice.
+- Book Catch goes from 5 shelves to 30 (`games/bookShelves.ts`): twin runes (the second is a bonus: missing it costs nothing), springy runes, runes that turn over like coins, feathers, quick and slow ones, harvests where nearly all match, and more wind.
+- Crystal Song goes from 5 verses to 30 (`games/crystalVerses.ts`). Thirteen are real songs whose first lines need only four notes: Twinkle Twinkle, Jingle Bells, Old MacDonald, Up on the Housetop, Silent Night, Jolly Old Saint Nicholas, Auld Lang Syne and others, all long out of copyright. The crystals are tuned to each song, and the strip leaves a gap where a line ends.
+- Hold the Light goes from 4 waves to 24 (`games/holdWaves.ts`), then Endless: five more nights of four waves. Each night starts a new light with a few powers to pick, against its own critters: wings, slimes, rats, thunder, and all of them. Giants, twice the size, leave big motes and a heart. Endless is now the 25th level; its best time is kept, but any stars it had show on wave 5.
+- In these games each extra level lights its lantern (or melts its frost) from nothing to full by itself (`framework/progress.ts`).
+- `more-levels-test` checks the four lists and runs with `npm test`.
+- Tests: every part of `npm test` passed. Every level of the four games started and drew without an error. A simulated player at two skills played every level 10 times or more: the better one won most levels at least 9 times in 10, the weaker one had trouble mainly on the last few, and won most of those in easy mode. The songs were checked note by note on paper, not by ear. Not tried by hand or on the Flip 2 yet.
+
+### 61 more arcade levels: Skybridge Crossing and Vine Blaster (2026-12-23)
+
+- Ryan: more levels for the games whose Minigames page had nothing the story doesn't. The story plays exactly what it did before.
+- Skybridge Crossing goes from 4 stretches to 40 (`games/skybridgeMoreLevels.ts`). `tools/skybridge-gen.mjs` lays each one out from a hand-written plan of set pieces (bridges, slides, lifts, chimneys, light planks, gusts and so on), and keeps it only if it is tidy (gaps between rock at least 4 across, 4 clear rows overhead, nothing nasty by the start, the gate or a lantern) and can be played.
+- `skybridge-test` now also plays every stretch in real time, with the planks, lights and gusts moving, and never needs the double jump. The clockwork it uses is the game's own (moved from `skybridge.ts` to `skybridgeLevels.ts`). It runs on every core.
+- No trees where a ledge or a plank hangs low overhead.
+- Vine Blaster goes from 5 waves to 30 (`games/vineWaves.ts`): packs, pincers, spore storms, old guards, gift nights and four more Bramble Hearts. Each extra wave frees the Beacon from caged to shining by itself. `vine-blaster-test` checks the list.
+- Tests: every part of `npm test` passed. The checker's moves were also fed to the real Skybridge game for all 40 stretches (critters off): every one was won without losing a heart. A simulated player with slow, shaky aim won the plain waves nearly every time and the Bramble Hearts about 7 times in 10 (nearly always in easy mode). Not tried on the Flip 2 yet.
+
 ### New back-view boys in Cuckoo Chaos and Vine Blaster (2026-12-22)
 
 - Ryan's two new sheets, `drops/sheets/tristan_back_aim` and `henry_back_aim`: each boy painted whole from behind, four times (waiting, aiming level, diagonally and steeply up). They replace the turning-arm version, which looked unnatural, and the older jointed boys in these two games.
