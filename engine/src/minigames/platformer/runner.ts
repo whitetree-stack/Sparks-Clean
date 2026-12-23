@@ -7,13 +7,15 @@ import { clamp, damp, rand } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext } from "../framework/types";
 import { FxPlayer, type FxName, type FxSheets } from "./fx";
-import { drawHero, FEET, heroMid, type Anim, type HeroArt } from "./hero";
+import { drawHero, drawSwing, FEET, heroMid, SHINE, shineFrame, type Anim, type HeroArt } from "./hero";
 import { newBody, P, step, type Body, type Grid, type Pad } from "./physics";
 
 /** Screen pixels per art pixel, and the view in art pixels. */
 export const S = 4;
 export const VIEW = { w: 480, h: 270 };
 export const INVULN = 1.3;
+/** How long the B tool shows. Either can be used again after the slash's time. */
+export const TOOL_TIME = { slash: 0.32, shine: 0.46 };
 
 export interface RunnerArt {
   heroes: Record<"tristan" | "henry", HeroArt>;
@@ -148,7 +150,7 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
 
   /** Timers, dots, and the won/lost hand-off. Call once per update, last. */
   protected tick(dt: number): void {
-    if (this.tool.t >= 0) { this.tool.t += dt; if (this.tool.t > 0.32) this.tool.t = -1; }
+    if (this.tool.t >= 0) { this.tool.t += dt; if (this.tool.t > TOOL_TIME[this.tool.kind]) this.tool.t = -1; }
     if (this.hurtT >= 0) { this.hurtT += dt; if (this.hurtT > 0.4) this.hurtT = -1; }
     if (this.landT >= 0) { this.landT += dt; if (this.landT > 0.14) this.landT = -1; }
     if (this.kickT >= 0) { this.kickT += dt; if (this.kickT > 0.28) this.kickT = -1; }
@@ -230,6 +232,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
       const dir = from !== undefined ? (b.x >= from ? 1 : -1) : -b.facing;
       if (b.mode === "hang" || b.mode === "climb" || b.mode === "wall") b.x -= b.wallSide * 2;
       b.mode = "air";
+      b.carry = b.wallCoyote = b.lean = 0;
+      b.sprung = false;
       b.vx = dir * 110;
       b.vy = -170;
       b.lock = 0.25;
@@ -240,14 +244,14 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   /** Start the B tool if it's free. Returns true if it started. */
   protected startTool(input: Input): boolean {
     const b = this.body;
-    if (!input.pressed("b") || this.tool.t >= 0 || b.mode === "hang" || b.mode === "climb") return false;
+    if (!input.pressed("b") || (this.tool.t >= 0 && this.tool.t < TOOL_TIME.slash) || b.mode === "hang" || b.mode === "climb") return false;
     const henry = this.c.player === "henry";
     this.tool = { t: 0, kind: henry ? "shine" : "slash" };
     this.c.sfx.whoosh({ gain: 0.12, length: 0.25, from: henry ? 900 : 300, to: henry ? 2200 : 1500 });
     if (henry) {
-      const x = b.x + b.facing * 8, y = b.y - 20;
-      // behind him (Ryan): the light comes from the lantern in his hand
-      if (this.fx.play("flare", x, y, { back: true })) this.fx.play("ring", x, y, { back: true });
+      const x = b.x + b.facing * 20, y = b.y - 24;
+      // behind him (Ryan): the light comes from the lantern, as it swings out in front of him
+      if (this.fx.play("flare", x, y, { back: true, delay: 0.07 })) this.fx.play("ring", x, y, { back: true, delay: 0.07 });
       else this.burst(x, y, 14, "255,214,130", 110, 0.45);
     }
     return true;
@@ -267,6 +271,13 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     }
     const front = b.x + b.facing * 60, back = b.x - b.facing * 8;
     return box.x1 > Math.min(front, back) && box.x0 < Math.max(front, back) && box.y1 > b.y - 46 && box.y0 < b.y + 4;
+  }
+
+  /** Where the swung lantern is (its flame), or null when it isn't out. */
+  protected lanternOut(): { x: number; y: number } | null {
+    if (this.tool.t < 0 || this.tool.kind !== "shine") return null;
+    const { hand } = SHINE[shineFrame(this.tool.t)], h = this.heroAnim();
+    return h.anim === "shine" ? { x: h.x + h.facing * (hand.x - heroMid(this.c.art.heroes.henry, "shine")), y: h.y + hand.y - FEET.y + 7 } : null;
   }
 
   /** The point form of toolHits. */
@@ -314,7 +325,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (b.mode === "climb") return { anim: "climb", frame: at("climb", (b.t / P.climbTime) * 11), anchor: { x: 75, y: 48 }, x: b.corner.x, y: b.corner.y, facing: b.wallSide };
     // the slide frames are drawn facing the wall; Ryan wants them turned away from it, with the back to the wall
     if (b.mode === "wall") return { ...base, anim: "wall", frame: Math.floor(this.time * 8) % 4, anchor: { x: 64, y: 80 }, facing: (-b.wallSide) as 1 | -1 };
-    // Tristan swings the Cutter; Henry's flare is light only (Ryan): he keeps doing whatever he was doing
+    // Tristan swings the Cutter, Henry the lantern (standing still, he holds it out until its flash is over)
+    if (this.tool.t >= 0 && this.tool.kind === "shine" && (this.tool.t < 0.28 || (b.mode === "ground" && !this.steer))) return { ...base, anim: "shine", frame: at("shine", shineFrame(this.tool.t)) };
     if (this.tool.t >= 0 && this.tool.kind === "slash") return { ...base, anim: "slash", frame: at("slash", (this.tool.t / 0.3) * art.slash.length) };
     if (b.mode === "ground") {
       if (this.landT >= 0) return { ...base, anim: "land", frame: at("land", this.landT * 28) };
@@ -340,18 +352,19 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     const loose = this.springy && h.anchor.y === FEET.y && h.anim !== "wall";
     const s = loose ? this.spring.s : 0;
     drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1, 1 + s * 0.8, 1 - s);
+    if (h.anim === "shine") drawSwing(g, this.tool.t, h.x, h.y, h.facing, h.anchor.x);
   }
 
   /** Henry's lantern flare, behind him: a soft burst of light and the pack's flash. Call before drawHero. */
   protected drawToolFx(g: CanvasRenderingContext2D): void {
     this.fx.draw(g, true);
     if (this.tool.t < 0 || this.tool.kind === "slash") return;
-    const b = this.body, k = this.tool.t / 0.32;
+    const b = this.body, k = this.tool.t / TOOL_TIME.shine, at = this.lanternOut() ?? { x: b.x + b.facing * 8, y: b.y - 20 };
     g.save();
     g.globalCompositeOperation = "lighter";
     g.globalAlpha = (1 - k) * 0.9;
     const r = 20 + k * 50;
-    g.drawImage(this.c.art.warm, b.x + b.facing * 8 - r, b.y - 20 - r, r * 2, r * 2);
+    g.drawImage(this.c.art.warm, at.x - r, at.y - r, r * 2, r * 2);
     g.restore();
   }
 

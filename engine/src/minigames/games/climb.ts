@@ -16,7 +16,7 @@ import { loadFx, type FxSheets } from "../platformer/fx";
 import { loadHeroes, type HeroArt } from "../platformer/hero";
 import { Dust, Lighting, type Lamp, type Rgb } from "../platformer/lighting";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
-import { Runner, S, VIEW } from "../platformer/runner";
+import { Runner, S, TOOL_TIME, VIEW } from "../platformer/runner";
 import { crumbleTile, drawBackWall, drawLips, drawTerrain, mossRuns, mossTile, type TerrainArt, type TerrainLook } from "../platformer/terrain";
 import { foeFrames, Foes, loadFoeSprites, type FoeArt, type FoeHost } from "./climbFoes";
 import { parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
@@ -172,7 +172,8 @@ class Climb extends Runner<Art> {
 
   /** The hand that holds the lantern. */
   private lampAt(): { x: number; y: number } {
-    const b = this.body;
+    const b = this.body, out = this.lanternOut();
+    if (out) return out;
     return b.mode === "hang" || b.mode === "climb" ? { x: b.x, y: b.y - 18 } : { x: b.x + b.facing * 4, y: b.y - 18 };
   }
 
@@ -418,7 +419,7 @@ class Climb extends Runner<Art> {
     L.begin(cam, 0.85 + 0.15 * Math.sin(t * 1.6));
     this.daylight(cam);
     // a flame's flicker, and the B tool's flash on top (Henry's flare reaches far; the Cutter only sparks)
-    const flash = this.tool.t < 0 ? 0 : (1 - this.tool.t / 0.32) * (this.tool.kind === "shine" ? 1 : 0.25);
+    const flash = this.tool.t < 0 ? 0 : (1 - this.tool.t / TOOL_TIME[this.tool.kind]) * (this.tool.kind === "shine" ? 1 : 0.25);
     const r = LIGHT.reach * (1 + 0.025 * Math.sin(t * 9) + 0.02 * Math.sin(t * 23.7) + 0.55 * flash);
     const flame = LIGHT.lantern[this.c.player];
     L.lantern(this.lamp.x, this.lamp.y, r, flame, 0.92, 0.15);
@@ -630,12 +631,12 @@ export const climb: MinigameDef<Art> = {
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Climb to the light at the top."),
   hint: (i) =>
     i < 2
-      ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. Slide down a wall and press A to kick off it."
+      ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. On a wall, just tap A: he springs across to the other side by himself."
       : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for a few seconds. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
   controls: () => [
     ["◀ ▶", "run"],
-    ["A", "jump (hold for higher), kick off walls"],
-    ["B", "Cutter / lantern: shoo spiders and critters"],
+    ["A", "jump (hold for higher); on a wall, tap to spring across"],
+    ["B", "swing the Cutter / lantern: shoo spiders and critters"],
     ["▼ + A", "drop through a plank"],
   ],
   doneText: "You made it to the top of the tree!",
