@@ -253,7 +253,7 @@ Then Logan came toddling across the bridge on his walking feet, holding his truc
 He walked right up to Bedimurk and held out his truck.
 Logan: Don't be sad. You can hold my truck. It makes you happy. # face: happy
 Bedimurk blinked at him. Then, slowly, he took the little truck in his paws.
-// The picture stays through the laugh: Bedimurk has the truck now, and every sprite of Logan holds it.
+// The picture stays through the laugh: Bedimurk has the truck now, and only a worried Logan is drawn without it.
 # face: logan laughing
 And Logan laughed, the biggest, happiest laugh in the whole realm.
 # sound: magic_shimmer # burst: gold left 0.4
