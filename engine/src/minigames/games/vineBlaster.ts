@@ -157,6 +157,15 @@ function standIn(w: number, h: number, colour: string, label = ""): HTMLCanvasEl
   return c;
 }
 
+/** A plain night sky for when the backdrop picture is missing. Solid to the very edges: nothing else clears them. */
+function plainSky(colour: string): HTMLCanvasElement {
+  const c = canvas(W, H);
+  const g = c.getContext("2d")!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, W, H);
+  return c;
+}
+
 /** Plain shapes in the vine parts' sizes, so the game plays before the parts sheet is cut. */
 function standInVine(): VineArt {
   const stem = (w: number, h: number, thick: number) => {
@@ -1117,7 +1126,7 @@ export const vineBlaster: MinigameDef<Art> = {
     const [tristan, henry] = await Promise.all([loadBoy(image, "tristan"), loadBoy(image, "henry")]);
     const [lightT, lightH] = await Promise.all([loadLightBoy(image, "tristan"), loadLightBoy(image, "henry")]);
     return {
-      backdrop: backdrop ?? standIn(1920, 1080, "#0d1a2e"),
+      backdrop: backdrop ?? plainSky("#0d1a2e"),
       crown: paintCrown(bark),
       bough: paintBough(bark),
       beacon: [beacon(caged, "#3a3020"), beacon(half, "#8a6a30"), beacon(free, "#e0b040")],
