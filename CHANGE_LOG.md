@@ -2,6 +2,15 @@
 
 Newest first.
 
+### The Climb: a dark trunk lit by the lantern (2026-12-23)
+
+- Ryan: a first, small pass at Celeste's look for the tree climb. The trunk is now dark, and the boy's lantern lights the stone round him, with soft shadows behind every ledge. Crystals, moss and moss rings glow, and shafts of daylight come down as the top gets near (`platformer/lighting.ts`, plain 2D canvas so the Flip 2's Chrome 101 can run it).
+- Nothing that hurts hides in the dark: every critter, spider and falling scrap carries its own pool of light and is drawn again over the dark, bats have a violet halo, and the edges you can stand on stay faintly visible everywhere.
+- Dust hangs in the air, brighter near the light, and stirs as the boy rushes by. He stretches on jumps and squashes on landings (`springy` in `runner.ts`; looks only, his box never changes).
+- The back wall is brighter in itself, and its red paint is faded so it doesn't look like danger. If a screen can't keep up, the glows and dust switch off and the light stays.
+- Controls, physics, maps and critters are untouched. Skybridge Crossing shares the code but doesn't opt in: 40 of 40 sampled frames came out identical to before.
+- Tests: `npm test` passed; after a last change to how crumbling rock and critters are drawn, `climb-test` and the type check were run again and passed. All six story stretches were run from the bottom to the shard and the top in the real game. Drawn in Chromium 101 too. Not yet tried on the Flip 2 itself.
+
 ### Rune Match recorded; Logan stays silent (2026-12-22)
 
 - The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.

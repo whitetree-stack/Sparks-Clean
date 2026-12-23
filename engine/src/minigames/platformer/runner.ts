@@ -66,6 +66,10 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   protected runPhase = 0;
   /** Left/right held this update: while turning round he keeps running instead of flashing a standing frame. */
   protected steer = 0;
+  /** Squash (above 0) and stretch (below 0) on jumps and landings, a quick spring back to 0. Only looks: the box never
+   *  changes. A game opts in with `springy`. */
+  protected springy = false;
+  protected spring = { s: 0, v: 0 };
   protected wonT = -1;
   protected lostT = -1;
   /** Hazards move this much slower in easy mode. */
@@ -149,6 +153,14 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (this.landT >= 0) { this.landT += dt; if (this.landT > 0.14) this.landT = -1; }
     if (this.kickT >= 0) { this.kickT += dt; if (this.kickT > 0.28) this.kickT = -1; }
     if (this.doubleT >= 0) { this.doubleT += dt; if (this.doubleT > 0.3 || this.body.mode !== "air") this.doubleT = -1; }
+    if (this.springy) {
+      const p = this.spring;
+      for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        p.v += (-420 * p.s - 26 * p.v) * h;
+        p.s += p.v * h;
+      }
+    }
     this.invuln = Math.max(0, this.invuln - dt);
     this.hiddenT = Math.max(0, this.hiddenT - dt);
     this.fx.update(dt);
@@ -172,6 +184,8 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
   /** Sounds and dust for what the body just did. */
   protected events(b: Body): void {
     const sfx = this.c.sfx;
+    if (b.jumped || b.kicked || b.doubled) this.spring = { s: b.jumped ? -0.24 : -0.18, v: 0 };
+    else if (b.landed > 120) this.spring = { s: clamp(b.landed / 900, 0.14, 0.26), v: 0 };
     if (b.jumped) { sfx.whoosh({ gain: 0.08, length: 0.25, from: 500, to: 1300 }); sfx.sample("jump", 0.25); this.dust(b.x, b.y, 4); }
     if (b.kicked) { sfx.whoosh({ gain: 0.1, length: 0.25, from: 600, to: 1500 }); this.kickT = 0; this.dust(b.x + b.wallSide * 6, b.y - 14, 5); }
     if (b.doubled) {
@@ -322,7 +336,10 @@ export abstract class Runner<Art extends RunnerArt> implements Level {
     if (this.hiddenT > 0) return;
     const blink = this.invuln > 0 && this.hurtT < 0 && Math.floor(this.time * 14) % 2 === 0;
     const frame = this.c.art.heroes[this.c.player][h.anim][h.frame];
-    drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1);
+    // feet stay where they are; hands on a ledge or a wall don't stretch
+    const loose = this.springy && h.anchor.y === FEET.y && h.anim !== "wall";
+    const s = loose ? this.spring.s : 0;
+    drawHero(g, frame, h.x, h.y, h.facing, h.anchor, blink ? 0.35 : 1, 1 + s * 0.8, 1 - s);
   }
 
   /** Henry's lantern flare, behind him: a soft burst of light and the pack's flash. Call before drawHero. */

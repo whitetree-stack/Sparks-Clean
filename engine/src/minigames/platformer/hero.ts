@@ -174,13 +174,13 @@ export function heroMid(art: HeroArt, anim: Anim): number {
 
 /**
  * Draws one frame with the cell point `anchor` at (x, y) in art pixels, facing right (1) or left (-1). The caller has
- * already scaled the context to art pixels with smoothing off.
+ * already scaled the context to art pixels with smoothing off. `sx`, `sy` squash and stretch him about the anchor.
  */
-export function drawHero(g: CanvasRenderingContext2D, frame: HTMLCanvasElement, x: number, y: number, facing: 1 | -1, anchor = FEET, alpha = 1): void {
+export function drawHero(g: CanvasRenderingContext2D, frame: HTMLCanvasElement, x: number, y: number, facing: 1 | -1, anchor = FEET, alpha = 1, sx = 1, sy = 1): void {
   g.save();
   g.globalAlpha = alpha;
   g.translate(Math.round(x), Math.round(y));
-  g.scale(facing, 1);
+  g.scale(facing * sx, sy);
   g.drawImage(frame, -anchor.x, -anchor.y);
   g.restore();
 }

@@ -63,6 +63,22 @@ const rock = (c: Cell) => c === Cell.Rock;
 /** Hash for picking tile variants, so the map looks the same every time it's drawn. */
 const pick = (x: number, y: number, n: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % n;
 
+const overgrown = (look: TerrainLook, cx: number, cy: number) => pick(Math.floor(cx / 3), cy, 100) < (look.moss ?? 0) * 100;
+
+/** Rock tops drawn with moss, joined into runs: the row, and the first and last column. */
+export function mossRuns(grid: Grid, look: TerrainLook = {}): { cy: number; c0: number; c1: number }[] {
+  const out: { cy: number; c0: number; c1: number }[] = [];
+  const at = (cx: number, cy: number) => rock(cellAt(grid, cx, cy)) && !rock(cellAt(grid, cx, cy - 1)) && rock(cellAt(grid, cx, cy + 1)) && overgrown(look, cx, cy);
+  for (let cy = 0; cy < grid.h; cy++)
+    for (let cx = 0; cx < grid.w; cx++) {
+      if (!at(cx, cy)) continue;
+      const c0 = cx;
+      while (cx + 1 < grid.w && at(cx + 1, cy)) cx++;
+      out.push({ cy, c0, c1: cx });
+    }
+  return out;
+}
+
 /** The whole map at art size (w*16 by h*16). Crumbling cells are left out: the game draws them as they shake. */
 export function drawTerrain(grid: Grid, art: TerrainArt, look: TerrainLook = {}): HTMLCanvasElement {
   const c = canvas(grid.w * TILE, grid.h * TILE);
@@ -70,7 +86,7 @@ export function drawTerrain(grid: Grid, art: TerrainArt, look: TerrainLook = {})
   g.imageSmoothingEnabled = false;
   const m = art.main as CanvasImageSource;
   const at = (cx: number, cy: number) => cellAt(grid, cx, cy);
-  const mossy = (cx: number, cy: number) => pick(Math.floor(cx / 3), cy, 100) < (look.moss ?? 0) * 100;
+  const mossy = (cx: number, cy: number) => overgrown(look, cx, cy);
 
   // scaffolding first, so the rock and the beams sit in front of it
   for (let cy = 0; cy < grid.h; cy++)
@@ -207,6 +223,21 @@ function chain(g: CanvasRenderingContext2D, x: number, y0: number, y1: number) {
   }
 }
 
+/**
+ * Just the edges you can stand on, cut from a drawn map: laid faintly over the dark so every ledge can be made out
+ * from below, however far the lantern is.
+ */
+export function drawLips(grid: Grid, terrain: HTMLCanvasElement): HTMLCanvasElement {
+  const c = canvas(terrain.width, terrain.height), g = c.getContext("2d")!;
+  for (let cy = 0; cy < grid.h; cy++)
+    for (let cx = 0; cx < grid.w; cx++) {
+      const cell = cellAt(grid, cx, cy), x = cx * TILE, y = cy * TILE;
+      if (cell === Cell.Plank) g.drawImage(terrain, x, y, TILE, 5, x, y, TILE, 5);
+      else if (rock(cell) && !rock(cellAt(grid, cx, cy - 1))) g.drawImage(terrain, x, y - 1, TILE, 6, x, y - 1, TILE, 6);
+    }
+  return c;
+}
+
 /** One crumbling block: a thin slab of the lit rock lip, split by cracks, its underside broken away. */
 export function crumbleTile(art: TerrainArt): HTMLCanvasElement {
   const c = canvas(16, 16);
@@ -235,7 +266,7 @@ export function mossTile(art: TerrainArt): HTMLCanvasElement {
   return c;
 }
 
-/** The trunk's back wall at art size, `w` wide, repeating every returned height going up. */
+/** The trunk's back wall at art size, `w` wide, repeating every returned height going up. Fully lit: the game darkens it. */
 export function drawBackWall(art: TerrainArt, w: number): HTMLCanvasElement {
   const h = 7 * 48;
   const c = canvas(w, h);
@@ -265,8 +296,18 @@ export function drawBackWall(art: TerrainArt, w: number): HTMLCanvasElement {
     g.drawImage(m, sx, sy, fw, fh, fx, k * 112 + 20, fw, fh);
     g.globalAlpha = 1;
   }
-  g.globalCompositeOperation = "source-atop";
-  g.fillStyle = "rgba(6,4,10,0.5)";
-  g.fillRect(0, 0, w, h);
+  // the sheet is painted for the dark: added to itself, so the lantern has stone to bring out
+  const copy = canvas(w, h);
+  copy.getContext("2d")!.drawImage(c, 0, 0);
+  g.globalCompositeOperation = "lighter";
+  g.globalAlpha = 0.9;
+  g.drawImage(copy, 0, 0);
+  // and its red paint faded, which would shout "danger" in the light
+  const data = g.getImageData(0, 0, w, h), px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const calm = (px[i + 1] + px[i + 2]) / 2;
+    if (px[i] > calm * 1.7) px[i] = calm * 1.7 + (px[i] - calm * 1.7) * 0.15;
+  }
+  g.putImageData(data, 0, 0);
   return c;
 }
