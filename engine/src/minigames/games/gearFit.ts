@@ -4,6 +4,7 @@
 // touches them, and two big gears corner to corner are the only way to turn a train around. The rules live in
 // gearFitBoard.ts and the walls in gearFitLevels.ts.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCentred, drawCover, easeOut, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, H, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
@@ -43,6 +44,7 @@ interface Art {
   shard: Img;
   shardGlow: Img;
   vignette: Img;
+  clips: Clips;
   icon: string;
 }
 
@@ -172,6 +174,7 @@ class Wall implements Level {
         this.c.sfx.chime([9, 5, 2][g.size], { gain: 0.1, length: 0.5 });
         const p = this.at(g.peg);
         this.fx.burst(p.x, p.y, this.c.art.spark, { count: 6, speed: 160, size: 26, life: 0.4, gravity: 0 });
+        this.fx.clip(this.c.art.clips.ring_gold, p.x, p.y, RADIUS[g.size] * 2.8, { alpha: 0.45 });
       }
       s.spin = spin;
     });
@@ -210,12 +213,14 @@ class Wall implements Level {
         if (g.kind !== "hands") return;
         const p = this.at(g.peg);
         this.fx.burst(p.x, p.y, this.c.art.spark, { count: 22, speed: 360, size: 40, life: 0.9, gravity: -30 });
+        this.fx.clip(this.c.art.clips.clock, p.x, p.y, RADIUS[g.size] * 4.2);
       });
     }
     if (this.solvedAt >= 0 && !this.wonAnnounced && this.time - this.solvedAt > WIN_SPIN_S) {
       this.wonAnnounced = true;
       this.state = "won";
       this.c.sfx.fanfare();
+      [[520, 300, 0], [960, 220, 0.3], [1400, 300, 0.6]].forEach(([x, y, delay]) => this.fx.clip(this.c.art.clips.firework_gold, x, y, 440, { delay }));
     }
     this.fx.update(dt);
   }
@@ -298,6 +303,10 @@ class Wall implements Level {
     this.hintPeg = peg;
     this.hintT = 2.5;
     this.c.sfx.chime(9, { gain: 0.12, length: 0.6 });
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -876,6 +885,7 @@ export const gearFit: MinigameDef<Art> = {
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       vignette: vignette(0.35),
+      clips: await loadClips(image, ["ring_gold", "clock", "firework_gold"]),
       icon: icon.toDataURL(),
     };
   },

@@ -5,6 +5,7 @@
 // only singing the hour. Later levels open two doors at once, and some squirrels peek out at one door and pop up at
 // another. The hours themselves are in cuckooHours.ts.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeInOut, easeOut, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import { FACE_KEYS, FACES, type Button, type Input, type Spot } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -116,6 +117,7 @@ interface Art {
   shard: Img;
   shardGlow: Img;
   vignette: Img;
+  clips: Clips;
   icon: string;
 }
 
@@ -312,6 +314,8 @@ class Cuckoo implements Level {
       this.c.sfx.fanfare();
       for (const d of this.doors) if (d.guest && d.guest.phase === "out") { d.guest.phase = "leave"; d.guest.t = 0; }
       this.fx.burst(WORKS.x, WORKS.y, this.c.art.spark, { count: 30, speed: 420, size: 44, life: 1.1, gravity: -20 });
+      this.fx.clip(this.c.art.clips.clock, WORKS.x, WORKS.y, 460);
+      [[430, 250, 0.5], [1460, 250, 0.8]].forEach(([x, y, delay]) => this.fx.clip(this.c.art.clips.firework_gold, x, y, 440, { delay }));
       for (let i = 0; i < 4; i++) this.c.sfx.chime(4 + (i % 2) * 3, { gain: 0.14, length: 1, delay: 0.35 + i * 0.32 });
     }
     if (this.wonT >= 0) {
@@ -428,6 +432,7 @@ class Cuckoo implements Level {
       this.c.sfx.whoosh({ gain: 0.18, length: 0.35, from: 700, to: 1900 });
       this.c.sfx.chime(peek ? 11 : 7 + (this.shooed % 3), { gain: 0.16, length: 0.6 });
       this.fx.burst(d.def.x, d.def.y, this.c.art.spark, { count: 12, speed: 260, size: 34, life: 0.6, gravity: 0 });
+      this.fx.clip(this.c.art.clips.stars, d.def.x, d.def.y, 330);
       this.say(peek ? "Sharp eyes!" : pick(["Shoo!", "Scram!", "Off you go!", "Shoo!"]), d.def.x, d.def.y - 172, "255,222,140");
       // the acorn (or the shard) drops out as he tumbles back in
       this.flights.push({ from: { x: d.def.x + 18, y: d.def.y + 10 }, t: 0, shard: g.carry === "shard", steal: false, size: 42 });
@@ -442,6 +447,7 @@ class Cuckoo implements Level {
       g.t = 0;
       d.missFlash = 1;
       d.shake = 1;
+      this.fx.clip(this.c.art.clips.dizzy, d.def.x, d.def.y - 90, 80, { additive: false, alpha: 1 });
       this.say("Not the cuckoo!", d.def.x, d.def.y - 172, "235,95,75");
       this.lose();
     } else {
@@ -479,6 +485,7 @@ class Cuckoo implements Level {
     this.c.sfx.thud(0.4);
     this.say("Acorn in the gears!", WORKS.x, WORKS.y + 20, "255,150,120");
     this.fx.burst(WORKS.x, WORKS.y, this.c.art.spark, { count: 10, speed: 300, size: 26, life: 0.45, gravity: 200 });
+    this.fx.clip(this.c.art.clips.stars, WORKS.x, WORKS.y, 260);
   }
 
   private lose(): void {
@@ -504,6 +511,10 @@ class Cuckoo implements Level {
 
   private say(text: string, x: number, y: number, colour: string): void {
     this.words.push({ text, x, y, t: 0, colour });
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -1481,6 +1492,7 @@ export const cuckooChaos: MinigameDef<Art> = {
       shard: shardImg,
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       vignette: vignette(0.4),
+      clips: await loadClips(image, ["stars", "dizzy", "clock", "firework_gold"]),
       icon: icon.toDataURL(),
     };
   },

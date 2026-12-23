@@ -1,6 +1,8 @@
 // Drawing helpers shared by the minigames: loading pictures, measuring where their see-through edges are, soft glows
 // made once ahead of time (a live canvas blur every frame is too slow on a handheld), particles and easing.
 
+import { drawClip, type Clip, type Playing } from "./clips.ts";
+
 export const W = 1920;
 export const H = 1080;
 
@@ -150,6 +152,7 @@ export interface Particle {
 
 export class Particles {
   list: Particle[] = [];
+  playing: Playing[] = [];
 
   add(p: Partial<Particle> & { x: number; y: number; img: Img }): void {
     if (this.list.length > 600) return; // a handheld has limits
@@ -165,7 +168,15 @@ export class Particles {
     }
   }
 
+  /** Play an effect clip once, centred on a point and `size` tall. A clip whose picture is missing is skipped. */
+  clip(clip: Clip | undefined, x: number, y: number, size: number, { rot = 0, delay = 0, fps = clip?.fps ?? 20, alpha = 0.9, additive = true, flip = false } = {}): void {
+    if (!clip || this.playing.length >= 40) return;
+    this.playing.push({ clip, x, y, size, rot, t: -delay, fps, alpha, additive, flip });
+  }
+
   update(dt: number): void {
+    for (const p of this.playing) p.t += dt;
+    this.playing = this.playing.filter((p) => p.t * p.fps < p.clip.frames);
     for (const p of this.list) {
       p.age += dt;
       p.vy += p.gravity * dt;
@@ -182,6 +193,7 @@ export class Particles {
   draw(ctx: CanvasRenderingContext2D, additive: boolean): void {
     ctx.save();
     ctx.globalCompositeOperation = additive ? "lighter" : "source-over";
+    for (const p of this.playing) if (p.additive === additive) drawClip(ctx, p);
     for (const p of this.list) {
       if (p.additive !== additive) continue;
       const t = p.age / p.life;

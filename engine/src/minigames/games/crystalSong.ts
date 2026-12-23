@@ -5,6 +5,7 @@
 // two-crystal chords (press both together). The verses themselves are in crystalVerses.ts; some of the Minigames
 // page's are real songs.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCentred, drawCover, glowOf, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import { FACE_KEYS, FACES, type Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -17,10 +18,10 @@ import { readSong, roundsOf, STORY_VERSES, VERSES, type Note, type Verse } from 
 
 /** Bottom, right, left, top. Each keeps its colour and its note whatever letter the pad has at that spot. */
 const CRYSTALS = [
-  { button: FACES.bottom, art: "crystal_green", colour: "120,230,120", x: 1130, y: 680, h: 310, step: 0 },
-  { button: FACES.right, art: "crystal_red", colour: "255,110,90", x: 1480, y: 480, h: 300, step: 3 },
-  { button: FACES.left, art: "crystal_blue", colour: "110,180,255", x: 780, y: 480, h: 300, step: 2 },
-  { button: FACES.top, art: "crystal_gold", colour: "255,210,100", x: 1130, y: 270, h: 260, step: 5 },
+  { button: FACES.bottom, art: "crystal_green", notes: "music_green", colour: "120,230,120", x: 1130, y: 680, h: 310, step: 0 },
+  { button: FACES.right, art: "crystal_red", notes: "music_red", colour: "255,110,90", x: 1480, y: 480, h: 300, step: 3 },
+  { button: FACES.left, art: "crystal_blue", notes: "music_blue", colour: "110,180,255", x: 780, y: 480, h: 300, step: 2 },
+  { button: FACES.top, art: "crystal_gold", notes: "music_gold", colour: "255,210,100", x: 1130, y: 270, h: 260, step: 5 },
 ] as const;
 /** Back to front, so the nearer crystals cover the farther. */
 const DRAW_ORDER = [3, 2, 1, 0];
@@ -92,6 +93,7 @@ interface Art {
   shard: Img;
   shardGlow: Img;
   vignette: Img;
+  clips: Clips;
   icon: string;
 }
 
@@ -330,6 +332,7 @@ class VerseLevel implements Level {
     cr.liftV -= 260;
     this.waves.push({ k, t: 0 });
     this.fx.burst(def.x, def.y, a.spark[k], { count: 12, speed: 320, size: 40, life: 0.7, gravity: -40 });
+    this.fx.clip(a.clips[def.notes], def.x, def.y, byPlayer ? 520 : 440, { alpha: byPlayer ? 0.9 : 0.7 });
     if (byPlayer) {
       this.beams.push({ k, t: 0 });
       this.point = { k, t: 0.5 };
@@ -427,6 +430,8 @@ class VerseLevel implements Level {
     const a = this.c.art;
     this.c.sfx.fanfare();
     for (let k = 0; k < 4; k++) this.fx.burst(CRYSTALS[k].x, CRYSTALS[k].y, a.spark[k], { count: 10, speed: 360, size: 36, life: 0.9, gravity: -60 });
+    // and the last of it flies off the crystals
+    CRYSTALS.forEach((cr, k) => this.fx.clip(a.clips.shatter_small, cr.x, cr.y, 420, { delay: 0.1 + k * 0.07 }));
     for (let i = 0; i < 26; i++) this.fx.add({ x: rand(200, W - 200), y: rand(150, 700), vx: rand(-30, 30), vy: rand(-60, -20), img: a.mote, size: rand(30, 70), life: rand(1.2, 2.2), drag: 0.6, grow: 0.4 });
     if (this.round >= this.rounds) {
       if (this.clean) {
@@ -435,6 +440,7 @@ class VerseLevel implements Level {
         this.c.sfx.chime(12, { gain: 0.2, length: 1.6, delay: 0.5 });
       }
       this.state = "won";
+      [[420, 330, 0.3], [1130, 200, 0.6], [1560, 300, 0.9]].forEach(([x, y, delay]) => this.fx.clip(a.clips.firework_gold, x, y, 460, { delay }));
     }
     this.clean = true;
     this.enter("ok");
@@ -449,6 +455,10 @@ class VerseLevel implements Level {
     const def = CRYSTALS[k];
     this.fx.burst(def.x, def.y, this.c.art.snow, { count: 14, speed: 200, size: 30, life: 0.9, gravity: 160 });
     this.enter("oops");
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -887,6 +897,7 @@ export const crystalSong: MinigameDef<Art> = {
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       vignette: vignette(0.5),
+      clips: await loadClips(image, ["music_green", "music_red", "music_blue", "music_gold", "shatter_small", "firework_gold"]),
       icon: iconCanvas.toDataURL(),
     };
   },

@@ -5,7 +5,7 @@
 //  - no cramped gaps: the boys are drawn about two and a half tiles tall and two tiles wide, and a full jump rises
 //    about three and a half tiles, so every gap between rock is at least GAP tiles across and every place to stand
 //    has HEAD clear tiles above it (Ryan found 3 and 3 possible but fiddly: "more annoying than challenging").
-//  - no cobra spits along a moss ring's row: that's where a boy out of hearts wakes up.
+//  - no cobra spits, and no gazer fires, along a moss ring's row: that's where a boy out of hearts wakes up.
 
 export const GAP = 4, HEAD = 4;
 const solid = (ch) => ch === "#" || ch === "C";
@@ -21,16 +21,17 @@ export function lint(rows) {
       const ch = at(x, y);
       if (ch === "v" && at(x, y - 1) !== "#" && at(x, y - 1) !== "v") bad(y, x, "hanging thorns with nothing above");
       if (ch === "^" && !floor(at(x, y + 1))) bad(y, x, "thorns with nothing under them");
-      if ((ch === "F" || ch === "l") && at(x, y - 1) !== "#" && at(x, y - 1) !== "=") bad(y, x, (ch === "F" ? "scrap" : "lurker") + " not under rock");
+      if ((ch === "F" || ch === "l" || ch === "d") && at(x, y - 1) !== "#" && at(x, y - 1) !== "=") bad(y, x, ({ F: "scrap", l: "lurker", d: "ember bat" })[ch] + " not under rock");
       if (ch === "S") {
         let t = y;
         while (t > 0 && at(x, t - 1) !== "#") t--;
         if (t === 0) bad(y, x, "spider thread tied to nothing");
       }
-      if ((ch === "b" || ch === "h" || ch === "p" || ch === "K" || ch === "P") && !floor(at(x, y + 1))) bad(y, x, `'${ch}' with nothing under it`);
+      if ("bhpuonKP".includes(ch) && !floor(at(x, y + 1))) bad(y, x, `'${ch}' with nothing under it`);
+      if (ch === "z" && ![at(x - 1, y), at(x + 1, y), at(x, y - 1)].some(solid) && !floor(at(x, y + 1))) bad(y, x, "a gazer stuck to nothing");
       if (ch === "g" && at(x - 1, y) !== "#" && at(x + 1, y) !== "#") bad(y, x, `'${ch}' not by a wall`);
     }
-  rows.forEach((r, y) => { const m = /K[^#C]*p|p[^#C]*K/.exec(r); if (m) bad(y, m.index, "a cobra spits at a moss ring"); });
+  rows.forEach((r, y) => { const m = /K[^#C]*[pz]|[pz][^#C]*K/.exec(r); if (m) bad(y, m.index, "something fires at a moss ring"); });
   // gaps between rock along each row, below the way out
   for (let y = firstE + 1; y < H; y++) {
     let x = 0;

@@ -4,6 +4,7 @@
 // the beam, and flowers that only wake to their own colour. The rules live in lightBounceBoard.ts; the gardens in
 // lightBounceLevels.ts.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCover, easeOut, H, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
@@ -35,6 +36,7 @@ interface Art {
   shardGlow: Img;
   mote: Img;
   vignette: Img;
+  clips: Clips;
   icon: string;
 }
 
@@ -191,6 +193,13 @@ class Garden implements Level {
       this.state = "won";
       this.wonT = 0;
       this.c.sfx.fanfare();
+      // every flower lets off a firework, one after another
+      let n = 0;
+      b.cells.forEach((cell, i) => {
+        if (cell.t !== "flower") return;
+        const p = this.centre(i);
+        this.fx.clip(this.c.art.clips.firework_gold, p.x, p.y, 340, { delay: 0.12 * n++ });
+      });
     }
     if (this.wonT >= 0) this.wonT += dt;
   }
@@ -312,6 +321,9 @@ class Garden implements Level {
         const cell = b.cells[i];
         const colour: Colour = cell.t === "flower" && cell.colour ? cell.colour : "gold";
         this.fx.burst(p.x, p.y, this.c.art.spark[colour], { count: 18, speed: 320, size: 40, life: 0.9, gravity: -40 });
+        const light = colour === "rose" ? "violet" : colour, clips = this.c.art.clips;
+        this.fx.clip(clips[`ring_${light}`], p.x, p.y, this.cell * 2.4);
+        this.fx.clip(clips[`sparkle_${light}`], p.x, p.y, this.cell * 2, { delay: 0.12 });
         for (let k = 0; k < 6; k++) this.fx.add({ x: p.x + rand(-30, 30), y: p.y + rand(-30, 30), vx: rand(-40, 40), vy: rand(-90, -40), img: this.c.art.mote, size: rand(30, 60), life: rand(1, 1.8), drag: 0.6 });
       } else this.blooming.set(i, now);
     }
@@ -322,6 +334,7 @@ class Garden implements Level {
         this.s.melted[i] = true;
         const p = this.centre(i);
         this.fx.burst(p.x, p.y, this.c.art.spark.blue, { count: 14, speed: 220, size: 30, life: 0.7, gravity: 260 });
+        this.fx.clip(this.c.art.clips.shatter_small, p.x, p.y, this.cell * 2.6);
       } else this.melting.set(i, now);
     }
   }
@@ -342,6 +355,10 @@ class Garden implements Level {
 
   private px(x: number, y: number): { x: number; y: number } {
     return { x: this.ox + (x + 0.5) * this.cell, y: this.oy + (y + 0.5) * this.cell };
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -875,6 +892,7 @@ export const lightBounce: MinigameDef<Art> = {
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       mote: softLight("rgba(255,214,150,0.8)", 64),
       vignette: vignette(0.4),
+      clips: await loadClips(image, ["ring_gold", "ring_violet", "ring_blue", "sparkle_gold", "sparkle_violet", "sparkle_blue", "shatter_small", "firework_gold"]),
       icon: icon.toDataURL(),
     };
   },

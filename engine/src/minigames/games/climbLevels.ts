@@ -8,14 +8,16 @@
 //   S  spider: hangs from the rock above on a thread and bobs up and down, down to this cell
 //   F  falling scrap: drops from here every so often, for show; it never hurts (hangs under rock or a beam)
 //   b a p h l g  critters: rat, bat, cobra (on a ledge), spiked slime, lurker, gust imp (see climbFoes.ts)
+//   d u o n z    more: ember bat (under rock), grub, ooze and nest (on a ledge), gazer (on a wall, floor or ceiling)
+//   Coins aren't on the map: `coins` lays them over the places to stand.
 
 import { Cell, TILE, type Grid } from "../platformer/physics.ts";
 import type { TerrainLook } from "../platformer/terrain.ts";
 import { MORE_STRETCHES } from "./climbMoreLevels.ts";
 import { MORE_UPPERS } from "./climbMoreUpper.ts";
 
-export type FoeKind = "beetle" | "bat" | "spitter" | "hopper" | "lurker" | "gust";
-export const FOE_LETTERS: Record<string, FoeKind> = { b: "beetle", a: "bat", p: "spitter", h: "hopper", l: "lurker", g: "gust" };
+export type FoeKind = "beetle" | "bat" | "spitter" | "hopper" | "lurker" | "gust" | "ember" | "grub" | "ooze" | "nest" | "gazer";
+export const FOE_LETTERS: Record<string, FoeKind> = { b: "beetle", a: "bat", p: "spitter", h: "hopper", l: "lurker", g: "gust", d: "ember", u: "grub", o: "ooze", n: "nest", z: "gazer" };
 export interface FoeSpot {
   kind: FoeKind;
   cx: number;
@@ -66,6 +68,34 @@ export function parse(rows: string[]): Parsed {
     });
   });
   out.exitY = exit;
+  return out;
+}
+
+/**
+ * Coins (art px, their middles) over the places to stand, laid by rule so every stretch has them, old or new: an arc over
+ * every second ledge or plank at least four cells wide, with room for a boy above it, never over thorns or by the way out.
+ */
+export function coins(rows: string[], exitY: number): { x: number; y: number }[] {
+  const stand = (ch: string) => ch === "#" || ch === "=" || ch === "C", out: { x: number; y: number }[] = [];
+  const at = (x: number, y: number) => rows[y]?.[x] ?? "#";
+  const open = (x: number, y: number) => !"#C^v=*KP".includes(at(x, y));
+  let runs = 0;
+  for (let y = rows.length - 2; y * TILE > exitY + 4 * TILE; y--)
+    for (let x = 0; x < rows[y].length; x++) {
+      const free = (cx: number) => stand(at(cx, y)) && open(cx, y - 1) && open(cx, y - 2) && open(cx, y - 3);
+      if (!free(x)) continue;
+      let end = x;
+      while (free(end + 1)) end++;
+      const wide = end - x + 1;
+      if (wide >= 4 && runs++ % 2 === 0) {
+        const n = Math.min(5, wide - 1), mid = ((x + end + 1) / 2) * TILE;
+        for (let i = 0; i < n; i++) {
+          const u = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
+          out.push({ x: Math.round(mid + (i - (n - 1) / 2) * 15), y: Math.round(y * TILE - 20 - (1 - u * u) * 12) });
+        }
+      }
+      x = end;
+    }
   return out;
 }
 
@@ -536,10 +566,10 @@ export const STORY: Stretch[] = [
       "##..................F.......##",
       "##..........................##",
       "##........====####..........##",
+      "##...............d..........##",
       "##..........................##",
-      "##..........................##",
-      "##..K....b.................###",
-      "##########.....S......a...####",
+      "##..K....n.................###",
+      "##########.....S..........####",
       "##########................####",
       "##..........CCCCCCCC.......###",
       "##..........................##",
@@ -617,7 +647,7 @@ export const STORY: Stretch[] = [
       "##..........................##",
       "##..................====....##",
       "##..........................##",
-      "##...............p..........##",
+      "##...............z..........##",
       "##..........######..........##",
       "##..........######..........##",
       "##...K.......vvvv...........##",
@@ -647,7 +677,7 @@ export const STORY: Stretch[] = [
       "##........a.................##",
       "##.......======.............##",
       "##..........................##",
-      "##..b.......................##",
+      "##..o.......................##",
       "########....................##",
       "######......................##",
       "##..........................##",
@@ -660,8 +690,8 @@ export const STORY: Stretch[] = [
       "##..........................##",
       "##......K...................##",
       "######################======##",
-      "##.............###..........##",
-      "##.....................a....##",
+      "##.............###...d......##",
+      "##..........................##",
       "##..........................##",
       "##......................######",
       "##..............S.......######",
@@ -714,7 +744,7 @@ export const STORY: Stretch[] = [
       "#####......................###",
       "##.................CCCC....###",
       "##.........................###",
-      "##............b............###",
+      "##............n............###",
       "##...........CCCC...........##",
       "##........C.................##",
       "##..........................##",

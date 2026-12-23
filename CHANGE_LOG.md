@@ -2,6 +2,15 @@
 
 Newest first.
 
+### New critters in The Climb, and effects in every minigame (2026-12-23)
+
+- Ryan dropped ten packs of monsters, effects, items and icons and asked to spread them around the minigames. Skybridge Crossing and Hold the Light are getting theirs in their own work; this is the rest.
+- **The Climb**: five new critters, met a few at a time across the 50 stretches. The ember bat sleeps under a ledge and swoops, the grub plods, the ooze splits into a puddle and pulls itself together again, the nest cracks when a boy comes near and lets out one spiderling, and the wall gazer opens its eye before it sends a slow spark. The spiders are drawn from a real sprite, on a web. Coins line the way (25 give a heart), dust puffs up from landings and dashes, moss rings heal in a swirl of light, and the top has a CLEAR! with streamers and fireworks.
+- **The painted games** have no pixel art in them, so their effects are the same packs' made smooth: enlarged along their edges, softened, given a glow, and cut to the frames that suit a painting. Crystal Song's crystals sing notes in their own colour and shake off their frost; Light Bounce's flowers open in a ring of light; Rune Match's runes go up in puffs; Book Catch, Vine Blaster, Cuckoo Chaos and Gear Fit have rings, sparkles, stars and a glowing clock. Every one ends in fireworks, which now play out behind the stars card instead of stopping.
+- `Particles.clip` (`framework/draw.ts`) plays an effect; `framework/clips.ts` lists them. Without their pictures the games look as they did before.
+- Pictures to add to a build, not in git: `minigames/clips/` (24 files), `minigames/climb/pixel_foe_{ember,grub,ooze,gazer,spinner}` and `pixel_web`, and 14 new `minigames/fx/pixel_fx_*`. Credits are in `CREDITS.md`.
+- Tests: every part of `npm test` passed, with new checks for the five critters and the coins. Every new effect was looked at in the running games in Chromium at 1920 x 1080. The new stretches have not been played by hand, and nothing has been tried on the Flip 2, so its frame rate with them is not known.
+
 ### All six main places move (2026-12-23)
 
 - Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.
@@ -108,6 +117,16 @@ Newest first.
 - The back wall is brighter in itself, and its red paint is faded so it doesn't look like danger. If a screen can't keep up, the glows and dust switch off and the light stays.
 - Controls, physics, maps and critters are untouched. Skybridge Crossing shares the code but doesn't opt in: 40 of 40 sampled frames came out identical to before.
 - Tests: `npm test` passed; after a last change to how crumbling rock and critters are drawn, `climb-test` and the type check were run again and passed. All six story stretches were run from the bottom to the shard and the top in the real game. Drawn in Chromium 101 too. Not yet tried on the Flip 2 itself.
+### Bedimurk's sprites agree with his pictures (2026-12-23)
+
+- Ryan: a pass over Bedimurk's sprites together with the full pictures of him. Every scene he is in was played line by line. No words changed, so no recording did either.
+- He keeps his glasses. They used to vanish as soon as `bedimurk_glasses` came down; now he wears a new outfit, `glasses` (neutral, happy, sad, surprised, thinking), from that picture on. The glasses are drawn onto his robe sprites, on the same canvas, so nothing needed measuring again.
+- The clues can be seen. The text box covered them in `bedimurk_clues`, so they get a close view (`bedimurk_clues_close`), and the boys kneel beside him (`bedimurk_kneel`) before and after it. He stays curled up until he lowers his paws; before, he stood up in between.
+- On the bridge his picture comes up on the line that first describes him, not two lines after his sprite. In the valley he is closer (`bedimurk_valley_close`); he was tiny, with his head at the edge of the screen. In the library and at the conservatory the picture goes on the line where he runs off.
+- Logan is off stage while Bedimurk has the truck, since the only sprite of Logan without it is a worried one. The truck picture stays through his laugh.
+- After a lost round of Hold the Light, Bedimurk faces the family instead of standing between them, and gloats rather than smiles. Bedimurk is there for the goodbyes, with the glasses on. He flinches at Henry's lantern at the Crossroads, and Pipwick is nervous when he wakes in the clocktower.
+- New art, not in git: `/mnt/project-files/bedimurk/images` (five sprites, three pictures), ready to copy into `engine/assets/images`. The pictures are cut from the ones we have. A build without the five sprites would show a placeholder for him after the glasses.
+- Tests: every part of `npm test` passed on the newest combined build (build 15) with these changes; `npm run save-check` against builds 13, 14 and 15: all 43 saves load exactly. Every changed scene was looked at in the dev build with that build's own pictures. Not tried on the Flip 2 yet.
 
 ### Rune Match recorded; Logan stays silent (2026-12-22)
 

@@ -1,8 +1,8 @@
 // The Climb (Region 2, Ironwood Valley): a side-view platformer up the inside of a hollow metal tree, one screen wide
 // and many tall. Run, jump (hold A to go higher), slide down walls and kick off them, grab ledges and pull up. Thorny
 // crystal spikes, iron spiders bobbing on their threads and crumbling rock stand in the way (scrap falls too, but only for
-// show), and rats, bats, cobras, spiked slimes and gust imps (climbFoes.ts), one new kind per story stretch from the second on;
-// moss rings give back a heart, and the last one touched is where he wakes when his hearts run out. A critter shooed is
+// show), and the critters of climbFoes.ts, a new kind or two per story stretch from the second on. Coins mark the way: a
+// pocketful (COINS) is worth a heart, even one over; moss rings give back a heart, and the last one touched is where he wakes when his hearts run out. A critter shooed is
 // gone for good. Reach the light at the top.
 //
 // Everything is drawn at the pixel art's own size and blown up 4x (480 x 270 art pixels on screen), from Ryan's tile
@@ -19,8 +19,8 @@ import { Dust, Lighting, type Lamp, type Rgb } from "../platformer/lighting";
 import { Cell, crumblesUnder, P, TILE } from "../platformer/physics";
 import { Runner, S, TOOL_TIME, VIEW } from "../platformer/runner";
 import { crumbleTile, drawBackWall, drawLips, drawTerrain, mossRuns, mossTile, type TerrainArt, type TerrainLook } from "../platformer/terrain";
-import { foeFrames, Foes, loadFoeSprites, type FoeArt, type FoeHost } from "./climbFoes";
-import { parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
+import { drawAnim, foeFrames, Foes, loadFoeSprites, type FoeArt, type FoeHost } from "./climbFoes";
+import { coins, parse, STORY_STRETCHES, STRETCHES, type Parsed } from "./climbLevels";
 
 /** The colours of the light. */
 const LIGHT = {
@@ -37,7 +37,11 @@ const LIGHT = {
   foe: [255, 236, 224] as Rgb,
   eyes: [255, 60, 40] as Rgb,
   bat: [176, 120, 255] as Rgb,
+  bolt: [255, 120, 170] as Rgb,
 };
+
+/** This many coins make a heart; hearts can go this far over what he starts with. */
+const COINS = { heart: 25, over: 2 };
 
 const CRUMBLE = { shake: 0.5, gone: 3.5 };
 
@@ -90,6 +94,9 @@ class Climb extends Runner<Art> {
   private camp: { x: number; y: number } | null = null;
   private shardAt: { x: number; y: number } | null;
   private shardT = -1;
+  private coins: { x: number; y: number }[];
+  private purse = 0;
+  private heartsFull: number;
   private heightRows: number;
   private foes: Foes;
   private foeHost: FoeHost;
@@ -126,6 +133,7 @@ class Climb extends Runner<Art> {
         b.vy = -335;
         b.mode = "air";
         b.airJumps = 1;
+        this.fx.play("toon", x, y);
         this.effect("stomp", x, y - 16, () => this.burst(x, y, 8, "255,240,200", 50, 0.35));
       },
       burst: (x, y, n, colour, speed, life, grav) => this.burst(x, y, n, colour, speed, life, grav),
@@ -135,6 +143,10 @@ class Climb extends Runner<Art> {
         if (what === "spit") sfx.pop(0.07);
         else if (what === "hop") sfx.pop(0.05);
         else if (what === "shoo") sfx.chime(9, { gain: 0.12, length: 0.4 });
+        else if (what === "zap") { sfx.chime(12, { gain: 0.05, length: 0.15 }); sfx.pop(0.05); }
+        else if (what === "crack") sfx.crackle(0.12);
+        else if (what === "squish") sfx.pop(0.12);
+        else if (what === "flap") sfx.whoosh({ gain: 0.07, length: 0.35, from: 700, to: 300 });
         else if (what === "drop") sfx.whoosh({ gain: 0.06, length: 0.25, from: 1400, to: 500 });
         else sfx.whoosh({ gain: 0.08, length: 0.9, from: 300, to: 900 });
       },
@@ -143,8 +155,14 @@ class Climb extends Runner<Art> {
     this.lamp = this.lampAt();
     this.lights = this.lightUp(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].look);
     const hearts = c.easy ? 5 : 3;
+    this.heartsFull = hearts;
+    this.coins = coins(STRETCHES[Math.min(c.level, STRETCHES.length - 1)].rows, L.exitY);
     this.heightRows = Math.max(1, Math.round((this.L.start.y - this.L.exitY) / TILE));
-    this.hud = { hearts, heartsMax: hearts, progress: 0, goal: this.heightRows, icons: [c.art.icon], active: -1, note: "" };
+    this.hud = { hearts, heartsMax: hearts, progress: 0, goal: this.heightRows, icons: [c.art.icon], active: -1, note: this.purseNote() };
+  }
+
+  private purseNote(): string {
+    return `Coins ${this.purse % COINS.heart} / ${COINS.heart}`;
   }
 
   /** Every light that stays put: the daylight, the crystals and the moss. */
@@ -208,6 +226,7 @@ class Climb extends Runner<Art> {
       this.foes.update(dt, this.foeHost);
       this.updateRings(dt);
       this.updateShard();
+      this.updateCoins();
       this.trackSafe();
       if (b.y <= this.L.exitY) this.win();
     }
@@ -249,6 +268,7 @@ class Climb extends Runner<Art> {
       if (t < CRUMBLE.shake && nt >= CRUMBLE.shake) {
         g.gone!.set(i, CRUMBLE.gone);
         const x = (i % g.w) * TILE + 8, y = Math.floor(i / g.w) * TILE + 8;
+        this.fx.play("land", x, y, { scale: 0.75 });
         for (let k = 0; k < 7; k++) this.dots.push({ x: x + rand(-7, 7), y: y + rand(-6, 6), vx: rand(-20, 20), vy: rand(0, 40), life: 0.7, max: 0.7, colour: "120,95,90", grav: 400 });
         this.c.sfx.thud(0.15);
       }
@@ -268,8 +288,8 @@ class Climb extends Runner<Art> {
     this.foes.shoo((box) => this.toolHits(box), this.foeHost);
     for (const s of this.spiders) {
       if (s.gone) continue;
-      // legs and all (its frame is 21 x 15)
-      if (this.toolHits({ x0: s.x - 10, y0: s.y - 7, x1: s.x + 10, y1: s.y + 7 })) {
+      // legs and all
+      if (this.toolHits({ x0: s.x - 11, y0: s.y - 9, x1: s.x + 11, y1: s.y + 9 })) {
         s.gone = true;
         // the blade's impact (or sparks off the iron), and he shoots back up his thread
         if (!this.shooFx(s.x, s.y, false)) {
@@ -342,6 +362,8 @@ class Climb extends Runner<Art> {
         this.hud.hearts = Math.min(this.hud.heartsMax, this.hud.hearts + 1);
         this.c.sfx.chime(10, { gain: 0.16, length: 0.9 });
         this.c.sfx.sample("item_pickup", 0.35);
+        this.fx.play("cureBack", r.x, r.y - 26, { back: true });
+        this.fx.play("cureFront", r.x, r.y - 26);
         this.effect("heart", r.x, r.y - 20, () => {
           for (let i = 0; i < 12; i++) this.dots.push({ x: r.x + rand(-10, 10), y: r.y - rand(0, 16), vx: rand(-20, 20), vy: rand(-60, -20), life: 0.9, max: 0.9, colour: "170,255,180", grav: -10 });
         });
@@ -374,6 +396,40 @@ class Climb extends Runner<Art> {
       this.c.sfx.chime(12, { gain: 0.2, length: 1.6 });
       this.c.sfx.sample("shard_collect", 0.4);
     }
+  }
+
+  private updateCoins(): void {
+    const b = this.body;
+    let got = 0;
+    this.coins = this.coins.filter((k) => {
+      if (Math.abs(k.x - b.x) > 14 || k.y < b.y - P.h - 8 || k.y > b.y + 6) return true;
+      got++;
+      this.fx.play("glint", k.x, k.y);
+      return false;
+    });
+    if (!got) return;
+    // a run of coins climbs the scale
+    this.c.sfx.chime(6 + (this.purse % 5), { gain: 0.09, length: 0.25 });
+    const before = Math.floor(this.purse / COINS.heart);
+    this.purse += got;
+    this.hud.note = this.purseNote();
+    if (Math.floor(this.purse / COINS.heart) === before) return;
+    if (this.hud.hearts === this.hud.heartsMax) this.hud.heartsMax = Math.min(this.heartsFull + COINS.over, this.hud.heartsMax + 1);
+    this.hud.hearts = Math.min(this.hud.heartsMax, this.hud.hearts + 1);
+    this.fx.play("heart", b.x, b.y - 34);
+    this.c.sfx.chime(11, { gain: 0.18, length: 0.9 });
+    this.c.sfx.sample("item_pickup", 0.35);
+  }
+
+  /** Out at the top: streamers, fireworks and a big CLEAR! over the view. */
+  protected win(): void {
+    if (this.wonT >= 0) return;
+    super.win();
+    const x = VIEW.w / 2, y = this.camTarget() + 104;
+    this.fx.play("clear", x, y, { delay: 0.15 });
+    this.fx.play("party", x - 150, y + 60, { delay: 0.1 });
+    this.fx.play("party", x + 150, y + 60, { delay: 0.1, flip: true });
+    [[-120, -30, 0.35], [130, -10, 0.6], [-40, -50, 0.9], [70, 50, 1.2], [-150, 40, 1.5]].forEach(([dx, dy, delay]) => this.fx.play("firework", x + dx, y + dy, { delay }));
   }
 
   // --- drawing -------------------------------------------------------------------------------------------------------
@@ -417,6 +473,7 @@ class Climb extends Runner<Art> {
     g.translate(0, cam);
     if (!this.plain) this.lights.shine(g);
     g.translate(0, -cam);
+    this.drawCoins(g);
     this.drawToolFx(g);
     this.drawHero(g);
     this.drawDots(g);
@@ -445,7 +502,9 @@ class Climb extends Runner<Art> {
     for (const s of this.spiders) {
       if (s.y < s.top - 12) continue;
       L.pool(s.x, s.y, 40, LIGHT.danger, 0.85);
-      L.glow(s.x, s.y - 3, 7, LIGHT.eyes, 0.45);
+      // Will's spider hangs head down, the stand-in head up
+      const own = this.c.art.foes.sprites?.spider;
+      L.glow(s.x, s.y + (own ? 8 : -3), own ? 5 : 7, LIGHT.eyes, 0.45);
     }
     for (const f of this.foes.list) {
       if (f.gone) continue;
@@ -453,10 +512,13 @@ class Climb extends Runner<Art> {
       L.pool((k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, 22 + (k.x1 - k.x0) * 0.8, LIGHT.foe, 0.85);
       // a dusky bat on dusky stone needs a halo
       if (f.kind === "bat") L.glow(f.x, f.y, 24, LIGHT.bat, 0.4);
+      // a gazer's eye lights up before it fires
+      if (f.kind === "gazer" && f.phase >= 2) L.glow((k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, 16, LIGHT.bolt, 0.6);
     }
     for (const s of this.foes.seeds) {
-      L.pool(s.x, s.y, 26, LIGHT.moss, 0.9);
-      L.glow(s.x, s.y, 10, LIGHT.moss, 0.6);
+      const colour = s.bolt ? LIGHT.bolt : LIGHT.moss;
+      L.pool(s.x, s.y, 26, colour, 0.9);
+      L.glow(s.x, s.y, 10, colour, 0.6);
     }
     for (const k of this.rings) {
       L.pool(k.x, k.y - 14, 62, LIGHT.moss, 0.75 * k.glow);
@@ -534,12 +596,30 @@ class Climb extends Runner<Art> {
     }
   }
 
+  private drawCoins(g: CanvasRenderingContext2D): void {
+    const coin = this.c.art.fx.coin as CanvasImageSource | undefined;
+    for (const k of this.coins) {
+      if (k.y < this.cam - 10 || k.y > this.cam + VIEW.h + 10) continue;
+      // each a little behind the last, so a row ripples
+      const f = Math.floor(this.time * 15 + k.x * 0.1) % 14;
+      if (coin) g.drawImage(coin, f * 16, 0, 16, 16, k.x - 8, k.y - 8, 16, 16);
+      else { g.fillStyle = "#ffd35a"; g.fillRect(k.x - 3, k.y - 4, 6, 8); }
+    }
+  }
+
   private drawSpiders(g: CanvasRenderingContext2D): void {
-    const frames = this.c.art.spider;
+    const frames = this.c.art.spider, own = this.c.art.foes.sprites?.spider;
     for (const s of this.spiders) {
       if (s.y < s.top - 12 || s.y < this.cam - 20 || s.top > this.cam + VIEW.h) continue;
       g.fillStyle = "rgba(210,210,220,0.55)";
       g.fillRect(Math.round(s.x), s.top, 1, Math.max(0, Math.round(s.y - s.top - 4)));
+      if (own) {
+        if (own.web) g.drawImage(own.web, Math.round(s.x - own.web.width / 2), s.top);
+        // which way it's going along its thread (see updateSpiders)
+        const k = (s.t % 3.4) / 3.4, up = s.gone || k >= 0.5, still = !s.gone && ((k >= 0.35 && k < 0.5) || k >= 0.85);
+        drawAnim(g, up ? own.up : own.down, still ? 0 : Math.floor(this.time * 15), s.x, s.y, false);
+        continue;
+      }
       const f = frames[Math.floor(this.time * 6 + s.x) % frames.length];
       g.drawImage(f, Math.round(s.x - f.width / 2), Math.round(s.y - f.height / 2));
     }
@@ -577,11 +657,12 @@ class Climb extends Runner<Art> {
 
   /** The light shard (screen px): the pack's blue gem, 3 screen px per icon px so it stays crisp; else the drawn one. */
   private drawGem(g: CanvasRenderingContext2D, x: number, y: number, alpha: number): void {
-    const a = this.c.art, gem = a.fx?.gem;
+    const a = this.c.art, gem = a.fx?.gem, spin = a.fx?.gemspin;
     g.save();
     g.globalAlpha = alpha;
     g.imageSmoothingEnabled = false;
-    if (gem) g.drawImage(gem as CanvasImageSource, Math.round(x - 48), Math.round(y - 48), 96, 96);
+    if (spin) g.drawImage(spin as CanvasImageSource, (Math.floor(this.time * 10) % 7) * 32, 0, 32, 32, Math.round(x - 48), Math.round(y - 48), 96, 96);
+    else if (gem) g.drawImage(gem as CanvasImageSource, Math.round(x - 48), Math.round(y - 48), 96, 96);
     else g.drawImage(a.shard, x - 30, y - 30, 60, 60);
     g.restore();
   }
@@ -649,7 +730,7 @@ export const climb: MinigameDef<Art> = {
   hint: (i) =>
     i < 2
       ? "Hold A for a higher jump. Jump at a wall and keep pushing toward it to grab the ledge. On a wall, just tap A: he springs across to the other side by himself."
-      : "Jump on a rat's, a bat's or a slime's back to bounce up high. B shoos any critter for good. Moss rings are where you wake up if you run out of hearts. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up.",
+      : "Jump on a critter's back to bounce up high; a grub never minds. B shoos any critter for good. 25 coins make a heart. Moss rings are where you wake up if you run out of hearts. Watch for the warnings: a twitch, a cobra rearing, an imp puffing up, an eye glowing.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for higher); on a wall, tap to spring across"],
