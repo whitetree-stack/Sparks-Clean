@@ -12,7 +12,7 @@
   import Menu from "./parts/Menu.svelte";
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
-  import { fadeIn, fadeOut, itemMove, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import { fadeIn, fadeOut, itemMove, itemOff, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
   import { talking } from "./talk";
   import { settle } from "./settle";
@@ -58,6 +58,10 @@
     slide: motion(1) ? view.spriteLeaving[who] ?? 0 : 0,
     distance: SPRITE_EXIT.distance,
   });
+
+  /** Something held out fades off; anything else sinks back to whoever has it. */
+  const itemOut = (node: Element, item: { given: boolean; x: number; y: number }) =>
+    item.given ? itemOff(node, { duration: 700 }) : itemMove(node, { at: item, from: view.itemFrom, duration: 380 });
 </script>
 
 <!-- Pictures crossfade: the new one comes up over the old, which goes once covered. A change of place or of the time
@@ -110,13 +114,15 @@
       </div>
     {/each}
   {/each}
-  <!-- "# item:": an object somebody found or was given, large, over everyone, while they talk about it. -->
+  <!-- "# item:": an object somebody found or was given, large, over everyone, while they talk about it; or first
+       small, held out in their hand and lit like them, before it comes up large. -->
   {#each view.item ? [view.item] : [] as item (item.key)}
-    <div class="item" style:left="{(item.x - item.width / 2) * 100}%" style:top="{(item.y - item.height / 2) * 100}%" style:width="{item.width * 100}%" style:height="{item.height * 100}%"
+    {@const holder = item.held && view.sprites.find((s) => s.who === item.held!.who)}
+    <div class="item" class:held={holder} class:given={item.given} style:z-index={holder && item.held!.hangs ? holder.z - 1 : null} style:left="{(item.x - item.width / 2) * 100}%" style:top="{(item.y - item.height / 2) * 100}%" style:width="{item.width * 100}%" style:height="{item.height * 100}%"
       in:itemMove|global={{ at: item, from: view.itemFrom, duration: 620 }}
-      out:itemMove|global={{ at: item, from: view.itemFrom, duration: 380 }}>
+      out:itemOut|global={item}>
       <div class="glow"></div>
-      <div class="things">{#each item.srcs as src (src)}<span><img {src} alt="" decoding="sync" /></span>{/each}</div>
+      <div class="things" style:filter={holder && holder.tint ? `url(#${holder.tint})` : null}>{#each item.srcs as src (src)}<span><img {src} alt="" decoding="sync" /></span>{/each}</div>
     </div>
   {/each}
 </div>
@@ -258,6 +264,9 @@
     transition: left 620ms cubic-bezier(0.45, 0, 0.2, 1), top 620ms cubic-bezier(0.45, 0, 0.2, 1), width 620ms, height 620ms;
   }
 
+  /* From the hand to large it takes its time: this is the moment to look at it. */
+  .item.given { transition-duration: 1000ms; }
+
   /* A dark hush round the light, so the object stands out from a busy room. */
   .item .glow {
     position: absolute;
@@ -269,7 +278,21 @@
     background:
       radial-gradient(closest-side, rgb(255 248 228 / 0.62), rgb(255 236 200 / 0.26) 42%, rgb(255 226 180 / 0) 80%),
       radial-gradient(closest-side, rgb(12 8 16 / 0.3), rgb(12 8 16 / 0.2) 60%, rgb(12 8 16 / 0));
+    transition: opacity 700ms;
   }
+
+  /* In the middle of everyone, so the room and the people in it dim behind it. */
+  .item.given .glow {
+    width: 330%;
+    height: 210%;
+    background:
+      radial-gradient(closest-side, rgb(255 248 228 / 0.5), rgb(255 232 190 / 0.2) 22%, rgb(255 226 180 / 0) 42%),
+      radial-gradient(closest-side, rgb(12 8 16 / 0.72), rgb(12 8 16 / 0.6) 55%, rgb(12 8 16 / 0));
+  }
+
+  .item.held .glow { opacity: 0; }
+  .item.held .things { animation: none; }
+  .item.held img { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.4)); }
 
   .item .things {
     position: absolute;
@@ -292,6 +315,7 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    transition: filter 700ms;
     filter: drop-shadow(0 0 12px rgb(255 240 205 / 0.75)) drop-shadow(0 8px 10px rgb(0 0 0 / 0.45));
   }
 

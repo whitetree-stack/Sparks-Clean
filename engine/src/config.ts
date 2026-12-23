@@ -61,6 +61,23 @@ export const config = {
     "kayla_everyday_shrug", "kayla_everyday_surprised", "kayla_everyday_waving",
     "gmom_everyday_presenting", "gmom_everyday_shrug", "gmom_everyday_waving",
   ] as string[],
+  /**
+   * The stills with an open, upturned hand, for an object held out ("# item: kite mo held"): the middle of the palm, in
+   * the picture's own pixels (1350 x 1580). Measure again when a picture is made again.
+   */
+  hands: {
+    kayla_everyday_presenting: [1032, 494],
+    kayla_everyday_presenting_down: [1032, 490],
+  } as Record<string, [number, number]>,
+  /**
+   * How an object sits in a hand: its height in those same pixels, and how far down it the hand is (0 its top, 1 its
+   * bottom). hangs: it dangles by its strap, behind the fingers. One not listed rests on the palm at the default size.
+   */
+  holds: {
+    default: { tall: 170, grip: 0.95 },
+    pouch: { tall: 200, grip: 0.83 },
+    lantern: { tall: 370, grip: 0.07, hangs: true },
+  } as Record<string, { tall: number; grip: number; hangs?: boolean }>,
   /** How tall a character stands, in picture heights. 0.68 leaves the tallest grown-up some headroom; about 1.9 frames from the waist up. */
   spriteSize: 0.68,
   /** Where the feet stand, as a fraction of the picture's height from the top. Past 1 the legs run off the bottom. */

@@ -175,6 +175,8 @@ function scanFile(file, storyDir, scan) {
       else if (key === "item") {
         const words = value.toLowerCase().split(/[,\s]+/).filter(Boolean);
         if (!words.length) scan.problems.push({ file, line, message: `"# item:" needs an object, as in "# item: kite mo", or "none"` });
+        const held = words[words.length - 1] === "held" && !!words.pop();
+        if (held && words.length < 2) scan.problems.push({ file, line, message: `"# item: ${value}" needs an object and whoever holds it, as in "# item: kite mo held"` });
         words.filter((word) => word !== "none").forEach((word) => use(key, word));
       }
       else if (key === "music" || key === "ambience") {

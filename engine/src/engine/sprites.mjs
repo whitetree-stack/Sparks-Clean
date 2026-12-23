@@ -247,3 +247,23 @@ export function itemSpot(holder, facing, people, count = 1) {
   const height = Math.max(ITEM.least, best.height);
   return { x: best.x, y: ITEM.top + height / 2, width, height };
 }
+
+/** Where an object that was held out is shown large, before it fades off: the middle of the picture, for all to look at. */
+export const ITEM_GIVEN = { x: 0.5, y: 0.42, width: 0.44, height: 0.62 };
+
+/**
+ * Where an object lies in somebody's open hand, at its true size ("# item: ... held").
+ * @param {{ x: number, top: number, height: number, flip: boolean }} cue whoever holds it, as placed on stage
+ * @param {[number, number]} hand the middle of the palm, in the sprite's own pixels (config.ts: hands)
+ * @param {{ tall: number, grip: number }} hold its height in those pixels, and how far down it the hand is (config.ts: holds)
+ */
+export function handSpot(cue, hand, { tall, grip }, aspect = 16 / 9) {
+  const px = cue.height / CANVAS.height, side = cue.flip ? -1 : 1;
+  const height = tall * px;
+  return {
+    x: cue.x + (side * (hand[0] - CANVAS.width / 2) * px) / aspect,
+    y: cue.top + hand[1] * px + (0.5 - grip) * height,
+    width: height / aspect,
+    height,
+  };
+}

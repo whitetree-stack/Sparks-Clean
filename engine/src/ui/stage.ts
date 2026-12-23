@@ -263,13 +263,13 @@ export class StageUI implements DirectorUI {
   /** Where the objects on show are, until they change ("# item:"). */
   private itemCue = "";
   items(cue: ItemCue | null): void {
-    const { key = "", from = null, paths = [], ...at } = cue ?? {};
+    const { key = "", from = null, paths = [], held = null, given = false, x = 0, y = 0, width = 0, height = 0 } = cue ?? {};
     const now = JSON.stringify(cue);
     if (now === this.itemCue) return;
     this.itemCue = now;
     // Kept when they go, so they sink back to whoever had them last.
     if (cue) view.itemFrom = from;
-    view.item = cue && { key, srcs: paths.map(assetUrl), ...(at as { x: number; y: number; width: number; height: number }) };
+    view.item = cue && { key, srcs: paths.map(assetUrl), held, given, x, y, width, height };
   }
 
   private pending: Promise<void> = Promise.resolve();

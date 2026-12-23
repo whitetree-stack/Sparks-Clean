@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Aunt Kayla holds out the pouch and the lantern (2026-12-23)
+
+- Ryan: the gifts should appear in Aunt Kayla's hand, held out to the boys, then grow larger on the screen before fading off. The pouch now sits on her open palm and the lantern hangs from it by its strap; on the next line each one comes up large in the middle while the room dims, and then it fades off. The magic shimmer moved to the line where the lantern first appears. No spoken words changed.
+- `# item: pouch kayla held` puts an object in somebody's hand (README). `hands` in `src/config.ts` says where the open hand is in a sprite and `holds` how each object sits in it, so a new pose or object only needs its numbers. Without a hand to hold it, the object floats as before.
+- `staging-test` checks that whoever holds something out has an open hand, that it covers no face, and that nobody speaks while it is shown large.
+- Tests: `npm test` passed; `npm run save-check` against the newest build: all 43 saves load exactly. The scene was looked at and filmed in the running game, and looked at in Chromium 101 (the Flip 2's). Not tried on the Flip 2.
+
 ### The objects of the story, onscreen (2026-12-23)
 
 - Ryan: the things the boys find and are given were only ever described. They now float up beside whoever has them, large and clear of everyone's face, glide across when they are handed on, and sink away when they are pocketed.
