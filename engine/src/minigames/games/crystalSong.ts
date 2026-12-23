@@ -1,12 +1,12 @@
 // Crystal Song (Region 3, the Crystal Conservatory). Four frozen crystals float in a diamond, one for each face
-// button, in the same spot as the button on the pad: Y at the top, X left, B right, A at the bottom. The crystals sing
+// button, in the same spot as the button on the pad (FACES in framework/input.ts). The crystals sing
 // a tune; the player sings it back. Each round the tune grows by a note, and each tune sung right melts more of the
 // frost, until the conservatory blooms. Later verses add long notes (hold the button till the ring fills) and
 // two-crystal chords (press both together). The verses themselves are in crystalVerses.ts; some of the Minigames
 // page's are real songs.
 
 import { canvas, clamp, damp, drawCentred, drawCover, glowOf, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
-import type { Button, Input } from "../framework/input";
+import { FACE_KEYS, FACES, type Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 import { restored } from "../framework/progress";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
@@ -15,16 +15,13 @@ import { readSong, roundsOf, STORY_VERSES, VERSES, type Note, type Verse } from 
 
 // --- the crystals ----------------------------------------------------------------------------------------------------
 
-/** In pad order: A (bottom), B (right), X (left), Y (top). Colours follow the usual pad colours. */
-const KEYS: Button[] = ["a", "b", "x", "y"];
+/** Bottom, right, left, top. Each keeps its colour and its note whatever letter the pad has at that spot. */
 const CRYSTALS = [
-  { key: "A", art: "crystal_green", colour: "120,230,120", x: 1130, y: 680, h: 310, step: 0 },
-  { key: "B", art: "crystal_red", colour: "255,110,90", x: 1480, y: 480, h: 300, step: 3 },
-  { key: "X", art: "crystal_blue", colour: "110,180,255", x: 780, y: 480, h: 300, step: 2 },
-  { key: "Y", art: "crystal_gold", colour: "255,210,100", x: 1130, y: 270, h: 260, step: 5 },
+  { button: FACES.bottom, art: "crystal_green", colour: "120,230,120", x: 1130, y: 680, h: 310, step: 0 },
+  { button: FACES.right, art: "crystal_red", colour: "255,110,90", x: 1480, y: 480, h: 300, step: 3 },
+  { button: FACES.left, art: "crystal_blue", colour: "110,180,255", x: 780, y: 480, h: 300, step: 2 },
+  { button: FACES.top, art: "crystal_gold", colour: "255,210,100", x: 1130, y: 270, h: 260, step: 5 },
 ] as const;
-/** The same buttons on a keyboard, for testing on a PC (see framework/input.ts). */
-const KEYBOARD = ["Space", "K", "U", "I"];
 /** Back to front, so the nearer crystals cover the farther. */
 const DRAW_ORDER = [3, 2, 1, 0];
 /** Where the floor is under each crystal (they float above it). */
@@ -34,7 +31,7 @@ const LANTERN = { x: 1735, y: 300, h: 300 };
 const GROUND = 1062;
 const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 300, height: 290 }, henry: { x: 530, height: 275 } };
 
-/** The crystals from the lowest note to the highest, A X B Y, as places in a verse's tuning. */
+/** Each crystal's place in a verse's tuning: bottom, left, right, top from the lowest note to the highest. */
 const RANK = [0, 2, 1, 3];
 
 /**
@@ -357,7 +354,7 @@ class VerseLevel implements Level {
         this.c.sfx.chime(this.step(h.k) + 5, { gain: 0.2, length: 0.6 });
         this.fx.burst(CRYSTALS[h.k].x, CRYSTALS[h.k].y, this.c.art.spark[h.k], { count: 20, speed: 420, size: 44, life: 0.8, gravity: -30 });
         this.good();
-      } else if (!input.held(KEYS[h.k])) {
+      } else if (!input.held(CRYSTALS[h.k].button)) {
         h.stop();
         this.holding = null;
         this.crystals[h.k].ring = 0;
@@ -383,7 +380,7 @@ class VerseLevel implements Level {
     }
 
     for (let k = 0; k < 4; k++) {
-      if (!input.pressed(KEYS[k])) continue;
+      if (!input.pressed(CRYSTALS[k].button)) continue;
       this.idle = 0;
       if (!note.k.includes(k) || (this.chord && this.chord.got === k)) {
         this.chord = null;
@@ -660,14 +657,14 @@ class VerseLevel implements Level {
     g.font = "700 48px Cinzel Variable, Georgia, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(def.key, x, by + 3);
+    g.fillText(def.button.toUpperCase(), x, by + 3);
     if (!this.padSeen && !this.touch) {
       g.font = "600 26px Alegreya Variable, Georgia, serif";
       g.lineWidth = 6;
       g.strokeStyle = "rgba(20,12,6,0.85)";
-      g.strokeText(`key ${KEYBOARD[k]}`, x, by + r + 20);
+      g.strokeText(`key ${FACE_KEYS[def.button]}`, x, by + r + 20);
       g.fillStyle = "rgba(255,246,224,0.95)";
-      g.fillText(`key ${KEYBOARD[k]}`, x, by + r + 20);
+      g.fillText(`key ${FACE_KEYS[def.button]}`, x, by + r + 20);
     }
     g.restore();
   }

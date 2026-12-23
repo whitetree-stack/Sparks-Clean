@@ -1,12 +1,12 @@
 // Cuckoo Chaos (Region 4, the Clocktower). The great clock's little doors keep popping open: cheeky squirrels have
 // moved into the works and are stuffing acorns into the gears. Each door has a button, laid out the way the buttons
-// sit on the pad: A B X Y in a diamond on the right, and (from the fourth level) the d-pad's four on the left. Flash a
+// sit on the pad: A B X Y in a diamond on the right (FACES in framework/input.ts), and (from the fourth level) the d-pad's four on the left. Flash a
 // squirrel with its door's button before it pushes its acorn in. Leave the clock's own cuckoo bird alone, though: it is
 // only singing the hour. Later levels open two doors at once, and some squirrels peek out at one door and pop up at
 // another. The hours themselves are in cuckooHours.ts.
 
 import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeInOut, easeOut, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
-import type { Button, Input } from "../framework/input";
+import { FACE_KEYS, FACES, type Button, type Input, type Spot } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
 import { restored } from "../framework/progress";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
@@ -21,7 +21,7 @@ interface DoorDef {
   button: Button;
   x: number;
   y: number;
-  /** Badge colour (pad colours for the faces, brass for the d-pad) and what it says. */
+  /** Badge colour (one for each spot of the faces, brass for the d-pad) and what it says. */
   colour: string;
   label: string;
   key: string;
@@ -29,11 +29,17 @@ interface DoorDef {
   left: boolean;
 }
 
+/** A right-hand door, with the button the pad has at that spot. */
+const face = (spot: Spot, x: number, y: number, colour: string): DoorDef => {
+  const button = FACES[spot];
+  return { button, x, y, colour, label: button.toUpperCase(), key: FACE_KEYS[button], left: false };
+};
+
 const DOORS: DoorDef[] = [
-  { button: "y", x: 1300, y: 350, colour: "255,210,100", label: "Y", key: "I", left: false },
-  { button: "x", x: 1060, y: 562, colour: "110,180,255", label: "X", key: "U", left: false },
-  { button: "b", x: 1540, y: 562, colour: "255,110,90", label: "B", key: "K", left: false },
-  { button: "a", x: 1300, y: 774, colour: "120,230,120", label: "A", key: "Space", left: false },
+  face("top", 1300, 350, "255,210,100"),
+  face("left", 1060, 562, "110,180,255"),
+  face("right", 1540, 562, "255,110,90"),
+  face("bottom", 1300, 774, "120,230,120"),
   { button: "up", x: 590, y: 350, colour: "214,176,104", label: "▲", key: "↑", left: true },
   { button: "left", x: 350, y: 562, colour: "214,176,104", label: "◀", key: "←", left: true },
   { button: "right", x: 830, y: 562, colour: "214,176,104", label: "▶", key: "→", left: true },
