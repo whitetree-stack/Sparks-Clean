@@ -23,6 +23,7 @@
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
   import { GAMES, gameById } from "../minigames/registry";
+  import DevPage from "../dev/DevPage.svelte";
 
   let { actions, games }: { actions: Actions; games: MinigameHost } = $props();
   /** The sprite layer's size: sprites are placed in hundredths of it (src/ui/stage.ts). */
@@ -169,7 +170,13 @@
   {/key}
 {/if}
 
-{#if (view.screen !== "game" || view.paused) && !view.arcade}<Menu />{/if}
+{#if (view.screen !== "game" || view.paused) && !view.arcade && !view.dev.open}<Menu />{/if}
+
+{#if view.dev.open}
+  <DevPage {games} />
+{:else if view.dev.on}
+  <p id="dev-mark">Dev mode: nothing is saved</p>
+{/if}
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
@@ -192,6 +199,21 @@
 {/if}
 
 <style>
+  #dev-mark {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 2px 18px 4px;
+    transform: translateX(-50%);
+    border-radius: 0 0 6px 6px;
+    background: var(--coral);
+    color: #fff;
+    font-size: 22px;
+    pointer-events: none;
+  }
+
   .dip {
     position: absolute;
     inset: 0;
@@ -344,6 +366,8 @@
     text-align: center;
   }
   :global(html.pad) .pill .btn::after { content: attr(data-pad); }
+  /* The Menu button is wider with its button on it: the bar makes room. */
+  :global(html.pad) #quick { right: 240px; }
   :global(html.pad.xbox) .pill .btn::after { content: attr(data-xbox); }
   #quick .pill.on { opacity: 1; background: var(--mint); animation: glow 1.4s ease-in-out infinite; }
 

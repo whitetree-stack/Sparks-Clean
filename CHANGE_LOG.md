@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Dev mode: jump anywhere (2026-12-23)
+
+- Ryan: a dev mode in the unlocked game, to jump into any scene, minigame or anything else. "Dev mode" on the title page and in the pause menu opens a page with every scene and, inside it, every line, choice and minigame, and a second tab with every level of every minigame. It is made for the gamepad; the README has the buttons.
+- A jump arrives with what a player would have there: the room, who is there and in which outfit, the music, the choices used up and the lanterns lit. `src/dev/atlas.ts` works this out by playing the script down every branch with the real director, so nothing has to be kept up to date by hand. X shows a scene as it is after other regions, since its lines change.
+- Only while the device is unlocked. The app answers `/device.json` from Android's own lock state, asked again each time the page is opened and whenever the game comes back to the front. An older app, a failed answer or a web build counts as locked, and locking the device ends dev mode.
+- Nothing is kept from the first jump on: saves, settings, stars and Hold the Light's best time go to memory (`src/shell/sandbox.ts`), and leaving loads the page again. A red mark at the top says so.
+- The reading bar no longer slides under the Menu button when the controller's button names show.
+- This needs a new app shell: the "Android shell" workflow builds it when `engine/android` changes.
+- New `atlas-test`: every scene in the script is found, and all of the 2,800 or so jumps come up on the right line or choice, with a picture and the right music.
+- Tests: every part of `npm test` passed, here and with this added to the newest Flip 2 build. In a production build, with an imitated controller, in Chromium 101 (the Flip 2's) and a current one: jumping to a line and to a minigame, the story going on after it, leaving, and locking midway. The stored save, slot, settings, stars and best time were identical before, during and after. On an Android 13 emulator with Sparks Lock, the app gave the right answer locked, after a restart, unlocked, locked again and with the lock removed. Not tried on the Flip 2 yet.
+
 ### The Ironwood Beacon, choked in vines (2026-12-23)
 
 - Ryan: there should be a picture of the Ironwood Beacon when Uncle Ryan explains what is wrong with it. It was made (`rooms/valley_canopy_dark`) but nothing used it. It now comes up as he points to the sky and stays until he has told the boys about the vines.

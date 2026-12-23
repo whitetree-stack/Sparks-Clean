@@ -12,6 +12,7 @@ import {
   rename,
   writeTextFile,
 } from "@tauri-apps/plugin-fs";
+import { sandbox } from "./sandbox";
 
 export interface Storage {
   /** The stored text, or null if there is none. */
@@ -89,4 +90,24 @@ function browserStorage(): Storage {
   };
 }
 
-export const storage: Storage = isTauri() ? fileStorage : browserStorage();
+/** The real storage until the sandbox is on; from then on writes go to memory only (sandbox.ts). */
+function guarded(real: Storage): Storage {
+  /** What has been written since, null for removed. */
+  const held = new Map<string, string | null>();
+  return {
+    get kind() {
+      return sandbox.on ? "nowhere (dev mode)" : real.kind;
+    },
+    read: async (name) => (held.has(name) ? held.get(name)! : real.read(name)),
+    async write(name, text) {
+      if (sandbox.on) held.set(name, text);
+      else await real.write(name, text);
+    },
+    async remove(name) {
+      if (sandbox.on) held.set(name, null);
+      else await real.remove(name);
+    },
+  };
+}
+
+export const storage: Storage = guarded(isTauri() ? fileStorage : browserStorage());

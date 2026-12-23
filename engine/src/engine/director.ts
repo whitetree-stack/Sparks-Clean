@@ -83,7 +83,7 @@ export interface StageEffect {
 }
 
 /** One line of the script: what to show and what to say. */
-interface Line {
+export interface Line {
   text: string;
   /** The knot the line is in. */
   knot?: string;
@@ -274,7 +274,7 @@ export class Director {
   private advanceNow: (() => void) | null = null;
 
   /** What the story has put on screen (saved with every checkpoint). */
-  private scene: Scene;
+  protected scene: Scene;
   /** The picture on screen, by name, or "" for none. */
   private image = "";
   /** The place and time of day that picture was drawn for. */
@@ -300,7 +300,7 @@ export class Director {
   private clockStarted: number | null = null;
 
   constructor(
-    private story: Story,
+    protected story: Story,
     private cast: Record<string, CastEntry>,
     private clips: ClipLibrary,
     private media: MediaLibrary,
@@ -666,7 +666,7 @@ export class Director {
     return { lines, choices, ask, game };
   }
 
-  private readTags(text: string, tags: string[]): Line {
+  protected readTags(text: string, tags: string[]): Line {
     const line: Line = { text, staging: [] };
     const people = (value: string) => value.split(/[,\s]+/).map((w) => w.toLowerCase()).filter((w) => w && w !== "and" && w !== "nobody");
     for (const tag of tags) {
@@ -843,7 +843,7 @@ export class Director {
   }
 
   /** Apply a line's staging to the scene and draw it. Returns the length of the dip to black, or 0. */
-  private stage(line: Line): number {
+  protected stage(line: Line): number {
     const speaker = this.speakerOf(line.text);
     // The speaker is heard once their line is over, so on it `heard` still ends with whoever they are answering.
     if (this.speaking) this.hear(this.speaking);
@@ -968,7 +968,7 @@ export class Director {
    * time of day or the full picture changed, else 0.
    * @param first the first picture after a start, a load or a step back: it simply comes up
    */
-  private render(first: boolean): number {
+  protected render(first: boolean): number {
     const { room, time, picture, cast } = this.scene;
     const name = picture ? picturePath(picture) : room ? [`rooms/${room}_${time}`, `rooms/${room}`].find(this.made) ?? `rooms/${room}` : "";
     const path = name ? this.media.image(name) : null;
@@ -1096,7 +1096,7 @@ export class Director {
   }
 
   /** Keep a minigame's result: a true/false variable gets whether it was cleared, a number the stars won. */
-  private setResult(game: GameAsk, outcome: GameOutcome): void {
+  protected setResult(game: GameAsk, outcome: GameOutcome): void {
     if (!game.variable) return;
     const was: unknown = this.story.variablesState[game.variable];
     try {
@@ -1106,7 +1106,7 @@ export class Director {
     }
   }
 
-  private setName(variable: string, name: string): void {
+  protected setName(variable: string, name: string): void {
     try {
       this.story.variablesState[variable] = name;
     } catch {
