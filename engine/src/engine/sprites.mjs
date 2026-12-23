@@ -14,6 +14,9 @@ export const CANVAS = { width: 1350, height: 1580, top: 125, feet: 1535 };
  */
 export const CLOSE_UP = { figure: Math.round((CANVAS.height - CANVAS.top) / 0.61) };
 
+/** Where a "# picture:" is, under assets/images: "kite" is pictures/kite, and "rooms/attic" is that room's own picture. */
+export const picturePath = (name) => (name.startsWith("rooms/") ? name : `pictures/${name}`);
+
 /** "sprites/pip_everyday_happy" */
 export const spriteName = (who, outfit, face) => `sprites/${who}_${outfit}_${face}`;
 

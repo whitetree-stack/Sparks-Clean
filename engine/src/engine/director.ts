@@ -15,6 +15,7 @@
 //   # face: happy              the speaker's face on this line; "# face: mo sad" for someone else's
 //   # look: left               which way the speaker faces (left, right, or auto: toward whoever speaks); "# look: mo right"
 //   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down;
+//                              "# picture: rooms/attic" shows a room's picture that way, with nobody in it;
 //                              "# picture: kite, map, none" shows the first of them that is made
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
@@ -43,7 +44,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { CLOSE_UP, attend, calledByName, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { CLOSE_UP, attend, calledByName, picturePath, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -958,7 +959,7 @@ export class Director {
   /** The first picture in "kite, map, none" that is in the game; "none" is no picture. With none of them made, the first, so its card shows. */
   private firstMade(value: string): string {
     const names = value.split(",").map((name) => name.trim()).filter(Boolean);
-    const pick = names.find((name) => name === "none" || this.made(`pictures/${name}`)) ?? names[0] ?? "none";
+    const pick = names.find((name) => name === "none" || this.made(picturePath(name))) ?? names[0] ?? "none";
     return pick === "none" ? "" : pick;
   }
 
@@ -969,7 +970,7 @@ export class Director {
    */
   private render(first: boolean): number {
     const { room, time, picture, cast } = this.scene;
-    const name = picture ? `pictures/${picture}` : room ? [`rooms/${room}_${time}`, `rooms/${room}`].find(this.made) ?? `rooms/${room}` : "";
+    const name = picture ? picturePath(picture) : room ? [`rooms/${room}_${time}`, `rooms/${room}`].find(this.made) ?? `rooms/${room}` : "";
     const path = name ? this.media.image(name) : null;
     let dipMs = 0;
     if (name !== this.image) {
