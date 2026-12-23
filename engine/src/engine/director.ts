@@ -20,6 +20,8 @@
 //   # item: kite mo            an object, floating large beside someone (a cast id, optional) while the talk goes on
 //                              (items/kite); several names show side by side; "# item: none" puts it away, and so do a
 //                              change of room, a full picture, a choice and a minigame
+//   # item: kite mo held       the same, but small, in Mo's open hand (config.ts: hands). The next "# item: kite" brings
+//                              it up large in the middle (for a line nobody speaks), and then it fades off
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
 //   # ambience: rain           the same for background sound
@@ -47,7 +49,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { CANVAS, CLOSE_UP, attend, calledByName, itemSpot, picturePath, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { CANVAS, CLOSE_UP, ITEM_GIVEN, attend, calledByName, handSpot, itemSpot, picturePath, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -63,7 +65,7 @@ type Staging =
   | { do: "wear"; who: string; outfit: string }
   | { do: "face"; who: string; face: string }
   | { do: "look"; who: string; look: "left" | "right" | "auto" }
-  | { do: "item"; names: string[]; who: string };
+  | { do: "item"; names: string[]; who: string; held: boolean };
 
 /** Colours the effect tags know by name (src/ui/effects.ts draws them; tools/lib/story.mjs checks the script). */
 export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
@@ -198,6 +200,10 @@ export interface ItemCue {
   height: number;
   /** The chest of whoever has them, where they come out of and go back to; null for nobody. */
   from: { x: number; y: number } | null;
+  /** In this character's open hand, at true size; hangs: by a strap, behind the fingers. */
+  held?: { who: string; hangs: boolean };
+  /** Held out before it was shown large: it fades off instead of going back to anyone. */
+  given: boolean;
 }
 
 /** What the director needs from the screen. */
@@ -312,7 +318,7 @@ export class Director {
    * The objects on show and who has them ("# item:"). Not part of the saved scene: they are put away before every
    * choice, which is where saves are made.
    */
-  private items = { names: [] as string[], who: "" };
+  private items = { names: [] as string[], who: "", held: false, given: false };
   /** The voice clip of the line waiting to be read on, to speak again after the pause menu. */
   private speakingLine = "";
   /** The tunnel of light is showing (it ends on the next line). */
@@ -462,7 +468,7 @@ export class Director {
       this.ui.sprites([]);
       this.sound.stopVoice();
       this.speakingLine = "";
-      this.items = { names: [], who: "" };
+      this.items = { names: [], who: "", held: false, given: false };
       this.tunnelOn = false;
       this.advanceNow = null;
       this.image = "";
@@ -732,7 +738,9 @@ export class Director {
         case "item": {
           // "goggles tristan": things and, if the word is in the cast, who has them.
           const words = value.toLowerCase().split(/[,\s]+/).filter((w) => w && w !== "none");
-          line.staging.push({ do: "item", names: words.filter((w) => !(w in this.cast)), who: words.find((w) => w in this.cast) ?? "" });
+          // A last "held" puts them in that person's open hand.
+          const held = words[words.length - 1] === "held" && !!words.pop();
+          line.staging.push({ do: "item", names: words.filter((w) => !(w in this.cast)), who: words.find((w) => w in this.cast) ?? "", held });
           break;
         }
         case "clip":
@@ -890,7 +898,7 @@ export class Director {
         case "room":
           // Somewhere else: nobody is there until the script says who. A full picture comes down.
           if (step.value !== this.scene.room) this.scene.cast = [];
-          this.items = { names: [], who: "" };
+          this.items = { names: [], who: "", held: false, given: false };
           this.scene.room = step.value;
           this.scene.picture = "";
           break;
@@ -899,7 +907,7 @@ export class Director {
           break;
         case "picture":
           this.scene.picture = this.firstMade(step.value);
-          if (this.scene.picture) this.items = { names: [], who: "" };
+          if (this.scene.picture) this.items = { names: [], who: "", held: false, given: false };
           break;
         case "with":
           this.scene.cast = step.who.filter((who) => this.known(who)).map((who) => this.member(who));
@@ -920,7 +928,10 @@ export class Director {
           for (const m of this.scene.cast) if (m.who === step.who) m.outfit = step.outfit;
           break;
         case "item":
-          this.items = { names: step.names, who: step.who };
+          this.items = {
+            names: step.names, who: step.who, held: step.held,
+            given: step.held || (this.items.given && step.names.join() === this.items.names.join()),
+          };
           break;
         case "face": {
           const who = step.who || speaker;
@@ -1075,12 +1086,22 @@ export class Director {
     });
     if (!paths.length) return this.ui.items(null);
     const from = this.spots.get(who) ?? null, holder = list.find((s) => s.who === who);
+    const { given } = this.items, key = paths.join("|");
+    if (this.items.held && holder) {
+      const still = holder.path.replace(/^.*\//, "").replace(/\.[a-z0-9]+$/i, ""), hand = this.cfg.hands[still];
+      if (hand) {
+        const hold = this.cfg.holds[names[0]] ?? this.cfg.holds.default, spot = handSpot(holder, hand, hold);
+        return this.ui.items({ key, paths, from: { x: spot.x, y: spot.y }, held: { who, hangs: !!hold.hangs }, given, ...spot });
+      }
+      this.warnOnce(`hand ${still}`, `"${still}" has no open hand to hold the ${names.join(", ")} (src/config.ts: hands); it floats instead.`);
+    }
+    if (given) return this.ui.items({ key, paths, from, given, ...ITEM_GIVEN });
     const people = list.map((s) => ({ x: s.x, top: s.top + (s.height * CANVAS.top) / CANVAS.height, size: s.height }));
-    this.ui.items({ key: paths.join("|"), paths, from, ...itemSpot(from?.x ?? null, holder ? (holder.flip ? "left" : "right") : null, people, paths.length) });
+    this.ui.items({ key, paths, from, given: false, ...itemSpot(from?.x ?? null, holder ? (holder.flip ? "left" : "right") : null, people, paths.length) });
   }
 
   private putItemsAway(): void {
-    this.items = { names: [], who: "" };
+    this.items = { names: [], who: "", held: false, given: false };
     this.ui.items(null);
   }
 

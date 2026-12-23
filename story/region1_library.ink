@@ -147,18 +147,18 @@ Aunt Kayla: Those aren't mine. # face: neutral
 Henry: Are they Bedimurk's? # face: skeptical
 Tristan: But why would a raccoon wear sunglasses? # face: confused
 Aunt Kayla: That's a really good question, and good questions are worth thinking about. # face: presenting
-Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues. # item: pouch kayla # sound: item_pickup 0.5
-She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside. # item: pouch tristan
+Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues. # item: pouch kayla held # sound: item_pickup 0.5
+She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside. # item: pouch kayla
 Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two." # item: game_book henry # sound: item_pickup 0.5
 Henry: He was reading about games? # face: confused
 Aunt Kayla: So that's who keeps borrowing it! It's been missing for months. # face: surprised
 Tristan: Maybe he's practicing so he can beat us. # face: skeptical
-Aunt Kayla: And this is for you, Henry. # face: presenting # item: none
-She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge. # item: lantern kayla # sound: magic_shimmer 0.4
-Aunt Kayla: Whoever goes first should carry a light.
-Henry: My very own lantern?! # face: excited # item: lantern henry
+Aunt Kayla: And this is for you, Henry. # face: presenting # item: lantern kayla held # sound: magic_shimmer 0.4
+She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge. # item: lantern kayla
+Aunt Kayla: Whoever goes first should carry a light. # item: none
+Henry: My very own lantern?! # face: excited
 Pipwick: Careful! Don't grab it until... oh, never mind. That one's yours. # face: nervous
-Henry: Are there gonna be more challenges like that? # face: skeptical # item: none
+Henry: Are there gonna be more challenges like that? # face: skeptical
 Pipwick: Not here, but yes! There are lots of other regions that need our help. # face: proud
 Aunt Kayla: And every lantern you light makes the Great Beacon shine a little brighter. # face: shrug
 Tristan: Okay, let's go! # face: determined

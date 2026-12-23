@@ -123,8 +123,11 @@ export const view = $state({
     /** The shadows of the characters in front, drawn only on this one. */
     shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],
-  /** The objects on show ("# item:"), side by side: their middle and size as fractions of the picture. */
-  item: null as { key: string; srcs: string[]; x: number; y: number; width: number; height: number } | null,
+  /**
+   * The objects on show ("# item:"), side by side: their middle and size as fractions of the picture. given: held out in
+   * a hand first, so they fade off where they are instead of sinking back.
+   */
+  item: null as { key: string; srcs: string[]; held: { who: string; hangs: boolean } | null; given: boolean; x: number; y: number; width: number; height: number } | null,
   /** The chest of whoever has them: they rise out of there and sink back into it. */
   itemFrom: null as { x: number; y: number } | null,
   /** How sprites come and go: exactly as the picture does when it changes with them, otherwise one after the other. */
@@ -209,6 +212,12 @@ export function spriteOut(
       return `opacity: ${1 - done}` + (slide ? `; transform: translateX(calc(${slide * distance * 100 * easeInOut(done)} * var(--cqw)))${turn}` : "");
     },
   };
+}
+
+/** An object that was held out and shown large goes: it swells a little more as it fades. */
+export function itemOff(_node: Element, { duration }: { duration: number }) {
+  const still = !motion(1);
+  return { duration, css: (t: number, u: number) => `${still ? "" : `transform: scale(${1 + 0.14 * u});`} opacity: ${share(t)}` };
 }
 
 /** Out: whole for the delay, then fades away (u runs 0 to 1 as the outro plays). */

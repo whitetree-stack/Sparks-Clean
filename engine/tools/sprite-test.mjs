@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, itemSpot, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, handSpot, itemSpot, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -96,6 +96,11 @@ const alone = itemSpot(0.5, null, [{ x: 0.5, top: 0.5, size: 0.4 }]);
 assert.ok(Math.abs(alone.x - 0.5) < 0.02 && alone.y + alone.height / 2 < 0.5, "over the holder's head");
 const crowded = [{ x: 0.3, top: 0.45, size: 0.5 }, { x: 0.5, top: 0.2, size: 0.8 }, { x: 0.7, top: 0.45, size: 0.5 }];
 assert.ok(itemSpot(0.5, "right", crowded).x > 0.6 && itemSpot(0.5, "left", crowded).x < 0.4, "toward whoever it is for");
+// Held out, an object sits on the palm, on the side its holder faces, whichever way round they are.
+const palm = { x: 0.5, top: 0.2, height: 0.79 }, hold = { tall: 200, grip: 1 };
+const right = handSpot({ ...palm, flip: false }, [1000, 500], hold), left = handSpot({ ...palm, flip: true }, [1000, 500], hold);
+assert.ok(Math.abs(right.x + left.x - 1) < 1e-9 && right.x > 0.5, "the hand is mirrored with its owner");
+assert.ok(Math.abs(right.y + right.height / 2 - 0.45) < 1e-9 && Math.abs(right.height - 0.1) < 1e-9, "its bottom rests on the palm, at true size");
 for (const holder of [0, 0.5, 1]) {
   const row = itemSpot(holder, null, [], 4);
   assert.ok(row.x - row.width / 2 >= 0 && row.x + row.width / 2 <= 1, "four side by side stay in the picture");

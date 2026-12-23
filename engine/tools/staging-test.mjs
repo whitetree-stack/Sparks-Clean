@@ -27,17 +27,24 @@ const KEPT = ["speaking", "scene", "facing", "image", "drawn", "heard", "named",
 const keep = () => structuredClone(Object.fromEntries(KEPT.map((field) => [field, director[field]])));
 
 const problems = [], told = new Set(), seen = new Set();
-/** An object on show ("# item:") belongs to someone who is there, and covers nobody's face. */
+/** An object on show ("# item:") belongs to someone who is there, and covers nobody's face, unless it was held out and is now shown large, while nobody speaks. */
 const checkItem = (text) => {
-  const { names, who } = director.items;
+  const { names, who, held, given } = director.items;
   if (!names.length) return;
   shownItems.add(names.join(" "));
   if (who && !stage.some((s) => s.who === who)) problems.push(`${who} has the ${names.join(", ")} but isn't there: ${text}`);
   if (!item) return void problems.push(`the ${names.join(", ")} is not shown: ${text}`);
+  if (held && item.held?.who !== who) problems.push(`${who} holds out the ${names.join(", ")} with no open hand: ${text}`);
   if (item.x - item.width / 2 < 0 || item.x + item.width / 2 > 1 || item.y - item.height / 2 < 0) problems.push(`the ${names.join(", ")} reaches off the picture: ${text}`);
+  if (given && !held) {
+    if (director.speaking) problems.push(`${director.speaking} speaks behind the ${names.join(", ")}: ${text}`);
+    return;
+  }
+  // In a hand it is small, and its box is wider than it is: about half a head and half a lantern.
+  const reach = held ? 0.055 : item.width / 2 + 0.03;
   for (const s of stage) {
     const top = s.top + (s.height * CANVAS.top) / CANVAS.height, brow = top + s.height * 0.05;
-    if (Math.abs(s.x - item.x) < item.width / 2 + 0.03 && item.y + item.height / 2 > brow) problems.push(`the ${names.join(", ")} covers ${s.who}'s face: ${text}`);
+    if (Math.abs(s.x - item.x) < reach && item.y + item.height / 2 > brow) problems.push(`the ${names.join(", ")} covers ${s.who}'s face: ${text}`);
   }
 };
 const shownItems = new Set();
