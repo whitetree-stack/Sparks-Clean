@@ -170,6 +170,8 @@ export interface CastEntry {
   height?: number;
   /** Stands a little apart from the group, like a villain facing the heroes. */
   apart?: boolean;
+  /** Outfits with no still sprites of their own, and the outfit whose sprites stand in: { "squire": "armor" }. */
+  stills?: Record<string, string>;
   /** One of a pair who go about together (the brothers): they face the others before each other. */
   pair?: string;
   /** What others call them besides their name ("boys", "you two"), to tell whom a line is said to. */
@@ -242,6 +244,8 @@ export interface DirectorUI {
   /** Take everything the story put on screen back off. */
   clear(): void;
   swapped(info: { state: string; clip: string; swapMs: number }): void;
+  /** A film starts or ends: while one plays, the reading buttons are put away. */
+  film(on: boolean): void;
 }
 
 /** Thrown through the playing loop to stop it. Never reaches the caller. */
@@ -1063,8 +1067,9 @@ export class Director {
       { speaking: this.speaking, named: this.named, heard: this.heard, arrived: this.arrived });
     this.facing = new Map(shown.map((member, i) => [member.who, looks[i]]));
     const heightOf = (who: string) => this.cast[who]?.height ?? 1;
+    const stillsOf = (member: { who: string; outfit: string }) => this.cast[member.who]?.stills?.[member.outfit] ?? member.outfit;
     const list = shown.flatMap((member, i) => {
-      let sprite = spriteFor(member.who, member.outfit, member.face, this.made, defaults);
+      let sprite = spriteFor(member.who, stillsOf(member), member.face, this.made, defaults);
       // Facing someone shorter, a still lowers its eyes (<sprite>_down), as the figures do.
       const { at, flip } = looks[i];
       if (sprite && at && heightOf(at) < this.cfg.lookDownBelow * heightOf(member.who) && this.looksDown(sprite)) sprite = `${sprite}_down`;
@@ -1081,7 +1086,7 @@ export class Director {
       return [{ ...cue, flip: member.look === "left", close: true, front: !!own, ...placeFor(own?.size ?? sizeOf(member.who), own?.floor ?? near.floor, drawn) }];
     });
     // The other faces of everyone here (even behind a full picture) are loaded ahead, so a change has nothing to wait for.
-    this.ui.warmSprites(cast.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${member.outfit}_`)).filter((path) => this.usable(path)));
+    this.ui.warmSprites(cast.flatMap((member) => this.media.imagesStarting(`sprites/${member.who}_${stillsOf(member)}_`)).filter((path) => this.usable(path)));
     this.ui.sprites(list);
     // Where each character's chest is, for effects aimed at them ("# burst: gold pipwick").
     this.spots = new Map(list.map((s) => [s.who, { x: s.x, y: s.top + s.height * 0.4 }]));
@@ -1127,6 +1132,7 @@ export class Director {
     this.ui.placeholder(null);
     if (this.paused) this.pool.pause();
     this.ui.swapped({ state: this.state, clip, swapMs: playing.swapMs });
+    this.ui.film(true);
     this.ui.subtitle(shown, clip);
     if (shown) this.sound.say(voiceFile(shown, this.speakerOf(shown)));
     const skipped = await this.untilDoneOrSkipped(playing, this.seen.has(clip));
@@ -1135,6 +1141,7 @@ export class Director {
       this.onSeen();
     }
     // Back to the scene as it stands.
+    this.ui.film(false);
     this.image = "";
     this.render(true);
     await this.guard(this.pool.blank());

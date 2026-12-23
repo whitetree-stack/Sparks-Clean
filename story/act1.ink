@@ -9,7 +9,7 @@ The opening film plays. # clip: opening_film # silent
 -> the_realm
 
 = the_realm
-# room: realm_vista # time: day # wear: tristan armor # wear: henry armor # face: pipwick neutral # music: realm_reveal 2 # ambience: wind_high 2
+# room: realm_vista # time: day # wear: tristan armor # wear: henry squire # face: pipwick neutral # music: realm_reveal 2 # ambience: wind_high 2
 When the light faded, the boys were no longer in their room.
 They found themselves in a strange land beneath an enormous sky. Mountains drifted like islands. Ancient structures stood proudly amongst cascading sky waterfalls.
 # with: pipwick

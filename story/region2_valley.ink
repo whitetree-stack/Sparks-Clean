@@ -232,9 +232,12 @@ Tristan: I almost fell, like, three times! # face: neutral
 Henry: I almost fell FIVE times! And I didn't even care! # face: skeptical
 Pipwick: You did wonderfully, Luminari! The Ironwood Beacon is shining brighter than ever! # face: happy
 The metallic trees around them hummed with renewed energy, their surfaces glowing with soft golden light.
-Pipwick: But I'm afraid our work isn't done yet. There are still more regions that need your help. # face: offended
-Tristan: More? How many more are there? # face: surprised
-Pipwick: Oh, just a few more. Nothing you can't handle! # face: nervous
+// Not when this is the fourth lantern: then no region is left.
+{ beacons_lit() < 3:
+    Pipwick: But I'm afraid our work isn't done yet. There are still more regions that need your help. # face: offended
+    Tristan: More? How many more are there? # face: surprised
+    Pipwick: Oh, just a few more. Nothing you can't handle! # face: nervous
+}
 Uncle Ryan: Hey, before you go, I want you to know how proud I am of you both. # face: proud
 Uncle Ryan: You faced something scary, and you didn't back down. That takes real courage.
 Tristan: Thanks, Uncle Ryan. Will we get to see you again? # face: smiling
