@@ -1,6 +1,8 @@
 package com.whitetree.sparks;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.admin.DevicePolicyManager;
 import android.content.res.AssetManager;
 import android.os.Bundle;
 import android.view.InputDevice;
@@ -148,6 +150,7 @@ public class MainActivity extends Activity {
         if (!HOST.equals(request.getUrl().getHost())) return new WebResourceResponse("text/plain", "utf-8", 404, "Not here", null, null);
         String path = request.getUrl().getPath();
         if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
+        if (path.equals("/device.json")) return device();
         String file = "www" + path;
         String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
         String type = TYPES.containsKey(ext) ? TYPES.get(ext) : "application/octet-stream";
@@ -161,6 +164,27 @@ public class MainActivity extends Activity {
             return new WebResourceResponse(type, type.startsWith("text/") || ext.equals("json") ? "utf-8" : null, 200, "OK", headers, in);
         } catch (IOException missing) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", headers, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    /** Asked by the game before it offers the dev page (src/shell/device.ts). */
+    private WebResourceResponse device() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        byte[] answer = ("{\"locked\":" + locked() + "}").getBytes(StandardCharsets.UTF_8);
+        return new WebResourceResponse("application/json", "utf-8", 200, "OK", headers, new ByteArrayInputStream(answer));
+    }
+
+    /**
+     * Whether Sparks Lock holds the device. Android lists the apps the lock allows from the moment it goes on until it
+     * is unlocked, so this is right even before the lock has put the game on the screen. Any doubt counts as locked.
+     */
+    private boolean locked() {
+        try {
+            return getSystemService(ActivityManager.class).getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE
+                || getSystemService(DevicePolicyManager.class).isLockTaskPermitted(getPackageName());
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 

@@ -24,6 +24,7 @@ Then open http://localhost:1420. The page reloads when you change the story.
 | `story/cast.json` | The characters: an id, a name, a colour for their name tab, how tall they stand, and `"apart": true` for someone who keeps a little apart from the group (Bedimurk). |
 | `drops/` | Where you put new pictures, videos and sound. Not published. |
 | `engine/assets/` | What the game plays. Filled by `npm run drops`. |
+| `engine/src/dev/` | Dev mode: the page that jumps anywhere in the game. |
 | `engine/src/config.ts` | The game's title and its settings (sprite size, how big people are in each room, fades, title picture). |
 | `engine/src/ui/theme.css` | Colours, fonts and the look of buttons and boxes (the "Codex" look: vellum, ink, gold leaf and a wax seal). |
 
@@ -112,6 +113,14 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
 With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+
+### Dev mode
+
+While the Flip 2 is unlocked (Sparks Lock off), the title page and the pause menu have a "Dev mode" button. It opens a page for jumping to any scene, line, choice or minigame level: A starts there, L1 and R1 switch between the story and the minigames, L2 and R2 change chapter, and X changes which lanterns are already lit. `npm run dev` always has it; the web builds never do.
+
+From the first jump nothing is kept: saves, settings and stars stay in memory (`src/shell/sandbox.ts`), and leaving dev mode loads the game afresh with the real ones. Films and unread lines can be skipped there.
+
+The page's list is worked out from the script by playing it (`src/dev/atlas.ts`), so new scenes turn up by themselves. A clearer name for one goes in `SCENES` in `src/dev/DevPage.svelte`. The Android app tells the game whether the device is locked (`/device.json` in `MainActivity.java`); no clear answer counts as locked.
 
 ## On an Xbox
 

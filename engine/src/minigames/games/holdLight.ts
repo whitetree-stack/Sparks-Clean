@@ -20,6 +20,7 @@ import { ENDLESS, STORY_WAVES, WAVES, type HoldWave, type Kind } from "./holdWav
 import { loadPickups, type PickupArt } from "./pickups";
 import { loadSkyFoes, type SkyFoeArt } from "./skyFoes";
 import { voiceFile } from "../../engine/voices.mjs";
+import { sandbox } from "../../shell/sandbox";
 
 // --- tuning (art px and seconds) -----------------------------------------------------------------------------------
 
@@ -1706,7 +1707,7 @@ class HoldLight implements Level {
     const record = secs > this.best;
     if (record) {
       this.best = secs;
-      try { localStorage.setItem(BEST_KEY, String(secs)); } catch { /* private mode: the best just isn't kept */ }
+      try { if (!sandbox.on) localStorage.setItem(BEST_KEY, String(secs)); } catch { /* private mode: the best just isn't kept */ }
     }
     this.bannerSay(record ? `New best: ${clock(secs)}!` : `You held it ${clock(secs)}`);
     this.c.sfx.chime(5, { gain: 0.25, length: 1.2 });

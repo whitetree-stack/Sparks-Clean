@@ -2,7 +2,7 @@
 // whatever it says. Nothing in this file decides anything.
 
 import type { GameOutcome, Placeholder, Said } from "../engine/director";
-import { DEFAULT_SETTINGS, type SaveFile, type Settings } from "../engine/saves";
+import { DEFAULT_SETTINGS, type Checkpoint, type SaveFile, type Settings } from "../engine/saves";
 import type { Emotion } from "../minigames/rig/figure";
 
 /** The pages that open beside the menu. */
@@ -16,6 +16,12 @@ export interface Actions {
   gameDone(outcome: GameOutcome): void;
   /** Open or close the Minigames page from the title screen. */
   arcade(open: boolean): void;
+  /** Open the dev page (from a playthrough, that ends as "Title screen" does), or close it, which leaves dev mode. */
+  dev(open: boolean): void;
+  /** From the dev page: play the story from here, keeping nothing. */
+  jump(to: Checkpoint): void;
+  /** From the dev page, before a minigame: from now on nothing is kept. */
+  keepNothing(): Promise<void>;
   /** Give the name the story is asking for. */
   answer(name: string): void;
   skip(): void;
@@ -78,6 +84,11 @@ export const view = $state({
   minigame: null as { id: string } | null,
   /** The Minigames page is open (from the title screen). */
   arcade: false,
+  /**
+   * The dev page ("jump anywhere", src/dev/): offered while the device is unlocked, open over the title screen, and on
+   * from the first jump until the page is loaded again, when nothing is kept (src/shell/sandbox.ts).
+   */
+  dev: { offered: false, open: false, on: false },
   /** Any minigame has been reached, so the title screen offers the Minigames page. */
   hasGames: false,
   /** The names the characters go by right now, so a speaker can be told from their line. */
