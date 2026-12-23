@@ -47,6 +47,8 @@ export interface Level {
   /** Light shards picked up in this try. */
   shards: number;
   update(dt: number, input: Input): void;
+  /** Behind the end cards, where `update` has stopped: let the last bursts and fireworks finish. */
+  rest?(dt: number): void;
   /** Also called behind the cards, with dt 0 while paused. */
   draw(ctx: CanvasRenderingContext2D, dt: number): void;
   /** 1 to 3, once won. */

@@ -13,6 +13,7 @@ import { loadBoy } from "../rig/boyDef";
 import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
 import { STORY_WAVES, WAVES, type Side, type WaveSpec } from "./vineWaves";
 import { Callouts, drawBadges, drawPickup, Effects, loadPickups, PICKUPS, type PickupArt, type PickupId } from "./pickups";
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCover, H, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
@@ -55,6 +56,7 @@ interface Art {
   shard: HTMLCanvasElement;
   shardGlow: HTMLCanvasElement;
   vignette: HTMLCanvasElement;
+  clips: Clips;
 }
 
 // --- pictures made in code -------------------------------------------------------------------------------------------
@@ -188,7 +190,6 @@ function standInVine(): VineArt {
     tendril: stem(280, 116, 14), root: blob(339, 192, "#221a14"),
   };
 }
-
 
 // --- one wave --------------------------------------------------------------------------------------------------------
 
@@ -514,6 +515,8 @@ class Wave implements Level {
     this.beaconGlow = 1;
     this.c.sfx.whoosh({ gain: 0.4, length: 1.1, from: 200, to: 2600 });
     this.c.sfx.chime(12, { gain: 0.3, length: 1.4 });
+    this.fx.clip(this.c.art.clips.ring_gold, BEACON.x, BEACON.y, 1000, { fps: 8 });
+    this.fx.clip(this.c.art.clips.sparkle_gold, BEACON.x, BEACON.y, 760, { delay: 0.1 });
     for (const s of this.spores) this.popSpore(s);
     for (const v of this.vines) {
       if (v.gone || v.rig.withered) continue;
@@ -611,6 +614,8 @@ class Wave implements Level {
       this.c.sfx.fanfare();
       this.beaconGlow = 1;
       this.fx.burst(BEACON.x, BEACON.y, this.c.art.spark.tristan, { count: 40, speed: 700, size: 44, life: 1.2, gravity: 60 });
+      const { firework_gold: gold, firework_blue: blue } = this.c.art.clips;
+      [[960, 300, 0], [560, 260, 0.35], [1360, 240, 0.6], [760, 160, 0.95], [1180, 170, 1.15]].forEach(([x, y, delay], n) => this.fx.clip(n % 2 ? blue : gold, x, y, 520, { delay }));
     }
   }
 
@@ -644,11 +649,13 @@ class Wave implements Level {
       this.beaconGlow = 1;
       this.c.sfx.chime(11, { gain: 0.3, length: 0.9 });
       this.fx.burst(BEACON.x, BEACON.y, this.c.art.pickups.halo.beacon_ward, { count: 22, speed: 480, size: 60, life: 0.7, gravity: 0 });
+      this.fx.clip(this.c.art.clips.ring_gold, BEACON.x, BEACON.y, 620);
       return;
     }
     this.energy--;
     this.lostEnergy++;
     this.beaconShake = 1;
+    this.fx.clip(this.c.art.clips.zap_violet, BEACON.x, BEACON.y, 560);
     this.c.sfx.oops();
     this.c.sfx.crackle(0.3);
     for (let i = 0; i < 16; i++) this.fx.add({ x: BEACON.x + rand(-60, 60), y: BEACON.y + rand(-120, 120), vx: rand(-300, 300), vy: rand(-300, 100), img: this.c.art.violet, size: rand(20, 40), life: rand(0.4, 0.8), gravity: 300 });
@@ -684,6 +691,7 @@ class Wave implements Level {
   private popSpore(s: Spore): void {
     s.popped = true;
     this.fx.burst(s.x, s.y, this.c.art.violet, { count: 12, speed: 260, size: 26, life: 0.45, gravity: 0 });
+    this.fx.clip(this.c.art.clips.puff_violet, s.x, s.y - 20, 210);
     this.c.sfx.pop(0.18);
   }
 
@@ -768,6 +776,7 @@ class Wave implements Level {
     v.hp -= o.big && v.kind !== "old" ? 3 : 1;
     this.gainFlare(o.big ? 0.12 : 0.05);
     this.fx.burst(o.x, o.y, this.c.art.violet, { count: o.big ? 22 : 10, speed: o.big ? 520 : 300, size: o.big ? 40 : 26, life: 0.5, gravity: 200 });
+    this.fx.clip(this.c.art.clips[this.c.player === "henry" ? "ring_gold" : "ring_blue"], o.x, o.y, o.big ? 420 : 190);
     if (v.hp <= 0) this.wither(v);
     else {
       if (v.kind !== "heart") v.rig.recoil(at.x, at.y);
@@ -781,6 +790,8 @@ class Wave implements Level {
     v.rig.limp = { gravity: { x: Math.sin(v.angle), y: Math.cos(v.angle) }, ground: false, keep: 0.965, thrash: 0.35, stiffness: 0.05 };
     v.rig.defeat();
     this.cleared++;
+    const pod = this.toScreen(v, v.rig.center), heart = v.kind === "heart";
+    this.fx.clip(this.c.art.clips[heart ? "firework_gold" : "sparkle_green"], pod.x, pod.y, heart ? 700 : 420);
     this.gainFlare(v.kind === "heart" ? 0.3 : 0.12);
     // A withered pod sometimes lets go a power-up (a Bramble Heart always does)
     if (v.kind === "heart" || Math.random() < (this.cfg.gifts ?? 0.3) * (this.c.easy ? 1.33 : 1)) {
@@ -813,6 +824,7 @@ class Wave implements Level {
     if (info.good) sfx.chime(9, { gain: 0.3, length: 0.9 });
     else { sfx.oops(); sfx.pop(0.2); }
     this.fx.burst(p.x, p.y, this.c.art.pickups.halo[p.id], { count: 16, speed: 320, size: 44, life: 0.7, gravity: 0 });
+    this.fx.clip(this.c.art.clips[info.good ? "sparkle_gold" : "sparkle_violet"], p.x, p.y, 300);
   }
 
   private nearestTarget(x: number, y: number, within: number): { x: number; y: number } | null {
@@ -841,6 +853,10 @@ class Wave implements Level {
       this.wisp = null;
       this.wispAt = this.time + rand(8, 14);
     }
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -1081,7 +1097,6 @@ function shuffle<T>(list: T[]): T[] {
   return list;
 }
 
-
 export const vineBlaster: MinigameDef<Art> = {
   id: "vine_blaster",
   title: "Vine Blaster",
@@ -1147,6 +1162,7 @@ export const vineBlaster: MinigameDef<Art> = {
       shard: shard(),
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       vignette: vignette(0.45),
+      clips: await loadClips(image, ["ring_blue", "ring_gold", "puff_violet", "zap_violet", "sparkle_gold", "sparkle_violet", "sparkle_green", "firework_gold", "firework_blue"]),
     };
   },
 

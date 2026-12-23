@@ -3,6 +3,7 @@
 // stains to wipe away and torn pages to bring down, and big matches leave stones that clear far more. The rules live
 // in runeMatchBoard.ts; the walls in runeMatchLevels.ts.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeInOut, easeOut, glowOf, H, lerp, Particles, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
@@ -11,6 +12,8 @@ import { STORY_WALLS, WALLS } from "./runeMatchLevels";
 
 /** The light each rune gives: flame, wave, leaf, sun, moon, star; then the stones. */
 const LIGHT = ["255,120,70", "90,180,255", "130,240,110", "255,205,90", "200,130,255", "245,240,225", "225,232,245", "225,232,245", "255,160,80", "235,220,255"];
+/** The puff of light each rune goes up in; the stones all go in gold. */
+const PUFFS = ["puff_orange", "puff_blue", "puff_green", "puff_gold", "puff_violet"] as const;
 /** Ink is a goal like the runes, but not a tile; this is its number in the panel. */
 const INK = 100;
 const SWAP_S = 0.17;
@@ -34,6 +37,7 @@ interface Art {
   shard: Img;
   mote: Img;
   vignette: Img;
+  clips: Clips;
   icon: string;
 }
 
@@ -254,6 +258,7 @@ class RuneWall implements Level {
         const at = this.centre(cell);
         this.launch(at.x, at.y, PAGE, this.c.art.page);
         this.fx.burst(at.x, at.y, this.c.art.spark[3], { count: 20, speed: 360, size: 40 });
+        this.fx.clip(this.c.art.clips.sparkle_gold, at.x, at.y, this.cell * 2.6);
         this.c.sfx.chime(9, { gain: 0.3, length: 1.4 });
       }
       if (pages.length) return this.drop();
@@ -282,6 +287,7 @@ class RuneWall implements Level {
       this.wonT = 0;
       this.picked = false;
       this.c.sfx.sample("beacon_activate", 0.5);
+      [[0, -120, 0.1], [-150, -260, 0.45], [120, -300, 0.75]].forEach(([dx, dy, delay]) => this.fx.clip(this.c.art.clips.firework_gold, LANTERN.x + dx, LANTERN.y + dy, 420, { delay }));
       for (let i = 0; i < 26; i++) this.fx.add({ x: LANTERN.x + rand(-90, 90), y: LANTERN.y + rand(-150, 120), vx: rand(-160, 160), vy: rand(-320, -60), img: this.c.art.spark[3], size: rand(30, 70), life: rand(0.8, 1.6), gravity: 60 });
     } else if (this.moves <= 0) this.state = "lost";
     else if (!this.board.moves().length) {
@@ -304,9 +310,16 @@ class RuneWall implements Level {
       this.c.sfx.thud(0.3);
       this.shake = Math.min(1, 0.4 + step.blasts.length * 0.15);
     }
+    for (const blast of step.blasts) {
+      const at = this.centre(blast.cell);
+      if (blast.kind === BURST) this.fx.clip(a.clips.ring_gold, at.x, at.y, this.cell * (blast.cells.length > 9 ? 7 : 4.6));
+      else if (blast.kind === PRISM) this.fx.clip(a.clips.sparkle_violet, at.x, at.y, this.cell * 3.4);
+    }
     for (const { cell, tile } of step.cleared) {
       const at = this.centre(cell), kind = Math.max(0, tile.kind);
       this.fx.burst(at.x, at.y, a.spark[kind], { count: step.cleared.length > 14 ? 4 : 8, speed: 260, size: 30, life: 0.5, gravity: 120 });
+      // a big blast has light enough of its own
+      if (step.cleared.length <= 12) this.fx.clip(a.clips[PUFFS[kind] ?? "puff_gold"], at.x, at.y - this.cell * 0.25, this.cell * 1.7, { alpha: 0.8 });
       if ((before[tile.kind] ?? 0) > 0) {
         before[tile.kind]!--;
         this.launch(at.x, at.y, tile.kind, a.spark[kind]);
@@ -343,6 +356,10 @@ class RuneWall implements Level {
       this.bump[line] = 1;
     }
     this.fliers = this.fliers.filter((f) => f.t < 1);
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -826,6 +843,7 @@ export const runeMatch: MinigameDef<Art> = {
       shard: shard(),
       mote: softLight("rgba(255,214,150,0.8)", 64),
       vignette: vignette(0.35),
+      clips: await loadClips(image, ["puff_orange", "puff_blue", "puff_green", "puff_gold", "puff_violet", "ring_gold", "sparkle_gold", "sparkle_violet", "firework_gold"]),
       icon: icon.toDataURL(),
     };
   },

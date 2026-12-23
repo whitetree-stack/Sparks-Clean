@@ -5,6 +5,7 @@
 // that glues the pages shut for a moment, speed up, and finally blow gusts through the library. The shelves themselves
 // are in bookShelves.ts.
 
+import { loadClips, type Clips } from "../framework/clips";
 import { canvas, clamp, damp, drawCover, easeOut, glowOf, H, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Sfx } from "../framework/sfx";
@@ -36,6 +37,7 @@ interface Art {
   mote: Img;
   warm: Img;
   vignette: Img;
+  clips: Clips;
 }
 
 /** Rune kinds that are not runes. */
@@ -410,6 +412,8 @@ class Shelf implements Level {
     r.t = 10; // gone at once
     const a = this.c.art;
     this.fx.burst(r.x, r.y, a.spark, { count: 16, speed: 420, size: 34, life: 0.6, gravity: 380 });
+    this.fx.clip(a.clips.ring_gold, r.x, r.y, 260, { alpha: 0.7 });
+    this.fx.clip(a.clips.sparkle_gold, r.x, r.y, 300);
     if (r.kind === SHARD) {
       this.shards = 1;
       this.fx.burst(r.x, r.y, a.shard, { count: 8, speed: 260, size: 40, life: 0.9, gravity: 100 });
@@ -460,17 +464,23 @@ class Shelf implements Level {
     const a = this.c.art;
     for (let i = 0; i < 9; i++) this.fx.add({ x, y, vx: rand(-260, 260) * size, vy: rand(-380, -80) * size, img: a.ink, size: rand(14, 30) * size, life: rand(0.4, 0.7), gravity: 1400, drag: 0.2, grow: 0.6, additive: false });
     this.fx.add({ x, y, img: a.splat, size: 110 * size, life: 0.5, grow: 1.3, additive: false });
+    this.fx.clip(a.clips.splat_ink, x, y, 300 * size, { additive: false });
   }
 
   private win(): void {
     this.state = "won";
     for (const r of this.runes) if (r.state === "fall" || r.state === "bounce") [r.state, r.t] = ["fizzle", 0];
     this.fx.burst(1790, this.ledgeTop - 220, this.c.art.spark, { count: 30, speed: 520, size: 40, life: 1.1, gravity: 120 });
+    [[1700, 0, 0.15], [1330, -190, 0.45], [960, -60, 0.75]].forEach(([x, dy, delay]) => this.fx.clip(this.c.art.clips.firework_gold, x, this.ledgeTop - 420 + dy, 460, { delay }));
   }
 
   private lose(): void {
     this.state = "lost";
     for (const r of this.runes) if (r.state === "fall" || r.state === "bounce") [r.state, r.t] = ["fizzle", 0];
+  }
+
+  rest(dt: number): void {
+    this.fx.update(dt);
   }
 
   stars(): number {
@@ -996,6 +1006,7 @@ export const bookCatch: MinigameDef<Art> = {
       mote: softLight("rgba(255,224,160,0.8)", 64),
       warm: softLight("rgba(255,196,96,0.55)", 256),
       vignette: vignette(0.5),
+      clips: await loadClips(image, ["sparkle_gold", "ring_gold", "splat_ink", "firework_gold"]),
     };
   },
 

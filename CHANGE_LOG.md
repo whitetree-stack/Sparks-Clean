@@ -2,6 +2,15 @@
 
 Newest first.
 
+### New critters in The Climb, and effects in every minigame (2026-12-23)
+
+- Ryan dropped ten packs of monsters, effects, items and icons and asked to spread them around the minigames. Skybridge Crossing and Hold the Light are getting theirs in their own work; this is the rest.
+- **The Climb**: five new critters, met a few at a time across the 50 stretches. The ember bat sleeps under a ledge and swoops, the grub plods, the ooze splits into a puddle and pulls itself together again, the nest hatches grubs until it is stomped, and the wall gazer opens its eye before it sends a slow spark. The spiders are drawn from a real sprite, on a web. Coins line the way (25 give a heart), dust puffs up from landings and dashes, moss rings heal in a swirl of light, and the top has a CLEAR! with streamers and fireworks.
+- **The painted games** have no pixel art in them, so their effects are the same packs' made smooth: enlarged along their edges, softened, given a glow, and cut to the frames that suit a painting. Crystal Song's crystals sing notes in their own colour and shake off their frost; Light Bounce's flowers open in a ring of light; Rune Match's runes go up in puffs; Book Catch, Vine Blaster, Cuckoo Chaos and Gear Fit have rings, sparkles, stars and a glowing clock. Every one ends in fireworks, which now play out behind the stars card instead of stopping.
+- `Particles.clip` (`framework/draw.ts`) plays an effect; `framework/clips.ts` lists them. Without their pictures the games look as they did before.
+- Pictures to add to a build, not in git: `minigames/clips/` (24 files), `minigames/climb/pixel_foe_{ember,grub,ooze,gazer,spinner}` and `pixel_web`, and 14 new `minigames/fx/pixel_fx_*`. Credits are in `CREDITS.md`.
+- Tests: every part of `npm test` passed, with new checks for the five critters and the coins. Every new effect was looked at in the running games in Chromium at 1920 x 1080. The new stretches have not been played by hand, and nothing has been tried on the Flip 2, so its frame rate with them is not known.
+
 ### All six main places move (2026-12-23)
 
 - Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.

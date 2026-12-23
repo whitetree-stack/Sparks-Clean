@@ -368,6 +368,7 @@ export class Host {
         if (input.pressed("a")) this.confirm();
         break;
     }
+    if (this.ui.phase !== "play" && this.ui.phase !== "turn") level.rest?.(dt);
     // Behind the cards the level keeps breathing (glows, drifting motes), it just doesn't take input.
     this.paint(level, this.ui.phase === "play" ? dt : dt * 0.5);
   };
