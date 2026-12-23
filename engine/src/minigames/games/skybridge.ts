@@ -1,58 +1,68 @@
-// Skybridge Crossing (Region 5, the Skybridge with G-Mom): a side-view platformer from left to right across snowy
+// Skybridge Crossing (Region 5, the Skybridge with G-Mom): a side-view platformer from left to right across mossy
 // crags and old wooden bridges high in the mountains. Find the three beacon shards in each stretch and bring them to the beacon
 // gate at the far end. Cracked planks fall, light planks fade in and out, some planks float back and forth, gusts of
 // wind push sideways, and critters fly, pace, hide and zap (skyFoes.ts: B shoos them, a jump on one's back pops it). Fall
 // into the chasm and you're back on the last safe footing, a heart down. G-Mom's lantern posts give a heart back.
 //
-// The boys are the same pixel heroes as The Climb, 4x; the world is Ryan's snowy pixel tileset at the same scale
-// (drops/minigames/skybridge/tiles_*.png, drawn by ../platformer/skyTerrain.ts) with five parallax mountain layers,
-// swaying grass and candle stands for G-Mom's lantern posts. Rules in ../platformer/physics.ts, shared play in ../platformer/runner.ts, maps in
+// The boys are the same pixel heroes as The Climb, 4x; the world is Ryan's SSW_SET6 pixel tileset at the same scale
+// (drops/minigames/skybridge/tiles_ssw_*.png and pixel_ssw_*.png, drawn by ../platformer/skyTerrain.ts): seven sky
+// layers by day, at sunset or by night (each stretch has its own time), swaying trees and flowers, glowing crystals,
+// ruins, mist in the chasm, and small life in the air. Rules in ../platformer/physics.ts, shared play in ../platformer/runner.ts, maps in
 // skybridgeLevels.ts (the story's four) and skybridgeMoreLevels.ts (the Minigames page's other 36).
 
 import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
 import type { Hud, LevelContext, MinigameDef } from "../framework/types";
 import { loadFx } from "../platformer/fx";
-import { PLANK_RISE, drawBackdrop, drawPlankRun, drawSkyTerrain } from "../platformer/skyTerrain";
+import { drawGlider, drawPlankRun, drawSky, drawSkyTerrain, MIST, plantScenery, SKY_LAYERS, SWAY, type Scenery, type Sway, type SwayKind, type Time } from "../platformer/skyTerrain";
 import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
-import { BEAT, GHOST, GUST, gustClock, moverAt, parse, STORY_STRETCHES, STRETCHES, windAt, type Parsed, type Track } from "./skybridgeLevels";
+import { BEAT, GHOST, GUST, gustClock, moverAt, parse, STORY_STRETCHES, STRETCHES, TIMES, windAt, type Parsed, type Track } from "./skybridgeLevels";
 import { loadSkyFoes, SkyFoes, type SkyFoeArt, type SkyFoeHost } from "./skyFoes";
+import { GEMS_A_HEART, layGems, loadSkyFx, SkyFx, type Gem, type SkyFxArt } from "./skyFx";
 import type { FxName } from "../platformer/fx";
 
 const CRACK = { shake: 0.45, gone: 3.5 };
-/** The gate's columns stand this far either side of its middle (art px). */
-const GATE_GAP = 34;
-
 type PlankKind = "solid" | "cracked" | "ghost";
 
-interface Art extends RunnerArt {
-  /** The tile sheet and the scenery sheet (skyTerrain.ts). */
-  tiles: Img | null;
+/** The tileset in one light: see platformer/skyTerrain.ts. */
+interface World {
+  main: Img | null;
   deco: Img | null;
-  /** The five mountain layers, far to near. */
-  bg: (Img | null)[];
-  /** Swaying grass sheets (6 frames of 32 px) and the candle stand (6 frames of 32 x 64), lit and dim. */
-  grass: Img[];
+  /** The sky, far to near. */
+  sky: (Img | null)[];
+  sway: Partial<Record<SwayKind, Img>>;
+}
+
+interface Art extends RunnerArt {
+  worlds: Record<Time, World>;
+  /** The candle stand (6 frames of 32 x 64) for G-Mom's lantern posts, lit and dim. */
   candle: Img | null;
   candleDim: HTMLCanvasElement | null;
-  /** One snowy plank tile lit gold, for the light planks. */
+  /** One plank tile lit gold, for the light planks. */
   ghostPlank: HTMLCanvasElement | null;
   beacon: HTMLCanvasElement;
   /** The beacon shard as Ryan's pixel gem turned gold, and dark for an empty socket (null without the fx sheet). */
   shard: HTMLCanvasElement | null;
   shardDim: HTMLCanvasElement | null;
-  /** A snow-capped stone column cut from the tile sheet, for the beacon gate. */
-  column: HTMLCanvasElement | null;
   beaconGlow: HTMLCanvasElement;
+  /** A small gold light: fireflies, light planks. */
+  spark: HTMLCanvasElement;
+  /** Pixel mist for the chasm, one strip for each time of day. */
+  mist: Record<Time, HTMLCanvasElement>;
   /** Ryan's critter sheets (skyFoes.ts). */
   foes: SkyFoeArt;
+  /** Gems and the gate's swirl (skyFx.ts). */
+  sky: SkyFxArt;
   lantern: HTMLCanvasElement;
   cool: HTMLCanvasElement;
   vignette: Img;
   icon: string;
 }
+
+/** A firefly, butterfly, leaf or bit of fluff in the air, in view pixels (art px). */
+interface Mote { x: number; y: number; z: number; p: number }
 
 /** A run of plank cells drawn as one painted fragment. */
 interface Fragment {
@@ -81,6 +91,11 @@ class Skybridge extends Runner<Art> {
   private moverT = 0;
   private foes: SkyFoes;
   private host: SkyFoeHost;
+  private sky: SkyFx;
+  private gems: Gem[];
+  private gemCount = 0;
+  /** Gems picked up in quick succession ring higher and higher. */
+  private gemRun = { n: 0, t: 9 };
   private got: boolean[];
   private gotT: number[];
   private posts: { x: number; y: number; lit: number; used: boolean }[];
@@ -88,13 +103,16 @@ class Skybridge extends Runner<Art> {
   private cam = { x: 0, y: 0 };
   private gateNudge = -1;
   private beam = 0;
+  private lastDt = 0;
   /** The rock, bridges and scenery drawn once (null without the tile sheet). */
   private terrain: HTMLCanvasElement | null = null;
-  private tufts: { x: number; y: number; kind: number; phase: number }[] = [];
-  private flakes: { x: number; y: number; z: number; p: number }[] = [];
-  /** The camera height the backdrop is laid out for: the middle of the map. */
-  private midY: number;
-
+  private scenery: Scenery = { still: [], back: [], front: [], crystals: [] };
+  private time_: Time;
+  private world: World;
+  private motes: Mote[] = [];
+  private starlight: { x: number; y: number; p: number }[] = [];
+  private birds: { x: number; y: number; v: number; p: number }[] = [];
+  private flutter: { x: number; y: number; p: number; hue: string }[] = [];
   constructor(c: LevelContext<Art>) {
     const stretch = STRETCHES[Math.min(c.level, STRETCHES.length - 1)];
     const L = parse(stretch.rows);
@@ -103,7 +121,9 @@ class Skybridge extends Runner<Art> {
     this.findFragments();
     this.moving = L.tracks.map((track) => ({ track, m: { x: track.x, y: track.y, w: track.w, dx: 0, dy: 0 } }));
     L.grid.movers = this.moving.map((v) => v.m);
-    this.foes = new SkyFoes(L.foes, c.art.foes);
+    this.sky = new SkyFx(c.art.sky);
+    this.gems = c.art.sky.gems ? layGems(L) : [];
+    this.foes = new SkyFoes(L.foes, c.art.foes, c.level);
     this.host = this.foeHost();
     this.got = L.shards.map(() => false);
     this.gotT = L.shards.map(() => -1);
@@ -112,21 +132,19 @@ class Skybridge extends Runner<Art> {
     const hearts = c.easy ? 5 : 3;
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: L.shards.length, icons: [c.art.icon], active: -1, note: "" };
     this.cam = this.camTarget();
-    this.midY = Math.max(0, (L.grid.h * TILE - VIEW.h) / 2);
     const keep = [L.start, L.gate, ...L.posts, ...L.shards, ...L.foes].map((p) => Math.floor(p.x / TILE));
-    const g = L.grid, rockAt = (x: number, y: number) => g.cells[y * g.w + x] === Cell.Rock;
-    // no tall trees where a ledge or a plank hangs low overhead
-    const under: number[] = [];
-    for (let x = 0; x < g.w; x++)
-      for (let y = 9; y < g.h; y++)
-        if (rockAt(x, y) && !rockAt(x, y - 1) && [2, 3, 4, 5, 6, 7, 8].some((k) => g.cells[(y - k) * g.w + x] !== Cell.Empty)) { under.push(x); break; }
-    if (c.art.tiles) this.terrain = drawSkyTerrain(g, { sky: c.art.tiles, deco: c.art.deco }, [...keep, ...under]);
-    // grass on the rock tops, now and then
-    for (let y = 1; y < g.h; y++)
-      for (let x = 0; x < g.w; x++)
-        if (rockAt(x, y) && !rockAt(x, y - 1) && g.cells[(y - 1) * g.w + x] === Cell.Empty && ((x * 7919 + y * 104729) % 100) < 22 && !keep.includes(x))
-          this.tufts.push({ x: x * TILE + 8, y: y * TILE + 2, kind: (x + y) % 3, phase: (x * 13) % 6 });
-    for (let i = 0; i < 70; i++) this.flakes.push({ x: rand(0, VIEW.w), y: rand(0, VIEW.h), z: rand(0.2, 1), p: rand(0, 6) });
+    this.time_ = TIMES[Math.min(c.level, TIMES.length - 1)];
+    this.world = c.art.worlds[this.time_];
+    this.scenery = plantScenery(L.grid, keep, Math.floor(L.gate.x / TILE));
+    if (this.world.main) this.terrain = drawSkyTerrain(L.grid, { main: this.world.main, deco: this.world.deco }, this.time_, this.scenery.still);
+    for (let i = 0; i < 34; i++) this.motes.push({ x: rand(0, VIEW.w), y: rand(0, VIEW.h), z: rand(0.5, 1.1), p: rand(0, 6) });
+    for (let i = 0; i < { day: 26, dusk: 44, night: 110 }[this.time_]; i++) this.starlight.push({ x: Math.floor(rand(0, VIEW.w)), y: Math.floor(rand(0, 1) ** 1.5 * 150), p: rand(0, 6) });
+    if (this.time_ !== "night") {
+      for (let i = 0; i < 5; i++) this.birds.push({ x: i * 13 + rand(0, 5), y: 40 + Math.abs(i - 2) * 7 + rand(0, 4), v: 9, p: rand(0, 6) });
+      // butterflies about the flowers
+      const flowers = [...this.scenery.back, ...this.scenery.front].filter((s) => s.kind === "flower1");
+      flowers.forEach((f, i) => { if (i % 3 === 0) this.flutter.push({ x: f.x, y: f.y - 24, p: i * 1.7, hue: ["#ffd65a", "#f4f7ff", "#ff9ac2", "#8fd8ff"][(i / 3) % 4] }); });
+    }
   }
 
   private findFragments(): void {
@@ -157,6 +175,7 @@ class Skybridge extends Runner<Art> {
 
   update(dt: number, input: Input): void {
     this.time += dt;
+    this.lastDt = dt;
     const b = this.body;
     const playing = this.playing;
     const pad = this.readPad(input);
@@ -178,6 +197,7 @@ class Skybridge extends Runner<Art> {
       this.foes.update(dt, this.host);
       this.updatePosts(dt);
       this.updateShards();
+      this.updateGems(dt);
       this.trackSafe();
       this.updateGate(dt);
       if (b.y > this.L.grid.h * TILE + 24 && !this.respawnAt) {
@@ -186,6 +206,7 @@ class Skybridge extends Runner<Art> {
       }
     }
     for (let i = 0; i < this.gotT.length; i++) if (this.gotT[i] >= 0) this.gotT[i] += dt;
+    this.sky.update(dt);
     this.beam = damp(this.beam, this.wonT >= 0 ? 1 : 0, 3, dt);
     this.tick(dt);
     const t = this.camTarget();
@@ -297,6 +318,8 @@ class Skybridge extends Runner<Art> {
       },
       shooed: (x, y, pop) => this.shoo(x, y, pop),
       home: (x, y) => this.effect("puff", x, y, () => this.burst(x, y, 8, "200,220,240", 30, 0.6)),
+      warn: (x, y) => void this.fx.play("alert", x, y, { scale: 0.5 }),
+      dust: (x, y) => this.dust(x, y, 8),
       sound: (what) => {
         if (what === "zap") this.c.sfx.chime(14, { gain: 0.06, length: 0.25 });
         else this.c.sfx.crackle(what === "chomp" ? 0.12 : 0.07);
@@ -341,6 +364,27 @@ class Skybridge extends Runner<Art> {
     });
   }
 
+  /** Gems are extra: 25 of them give a heart back. */
+  private updateGems(dt: number): void {
+    const b = this.body, run = this.gemRun;
+    run.t += dt;
+    for (const m of this.gems) {
+      if (m.got || Math.abs(m.x - b.x) > 14 || m.y < b.y - P.h - 8 || m.y > b.y + 6) continue;
+      m.got = true;
+      run.n = run.t < 1 ? Math.min(run.n + 1, 9) : 0;
+      run.t = 0;
+      this.gemCount++;
+      this.c.sfx.chime(8 + run.n, { gain: 0.08, length: 0.35 });
+      this.sky.play("glint", m.x, m.y);
+      if (this.gemCount % GEMS_A_HEART === 0 && this.hud.hearts < this.hud.heartsMax) {
+        this.hud.hearts++;
+        this.c.sfx.chime(14, { gain: 0.16, length: 0.9 });
+        this.effect("heart", b.x, b.y - 44, () => this.burst(b.x, b.y - 44, 14, "255,160,170", 50, 0.9, -20));
+      }
+      this.hud.note = `${this.gemCount} of ${this.gems.length} gems`;
+    }
+  }
+
   /** Remember the last good plank to stand on, for coming back after a fall. */
   private trackSafe(): void {
     const b = this.body, g = this.L.grid;
@@ -372,36 +416,47 @@ class Skybridge extends Runner<Art> {
     const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
-    // the snowy mountains, far to near, then the world in art pixels
+    // the sky, far to near, then the world in art pixels
     g.setTransform(S, 0, 0, S, 0, 0);
-    if (a.bg.some(Boolean)) drawBackdrop(g, a.bg, cx, cy, VIEW.w, VIEW.h, this.midY);
-    else {
+    const low = Math.max(0, this.L.grid.h * TILE - VIEW.h);
+    if (this.world.sky.some(Boolean)) {
+      drawSky(g, this.world.sky.slice(0, 1), cx, cy, low, VIEW.w, VIEW.h, this.time);
+      this.drawStars(g, cx, cy);
+      drawSky(g, [null, ...this.world.sky.slice(1)], cx, cy, low, VIEW.w, VIEW.h, this.time);
+      this.drawBirds(g, cx);
+    } else {
       g.fillStyle = "#9fb7af";
       g.fillRect(0, 0, VIEW.w, VIEW.h);
     }
     art();
+    for (const s of this.scenery.back) this.drawSway(g, s, cx);
     if (this.terrain) g.drawImage(this.terrain, cx, cy, VIEW.w, VIEW.h, cx, cy, VIEW.w, VIEW.h);
     else this.drawPlainTerrain(g);
-    this.drawGrass(g, cx);
+    this.drawCrystals(g, cx, cy);
     this.drawPosts(g, cx);
     this.drawFragments(g, cx);
-    for (const v of this.moving) this.drawPlank(g, "solid", v.m.x, v.m.y, v.m.w, 1);
+    for (const v of this.moving) this.drawMover(g, v.m);
     // painted and code-drawn pieces in screen pixels
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawPostGlow(g, cx, cy);
     this.drawGate(g, cx, cy, false);
     this.drawWind(g, cx, cy);
     art();
+    this.drawGems(g, cx);
     this.foes.draw(g, cx, cx + VIEW.w, this.time);
+    this.sky.draw(g);
     this.drawToolFx(g);
     this.drawHero(g);
+    for (const s of this.scenery.front) this.drawSway(g, s, cx);
+    this.drawFlutter(g, cx);
+    this.drawMist(g, cx, cy);
     this.drawDots(g);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.drawGate(g, cx, cy, true);
     this.drawShards(g, cx, cy);
-    this.drawSnow(g, cx, cy);
+    this.drawMotes(g, cx, cy);
     g.drawImage(a.vignette, 0, 0);
-    this.drawFade(g, "235,240,255");
+    this.drawFade(g, MIST[this.time_]);
     g.restore();
   }
 
@@ -416,30 +471,162 @@ class Skybridge extends Runner<Art> {
       }
   }
 
-  /** Tufts of dry grass on the rock tops, swaying in the wind. */
-  private drawGrass(g: CanvasRenderingContext2D, cx: number): void {
-    const sheets = this.c.art.grass;
-    if (!sheets.length) return;
-    for (const t of this.tufts) {
-      if (t.x < cx - 32 || t.x > cx + VIEW.w + 32) continue;
-      const img = sheets[t.kind % sheets.length] as CanvasImageSource;
-      const f = Math.floor(this.time * 8 + t.phase) % 6;
-      g.drawImage(img, (f % 4) * 32, Math.floor(f / 4) * 32, 32, 32, Math.round(t.x - 16), t.y - 30, 32, 32);
+  /** A swaying plant. The ones by his feet bend out of his way. */
+  private drawSway(g: CanvasRenderingContext2D, s: Sway, cx: number): void {
+    const img = this.world.sway[s.kind], k = SWAY[s.kind];
+    if (!img || s.x + k.mid < cx || s.x - k.mid > cx + VIEW.w) return;
+    const wind = this.windAt(s.x), small = k.w === 32 && s.kind !== "plant";
+    const f = Math.floor(this.time * k.fps * (wind ? 1.8 : 1) + s.phase) % k.n;
+    const dx = s.x - this.body.x, brushed = small && Math.abs(dx) < 11 && Math.abs(s.y - this.body.y) < 6;
+    const lean = (brushed ? (dx >= 0 ? 1 : -1) * 0.45 * (1 - Math.abs(dx) / 16) : 0) + (small && wind ? Math.sign(wind) * 0.35 : 0);
+    const top = s.kind === "plant" ? 0 : k.foot - k.h + (s.sunk ?? 0), h = k.h - (s.sunk ?? 0);
+    g.save();
+    g.translate(Math.round(s.x), s.y);
+    if (lean) g.transform(1, 0, -lean, 1, 0, 0);
+    if (s.flip) g.scale(-1, 1);
+    g.drawImage(img as CanvasImageSource, (f % k.cols) * k.w, Math.floor(f / k.cols) * k.h, k.w, h, -k.mid, top, k.w, h);
+    g.restore();
+  }
+
+  /** Crystals on the rock, with a slow glow (brighter as it gets dark) and a twinkle now and then. */
+  private drawCrystals(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const deco = this.world.deco;
+    if (!deco) return;
+    const base = { day: 0.22, dusk: 0.42, night: 0.62 }[this.time_];
+    for (const [i, c] of this.scenery.crystals.entries()) {
+      if (c.x < cx - 60 || c.x > cx + VIEW.w + 60 || c.y < cy - 20 || c.y > cy + VIEW.h + 70) continue;
+      const [sx, sy, w, h] = c.box, x = Math.round(c.x - w / 2), y = c.y - h;
+      g.drawImage(deco as CanvasImageSource, sx, sy, w, h, x, y, w, h);
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = base * (0.8 + 0.2 * Math.sin(this.time * 1.7 + i * 2.1));
+      g.drawImage(this.c.art.cool, c.x - 40, c.y - h / 2 - 40, 80, 80);
+      g.restore();
+      const t = (this.time * 0.6 + i * 0.37) % 2;
+      if (t < 0.35) this.twinkle(g, x + 5 + ((i * 7) % (w - 9)), y + 5 + ((i * 5) % 12), Math.sin((t / 0.35) * Math.PI) * 3);
     }
   }
 
-  /** The sky beyond the snow: flakes drifting down, nearer ones bigger and faster. */
-  private drawSnow(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+  /** A four-pointed glint, `r` art px long in the arms. */
+  private twinkle(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    r = Math.round(r);
+    g.fillStyle = "#ffffff";
+    g.fillRect(x, y - r, 1, r * 2 + 1);
+    g.fillRect(x - r, y, r * 2 + 1, 1);
+  }
+
+  /** Stars, even by day (the story says so), and at night one falls now and then. In view art px. */
+  private drawStars(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const bright = { day: 0.5, dusk: 0.75, night: 1 }[this.time_];
+    g.fillStyle = "#fffbe8";
+    for (const s of this.starlight) {
+      const x = (((s.x - cx * 0.02) % VIEW.w) + VIEW.w) % VIEW.w, tw = 0.55 + 0.45 * Math.sin(this.time * 2 + s.p * 3);
+      g.globalAlpha = bright * tw;
+      const y = Math.round(s.y - cy * 0.02);
+      g.fillRect(Math.round(x), y, 1, 1);
+      if (s.p > 5.2 && tw > 0.8) { g.fillRect(Math.round(x) - 1, y, 3, 1); g.fillRect(Math.round(x), y - 1, 1, 3); }
+    }
+    const t = this.time % 9;
+    if (this.time_ === "night" && t < 0.7) {
+      const n = Math.floor(this.time / 9), x0 = 80 + ((n * 137) % 300), k = t / 0.7;
+      for (let i = 0; i < 16; i++) {
+        g.globalAlpha = (1 - i / 16) * (1 - k * 0.6);
+        g.fillRect(Math.round(x0 + k * 150 - i * 2), Math.round(18 + ((n * 31) % 40) + k * 50 - i * 0.67), 2, 1);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** A few birds a long way off, crossing slowly. In view art px. */
+  private drawBirds(g: CanvasRenderingContext2D, cx: number): void {
+    g.fillStyle = this.time_ === "dusk" ? "#3a2348" : "#3f6f80";
+    for (const b of this.birds) {
+      const x = Math.round((((b.x + this.time * b.v - cx * 0.12) % (VIEW.w + 260)) + VIEW.w + 260) % (VIEW.w + 260)) - 60;
+      const y = Math.round(b.y + Math.sin(this.time * 0.5) * 6), up = Math.floor(this.time * 5 + b.p) % 4;
+      const lift = [2, 1, 0, 1][up];
+      g.fillRect(x, y, 2, 1);
+      g.fillRect(x - 2, y - lift + 1, 2, 1);
+      g.fillRect(x + 2, y - lift + 1, 2, 1);
+      if (lift === 2) { g.fillRect(x - 3, y - 2, 1, 1); g.fillRect(x + 4, y - 2, 1, 1); }
+    }
+  }
+
+  /** Butterflies dancing about the flowers; they scatter up when he runs through. */
+  private drawFlutter(g: CanvasRenderingContext2D, cx: number): void {
+    for (const f of this.flutter) {
+      if (f.x < cx - 30 || f.x > cx + VIEW.w + 30) continue;
+      const shy = clamp(1 - Math.hypot(f.x - this.body.x, f.y + 8 - this.body.y) / 46, 0, 1), t = this.time + f.p;
+      const x = Math.round(f.x + Math.sin(t * 0.9) * 14 + Math.sin(t * 2.3) * 4), y = Math.round(f.y + Math.sin(t * 1.4) * 7 - shy * 26);
+      const wide = Math.floor(t * 11) % 3;
+      g.fillStyle = f.hue;
+      if (wide) { g.fillRect(x - wide, y - 1, wide, 2); g.fillRect(x + 1, y - 1, wide, 2); g.fillRect(x - wide, y - 2, 1, 1); g.fillRect(x + wide, y - 2, 1, 1); }
+      g.fillStyle = "#2a1c24";
+      g.fillRect(x, y - 1, 1, 3);
+    }
+  }
+
+  /** Mist lying in the chasm, two sheets of it sliding past each other. */
+  private drawMist(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const img = this.c.art.mist[this.time_], foot = this.L.grid.h * TILE;
+    if (foot - 60 > cy + VIEW.h) return;
     g.save();
-    for (const f of this.flakes) {
-      const near = f.z > 0.7;
-      const x = ((((f.x - cx * f.z + Math.sin(this.time * 0.8 + f.p) * 6) % VIEW.w) + VIEW.w) % VIEW.w);
-      const y = ((((f.y + this.time * (10 + f.z * 24) - cy * f.z) % VIEW.h) + VIEW.h) % VIEW.h);
-      g.fillStyle = near ? "rgba(255,255,255,0.85)" : "rgba(235,242,250,0.55)";
-      const s = near ? 2 : 1;
-      g.fillRect(Math.round(x) * S, Math.round(y) * S, s * S, s * S);
+    for (const [v, k, up, a] of [[5, 0.15, 52, 0.55], [-8, -0.1, 34, 0.8]]) {
+      g.globalAlpha = a;
+      const off = (((cx * (1 + k) - cx + this.time * v) % img.width) + img.width) % img.width;
+      for (let x = cx - off; x < cx + VIEW.w; x += img.width) g.drawImage(img, Math.round(x * S) / S, foot - up);
     }
     g.restore();
+  }
+
+  /** What's in the air: fluff by day, golden leaves at sunset, fireflies at night. All of it rides the gusts. */
+  private drawMotes(g: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const t = this.time, kind = this.time_, spark = this.c.art.spark;
+    g.save();
+    if (kind === "night") g.globalCompositeOperation = "lighter";
+    for (const [i, m] of this.motes.entries()) {
+      m.x += this.windAt(this.body.x) * 3.5 * m.z * this.lastDt;
+      const fall = kind === "night" ? -2 : kind === "dusk" ? 13 : 5, wide = VIEW.w + 20, high = VIEW.h + 20;
+      const x = ((((m.x - cx * m.z - t * (kind === "night" ? 0 : 9) * m.z + Math.sin(t * 0.8 + m.p) * 12) % wide) + wide) % wide) - 10;
+      const y = ((((m.y + t * fall * m.z - cy * m.z + Math.sin(t * 1.1 + m.p * 2) * 6) % high) + high) % high) - 10;
+      const X = Math.round(x) * S, Y = Math.round(y) * S;
+      if (kind === "night") {
+        const a = Math.max(0, Math.sin(t * 1.3 + m.p * 4));
+        if (i % 2 || a < 0.05) continue;
+        g.globalAlpha = a;
+        g.drawImage(spark, X - 26, Y - 26, 56, 56);
+        g.fillStyle = "#fff8c8";
+        g.fillRect(X, Y, S, S);
+      } else if (kind === "dusk" ? i % 2 === 0 : i % 5 === 0) {
+        // a leaf, turning over as it falls
+        const flat = Math.floor(t * 4 + m.p * 3) % 3;
+        g.fillStyle = kind === "dusk" ? (i % 4 ? "#ffc45a" : "#f08a48") : "#4fae56";
+        g.fillRect(X, Y, (flat ? 3 : 2) * S, S);
+        if (flat !== 1) g.fillRect(X + S, Y - S, S * 2, S);
+      } else {
+        g.globalAlpha = 0.65;
+        g.fillStyle = "#fffdf0";
+        g.fillRect(X, Y, S, S);
+        g.globalAlpha = 1;
+      }
+    }
+    g.restore();
+  }
+
+  private drawGems(g: CanvasRenderingContext2D, cx: number): void {
+    for (const [i, m] of this.gems.entries())
+      if (!m.got && m.x > cx - 16 && m.x < cx + VIEW.w + 16) this.sky.frame(g, "gems", this.time * 0.7 + i * 0.13, m.x, m.y + Math.sin(this.time * 3 + i * 0.7) * 1.5, m.colour);
+  }
+
+  /** A gliding stone, held up by a cushion of blue light. */
+  private drawMover(g: CanvasRenderingContext2D, m: Mover): void {
+    const main = this.world.main;
+    if (!main) { this.drawPlank(g, "solid", m.x, m.y, m.w, 1); return; }
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.6 + 0.2 * Math.sin(this.time * 5);
+    g.drawImage(this.c.art.cool, m.x - 8, m.y + 8, m.w + 16, 36);
+    g.restore();
+    drawGlider(g, main, m.x, m.y, m.w);
   }
 
   private drawFragments(g: CanvasRenderingContext2D, cx: number): void {
@@ -467,30 +654,24 @@ class Skybridge extends Runner<Art> {
     }
   }
 
-  /** Planks whose walking line is at art (x..x+w, y): snowy, old and cracked, or made of light. `split` breaks them in two. */
+  /** Planks whose walking line is at art (x..x+w, y): wooden, old and cracked, or made of light. `split` breaks them in two. */
   private drawPlank(g: CanvasRenderingContext2D, kind: PlankKind, x: number, y: number, w: number, alpha: number, split = 0): void {
     if (alpha <= 0.01) return;
-    const sky = this.c.art.tiles;
+    const main = this.world.main;
     g.save();
     g.globalAlpha = alpha;
     const draw = () => {
-      if (!sky) {
+      if (!main) {
         g.fillStyle = kind === "ghost" ? "#fff6d8" : kind === "cracked" ? "#8a6a48" : "#6b5236";
         g.fillRect(x, y, w, 6);
       } else if (kind === "ghost") {
-        // planks of light: the snowy plank's shape, lit gold and see-through
+        // planks of light: the wooden plank's shape, lit gold and see-through
         const img = this.c.art.ghostPlank!;
-        for (let i = 0; i < w / TILE; i++) g.drawImage(img, Math.round(x) + i * TILE, Math.round(y) - PLANK_RISE);
-      } else drawPlankRun(g, sky, x, y, w, kind === "cracked" ? "bare" : "snow");
-      if (kind === "cracked" && sky) {
-        // splits in the old wood
-        g.fillStyle = "#1b120c";
-        for (let i = 0; i < w / TILE; i++) {
-          const px = Math.round(x) + i * TILE + 5 + ((i * 7) % 6);
-          g.fillRect(px, Math.round(y) + 1, 1, 3);
-          g.fillRect(px + 1, Math.round(y) + 3, 1, 2);
-        }
-      }
+        g.globalCompositeOperation = "lighter";
+        g.drawImage(this.c.art.spark, x - 14, y - 16, w + 28, 40);
+        g.globalCompositeOperation = "source-over";
+        for (let i = 0; i < w / TILE; i++) g.drawImage(img, Math.round(x) + i * TILE, Math.round(y) - 1);
+      } else drawPlankRun(g, main, x, y, w, kind === "cracked" ? "loose" : "wood");
     };
     if (split > 0) {
       for (const side of [-1, 1]) {
@@ -549,61 +730,52 @@ class Skybridge extends Runner<Art> {
   }
 
   /**
-   * The beacon gate: two snow-capped stone columns from Ryan's tileset with three sockets hanging between them, lit gold
-   * one per shard; `front` draws the light that goes over the hero. Without the tiles: a drawn arch.
+   * The beacon gate: a ruined shrine with a socket on each of its three pillars, lit gold one per shard, and a swirl of
+   * light at its foot once they're all home; `front` draws the light that goes over the hero.
    */
   private drawGate(g: CanvasRenderingContext2D, cx: number, cy: number, front: boolean): void {
-    const gate = this.L.gate, a = this.c.art;
+    const gate = this.L.gate, a = this.c.art, deco = this.world.deco;
     const X = (gate.x - cx) * S, Y = (gate.y - cy) * S;
-    if (X < -300 || X > VIEW.w * S + 300) return;
+    if (X < -340 || X > VIEW.w * S + 340) return;
     const n = this.got.filter(Boolean).length, all = n === this.got.length;
     const nudge = this.gateNudge >= 0 ? Math.sin(this.gateNudge * 20) * (1.2 - this.gateNudge) * 6 : 0;
-    const col = a.column;
-    const top = col ? Y - col.height * S + 20 : Y - 190;
+    const top = Y - 112 * S;
     if (front) {
       if (this.beam > 0.01) {
         g.save();
         g.globalCompositeOperation = "lighter";
         g.globalAlpha = this.beam;
         const grad = g.createLinearGradient(0, 0, 0, Y);
-        grad.addColorStop(0, "rgba(255,240,200,0)");
+        grad.addColorStop(0, "rgba(255,240,200,0.15)");
         grad.addColorStop(1, "rgba(255,240,200,0.6)");
         g.fillStyle = grad;
-        g.fillRect(X - 50, 0, 100, top + 40);
-        g.drawImage(a.beaconGlow, X - 160, top - 110, 320, 320);
+        g.fillRect(X - 50, 0, 100, Y);
+        g.drawImage(a.beaconGlow, X - 200, Y - 380, 400, 400);
         g.restore();
       }
       return;
     }
     g.save();
     g.translate(Math.round(X + nudge), Math.round(Y));
-    const glow = all ? 0.9 : 0.3 + 0.15 * Math.sin(this.time * 3);
     g.globalCompositeOperation = "lighter";
-    g.globalAlpha = glow;
-    g.drawImage(a.beaconGlow, -150, top - Y - 100, 300, 300);
+    g.globalAlpha = all ? 0.95 : 0.3 + 0.15 * Math.sin(this.time * 3);
+    g.drawImage(a.beaconGlow, -230, top - Y - 20, 460, 460);
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
-    if (col) {
-      // a sheet of light between the columns once every shard is home
-      if (all) {
-        const sheet = g.createLinearGradient(0, top - Y, 0, 0);
-        sheet.addColorStop(0, "rgba(255,244,210,0.75)");
-        sheet.addColorStop(1, "rgba(255,226,150,0.25)");
-        g.fillStyle = sheet;
-        g.fillRect(-GATE_GAP * S + (col.width * S) / 2, top - Y + 30, (GATE_GAP * 2 - col.width) * S, Y - top - 30);
-      }
-      for (const side of [-1, 1]) g.drawImage(col, Math.round(side * GATE_GAP - col.width / 2) * S, -col.height * S, col.width * S, col.height * S);
-    } else this.drawPlainArch(g);
-    // three sockets between the columns, lit one per shard
+    if (deco) g.drawImage(deco as CanvasImageSource, 16, 112, 96, 112, -48 * S, -110 * S, 96 * S, 112 * S);
+    else this.drawPlainArch(g);
+    // every shard home: the shrine wakes, with a swirl of light to step into
+    if (all) { g.save(); g.scale(S, S); this.sky.frame(g, "swirl", this.time, 0, 2); g.restore(); }
+    // the sockets float above the pillars, lit one per shard
     for (let i = 0; i < 3; i++) {
-      const sx = (i - 1) * 76, sy = top - Y + 70 + (i === 1 ? -22 : 0) + Math.sin(this.time * 2 + i) * 4;
+      const sx = (i - 1) * 19 * S, sy = (i === 1 ? -122 : -92) * S + Math.round(Math.sin(this.time * 2 + i) * 1.5) * S;
       if (i < n) {
         g.save();
         g.globalCompositeOperation = "lighter";
-        g.drawImage(a.beaconGlow, sx - 60, sy - 60, 120, 120);
+        g.drawImage(a.beaconGlow, sx - 70, sy - 70, 140, 140);
         g.restore();
       }
-      this.drawShard(g, sx, sy, 64, i < n ? 1 : 0);
+      this.drawShard(g, sx, sy, 80, i < n ? 1 : 0);
     }
     g.restore();
   }
@@ -673,7 +845,6 @@ class Skybridge extends Runner<Art> {
 
 // --- pictures --------------------------------------------------------------------------------------------------------
 
-/** The candle stand before it's lit: darkened, its flames out of sight under the shade. */
 /** The pack's blue gem recoloured by brightness into the beacon's golds. */
 function goldGem(gem: Img): HTMLCanvasElement {
   const c = canvas(gem.width, gem.height), g = c.getContext("2d", { willReadFrequently: true })!;
@@ -700,21 +871,7 @@ function socket(gem: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-/** A piece of the tile sheet, cropped to its drawn pixels. */
-function cutPiece(sheet: Img, x: number, y: number, w: number, h: number): HTMLCanvasElement | null {
-  const c = canvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(sheet as CanvasImageSource, x, y, w, h, 0, 0, w, h);
-  const px = g.getImageData(0, 0, w, h).data;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++)
-      if (px[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-  if (x1 < 0) return null;
-  const out = canvas(x1 - x0 + 1, y1 - y0 + 1);
-  out.getContext("2d")!.drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-  return out;
-}
-
+/** The candle stand before it's lit: darkened, its flames out of sight under the shade. */
 function dimmed(sheet: Img): HTMLCanvasElement {
   const c = canvas(sheet.width, sheet.height), g = c.getContext("2d")!;
   g.drawImage(sheet as CanvasImageSource, 0, 0);
@@ -724,15 +881,34 @@ function dimmed(sheet: Img): HTMLCanvasElement {
   return c;
 }
 
-/** A snowy plank tile turned to light: pale gold, see-through at the edges. */
-function lightPlank(tiles: Img): HTMLCanvasElement {
-  const c = canvas(16, 20), g = c.getContext("2d")!;
-  g.drawImage(tiles as CanvasImageSource, 1040, 120, 16, 20, 0, 0, 16, 20);
+/** A plank tile turned to light: a bright walking line over gold that thins out downwards, with the plank's grain in it. */
+function lightPlank(main: Img): HTMLCanvasElement {
+  const c = canvas(16, 16), g = c.getContext("2d")!;
+  g.drawImage(main as CanvasImageSource, 496, 508, 16, 16, 0, 0, 16, 16);
   g.globalCompositeOperation = "source-atop";
-  g.fillStyle = "rgba(255,232,160,0.78)";
-  g.fillRect(0, 0, 16, 20);
-  g.fillStyle = "rgba(255,255,240,0.9)";
-  g.fillRect(0, PLANK_RISE, 16, 1);
+  g.fillStyle = "rgba(255,206,96,0.62)";
+  g.fillRect(0, 0, 16, 16);
+  g.globalCompositeOperation = "destination-out";
+  for (let y = 5; y < 16; y++) { g.fillStyle = `rgba(0,0,0,${((y - 4) / 12) * 0.85})`; g.fillRect(0, y, 16, 1); }
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = "#fff6d0";
+  g.fillRect(0, 1, 16, 2);
+  g.fillStyle = "#ffd878";
+  g.fillRect(0, 3, 16, 1);
+  return c;
+}
+
+/** A strip of rolling mist in hard pixels: puffs heaped along the bottom, joined up at its ends. */
+function mistStrip(rgb: string): HTMLCanvasElement {
+  const w = 384, h = 64, c = canvas(w, h), g = c.getContext("2d")!;
+  for (const [a, lift] of [[0.35, 0], [0.5, 9], [0.9, 20]]) {
+    g.fillStyle = `rgba(${rgb},${a})`;
+    for (let x = 0; x < w; x++) {
+      const u = (x / w) * Math.PI * 2;
+      const y = 14 + lift + 5 * Math.sin(u * 3 + lift) + 4 * Math.abs(Math.sin(u * 8 + lift * 2)) + 2 * Math.abs(Math.sin(u * 17));
+      g.fillRect(x, Math.round(y), 1, h);
+    }
+  }
   return c;
 }
 
@@ -815,7 +991,7 @@ export const skybridge: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Find the three beacon shards and light the beacon gate."),
-  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite!",
+  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite! 25 gems give a heart back.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for longer)"],
@@ -828,18 +1004,25 @@ export const skybridge: MinigameDef<Art> = {
 
   async load(image) {
     const dir = "minigames/skybridge/";
-    const [tiles, deco, heroes, fx, foes, candle, ...rest] = await Promise.all([
-      image(dir + "tiles_sky"),
-      image(dir + "tiles_deco"),
+    const times: Time[] = ["day", "dusk", "night"];
+    const world = async (t: Time): Promise<World> => {
+      const kinds = Object.keys(SWAY) as SwayKind[];
+      const [main, deco, sky, sway] = await Promise.all([
+        image(`${dir}tiles_ssw_main_${t}`),
+        image(`${dir}tiles_ssw_deco_${t}`),
+        Promise.all(SKY_LAYERS(t).map((n) => image(dir + n))),
+        Promise.all(kinds.map((k) => image(`${dir}pixel_ssw_${k}_${t}`))),
+      ]);
+      return { main, deco, sky, sway: Object.fromEntries(kinds.map((k, i) => [k, sway[i]]).filter(([, i]) => i)) };
+    };
+    const [sky, heroes, fx, foes, candle, ...worlds] = await Promise.all([
+      loadSkyFx(image),
       loadHeroes(image),
       loadFx(image),
       loadSkyFoes(image),
       image(dir + "pixel_light2"),
-      ...[1, 2, 3, 4, 5].map((i) => image(dir + "tiles_bg" + i)),
-      ...["grassa1", "grassa2", "grassa3"].map((n) => image(dir + "pixel_" + n)),
+      ...times.map(world),
     ]);
-    const bg = rest.slice(0, 5);
-    const grass = rest.slice(5).filter((i): i is Img => !!i);
     const beacon = beaconShard();
     const shard = fx.gem ? goldGem(fx.gem) : null;
     const icon = canvas(80, 80), ig = icon.getContext("2d")!;
@@ -847,22 +1030,21 @@ export const skybridge: MinigameDef<Art> = {
     else ig.drawImage(beacon, 18, 2, 44, 76);
     return {
       heroes,
-      tiles,
-      deco,
-      bg,
-      grass,
+      worlds: { day: worlds[0], dusk: worlds[1], night: worlds[2] },
       candle,
       candleDim: candle ? dimmed(candle) : null,
-      ghostPlank: tiles ? lightPlank(tiles) : null,
+      ghostPlank: worlds[0].main ? lightPlank(worlds[0].main) : null,
       beacon,
       shard,
       shardDim: shard ? socket(shard) : null,
-      column: tiles ? cutPiece(tiles, 1087, 730, 66, 110) : null,
-      beaconGlow: softLight("rgba(200,230,255,0.9)", 128),
+      beaconGlow: softLight("rgba(255,226,150,0.9)", 128),
+      spark: softLight("rgba(255,220,110,0.8)", 32),
+      mist: { day: mistStrip(MIST.day), dusk: mistStrip(MIST.dusk), night: mistStrip(MIST.night) },
       foes,
+      sky,
       lantern: lanternPost(),
       warm: softLight("rgba(255,200,120,0.85)", 128),
-      cool: softLight("rgba(220,240,255,0.8)", 128),
+      cool: softLight("rgba(110,200,255,0.8)", 128),
       fx,
       vignette: vignette(0.25),
       icon: icon.toDataURL(),

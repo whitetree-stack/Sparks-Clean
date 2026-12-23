@@ -15,14 +15,14 @@ const OUT = "src/minigames/games/skybridgeMoreLevels.ts", FIRST = 5, H = 28, FLO
 
 const PLANS = [
   // one idea at a time
-  ["Snowdrop Steps", "A gentle walk over the snowy hills. The first shard is up on a ledge.", "crags* bridge* rest hill*"],
+  ["Snowdrop Steps", "A gentle walk over the mossy hills. The first shard is up on a ledge.", "crags* bridge* rest hill*"],
   ["Creaky Planks", "Old planks crack and fall when you stand on them. Keep your feet moving!", "cracks* rest bridge* cracks*"],
   ["Firefly Bridges", "Planks of light come and go. Hop on when they glow, and off when they blink.", "ghosts* crags* rest ghosts*"],
   ["The Long Slide", "Ride the sliding planks. Look up: one shard waits above the ride.", "slide* rest bridge* slide*"],
   ["Goat Stairs", "Up the planks like a mountain goat, then down the other side.", "stairs* drop rest crags* stairs* drop"],
   ["Flapper Flats", "Flappers loop between the floating ledges. Bounce off their backs!", "isles*/s rest bridge* isles*/s"],
   // two ideas together
-  ["Icicle Isles", "Hop along the icy ledges, then leap down to the snow below.", "isles* stairs drop* rest isles*"],
+  ["Crystal Isles", "Hop along the glowing ledges, then leap down to the moss below.", "isles* stairs drop* rest isles*"],
   ["Mite Market", "Mites march up and down every bridge. Jump over them, or on them.", "bridge*/w crags* rest bridge*/w"],
   ["Chimney Pass", "Kick from wall to wall to climb the chimneys. A shard sits on top of one.", "chimney* drop rest bridge* chimney* drop"],
   ["Whistling Gap", "The wind blows across the broken bridge. Wait for it to drop, then jump.", "crags* span~ rest span*~ bridge*"],
@@ -33,7 +33,7 @@ const PLANS = [
   ["Rattlebone Road", "Cracking planks with mites waiting on the far side. Look before you leap!", "cracks* bridge/w rest cracks*/s bridge*/w"],
   ["The Glowing Ladder", "Climb by the light planks and the old ones, all the way up.", "ghosts* stairs* ghosts rest drop stairs*"],
   ["Twin Slides", "Two sliding planks in a row. Step from one to the other when they meet.", "slides* crags*/b rest slides*"],
-  ["Frosty Falls", "Up high, and down again in great big leaps. Soft snow at the bottom!", "stairs* drop rest lift* drop bridge*"],
+  ["Leaping Falls", "Up high, and down again in great big leaps. Soft moss at the bottom!", "stairs* drop rest lift* drop bridge*"],
   ["Washing Line", "Flappers ride the wind between the planks. Bounce one, or let it pass.", "span*~/s crags* rest isles/s span*~"],
   // longer roads
   ["Shepherd's Path", "A long walk for a good shepherd: hills, bridges, and three lost shards.", "crags*/b bridge*/w hill rest cracks bridge*/w"],
@@ -47,7 +47,7 @@ const PLANS = [
   ["Shooting Stars", "Jump for the shards that hang in the sky above the lights.", "ghosts*/s slide/w rest ghosts*/s bridge/w ghosts*"],
   ["Clockmaker's Way", "Slides and lifts, all turning like a clock. Everything comes round again.", "slides*/s lift/w drop rest slide*/b bridge*/z"],
   ["Eagle's Nest", "The highest nest on the mountain holds a shard. How will you get up there?", "crags/w stairs*/b chimney* rest drop/w isles*/s"],
-  ["Thin Ice", "Cracked planks as far as you can see. Don't stop!", "cracks*/s rest cracks bridge*/z cracks crags/b cracks*"],
+  ["Don't Stop", "Cracked planks as far as you can see. Keep running!", "cracks*/s rest cracks bridge*/z cracks crags/b cracks*"],
   ["Mite Mountain", "Mites below, mites above, and a flapper in between.", "bridge*/w stairs/w crags/w rest drop bridge*/ws hill*/w"],
   // the great crossings
   ["The Howling Mile", "The windiest road there is. Watch the streaks: they tell you when to wait.", "span*~/s isles~ rest bridge*/w span~/s crags/b ghosts*"],
