@@ -215,3 +215,35 @@ export const SPRITE_SHADOW = { shift: 1.2, drop: 0.8, blur: 1.4, opacity: 0.3 };
  * When another picture dissolves in, everyone on the old one is gone first (`clear`).
  */
 export const SPRITE_EXIT = { out: 280, distance: 0.12, wait: 200, ms: 480, in: 240, clear: 180 };
+
+/**
+ * How big an object on show is ("# item:"), in fractions of the picture: the highest it may reach (clear of the
+ * buttons), its tallest and least height, the room kept over a head, the width of one object, or of each of several, and how
+ * much height it gives up rather than float behind the back of whoever has it.
+ */
+export const ITEM = { top: 0.1, tall: 0.4, least: 0.24, gap: 0.03, wide: 0.22, each: 0.17, edge: 0.03, behind: 0.08 };
+
+/**
+ * Where an object on show floats: near whoever has it, above every head it would otherwise cover, and moved along to
+ * where there is more room if that isn't far, rather on the side they face (a gift goes toward whoever it is for).
+ * @param {number | null} holder where whoever has it stands, or null for the middle
+ * @param {"left" | "right" | null} facing which way the holder looks
+ * @param {{ x: number, top: number, size: number }[]} people everyone on stage: x, the top of the head, and height
+ * @param {number} count how many objects are shown side by side
+ */
+export function itemSpot(holder, facing, people, count = 1) {
+  const width = count === 1 ? ITEM.wide : ITEM.each * count;
+  const low = width / 2 + ITEM.edge, high = 1 - low, want = Math.min(high, Math.max(low, holder ?? 0.5));
+  let best = { x: want, height: 0, score: -Infinity };
+  for (let step = 0; step <= 40; step++) {
+    const x = low + ((high - low) * step) / 40;
+    const under = people.filter((p) => Math.abs(p.x - x) < width / 2 + p.size * 0.08).map((p) => p.top);
+    const height = Math.min(ITEM.tall, Math.min(0.62, ...under) - ITEM.gap - ITEM.top);
+    // Room counts for more than nearness, up to a point: a big object a step away reads better than a small one overhead.
+    const behind = facing && Math.abs(x - want) > 0.04 && x < want === (facing === "right") ? ITEM.behind : 0;
+    const score = height - Math.abs(x - want) * 0.6 - behind;
+    if (score > best.score) best = { x, height, score };
+  }
+  const height = Math.max(ITEM.least, best.height);
+  return { x: best.x, y: ITEM.top + height / 2, width, height };
+}

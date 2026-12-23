@@ -17,6 +17,9 @@
 //   # picture: treasure_map    a full picture over the room (pictures/treasure_map); "# picture: none" takes it down;
 //                              "# picture: rooms/attic" shows a room's picture that way, with nobody in it;
 //                              "# picture: kite, map, none" shows the first of them that is made
+//   # item: kite mo            an object, floating large beside someone (a cast id, optional) while the talk goes on
+//                              (items/kite); several names show side by side; "# item: none" puts it away, and so do a
+//                              change of room, a full picture, a choice and a minigame
 //   # clip: fireworks          a video, once (assets/clips/story/fireworks), then back to the picture
 //   # music: morning 3         music, with an optional fade in seconds; "# music: stop"
 //   # ambience: rain           the same for background sound
@@ -44,7 +47,7 @@ import type { ChannelKind, MediaLibrary } from "./media";
 import { cleanName } from "./names";
 import type { Checkpoint, Member, Scene } from "./saves";
 import type { Sound } from "./sound";
-import { CLOSE_UP, attend, calledByName, picturePath, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
+import { CANVAS, CLOSE_UP, attend, calledByName, itemSpot, picturePath, placeFor, spotsFor, spriteFor } from "./sprites.mjs";
 import { voiceFile } from "./voices.mjs";
 
 /** A change of music or ambience. An empty name means silence. */
@@ -59,7 +62,8 @@ type Staging =
   | { do: "with" | "enter" | "exit"; who: string[] }
   | { do: "wear"; who: string; outfit: string }
   | { do: "face"; who: string; face: string }
-  | { do: "look"; who: string; look: "left" | "right" | "auto" };
+  | { do: "look"; who: string; look: "left" | "right" | "auto" }
+  | { do: "item"; names: string[]; who: string };
 
 /** Colours the effect tags know by name (src/ui/effects.ts draws them; tools/lib/story.mjs checks the script). */
 export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
@@ -183,6 +187,19 @@ export interface SpriteCue {
   front?: boolean;
 }
 
+/** Objects shown to the player ("# item:"): their pictures, and where, as fractions of the picture (x, y: the middle). */
+export interface ItemCue {
+  /** The same as long as the same things are shown, whoever holds them. */
+  key: string;
+  paths: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The chest of whoever has them, where they come out of and go back to; null for nobody. */
+  from: { x: number; y: number } | null;
+}
+
 /** What the director needs from the screen. */
 export interface DirectorUI {
   subtitle(text: string, id?: string): void;
@@ -202,6 +219,8 @@ export interface DirectorUI {
   image(path: string | null, fadeMs?: number, dipMs?: number): void;
   /** The characters over the picture, left to right; [] for none. top and height are fractions of the picture's height. */
   sprites(list: SpriteCue[]): void;
+  /** The objects floating over the scene, or null for none. */
+  items(cue: ItemCue | null): void;
   /** Load these sprite pictures ahead of need. */
   warmSprites(paths: string[]): void;
   /** Push slowly in on the picture now showing, over this many seconds. */
@@ -289,6 +308,11 @@ export class Director {
   private arrived: string[] = [];
   /** Where each character on screen stands (fractions of the picture), for effects aimed at them. */
   private spots = new Map<string, { x: number; y: number }>();
+  /**
+   * The objects on show and who has them ("# item:"). Not part of the saved scene: they are put away before every
+   * choice, which is where saves are made.
+   */
+  private items = { names: [] as string[], who: "" };
   /** The voice clip of the line waiting to be read on, to speak again after the pause menu. */
   private speakingLine = "";
   /** The tunnel of light is showing (it ends on the next line). */
@@ -438,6 +462,7 @@ export class Director {
       this.ui.sprites([]);
       this.sound.stopVoice();
       this.speakingLine = "";
+      this.items = { names: [], who: "" };
       this.tunnelOn = false;
       this.advanceNow = null;
       this.image = "";
@@ -704,6 +729,12 @@ export class Director {
           else this.warnOnce(`look ${value}`, `"# look: ${value}" should end in left, right or auto.`);
           break;
         }
+        case "item": {
+          // "goggles tristan": things and, if the word is in the cast, who has them.
+          const words = value.toLowerCase().split(/[,\s]+/).filter((w) => w && w !== "none");
+          line.staging.push({ do: "item", names: words.filter((w) => !(w in this.cast)), who: words.find((w) => w in this.cast) ?? "" });
+          break;
+        }
         case "clip":
           line.clip = value.includes("/") ? value : `${CLIP_FOLDER}/${value}`;
           break;
@@ -791,6 +822,8 @@ export class Director {
     for (const [index, line] of lines.entries()) {
       // The next lines' voices load while this one is read.
       this.sound.preloadVoices(lines.slice(index, index + 3).map((next) => this.voiceOf(next)));
+      this.ui.warmSprites(lines.slice(index, index + 4).flatMap((next) => next.staging.flatMap((step) => (step.do === "item" ? step.names : [])))
+        .flatMap((name) => this.media.image(`items/${name}`) ?? []));
       if (line.wait) await this.hold(line.wait * 1000);
       this.cue("music", line.music);
       this.cue("ambience", line.ambience);
@@ -857,6 +890,7 @@ export class Director {
         case "room":
           // Somewhere else: nobody is there until the script says who. A full picture comes down.
           if (step.value !== this.scene.room) this.scene.cast = [];
+          this.items = { names: [], who: "" };
           this.scene.room = step.value;
           this.scene.picture = "";
           break;
@@ -865,6 +899,7 @@ export class Director {
           break;
         case "picture":
           this.scene.picture = this.firstMade(step.value);
+          if (this.scene.picture) this.items = { names: [], who: "" };
           break;
         case "with":
           this.scene.cast = step.who.filter((who) => this.known(who)).map((who) => this.member(who));
@@ -883,6 +918,9 @@ export class Director {
         case "wear":
           if (this.known(step.who)) this.scene.wardrobe[step.who] = step.outfit;
           for (const m of this.scene.cast) if (m.who === step.who) m.outfit = step.outfit;
+          break;
+        case "item":
+          this.items = { names: step.names, who: step.who };
           break;
         case "face": {
           const who = step.who || speaker;
@@ -1023,7 +1061,27 @@ export class Director {
     this.ui.sprites(list);
     // Where each character's chest is, for effects aimed at them ("# burst: gold pipwick").
     this.spots = new Map(list.map((s) => [s.who, { x: s.x, y: s.top + s.height * 0.4 }]));
+    this.showItems(list);
     return dipMs;
+  }
+
+  /** Float the objects on show ("# item:") beside whoever has them, clear of everyone's face. */
+  private showItems(list: SpriteCue[]): void {
+    const { names, who } = this.items;
+    const paths = names.flatMap((name) => {
+      const path = this.media.image(`items/${name}`);
+      if (!path) this.warnOnce(`item ${name}`, `No picture for the item "${name}" (assets/images/items/${name}); not shown.`);
+      return path ?? [];
+    });
+    if (!paths.length) return this.ui.items(null);
+    const from = this.spots.get(who) ?? null, holder = list.find((s) => s.who === who);
+    const people = list.map((s) => ({ x: s.x, top: s.top + (s.height * CANVAS.top) / CANVAS.height, size: s.height }));
+    this.ui.items({ key: paths.join("|"), paths, from, ...itemSpot(from?.x ?? null, holder ? (holder.flip ? "left" : "right") : null, people, paths.length) });
+  }
+
+  private putItemsAway(): void {
+    this.items = { names: [], who: "" };
+    this.ui.items(null);
   }
 
   /** A video, once: it covers the picture, the line is shown over it, and the picture is there again when it ends. */
@@ -1031,6 +1089,7 @@ export class Director {
     const playing = await this.guard(this.pool.show(clip, "dissolve", this.cfg.dissolveMs));
     this.ui.image(null);
     this.ui.sprites([]);
+    this.putItemsAway();
     this.ui.placeholder(null);
     if (this.paused) this.pool.pause();
     this.ui.swapped({ state: this.state, clip, swapMs: playing.swapMs });
@@ -1050,6 +1109,7 @@ export class Director {
   /** Wait at the choices. Returns the index of the one picked. */
   private async idle(choices: string[]): Promise<number> {
     this.state = "idle";
+    this.putItemsAway();
     const knot = knotOf(this.story.currentChoices[0]?.sourcePath);
     if (this.atSavedChoice) this.atSavedChoice = false;
     else this.onCheckpoint(this.commit(knot));
@@ -1084,6 +1144,7 @@ export class Director {
 
   private async playGame(game: GameAsk): Promise<GameOutcome> {
     this.state = "gaming";
+    this.putItemsAway();
     this.ui.subtitle("");
     return this.guard(new Promise<GameOutcome>((resolve) => {
       let done = false;

@@ -148,17 +148,17 @@ Uncle Ryan: Okay. But even if you make it up there, how are you gonna cut throug
     * -> valley_after_choices
 
 = valley_after_choices
-Pipwick: Here you are! The Sparkfire Cutter! # face: proud
+Pipwick: Here you are! The Sparkfire Cutter! # face: proud # item: sparkfire_cutter pipwick # sound: item_pickup 0.5
 Pipwick produced a strange device that hummed softly.
 Henry: It's kind of tiny... # face: skeptical
 Pipwick: Don't let it fool you! This little device packs quite a punch. # face: offended
 Pipwick: Just point it at the vines and press the button, and it shoots little orbs of energy. # face: happy
 Pipwick: Oh, and one more thing. Try not to look right at the beam. It's rather... bright. # face: nervous
-Pipwick: Tristan, you carry it. You've got steady hands. # face: proud
+Pipwick: Tristan, you carry it. You've got steady hands. # face: proud # item: sparkfire_cutter tristan
 Henry: Hey, what about me? # face: skeptical
-Pipwick: You already have a lantern, Henry! You light the way, and he cuts it clear. And your lantern can do quite a bit of damage on its own, you know. # face: happy
+Pipwick: You already have a lantern, Henry! You light the way, and he cuts it clear. And your lantern can do quite a bit of damage on its own, you know. # face: happy # item: lantern henry
 Henry: Ohhh. Okay, that's actually pretty cool. # face: smiling
-Uncle Ryan: Alright. If you're really gonna do this, here's what you need to know. # face: neutral
+Uncle Ryan: Alright. If you're really gonna do this, here's what you need to know. # face: neutral # item: none
 Uncle Ryan: It's a tricky climb. And those spiders I told you about live in the cracks inside the trunk.
 Uncle Ryan: They won't bother you unless they feel scared, but you're gonna be climbing right through their home.
 Tristan: So they're gonna be mad at us, aren't they? # face: neutral
@@ -206,8 +206,8 @@ Pipwick: We can try again whenever you're ready!
 With one final burst of energy, the Sparkfire Cutter sliced through the last of the vines.
 # sound: vine_destroy
 The dark tendrils withered and fell away, dissolving into ash before they hit the ground.
-Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight.
-Tristan tucked it into his pouch, next to the cracked goggles.
+Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight. # item: robe_scrap # sound: item_pickup 0.5
+Tristan tucked it into his pouch, next to the cracked goggles. # item: robe_scrap tristan
 # sound: beacon_activate
 # sound: victory
 # room: valley_canopy # with: tristan, henry, pipwick # flash: gold

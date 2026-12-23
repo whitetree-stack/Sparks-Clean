@@ -3,7 +3,7 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
+import type { DirectorUI, GameOutcome, ItemCue, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
 import { stageFx } from "./effects";
 import { stageTunnel } from "./tunnel";
 import { splitSpeaker } from "../engine/names";
@@ -260,6 +260,18 @@ export class StageUI implements DirectorUI {
     });
   }
 
+  /** Where the objects on show are, until they change ("# item:"). */
+  private itemCue = "";
+  items(cue: ItemCue | null): void {
+    const { key = "", from = null, paths = [], ...at } = cue ?? {};
+    const now = JSON.stringify(cue);
+    if (now === this.itemCue) return;
+    this.itemCue = now;
+    // Kept when they go, so they sink back to whoever had them last.
+    if (cue) view.itemFrom = from;
+    view.item = cue && { key, srcs: paths.map(assetUrl), ...(at as { x: number; y: number; width: number; height: number }) };
+  }
+
   private pending: Promise<void> = Promise.resolve();
   /** Resolves once a change of sprites waiting on its pictures is on the stage (for save thumbnails). */
   settled(): Promise<void> {
@@ -403,6 +415,7 @@ export class StageUI implements DirectorUI {
     view.minigame = null;
     view.placeholder = null;
     view.image = null;
+    this.items(null);
     view.ended = false;
     view.advanceable = false;
     this.onPick = () => {};

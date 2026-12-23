@@ -2,6 +2,15 @@
 
 Newest first.
 
+### The objects of the story, onscreen (2026-12-23)
+
+- Ryan: the things the boys find and are given were only ever described. They now float up beside whoever has them, large and clear of everyone's face, glide across when they are handed on, and sink away when they are pocketed.
+- New tag `# item:` (README has the details). It is not part of a save: objects are put away before every choice, so saves keep their shape and `SAVE_VERSION` stays.
+- Library: the cracked goggles, Aunt Kayla's pouch (hers, then Tristan's), the "Games for Two" book, Henry's lantern (hers, then his). Valley: the Sparkfire Cutter (Pipwick's, then Tristan's), Henry's lantern, the scrap of robe. Conservatory: the scratched crystal chip. Clocktower: the acorn caps, the checkers board, the pebble. Crossroads: all four clues side by side. Skybridge: Henry's pebble. No spoken words changed.
+- Pictures: `drops/items/`, trimmed as they come in, or the new `story_items` sheet. The goggles, robe scrap, crystal chip and acorn caps are cut from the finale's own painting, the pouch from Aunt Kayla's ending sprite, and the lantern and the Cutter are the minigames' own. The book, the board and the pebble have no picture yet, so nothing shows for them.
+- `staging-test` now also checks that every object shown belongs to someone who is there and covers nobody's face.
+- Tests: every part of `npm test` passed; `npm run save-check` against the newest build: all 43 saves load exactly. The library, valley, conservatory, clocktower and Crossroads scenes were looked at in the running game, and the library and Crossroads also in Chromium 101 (the Flip 2's). The Skybridge pebble has no picture to look at yet. Not tried on the Flip 2.
+
 ### Cuckoo Chaos and Crystal Song laid out like the Flip 2's buttons (2026-12-23)
 
 - Ryan: the buttons in the two diamond games were labelled for an Xbox controller. The Flip 2 has X at the top, Y on the left, A on the right and B at the bottom, so the doors and the crystals now wear those letters, and each letter works the door or crystal it is on. Colours, notes and songs stay where they were.

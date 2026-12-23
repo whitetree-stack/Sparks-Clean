@@ -5,6 +5,7 @@
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
 //                                                      (and its twins: <name>_down, <name>_talk, <name>_down_talk)
+//   drops/items/<name>.png                         ->  assets/images/items/<name>.webp, trimmed to the object
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png tile sheets and pixel_<name>.png sprite sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
@@ -114,9 +115,21 @@ for (const drop of files("minigames", PICTURE)) {
     "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
 }
 
+// --- items: the objects the story shows ("# item:"), trimmed to what is drawn, so each fills its place ------------
+for (const drop of files("items", PICTURE)) {
+  if (!NAME.test(drop.name)) { notes.push(`items/${drop.name}: use lower-case letters, digits, "-" and "_" in the name; left alone`); continue; }
+  const dest = join(ASSETS, "images", "items", `${drop.name}.webp`);
+  if (!stale(drop, dest)) { same.push(`items/${drop.name}`); continue; }
+  const m = measure(drop.path);
+  if (!m) { failed.push(`items/${drop.name}: needs a see-through background round the object`); continue; }
+  run(`items/${drop.name}`, dest, ["-i", drop.path,
+    "-vf", `format=rgba,crop=${m.right - m.left + 1}:${m.feet - m.top + 1}:${m.left}:${m.top},scale='min(1000,iw)':'min(1000,ih)':force_original_aspect_ratio=decrease:flags=lanczos`,
+    "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
+}
+
 // --- sprites --------------------------------------------------------------------------------------------------
 
-/** The figure in a picture with a see-through background: its top, its feet, and the middle of its feet. */
+/** The figure in a picture with a see-through background: its top, its feet, its sides, and the middle of its feet. */
 function measure(path) {
   let width, height, raw;
   try {
@@ -128,12 +141,12 @@ function measure(path) {
   }
   if (!width || raw.length < width * height) return null;
   const solid = (x, y) => raw[y * width + x] > 24;
-  let top = -1, bottom = -1, clear = 0;
+  let top = -1, bottom = -1, clear = 0, first = width, last = -1;
   for (let y = 0; y < height; y++) {
     let any = false;
     for (let x = 0; x < width; x++) {
       if (raw[y * width + x] < 8) clear++;
-      if (!any && solid(x, y)) any = true;
+      if (solid(x, y)) { any = true; first = Math.min(first, x); last = Math.max(last, x); }
     }
     if (any) { if (top < 0) top = y; bottom = y; }
   }
@@ -143,7 +156,7 @@ function measure(path) {
   for (let y = Math.round(bottom - 0.15 * (bottom - top)); y <= bottom; y++) {
     for (let x = 0; x < width; x++) if (solid(x, y)) { left = Math.min(left, x); right = Math.max(right, x); }
   }
-  return { top, feet: bottom, middle: (left + right) / 2 };
+  return { top, feet: bottom, left: first, right: last, middle: (left + right) / 2 };
 }
 
 // Where each sprite's face is, to line a character's sprites up on their faces (see fitSprite).

@@ -142,23 +142,23 @@ Pipwick: ...hantanyë tyen? # face: nervous
 Aunt Kayla: Close enough. # face: shrug
 Pipwick: Anyway! Let's stay focused, shall we? We have more to do! # face: offended
 Tristan: Hey, wait. Look what fell off the top shelf. # face: unsure
-Tristan held up a pair of old goggles with dark, smoky lenses. One of the lenses was cracked.
+Tristan held up a pair of old goggles with dark, smoky lenses. One of the lenses was cracked. # item: goggles tristan # sound: item_pickup 0.5
 Aunt Kayla: Those aren't mine. # face: neutral
 Henry: Are they Bedimurk's? # face: skeptical
 Tristan: But why would a raccoon wear sunglasses? # face: confused
 Aunt Kayla: That's a really good question, and good questions are worth thinking about. # face: presenting
-Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues.
-She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside.
-Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two."
+Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues. # item: pouch kayla # sound: item_pickup 0.5
+She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside. # item: pouch tristan
+Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two." # item: game_book henry # sound: item_pickup 0.5
 Henry: He was reading about games? # face: confused
 Aunt Kayla: So that's who keeps borrowing it! It's been missing for months. # face: surprised
 Tristan: Maybe he's practicing so he can beat us. # face: skeptical
-Aunt Kayla: And this is for you, Henry. # face: presenting
-She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge.
+Aunt Kayla: And this is for you, Henry. # face: presenting # item: none
+She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge. # item: lantern kayla # sound: magic_shimmer 0.4
 Aunt Kayla: Whoever goes first should carry a light.
-Henry: My very own lantern?! # face: excited
+Henry: My very own lantern?! # face: excited # item: lantern henry
 Pipwick: Careful! Don't grab it until... oh, never mind. That one's yours. # face: nervous
-Henry: Are there gonna be more challenges like that? # face: skeptical
+Henry: Are there gonna be more challenges like that? # face: skeptical # item: none
 Pipwick: Not here, but yes! There are lots of other regions that need our help. # face: proud
 Aunt Kayla: And every lantern you light makes the Great Beacon shine a little brighter. # face: shrug
 Tristan: Okay, let's go! # face: determined

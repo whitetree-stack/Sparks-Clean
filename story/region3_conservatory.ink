@@ -162,13 +162,13 @@ Tristan: YES! We did it! # face: cheering
 Henry: They're sooo pretty now! # face: excited
 Mom: Way to go, guys! Look at that! # face: cheering
 # face: tristan unsure
-In the new light, Tristan noticed something glinting on the floor. It was a little chip of crystal, covered in deep scratches.
-Tristan: Hey, these scratches aren't just scratches. They're letters. # face: unsure
+In the new light, Tristan noticed something glinting on the floor. It was a little chip of crystal, covered in deep scratches. # item: crystal_chip # sound: item_pickup 0.5
+Tristan: Hey, these scratches aren't just scratches. They're letters. # face: unsure # item: crystal_chip tristan
 Tristan: T... O... O... "Too." And this one says "bright." # face: confused
 Henry: "Too bright"? But light is good! # face: confused
 Tristan: Maybe not for him. He always covers his eyes. # face: unsure
 Mom: Hm. That's a very good thing to notice, Tristan. # face: neutral
-Tristan tucked the crystal chip into his pouch with the other clues.
+Tristan tucked the crystal chip into his pouch with the other clues. # item: none
 # enter: pipwick
 Pipwick: Wonderful! The first layer of harmony is back! # face: happy
 # face: mom neutral # face: tristan smiling # face: henry smiling

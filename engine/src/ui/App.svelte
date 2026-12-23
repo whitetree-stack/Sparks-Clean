@@ -12,7 +12,7 @@
   import Menu from "./parts/Menu.svelte";
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
-  import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import { fadeIn, fadeOut, itemMove, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
   import { talking } from "./talk";
   import { settle } from "./settle";
@@ -109,6 +109,15 @@
           style:transform={shadow.flip ? "scaleX(-1)" : null} />
       </div>
     {/each}
+  {/each}
+  <!-- "# item:": an object somebody found or was given, large, over everyone, while they talk about it. -->
+  {#each view.item ? [view.item] : [] as item (item.key)}
+    <div class="item" style:left="{(item.x - item.width / 2) * 100}%" style:top="{(item.y - item.height / 2) * 100}%" style:width="{item.width * 100}%" style:height="{item.height * 100}%"
+      in:itemMove|global={{ at: item, from: view.itemFrom, duration: 620 }}
+      out:itemMove|global={{ at: item, from: view.itemFrom, duration: 380 }}>
+      <div class="glow"></div>
+      <div class="things">{#each item.srcs as src (src)}<span><img {src} alt="" decoding="sync" /></span>{/each}</div>
+    </div>
   {/each}
 </div>
 </div>
@@ -240,6 +249,55 @@
     inset: 0;
     width: 100%;
     height: 100%;
+  }
+
+  /* Handed on, it glides from one holder to the next (left, top). */
+  .item {
+    position: absolute;
+    z-index: 2147483000;
+    transition: left 620ms cubic-bezier(0.45, 0, 0.2, 1), top 620ms cubic-bezier(0.45, 0, 0.2, 1), width 620ms, height 620ms;
+  }
+
+  /* A dark hush round the light, so the object stands out from a busy room. */
+  .item .glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 150%;
+    height: 160%;
+    transform: translate(-50%, -50%);
+    background:
+      radial-gradient(closest-side, rgb(255 248 228 / 0.62), rgb(255 236 200 / 0.26) 42%, rgb(255 226 180 / 0) 80%),
+      radial-gradient(closest-side, rgb(12 8 16 / 0.3), rgb(12 8 16 / 0.2) 60%, rgb(12 8 16 / 0));
+  }
+
+  .item .things {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    animation: hover 3.6s ease-in-out infinite;
+  }
+
+  .item span {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0 1.5%;
+  }
+
+  .item img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 12px rgb(255 240 205 / 0.75)) drop-shadow(0 8px 10px rgb(0 0 0 / 0.45));
+  }
+
+  @keyframes hover {
+    0%, 100% { transform: translateY(-2%); }
+    50% { transform: translateY(2.5%); }
   }
 
   .cast {
@@ -377,7 +435,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .next-indicator, #quick .pill.on { animation: none; }
+    .next-indicator, #quick .pill.on, .item .things { animation: none; }
+    .item { transition: none; }
   }
 
   #menu-button {

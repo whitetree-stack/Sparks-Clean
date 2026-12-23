@@ -123,6 +123,10 @@ export const view = $state({
     /** The shadows of the characters in front, drawn only on this one. */
     shadows: { key: string; src: string; left: string; top: string; width: string; height: string; flip: boolean }[];
   }[],
+  /** The objects on show ("# item:"), side by side: their middle and size as fractions of the picture. */
+  item: null as { key: string; srcs: string[]; x: number; y: number; width: number; height: number } | null,
+  /** The chest of whoever has them: they rise out of there and sink back into it. */
+  itemFrom: null as { x: number; y: number } | null,
   /** How sprites come and go: exactly as the picture does when it changes with them, otherwise one after the other. */
   spriteFade: { out: 1, outDelay: 200, in: 200, delay: 0 },
   /** Who is leaving the picture in this change, and the side they ease out by as they fade: -1 left, 1 right, 0 on the spot. */
@@ -211,4 +215,22 @@ export function spriteOut(
 export function fadeOut(_node: Element, { delay = 0, duration = 260 }: { delay?: number; duration?: number } = {}) {
   const total = delay + duration;
   return { duration: Math.max(1, total), css: (_t: number, u: number) => `opacity: ${1 - share((u * total - delay) / Math.max(1, duration))}` };
+}
+
+/**
+ * An object on show ("# item:") rising from whoever has it, growing as it comes, or (as an out transition, which plays
+ * it backwards) sinking back. With nobody to come from, it floats down from above. `at`: the middle of its place, in
+ * fractions of the picture; it moves in hundredths of the sprite layer (--cqw, --cqh).
+ */
+export function itemMove(_node: Element, { at, from, duration }: { at: { x: number; y: number }; from: { x: number; y: number } | null; duration: number }) {
+  const dx = from ? (from.x - at.x) * 100 : 0, dy = from ? (from.y - at.y) * 100 : -12, small = from ? 0.25 : 0.8;
+  const still = !motion(1);
+  return {
+    duration,
+    css: (t: number) => {
+      const near = 1 - Math.pow(1 - t, 3), away = 1 - near;
+      const move = still ? "" : `transform: translate(calc(${dx * away} * var(--cqw)), calc(${dy * away} * var(--cqh))) scale(${small + (1 - small) * near});`;
+      return `${move} opacity: ${share(t * 1.8)}`;
+    },
+  };
 }

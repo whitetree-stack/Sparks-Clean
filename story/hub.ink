@@ -112,9 +112,9 @@ Pipwick: All four lanterns are lit, and every single one is shining! # face: pro
 Henry: Let's gooo! # face: cheering
 Pipwick: But we're not finished yet. Bedimurk has gone to the Eternal Skybridge. # face: worried
 Pipwick: He's trying to put out the very last light in the realm, the Great Beacon itself.
-Tristan held his clue pouch tight. The cracked goggles, the scrap of robe, the crystal chip, the acorn caps on their string.
+Tristan held his clue pouch tight. The cracked goggles, the scrap of robe, the crystal chip, the acorn caps on their string. # item: goggles robe_scrap crystal_chip acorn_caps tristan
 Tristan: Pipwick, I think I know why he's doing all this. # face: unsure
-Pipwick: Then you'll get to tell him yourself, because that's exactly where we're going. # face: proud
+Pipwick: Then you'll get to tell him yourself, because that's exactly where we're going. # face: proud # item: none
 Pipwick: Are you ready? # face: neutral
 -> ready
 

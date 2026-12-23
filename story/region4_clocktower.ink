@@ -123,17 +123,17 @@ Pipwick: He was sleeping here the WHOLE time? Right under our noses? # face: off
     Tristan: Raccoons sleep in the daytime. I read it in a book. # face: unsure
 }
 Tristan knelt down by the nest of blankets. Something small was tucked in the folds.
-Tristan: Look. It's two acorn caps, tied together with string. # face: confused
+Tristan: Look. It's two acorn caps, tied together with string. # face: confused # item: acorn_caps tristan # sound: item_pickup 0.5
 Henry: What are they for? # face: confused
 Tristan: I think he made them to cover his eyes. Like sunglasses, but out of acorns. # face: unsure
 Dad: Poor guy. Can you imagine never getting a good day's sleep? # face: worried
 Dad: Doesn't make it okay to jam my gears, though. # face: neutral
-Next to the blankets, somebody had drawn a checkers board on the floor in chalk, with little pebbles for pieces, all set up and ready to play.
+Next to the blankets, somebody had drawn a checkers board on the floor in chalk, with little pebbles for pieces, all set up and ready to play. # item: checkers_board
 Henry: He's got a whole game set up! Who's he playing with? # face: confused
 Dad: Beats me. I've been up here two days, and I never saw anybody else. # face: neutral
-Henry picked up one of the pebbles and slipped it into his pocket, just because it was a nice one.
-Tristan put the acorn caps into his pouch with the other clues, and looked at them for a long moment.
-Tristan: How do we fix the clock? # face: unsure
+Henry picked up one of the pebbles and slipped it into his pocket, just because it was a nice one. # item: pebble henry # sound: item_pickup 0.5
+Tristan put the acorn caps into his pouch with the other clues, and looked at them for a long moment. # item: acorn_caps tristan
+Tristan: How do we fix the clock? # face: unsure # item: none
 Dad: Okay. This is the fun part. # face: presenting
 Dad: See that wall of pegs next to the machine? The drive wheel turns on the left, and the clock hands are way over on the right.
 Dad: You hang gears on the pegs so the turning goes all the way across, from one side to the other.

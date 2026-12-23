@@ -687,5 +687,20 @@
       "sprites/logan_everyday_nervous",
       "sprites/logan_everyday_waving"
     ]
+  },
+  "story_items": {
+    "rows": 2,
+    "cols": 4,
+    "align": "center",
+    "files": [
+      "items/goggles",
+      "items/pouch",
+      "items/robe_scrap",
+      "items/crystal_chip",
+      "items/acorn_caps",
+      "items/game_book",
+      "items/pebble",
+      "items/checkers_board"
+    ]
   }
 }

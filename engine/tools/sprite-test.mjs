@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
+import { CANVAS, CLOSE_UP, SPRITE_FIT, attend, calledByName, fitCloseUp, fitSprite, itemSpot, layered, mirrored, placeFor, spotsFor, spriteFor, tintFor } from "../src/engine/sprites.mjs";
 
 const made = (names) => (name) => names.includes(name);
 const have = made(["sprites/pip_everyday_neutral", "sprites/pip_everyday_happy", "sprites/pip_raincoat_neutral"]);
@@ -90,4 +90,14 @@ assert.ok(Math.abs(near.scale * 3400 - CLOSE_UP.figure) < 1e-9 && Math.abs(near.
 const seen = placeFor(1.4, 1.6, CLOSE_UP.figure);
 assert.ok(Math.abs(seen.top + (seen.height * CANVAS.top) / CANVAS.height - 0.2) < 1e-9, "the head is one whole figure above the floor");
 assert.deepEqual(layered([{ x: 0.5 }, { x: 0.2, front: true }]).map((s) => s.x), [0.5, 0.2], "whoever is in front is drawn last");
+
+// An object on show: over its holder when there is room, clear of a tall neighbour's head, on the side the holder faces.
+const alone = itemSpot(0.5, null, [{ x: 0.5, top: 0.5, size: 0.4 }]);
+assert.ok(Math.abs(alone.x - 0.5) < 0.02 && alone.y + alone.height / 2 < 0.5, "over the holder's head");
+const crowded = [{ x: 0.3, top: 0.45, size: 0.5 }, { x: 0.5, top: 0.2, size: 0.8 }, { x: 0.7, top: 0.45, size: 0.5 }];
+assert.ok(itemSpot(0.5, "right", crowded).x > 0.6 && itemSpot(0.5, "left", crowded).x < 0.4, "toward whoever it is for");
+for (const holder of [0, 0.5, 1]) {
+  const row = itemSpot(holder, null, [], 4);
+  assert.ok(row.x - row.width / 2 >= 0 && row.x + row.width / 2 <= 1, "four side by side stay in the picture");
+}
 console.log("sprite-test: all passed");

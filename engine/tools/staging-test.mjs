@@ -5,6 +5,7 @@
 
 import { Story } from "inkjs";
 import { createServer } from "vite";
+import { CANVAS } from "../src/engine/sprites.mjs";
 import { compileStory, readCast } from "./lib/story.mjs";
 
 const print = process.argv.includes("--print");
@@ -18,14 +19,28 @@ story.BindExternalFunction("unlocked", () => false, true);
 story.BindExternalFunction("has_picture", () => true, true);
 
 // Every picture counts as made, and the screen only remembers who was put on it.
-let stage = [];
+let stage = [], item = null;
 const nothing = new Proxy({}, { get: () => () => {} });
-const ui = new Proxy({}, { get: (_, call) => (call === "sprites" ? (list) => { stage = list; } : () => {}) });
+const ui = new Proxy({}, { get: (_, call) => ({ sprites: (list) => { stage = list; }, items: (cue) => { item = cue; } })[call] ?? (() => {}) });
 const director = new Director(story, cast, nothing, { image: (name) => `${name}.png`, imagesStarting: () => [] }, nothing, nothing, ui, config);
-const KEPT = ["speaking", "scene", "facing", "image", "drawn", "heard", "named", "arrived"];
+const KEPT = ["speaking", "scene", "facing", "image", "drawn", "heard", "named", "arrived", "items"];
 const keep = () => structuredClone(Object.fromEntries(KEPT.map((field) => [field, director[field]])));
 
 const problems = [], told = new Set(), seen = new Set();
+/** An object on show ("# item:") belongs to someone who is there, and covers nobody's face. */
+const checkItem = (text) => {
+  const { names, who } = director.items;
+  if (!names.length) return;
+  shownItems.add(names.join(" "));
+  if (who && !stage.some((s) => s.who === who)) problems.push(`${who} has the ${names.join(", ")} but isn't there: ${text}`);
+  if (!item) return void problems.push(`the ${names.join(", ")} is not shown: ${text}`);
+  if (item.x - item.width / 2 < 0 || item.x + item.width / 2 > 1 || item.y - item.height / 2 < 0) problems.push(`the ${names.join(", ")} reaches off the picture: ${text}`);
+  for (const s of stage) {
+    const top = s.top + (s.height * CANVAS.top) / CANVAS.height, brow = top + s.height * 0.05;
+    if (Math.abs(s.x - item.x) < item.width / 2 + 0.03 && item.y + item.height / 2 > brow) problems.push(`the ${names.join(", ")} covers ${s.who}'s face: ${text}`);
+  }
+};
+const shownItems = new Set();
 const check = (text) => {
   const row = [...stage].sort((a, b) => a.x - b.x);
   const shown = row.map((s) => `${s.flip ? "<" : ""}${s.who}${s.flip ? "" : ">"}${s.who === director.speaking ? "*" : ""}`).join(" ");
@@ -63,6 +78,7 @@ while (stack.length) {
     for (const line of run.lines) {
       director.stage(line);
       check(line.text);
+      checkItem(line.text);
     }
     if (run.game) director.setResult(run.game, { cleared: true, stars: 3 });
     more = run.choices.length === 0 && story.canContinue;
@@ -83,4 +99,4 @@ if (problems.length) {
   console.error(`staging-test: ${problems.length} wrong of ${told.size} lines\n${problems.slice(0, 20).join("\n")}`);
   process.exit(1);
 }
-console.log(`staging-test: ${told.size} staged lines; everyone faces the right way`);
+console.log(`staging-test: ${told.size} staged lines; everyone faces the right way; ${shownItems.size} objects shown, clear of every face`);

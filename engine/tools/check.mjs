@@ -51,6 +51,7 @@ for (const use of scan.uses) {
   if (use.kind === "who" && !(value in cast)) errors.push(`${where}: "${value}" is not in story/cast.json`);
   else if (use.kind === "room" && !has("images", `rooms/${value}`) && ![...times].some((time) => has("images", `rooms/${value}_${time}`))) want(`assets/images/rooms/${value}`, where);
   else if (use.kind === "picture" && value !== "none" && !has("images", picturePath(value))) want(`assets/images/${picturePath(value)}`, where);
+  else if (use.kind === "item" && !(value in cast) && !has("images", `items/${value}`)) want(`assets/images/items/${value}`, where);
   else if (use.kind === "clip" && !hasClip(use.value)) want(`assets/clips/${use.value.includes("/") ? use.value : `story/${use.value}`}`, where);
   else if ((use.kind === "music" || use.kind === "ambience") && !has(use.kind, use.value)) want(`assets/audio/${use.kind}/${use.value}`, where);
   else if (use.kind === "sound" && !has("sfx", use.value)) want(`assets/audio/sfx/${use.value}`, where);
