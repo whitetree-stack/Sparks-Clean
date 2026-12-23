@@ -96,6 +96,8 @@ export const view = $state({
   placeholder: null as Placeholder | null,
   /** URL of the picture on screen. */
   image: null as string | null,
+  /** URL of a silent video of the same room that loops over it (clips "rooms/<room>"), or null to keep the still. */
+  imageLoop: null as string | null,
   /**
    * How the next picture change goes, in ms. A crossfade brings the new one up over the old, which stays whole
    * underneath until it is covered (outDelay). A change of scene dips to black (config.sceneFadeMs): the old one

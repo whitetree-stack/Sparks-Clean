@@ -27,6 +27,8 @@ const STILL_EASE_MS = 2400;
 const DECODE_WAIT_MS = 350;
 
 export class StageUI implements DirectorUI {
+  /** The clip that brings a room's picture to life, by the picture's name ("rooms/library_inside"); null for none. */
+  roomLoop: (name: string) => string | null = () => null;
   /** The names the characters go by right now. */
   speakers: () => string[] = () => [];
   /** The characters: id, name and colour (story/cast.json). */
@@ -137,6 +139,8 @@ export class StageUI implements DirectorUI {
     view.imagePush = 0;
     if (url !== view.image) this.scene++;
     view.image = url;
+    const room = path?.match(/^images\/(rooms\/.+)\.[^.]+$/)?.[1];
+    view.imageLoop = room && motion(1) ? this.roomLoop(room) : null;
     this.sceneChanged = true;
     if (view.image) this.lightFrom(view.image);
   }
@@ -415,6 +419,7 @@ export class StageUI implements DirectorUI {
     view.minigame = null;
     view.placeholder = null;
     view.image = null;
+    view.imageLoop = null;
     this.items(null);
     view.ended = false;
     view.advanceable = false;

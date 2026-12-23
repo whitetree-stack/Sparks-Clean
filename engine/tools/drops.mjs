@@ -9,6 +9,7 @@
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png tile sheets and pixel_<name>.png sprite sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
+//   drops/loops/<room>.mp4, <room>_<time>.mp4      ->  assets/clips/rooms/<name>.webm, silent, with the join hidden
 //   drops/music/<name>.mp3|wav|ogg                 ->  assets/audio/music/<name>.ogg, levelled (see SOUND below)
 //   drops/ambience/<name>.mp3|wav|ogg              ->  assets/audio/ambience/<name>.ogg
 //   drops/sfx/<name>.mp3|wav|ogg                   ->  assets/audio/sfx/<name>.ogg, mono, silence trimmed
@@ -204,6 +205,34 @@ for (const drop of files("videos", VIDEO)) {
   try { sound = execFileSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0", drop.path], { encoding: "utf8" }).trim() !== ""; } catch { /* treated as silent */ }
   run(`videos/${drop.name}`, dest, ["-i", drop.path, "-c:v", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-g", "30", "-pix_fmt", "yuv420p",
     ...(sound ? ["-af", "loudnorm", "-c:a", "libopus", "-b:a", "128k"] : ["-an"]), "-map_metadata", "-1"]);
+}
+
+// A room's picture, moving. The end of the video melts into its start, so it loops without a jump: the clip begins
+// LOOP_MELT seconds in and its last LOOP_MELT seconds dissolve into the part that was skipped.
+const LOOP_MELT = 1.5;
+for (const drop of files("loops", VIDEO)) {
+  if (!NAME.test(drop.name)) { notes.push(`loops/${drop.name}: use lower-case letters, digits, "-" and "_" in the name; left alone`); continue; }
+  if (!["webp", "svg"].some((ext) => existsSync(join(ASSETS, "images", "rooms", `${drop.name}.${ext}`)))) notes.push(`loops/${drop.name}: no room picture has this name, so it will never show`);
+  const dest = join(ASSETS, "clips", "rooms", `${drop.name}.webm`);
+  if (!stale(drop, dest)) { same.push(`loops/${drop.name}`); continue; }
+  const length = videoSeconds(drop.path);
+  if (length < 3 * LOOP_MELT) { failed.push(`loops/${drop.name}: ${length.toFixed(1)} s is too short to loop; make it 5 s or longer`); continue; }
+  run(`loops/${drop.name}`, dest, ["-i", drop.path, "-filter_complex",
+    `[0:v]fps=24,scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,unsharp=5:5:0.4,settb=AVTB,split[a][b];`
+    + `[a]trim=start=${LOOP_MELT},setpts=PTS-STARTPTS[body];[b]trim=end=${LOOP_MELT},setpts=PTS-STARTPTS[head];`
+    + `[body][head]xfade=transition=fade:duration=${LOOP_MELT}:offset=${(length - 2 * LOOP_MELT).toFixed(3)},format=yuv420p[v]`,
+    "-map", "[v]", "-an", "-c:v", "libvpx-vp9", "-crf", "31", "-b:v", "0", "-row-mt", "1", "-cpu-used", "2", "-g", "48",
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-map_metadata", "-1"]);
+}
+
+/** The length of the picture itself: the sound can run a little longer. */
+function videoSeconds(path) {
+  try {
+    const out = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "default=nw=1:nk=1", path], { encoding: "utf8" });
+    return out.split("\n").map(Number).find((n) => n > 0) ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 // Every sound is levelled to one loudness for its kind, so the volume holds steady from scene to scene. LUFS is how

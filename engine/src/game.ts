@@ -648,6 +648,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
       ["saves", storage.kind],
       ["sound", sound.describe()],
     ]);
+    ui.roomLoop = (name) => {
+      if (!clips.has(name)) return null;
+      const { setup, file } = clips.file(name);
+      return assetUrl(`clips/${setup}/${file}`);
+    };
 
     const [stored, persistent, autosave] = await Promise.all([
       store.readSettings(),
