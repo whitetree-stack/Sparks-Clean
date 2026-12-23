@@ -115,7 +115,7 @@ Minigame creatures are cut-out puppets: a few still parts that the code moves (l
 
 Click, Enter or Space moves on. Number keys pick a choice. Esc opens the menu (save, load, history, settings). F5 quick-saves and F9 quick-loads. A turns auto-play on, S skips text already read, H hides the interface.
 
-With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held.
+With a gamepad (the game is played on a Retroid Pocket Flip 2, or in Edge on an Xbox): the d-pad or left stick moves between buttons, and left and right also change a volume. A presses the button or moves on, B closes the menu or a panel, and Start opens the menu. X turns auto-play on, Y hides the interface, L1 opens the history, R1 turns skipping on, and holding R2 skips while held. During a film seen before, A skips it.
 
 ### Dev mode
 

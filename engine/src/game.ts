@@ -16,7 +16,7 @@ import { ClipLibrary } from "./engine/clips";
 import { ClipPool } from "./engine/clipPool";
 import { Director } from "./engine/director";
 import { MediaLibrary } from "./engine/media";
-import { AUTO_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
+import { AUTO_SLOT, KEPT_SLOT, QUICK_SLOT, SAVE_VERSION, SaveStore } from "./engine/saves";
 import type { Checkpoint, SaveFile, Settings } from "./engine/saves";
 import { audioOut } from "./engine/audioOut";
 import { Sound } from "./engine/sound";
@@ -33,6 +33,9 @@ import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
 import { sceneThumbnail } from "./ui/thumbnail";
 import { view, type Actions, type Panel } from "./ui/view.svelte";
+
+/** "New game" keeps the game under way aside once it has been played this long (the opening film alone takes five minutes). */
+const KEEP_AFTER_MS = 10 * 60_000;
 
 /** What the minigames on the stage are given by the game. */
 export interface MinigameHost {
@@ -326,6 +329,9 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
   const actions: Actions = {
     newGame: () => enter(() => {
       void store.preserveNewer(AUTO_SLOT).catch(reportSaveProblem);
+      // The new game takes over the autosave at its first choice. One barely begun is not worth losing the last kept for.
+      const under = view.autosave;
+      if (under && under.playMs >= KEEP_AFTER_MS) void store.writeSlot(KEPT_SLOT, under).catch(reportSaveProblem);
       director.start();
     }),
     continueGame: () => {
@@ -516,7 +522,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
       }
       case "confirm":
         if (focused instanceof HTMLButtonElement && !focused.disabled && focused.closest("#menu, #choices, #ended, #quick, #menu-button")) return focused.click();
-        if (playing && view.choices.length === 0 && !view.ended) return press("Enter");
+        if (playing && view.choices.length === 0 && !view.ended) {
+          // A film seen before, or a pause, is cut short, as a tap on the screen does.
+          return view.advanceable ? press("Enter") : director.skip();
+        }
         return moveFocus(1); // nothing focused on a menu or at a choice: start at the first button
       case "back":
         if (view.panel || view.paused) press("Escape");

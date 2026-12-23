@@ -2,6 +2,14 @@
 
 Newest first.
 
+### QC scan: closing the game no longer loses a chapter (2026-12-23)
+
+- The game only saved at choices, and whole chapters have none: closing it anywhere after "We're ready! Let's go!" sent Continue back to the Crossroads, even from the last scene, and the library and the second half of each region went the same way. It now also saves when a minigame ends, so at most the stretch since the last choice or minigame is replayed. The save's shape is unchanged, and "Back to last choice" still goes to the last choice.
+- "New game" is one press away from "Continue" and took over its save. A game played for ten minutes or more is now kept, and shows in Load as "Before New game". The quick save, which only a keyboard can make, is left out of Load while it is empty.
+- A on the controller skips the opening film once it has been seen, and cuts short a pause, as a tap on the screen already did.
+- New `save-test`, part of `npm test`: plays the whole story through the real director and checks that every minigame leaves a save that carries on with the very next line, in the same place with the same music.
+- Tests: every part of `npm test` passed on the build waiting to be installed (build 17) plus this change; `npm run save-check` against that build and the one on the Flip 2: all 43 saves of each load exactly. In Chromium 101 (the Flip 2's), finishing the Skybridge Crossing, closing the browser and pressing Continue went back to the Crossroads before and carries on after the game now; with an imitated controller, A skipped the film the second time, and the game before New game loaded from Load. Not tried on the Flip 2.
+
 ### Aunt Kayla holds out the pouch and the lantern (2026-12-23)
 
 - Ryan: the gifts should appear in Aunt Kayla's hand, held out to the boys, then grow larger on the screen before fading off. The pouch now sits on her open palm and the lantern hangs from it by its strap; on the next line each one comes up large in the middle while the room dims, and then it fades off. The magic shimmer moved to the line where the lantern first appears. No spoken words changed.
