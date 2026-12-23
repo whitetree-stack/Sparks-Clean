@@ -8,6 +8,46 @@ Newest first.
 - Any line without a voice now stays up at least 2.2 s after it is typed out when Auto is on, so "Big road!" can be read. Without Auto, a line waits for the button as before.
 - Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly.
 
+### New back-view boys in Cuckoo Chaos and Vine Blaster (2026-12-22)
+
+- Ryan's two new sheets, `drops/sheets/tristan_back_aim` and `henry_back_aim`: each boy painted whole from behind, four times (waiting, aiming level, diagonally and steeply up). They replace the turning-arm version, which looked unnatural, and the older jointed boys in these two games.
+- `src/minigames/rig/lightBoy.ts`: he takes the pose nearest to where he aims, passing through the ones between so the arm sweeps, and leans a little for the rest. Mirrored, he aims at things on his left. He looks into the scene while he waits. The beam and the shots start at the crystal or the lantern's glass; those points are measured from the pictures, so a redrawn sheet needs measuring again.
+- The games use them when all eight pictures are in `minigames/boys/` (`<who>_wait`, `_level`, `_diagonal`, `_steep`). Without them the older boys stand in.
+- In Cuckoo Chaos the boys stand one on each side, so the Cutter never crosses Henry. They lean in with a flash there, and while charging a big shot in Vine Blaster.
+- Vine Blaster: the bough had see-through gaps along its top, so the boys seemed to float. It is solid now.
+- Tests: the scripts behind `npm test` and the type check passed. Every pose was checked on both sides: the light point sits on the crystal or the glass, and the boots stay within a pixel. A bot won Cuckoo Chaos hours 1, 2, 5 and 8, and lost by flashing cuckoos and by doing nothing. Both games were filmed with each boy aiming and shooting. Not tried on the Flip 2.
+
+### Cuckoo Chaos: an overhand throw instead of the shove (2026-12-22)
+
+- Ryan: the shove looked awkward, because it pushed the acorn out over the ledge and then the acorn flew up. Now the squirrel winds up and throws it overhand; it leaves his paw, arcs up into the gears, and they jam when it lands.
+- Ryan's new squirrel sheet, `drops/sheets/cuckoo_chaos_squirrel` (2x2: crouched, hurt, wind-up, throw), replaces the older squirrel. The poses are lined up by the feet, so he doesn't slide.
+- The shard squirrel and the loose acorn still come from the older guests sheet, recoloured to match the new one. They are files of their own in `drops/minigames/cuckoo_chaos/` now, so the `cuckoo_chaos_guests` sheet and `squirrel_push` are gone.
+- A squirrel holding the golden shard no longer throws: he ducks back in with it. It still costs a heart.
+- `sfx.whoosh` takes a `delay`.
+- Tests: the scripts behind `npm test` and the type check passed. A bot won hours 1, 2, 5 and 8, and lost by flashing the cuckoo and by doing nothing. The throw was filmed from a left and a right door in the dev build. Not tried on the Flip 2.
+
+### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
+
+- Ryan: the shove stayed inside the house. The squirrel now leans out over the sill, in front of the frame, and shoves his acorn out; it flies up and into the gears, which jam when it lands instead of before. Then he slips back in with empty paws. He always turns toward the gears, so at the left-hand doors he shoves to the right.
+- `drops/minigames/cuckoo_chaos/squirrel_push.png` is a file of its own now: Ryan's shoving squirrel without the acorn, which is drawn apart so it can leave his paws. The guests sheet's fourth cell is no longer used.
+- Tests: `npm test` passed. The shove was looked at frame by frame from doors on both sides. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
+### Cuckoo Chaos: the painted art is in (2026-12-22)
+
+- Ryan made the three pictures: the squirrels, cuckoo and acorn, the clock house with its doors, and the clock wall. They replace every drawn shape; the pictures themselves stay on disk (`drops/`), as always.
+- The doorway is a dim wooden box with a low warm light, a floor, and shade under the arch, and each squirrel has a shadow under his feet, so he stands in the house instead of on top of it. Squirrels keep one size in every pose.
+- Ryan: the cuckoo looked like a sprite pasted on another sprite. It now stands on a wooden sled that rides two brass rails from the dark back of the clock, over the sill and out in front of the frame, growing and catching the light as it comes. Its shadow falls on the house and the shelf, and it bows as it sings. The picture is a file of its own, `drops/minigames/cuckoo_chaos/cuckoo.png`: Ryan's bird without its sideways spring and wall plate, on a sled cut from the house's own wood. The guests sheet's fifth cell is no longer used.
+- A peeking squirrel comes up to his whiskers. The doors' hinges lap over the brass frame. The houses are a little taller and the gears a little darker.
+- Tests: `npm test` passed. Every pose was looked at close up in the doorway. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing. Not yet tried on the Flip 2.
+
+### Cuckoo Chaos ready for painted art (2026-12-22)
+
+- Ryan: the squirrel game's art is too clipart-like. Three pictures replace every shape that was drawn in code: `drops/sheets/cuckoo_chaos_guests.png` (3 x 2: the squirrel with an acorn, with a shard, startled and pushing his acorn in; the cuckoo; the acorn), `drops/sheets/cuckoo_chaos_house.png` (1 x 2: the clock house with a black, empty doorway, and its pair of doors) and `drops/minigames/cuckoo_chaos/bg.png` (the wall the clocks hang on). Both sheets are in `tools/sheets.json`. Until they are made, the old shapes stand in.
+- The game finds the doorway in the house picture by itself, cuts it out, fits the doors to it, and stands the squirrel behind it. If it can't find one it keeps the drawn house.
+- The plain clock face is gone, because it covered the painted clock. Gear Fit's brass gears turn in its place; they shudder and stick when an acorn gets in.
+- The clock houses are about a quarter bigger and further apart, they cast a shadow, and the buttons under them are brass-ringed stones. The d-pad's houses are shut and dim until hour 4, instead of see-through with a bar across.
+- Tests: `npm test` passed. Both sheets and the wall were tried with dummy pictures through `npm run drops`. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
 ### The ending: the family in the doorway, looking at you (2026-12-22)
 
 - Ryan: use the doorway picture as a background and stand the family in it as sprites in their home clothes, looking into the camera, with their true sizes set in the game. The painted picture for each person is gone. The family now gathers in the doorway one by one, and the last line, "is the brightest light of all", is all six of them together.
