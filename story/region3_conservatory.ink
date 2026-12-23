@@ -22,10 +22,9 @@ Pipwick: Though I must say, it looked a great deal more impressive the last time
 A side door creaked open, and a hunched figure in a long, dark robe crept out, a paw pressed over its eyes. # picture: bedimurk_conservatory, none # push: 14
 Henry: It's HIM! Hey, stop! # face: determined
 Henry held his lantern up high. The crystals around the door flickered, and the figure flinched as if it had been splashed with cold water.
-# face: bedimurk angry
-It hissed, pulled its hood down low, and scurried away into the long shadows behind the dome.
 # exit: bedimurk
-Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure # picture: none
+It hissed, pulled its hood down low, and scurried away into the long shadows behind the dome. # picture: none
+Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure
 Pipwick: And GOOD riddance! # face: offended
 Pipwick: I was, ah, standing guard back here. Behind you. Strategically. # face: nervous
 Henry: You were hiding. # face: skeptical

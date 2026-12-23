@@ -75,7 +75,7 @@ Tristan: Was it Bedimurk? The raccoon in the robe? # face: confused
 Uncle Ryan: You've heard of him, huh? Yeah, I think he planted these vines himself.
 Uncle Ryan: I saw him scamper off into the shadows, but when I got to the spot he was digging, he was long gone.
 Uncle Ryan: I don't know why anybody would want to bring darkness here.
-High in the branches, two eyes blinked in the shadows. # picture: bedimurk_valley, none # push: 14
+High in the branches, two eyes blinked in the shadows. # picture: bedimurk_valley_close, bedimurk_valley, none # push: 14
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk angry # face: henry determined
 Henry lifted his lantern. The eyes squeezed shut, and a robed shape scrambled higher, out of sight.
 # exit: bedimurk

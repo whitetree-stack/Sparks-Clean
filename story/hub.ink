@@ -60,7 +60,7 @@ Henry stepped right up in front of everybody and held his lantern high.
 Henry: Yeah, we are! And we're gonna light up ALL of them! # face: determined
 Bedimurk looked from Henry to Tristan, and back again.
 Bedimurk: Two of you. Of course there's two of you. # face: sad
-Bedimurk flinched away from the lantern and pulled his hood down low.
+Bedimurk flinched away from the lantern and pulled his hood down low. # face: bedimurk surprised
 Bedimurk: Of course you are. Everybody just LOVES the light. # face: angry
 Bedimurk: Did anybody ever stop and ask if everyone likes it this bright? # face: sad
 # face: tristan unsure
