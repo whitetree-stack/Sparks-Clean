@@ -2,6 +2,13 @@
 
 Newest first.
 
+### Rooms can move (2026-12-23)
+
+- Ryan: loops like the title page's for the backdrops. A room can now have a silent video that loops behind the characters: `assets/clips/rooms/<room>.webm`, named after the room's picture. No story tags change; a room without one keeps its still. The videos themselves are still to be made, so nothing looks different yet.
+- The still is always underneath. It shows until the video has a frame ready, and stays if the video is missing or can't play. Sprite tints, the camera's drift and save pictures still come from the still. The video rests behind the menu, during a minigame and while the lid is shut, and isn't used on a system that asks for less motion.
+- `npm run drops` takes `drops/loops/<room>.mp4`: enlarges it to 1080p, hides the join by melting the last 1.5 s into the first (as the title loop was made), and writes VP9 for the Flip 2's older browser engine.
+- Tests: every part of `npm test` passed. In Chromium 101 (the Flip 2's) at 1920 x 1080, with a stand-in video for the library: it fades in over the still, loops with no gap over 0.1 s at the join, pauses for the menu and a minigame and carries on after, fades out with its room, and a room without a video keeps its still. Not tried with a real loop or on the Flip 2.
+
 ### QC leftovers: Henry's lantern, the film's buttons, and story lines out of order (2026-12-23)
 
 - Ryan: hide the buttons during the film. Auto, Skip, Hide, Log and Menu are put away while a film plays and come back with the first line. Start still opens the menu, and a tap or A still skips a film seen before.
