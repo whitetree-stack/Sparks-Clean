@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Hold the Light moves to the forest (2026-12-23)
+
+- Ryan: a new tileset for the survival game, with things in the way and a bigger map, and as much as possible out of the new monster, effect and item packs.
+- Each night of waves has its own place in the forest: the Beacon Glade (the story's four waves), Windy Hilltop, Mossy Hollow, the Standing Stones, Thunder Ridge, the Golden Grove, and the Endless Wood. They are about 2.4 times the old plateau (3.1 for Endless), with paths, groves, rocks, and stone terraces with stairs. They are text maps (`holdPlaces.ts`), grown the same way every time by `holdMaps.ts` and drawn from the pack by `holdForest.ts`. Trees sway, and go see-through when somebody is behind them.
+- Trees, rocks and walls stop him and every critter on the ground; flyers go over. Critters walk straight at him while the way is open and round things when it isn't. Zapper sparks stop at whatever is in the way, so a tree is cover. Critters left far behind come in again nearby. Whatever is dropped lands where he can reach it.
+- Nine new critters (`holdFoes.ts`): hopping pumpkins, skitters that dash and stop, a goo that melts and pulls itself together again, a mudman out of the ground, a spirit that winks out and comes back nearer, crabs, nests that skitters crawl out of, and two big ones, the Pumpkin King (halfway through the story's last wave; a ring shows where he will land) and the mantis. Endless brings a nest, the King or the mantis every minute.
+- Beacon stones light when he runs past: nine seconds of light no critter can stay in, then forty of rest. Snacks lie about and give a heart back. Motes are spinning gems. New effects (`holdFx.ts`) for hearts, powers, frost, Sky Lightning, fireworks and two of the family's helpers. Fireflies and falling leaves.
+- The waves keep their number, order and length, so stars and the Endless best time stay. Critters come about 15% less often than before, and about 28% less often in the story's waves, since there is more to look out for, and he starts with six hearts (nine in easy mode), one more than before. It no longer uses Skybridge's snowy scenery or `skyFoes.ts`.
+- New art in `drops/minigames/hold_light/` (not in git). Without it the maps are plain shapes and the game still plays.
+- Tests: new `hold-light-test`, part of `npm test` (every map is whole, everything open can be reached, and 18,200 walks by critters from all over reach him). Every part of `npm test` passed. A simulated player played every wave many times, and several minutes of Endless, as both boys: no pickup landed inside anything, and after a fix (hovering flyers blocked the critters below them) no critter stayed caught in the last 48 waves watched for it. It lost about one wave in fifteen, against one in twenty on the old plateau; no person has tried the difficulty yet. In Chromium 101 (the Flip 2's), a frame of a busy late wave (90 critters) cost about 15% more to draw than before; not tried on the Flip 2.
+
 ### All six main places move (2026-12-23)
 
 - Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.

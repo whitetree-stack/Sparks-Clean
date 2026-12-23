@@ -9,3 +9,8 @@ Third-party art used in the game. Pictures are not committed (see CLAUDE.md); th
   (`pixel_fx_pop.png`): sheets Ryan sent on 2026-12-14. Source and licence still to be recorded.
 - **Soda Stylized 32x32 Item Icon Set**: the blue gem used as the Climb's light shard (`pixel_fx_gem.png`) and Hold the
   Light's power pictures (`pixel_icons.png`, the whole set). Licence still to be checked.
+- **Forest top-down pack 2.0**: Hold the Light's forest (`drops/minigames/hold_light/tiles_*.png`). From Ryan's
+  downloads, 2026-12-23. Licence still to be checked.
+- **Pixel Art Assets** by Will Tice / unTied Games: Hold the Light's newer critters, effects, gems and snacks
+  (`drops/minigames/hold_light/pixel_*.png`). The licence asks for this credit: "Pixel Art Assets - Will Tice / unTied
+  Games", and forbids passing the files on outside the game.
