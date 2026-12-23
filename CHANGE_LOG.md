@@ -2,6 +2,15 @@
 
 Newest first.
 
+### 61 more arcade levels: Skybridge Crossing and Vine Blaster (2026-12-23)
+
+- Ryan: more levels for the games whose Minigames page had nothing the story doesn't. The story plays exactly what it did before.
+- Skybridge Crossing goes from 4 stretches to 40 (`games/skybridgeMoreLevels.ts`). `tools/skybridge-gen.mjs` lays each one out from a hand-written plan of set pieces (bridges, slides, lifts, chimneys, light planks, gusts and so on), and keeps it only if it is tidy (gaps between rock at least 4 across, 4 clear rows overhead, nothing nasty by the start, the gate or a lantern) and can be played.
+- `skybridge-test` now also plays every stretch in real time, with the planks, lights and gusts moving, and never needs the double jump. The clockwork it uses is the game's own (moved from `skybridge.ts` to `skybridgeLevels.ts`). It runs on every core.
+- No trees where a ledge or a plank hangs low overhead.
+- Vine Blaster goes from 5 waves to 30 (`games/vineWaves.ts`): packs, pincers, spore storms, old guards, gift nights and four more Bramble Hearts. Each extra wave frees the Beacon from caged to shining by itself. `vine-blaster-test` checks the list.
+- Tests: every part of `npm test` passed. The checker's moves were also fed to the real Skybridge game for all 40 stretches (critters off): every one was won without losing a heart. A simulated player with slow, shaky aim won the plain waves nearly every time and the Bramble Hearts about 7 times in 10 (nearly always in easy mode). Not tried on the Flip 2 yet.
+
 ### New back-view boys in Cuckoo Chaos and Vine Blaster (2026-12-22)
 
 - Ryan's two new sheets, `drops/sheets/tristan_back_aim` and `henry_back_aim`: each boy painted whole from behind, four times (waiting, aiming level, diagonally and steeply up). They replace the turning-arm version, which looked unnatural, and the older jointed boys in these two games.
