@@ -63,13 +63,14 @@ Uncle Ryan: ...Yeah, she's not wrong. But exploring alone makes it more exciting
 }
 Henry: Pipwick says the Beacon's in trouble. # face: unsure
 Uncle Ryan: Yeah, he's right about that. Look up there... # face: worried
-Uncle Ryan pointed toward the sky. High above the metallic canopy, something glowed faintly—
+// The Beacon in its vines stays up while Uncle Ryan explains, then the claw marks bring everyone back.
+Uncle Ryan pointed toward the sky. High above the metallic canopy, something glowed faintly— # picture: rooms/valley_canopy_dark, none # push: 18
 —and it was wrapped in massive, thorny vines as black as night.
-At the base of the nearest tree, fresh claw marks scarred the metal bark.
 # face: henry surprised
 Tristan: Whoa, what IS that?! # face: surprised
 Uncle Ryan: That's the Ironwood Beacon. Or what's left of it...
 Uncle Ryan: Those vines showed up about a week ago, and they've been squeezing the life out of the beacon ever since.
+At the base of the nearest tree, fresh claw marks scarred the metal bark. # picture: none
 Tristan: Was it Bedimurk? The raccoon in the robe? # face: confused
 Uncle Ryan: You've heard of him, huh? Yeah, I think he planted these vines himself.
 Uncle Ryan: I saw him scamper off into the shadows, but when I got to the spot he was digging, he was long gone.
@@ -179,7 +180,7 @@ Leaping from ledge to ledge, the boys climbed up through the hollow trunk, past 
 -> valley_vine_blaster_intro
 
 = valley_vine_blaster_intro
-# room: valley_canopy # with: tristan, henry, pipwick
+# room: valley_canopy_dark # with: tristan, henry, pipwick
 The vines attacked from all directions, their thorny tips reaching for the glowing Beacon.
 Tristan and Henry stood back to back, the Sparkfire Cutter humming with power.
 Tristan: Here they come!
@@ -209,6 +210,7 @@ Something dark fluttered down from the last thorny vine. It was a torn scrap of 
 Tristan tucked it into his pouch, next to the cracked goggles.
 # sound: beacon_activate
 # sound: victory
+# room: valley_canopy # with: tristan, henry, pipwick # flash: gold
 The Ironwood Beacon blazed to life, its brilliant light flooding the valley below.
 # face: henry cheering
 Tristan: YES! WE DID IT! # face: cheering

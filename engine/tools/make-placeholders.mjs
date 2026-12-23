@@ -34,6 +34,7 @@ write("rooms/realm_cliff", room("realm_cliff", "#3f3a8f", "#f2b880", "#3a3470"))
 write("rooms/library_outside", room("library_outside", "#8fc6ef", "#f6e7b8", "#8a7bb8"));
 write("rooms/library_inside", room("library_inside", "#5a3d2b", "#c99a5b", "#3f2a1d"));
 write("rooms/valley", room("valley", "#2b3340", "#6f8296", "#3d4a3a"));
+write("rooms/valley_canopy_dark", room("valley_canopy_dark", "#14181f", "#333c47", "#2c3136"));
 write("rooms/valley_canopy", room("valley_canopy", "#1f2633", "#55667a", "#59636e"));
 write("rooms/conservatory_outside_dark", room("conservatory_outside_dark", "#4a5560", "#8a949c", "#5f6870"));
 write("rooms/conservatory_outside", room("conservatory_outside", "#bfe8f5", "#eefaff", "#9fd0e6"));

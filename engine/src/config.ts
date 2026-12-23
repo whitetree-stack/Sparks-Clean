@@ -81,6 +81,7 @@ export const config = {
     valley_edge: 0.78,
     valley: 0.8,
     valley_canopy: 0.78,
+    valley_canopy_dark: 0.78,
     conservatory_outside: 0.72,
     conservatory_outside_dark: 0.72,
     conservatory_inside: 0.8,

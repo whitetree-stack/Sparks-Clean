@@ -1,4 +1,5 @@
 export const CANVAS: { width: number; height: number; top: number; feet: number };
+export function picturePath(name: string): string;
 export function spriteName(who: string, outfit: string, face: string): string;
 export function spriteFor(who: string, outfit: string, face: string, made: (name: string) => boolean, defaults?: { outfit: string; face: string }): string | null;
 export const STAGING: { body: number; gap: number; apart: number; span: number };
