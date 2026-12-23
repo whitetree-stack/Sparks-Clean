@@ -1,7 +1,7 @@
 // Checks the Climb's critters (src/minigames/games/climbFoes.ts) do what they're meant to, on small test maps with a
 // stand-in hero: beetles keep to their ledge and bounce a stomping hero, bats stay out of the rock, cobras turn to the boy and spit
 // globs that stop at rock, hoppers leap and land, lurkers drop and reel back, gust blooms push only along their row, and the
-// B tool shoos. Run from engine/.
+// B tool shoos them for good. Run from engine/.
 import { newBody, TILE } from "../src/minigames/platformer/physics.ts";
 import { parse } from "../src/minigames/games/climbLevels.ts";
 import { Foes, BEETLE, BAT, SPITTER, GUST, HOPPER } from "../src/minigames/games/climbFoes.ts";
@@ -48,12 +48,12 @@ function setup(rows, heroAt = [0, 0]) {
   const k = foes.list[0];
   body.x = k.x; body.y = k.y - 12; body.vy = 120; body.mode = "air";
   run(DT);
-  if (log.bounce !== 1 || k.away <= 0) fail("stomping a beetle didn't bounce");
+  if (log.bounce !== 1 || !k.gone) fail("stomping a beetle didn't bounce");
   if (log.hurt) fail("stomping a beetle hurt");
 }
 // bat: never inside rock, stays near home
 {
-  const { L, foes, run } = setup(["##############", "#............#", "#....a...#...#", "#............#", "##############"], [500, 500]);
+  const { L, foes, run } = setup(["##############", "#............#", "#....a...#...#", "#............#", "##############"], [500, 40]);
   const b = foes.list[0];
   run(20, () => {
     const c = L.grid.cells[Math.floor(b.y / TILE) * L.grid.w + Math.floor(b.x / TILE)];
@@ -119,18 +119,20 @@ function setup(rows, heroAt = [0, 0]) {
   run(DT);
   body.x = a.x; body.y = a.y - BAT.h / 2 - 2; body.vy = 120; body.mode = "air";
   run(DT);
-  if (!log.bounce || a.away <= 0) fail("landing on a bat didn't bounce");
+  if (!log.bounce || !a.gone) fail("landing on a bat didn't bounce");
   if (log.hurt) fail("landing on a bat hurt");
 }
 // shoo: the B tool sends critters away
 {
-  const { foes, host } = setup(["#######", "#.....#", "#..b..#", "#######"]);
+  const { foes, host, run } = setup(["#######", "#.....#", "#..b..#", "#######"]);
   const k = foes.box(foes.list[0]);
   foes.shoo((q) => q.x0 > k.x1 + 1, host);
-  if (foes.list[0].away > 0) fail("B shooed a beetle it didn't touch");
+  if (foes.list[0].gone) fail("B shooed a beetle it didn't touch");
   foes.shoo((q) => q.x1 >= k.x1 && q.x0 <= k.x1, host);
-  if (foes.list[0].away <= 0) fail("B didn't shoo the beetle when the blade touched its edge");
+  if (!foes.list[0].gone) fail("B didn't shoo the beetle when the blade touched its edge");
+  run(60);
+  if (!foes.list[0].gone) fail("a shooed beetle came back");
 }
 
 if (problems) { console.error(`climb-foes-test: ${problems} problem(s)`); process.exit(1); }
-console.log("climb-foes-test: beetle, bat, spitter, hopper, lurker, gust and shooing all behave");
+console.log("climb-foes-test: beetle, bat, spitter, hopper, lurker, gust and shooing (for good) all behave");
