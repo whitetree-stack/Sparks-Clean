@@ -2,6 +2,27 @@
 
 Newest first.
 
+### All six main places move (2026-12-23)
+
+- Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.
+- `npm run drops` now keeps a loop to about 5 Mbit/s, close to the title page's: the Flip 2 played the library's at 60 frames a second, with little to spare. The six together are 25 MB. Not in git, like all video.
+- No engine code changed; the clips go straight into `engine/assets/clips/rooms/`.
+- Tests: the joins were looked at frame by frame. In Chromium 101 at 1920 x 1080, a story scene in each of the five places shows its loop behind the characters, and it goes round without a gap. The library's loop is on the Flip 2 (build 20); the other five have not been tried there.
+
+### The library moves (2026-12-23)
+
+- Ryan's Grok video of the library: the books turn their pages, the runes drift, the sunbeams and lanterns breathe, and mist and waterfalls move outside. The camera holds still (under a tenth of a pixel of drift, and it lines up with the still picture), so the characters stay planted.
+- The books come back to where they started, so the loop runs between those two moments (5.6 s) with a melt of only 0.4 s and no double image. `tools/loops.json` holds such cuts.
+- `npm run drops` now makes loops with a single keyframe and at a higher quality: a new keyframe every two seconds showed as a faint flicker over a picture that hardly moves. The library's is 2.7 MB. Not in git, like all video.
+- Tests: `npm test` passed on the engine code, which hasn't changed since. In Chromium 101 at 1920 x 1080, with the real loop in Aunt Kayla's first scene: it fades in over the still, loops with no gap over 0.07 s, pauses for the menu and a minigame and carries on, and leaves with the room. Not tried on the Flip 2.
+
+### Rooms can move (2026-12-23)
+
+- Ryan: loops like the title page's for the backdrops. A room can now have a silent video that loops behind the characters: `assets/clips/rooms/<room>.webm`, named after the room's picture. No story tags change; a room without one keeps its still. The videos themselves are still to be made, so nothing looks different yet.
+- The still is always underneath. It shows until the video has a frame ready, and stays if the video is missing or can't play. Sprite tints, the camera's drift and save pictures still come from the still. The video rests behind the menu, during a minigame and while the lid is shut, and isn't used on a system that asks for less motion.
+- `npm run drops` takes `drops/loops/<room>.mp4`: enlarges it to 1080p, hides the join by melting the last 1.5 s into the first (as the title loop was made), and writes VP9 for the Flip 2's older browser engine.
+- Tests: every part of `npm test` passed. In Chromium 101 (the Flip 2's) at 1920 x 1080, with a stand-in video for the library: it fades in over the still, loops with no gap over 0.1 s at the join, pauses for the menu and a minigame and carries on after, fades out with its room, and a room without a video keeps its still. Not tried with a real loop or on the Flip 2.
+
 ### QC leftovers: Henry's lantern, the film's buttons, and story lines out of order (2026-12-23)
 
 - Ryan: hide the buttons during the film. Auto, Skip, Hide, Log and Menu are put away while a film plays and come back with the first line. Start still opens the menu, and a tap or A still skips a film seen before.

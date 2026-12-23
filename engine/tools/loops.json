@@ -1,0 +1,9 @@
+{
+  "//": "How each moving room (drops/loops/<room>.mp4) loops, in seconds of the original video. It plays from \"from\" to \"to\" (left out: all of it), and its last \"melt\" seconds dissolve into its first (left out: 1.5). If things come back to where they started, as the library's books do, a short melt between those two moments shows no double image. All of these start two frames in: the very first moves a little from the still.",
+  "library_inside": { "from": 0.0833, "melt": 0.375 },
+  "valley": { "from": 0.0833, "melt": 0.5 },
+  "conservatory_inside": { "from": 0.0833, "melt": 1 },
+  "clocktower_inside": { "from": 0.0833, "melt": 0.2917 },
+  "crossroads": { "from": 0.0833, "melt": 0.2917 },
+  "skybridge": { "from": 0.0833, "melt": 0.375 }
+}

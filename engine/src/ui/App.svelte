@@ -16,6 +16,7 @@
   import { figure } from "./figures";
   import { talking } from "./talk";
   import { settle } from "./settle";
+  import { loop } from "./loop";
   import { Camera } from "./camera";
   import { effects } from "./effects";
   import { tunnel } from "./tunnel";
@@ -73,9 +74,13 @@
 {#if view.imageDip}<div class="dip"></div>{/if}
 {#key view.image}
   {#if view.image}
-    <img class="still" src={view.image} alt=""
+    <div class="still"
       in:fadeIn|global={{ duration: view.imageFade.in, delay: view.imageFade.delay }}
-      out:fadeOut|global={{ duration: view.imageFade.out, delay: view.imageFade.outDelay }} />
+      out:fadeOut|global={{ duration: view.imageFade.out, delay: view.imageFade.outDelay }}>
+      <img src={view.image} alt="" />
+      <!-- The same room, moving (src/ui/loop.ts). It rests while a minigame or the menu is in front. -->
+      {#if view.imageLoop}<video src={view.imageLoop} muted loop playsinline disablepictureinpicture use:loop={view.screen === "game" && !view.minigame && !view.paused}></video>{/if}
+    </div>
   {/if}
 {/key}
 
@@ -349,8 +354,21 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: var(--fit);
     background: #000;
+  }
+
+  .still img,
+  .still video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--fit);
+  }
+
+  .still video {
+    opacity: 0;
+    transition: opacity 0.8s linear;
   }
 
   .scene,
