@@ -24,8 +24,11 @@ Henry: It's HIM! Hey, stop! # face: determined
 Henry held his lantern up high. The crystals around the door flickered, and the figure flinched as if it had been splashed with cold water.
 # face: bedimurk angry
 It hissed, pulled its hood down low, and scurried away into the long shadows behind the dome.
-# exit: bedimurk
-Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure # picture: none
+# exit: bedimurk # picture: none
+// Bedimurk first ran from Henry's lantern at the Crossroads, after the second region, so not when this is the second.
+{ beacons_lit() >= 2:
+    Tristan: He ran away from your lantern again, Henry. Just like before. # face: unsure
+}
 Pipwick: And GOOD riddance! # face: offended
 Pipwick: I was, ah, standing guard back here. Behind you. Strategically. # face: nervous
 Henry: You were hiding. # face: skeptical
@@ -133,7 +136,7 @@ The brothers stepped up to the first frozen flower bed, ready for their first ch
 # sound: game_start
 // Light Bounce plays once this line is read: eight gardens, Tristan and Henry taking turns. It sets crystals_matched.
 The first sunbeam slanted across the frozen floor. # game: light_bounce crystals_matched
-The boys turn prism after prism, and flower after flower opens in the light.
+// CUT (recorded; it was in the present tense): The boys turn prism after prism, and flower after flower opens in the light.
 { crystals_matched: -> conservatory_match_victory | -> conservatory_match_retry }
 
 = conservatory_match_retry
@@ -199,7 +202,7 @@ Tristan: Let's wake these crystals up. # face: determined
 # room: conservatory_inside # with: nobody
 // Crystal Song plays once this line is read: five verses, Tristan and Henry taking turns. It sets song_remembered.
 The crystals began to glow softly, humming G-Mom's old melody... # game: crystal_song song_remembered
-The crystals play their notes, and the boys sing them back, one longer song at a time.
+// CUT (recorded; it was in the present tense): The crystals play their notes, and the boys sing them back, one longer song at a time.
 { song_remembered: -> conservatory_victory | -> conservatory_memory_retry }
 
 = conservatory_memory_retry
@@ -252,7 +255,12 @@ Mom: You proved that today. # face: neutral
 - else:
     Mom: Just promise me you'll be careful out there. I worry about you both. # face: worried
 }
-Pipwick: Time to move on, Luminari! More beacons need your help! # face: happy
+{ beacons_lit() < 3:
+    Pipwick: Time to move on, Luminari! More beacons need your help! # face: happy
+- else:
+    // The fourth lantern: only the Skybridge is left.
+    Pipwick: Time to move on, Luminari! # face: happy
+}
 Mom: Go save the rest of the realm, Sheehan boys. # face: presenting
 Mom: And whatever happens out there, look after each other, okay?
 Tristan: We will, Mom. We've got this. # face: smiling

@@ -75,6 +75,8 @@ export const view = $state({
   skipping: false,
   /** The interface is hidden so the picture can be seen whole; any click or key brings it back. */
   hidden: false,
+  /** A film is playing: the reading buttons are put away, so nothing sits over it. Start still opens the menu. */
+  film: false,
   choices: [] as string[],
   /** The player's own name, for the tab above the choices; "" for no tab. */
   player: "",

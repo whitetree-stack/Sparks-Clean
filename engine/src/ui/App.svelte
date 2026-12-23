@@ -170,14 +170,16 @@
         {/if}
       </div>
       {#if view.ended}<Ended />{/if}
-      <!-- With a controller: up from the text reaches these, and each shows its own button (readingBar in game.ts). -->
-      <div id="quick" aria-label="Reading controls">
-        <button class="pill" class:on={view.auto} aria-pressed={view.auto} title="Auto (A)" onclick={(e) => { view.auto = !view.auto; view.skipping = false; e.currentTarget.blur(); }}><span class="btn" data-pad="X" data-xbox="X" aria-hidden="true"></span>Auto</button>
-        <button class="pill" class:on={view.skipping} aria-pressed={view.skipping} title="Skip read text (S, or hold Ctrl)" onclick={(e) => { view.skipping = !view.skipping; view.auto = false; e.currentTarget.blur(); }}><span class="btn" data-pad="R1" data-xbox="RB" aria-hidden="true"></span>Skip</button>
-        <button class="pill" title="Hide the interface (H, or right-click)" onclick={(e) => { e.currentTarget.blur(); view.hidden = true; }}><span class="btn" data-pad="Y" data-xbox="Y" aria-hidden="true"></span>Hide</button>
-        <button class="pill" title="Read back (L, or wheel up)" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); actions.openPanel("history"); }}><span class="btn" data-pad="L1" data-xbox="LB" aria-hidden="true"></span>Log</button>
-      </div>
-      <button id="menu-button" class="pill" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); }}><span class="btn" data-pad="Start" data-xbox="☰" aria-hidden="true"></span>Menu</button>
+      {#if !view.film}
+        <!-- With a controller: up from the text reaches these, and each shows its own button (readingBar in game.ts). -->
+        <div id="quick" aria-label="Reading controls">
+          <button class="pill" class:on={view.auto} aria-pressed={view.auto} title="Auto (A)" onclick={(e) => { view.auto = !view.auto; view.skipping = false; e.currentTarget.blur(); }}><span class="btn" data-pad="X" data-xbox="X" aria-hidden="true"></span>Auto</button>
+          <button class="pill" class:on={view.skipping} aria-pressed={view.skipping} title="Skip read text (S, or hold Ctrl)" onclick={(e) => { view.skipping = !view.skipping; view.auto = false; e.currentTarget.blur(); }}><span class="btn" data-pad="R1" data-xbox="RB" aria-hidden="true"></span>Skip</button>
+          <button class="pill" title="Hide the interface (H, or right-click)" onclick={(e) => { e.currentTarget.blur(); view.hidden = true; }}><span class="btn" data-pad="Y" data-xbox="Y" aria-hidden="true"></span>Hide</button>
+          <button class="pill" title="Read back (L, or wheel up)" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); actions.openPanel("history"); }}><span class="btn" data-pad="L1" data-xbox="LB" aria-hidden="true"></span>Log</button>
+        </div>
+        <button id="menu-button" class="pill" onclick={(e) => { e.currentTarget.blur(); actions.openMenu(); }}><span class="btn" data-pad="Start" data-xbox="☰" aria-hidden="true"></span>Menu</button>
+      {/if}
   {/if}
 {/if}
 

@@ -111,7 +111,7 @@ Henry: Yeah, let's do it! # face: determined
 Aunt Kayla: Pay attention, here they come!
 // Book Catch plays once this line is read: five shelves, Tristan and Henry taking turns.
 Aunt Kayla: Catch each rune in the book that bears its mark, and the Lantern of Knowledge will shine again. # game: book_catch
-The runes glow, one by one, safe in their pages once more.
+// CUT (recorded; it was in the present tense): The runes glow, one by one, safe in their pages once more.
 But up on its stand, the Lantern of Knowledge only flickered, like a candle in a draft.
 Henry: Aww, come on! We caught every single one! # face: frustrated
 Aunt Kayla: You did! But runes are like letters. They don't mean much until you put them together. # face: presenting
@@ -156,7 +156,8 @@ Tristan: Maybe he's practicing so he can beat us. # face: skeptical
 Aunt Kayla: And this is for you, Henry. # face: presenting # item: lantern kayla held # sound: magic_shimmer 0.4
 She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge. # item: lantern kayla
 Aunt Kayla: Whoever goes first should carry a light. # item: none
-Henry: My very own lantern?! # face: excited
+// It hangs from his belt from here on: until now he wears the same armor without it (cast.json: stills).
+Henry: My very own lantern?! # face: excited # wear: henry armor
 Pipwick: Careful! Don't grab it until... oh, never mind. That one's yours. # face: nervous
 Henry: Are there gonna be more challenges like that? # face: skeptical
 Pipwick: Not here, but yes! There are lots of other regions that need our help. # face: proud

@@ -9,6 +9,15 @@ Newest first.
 - `npm run drops` takes `drops/loops/<room>.mp4`: enlarges it to 1080p, hides the join by melting the last 1.5 s into the first (as the title loop was made), and writes VP9 for the Flip 2's older browser engine.
 - Tests: every part of `npm test` passed. In Chromium 101 (the Flip 2's) at 1920 x 1080, with a stand-in video for the library: it fades in over the still, loops with no gap over 0.1 s at the join, pauses for the menu and a minigame and carries on after, fades out with its room, and a room without a video keeps its still. Not tried with a real loop or on the Flip 2.
 
+### QC leftovers: Henry's lantern, the film's buttons, and story lines out of order (2026-12-23)
+
+- Ryan: hide the buttons during the film. Auto, Skip, Hide, Log and Menu are put away while a film plays and come back with the first line. Start still opens the menu, and a tap or A still skips a film seen before.
+- Henry wore his lantern on his belt from the first scene, long before Aunt Kayla gives it to him. He now wears the same armor without it (`# wear: henry squire`) until "My very own lantern?!". Six new body pictures, `images/creatures/henry_squire_stances_1` and `_2`, are his own with the lantern painted out, using the belt and tunic from his still sprites; they are not in git. If they are missing he is drawn from his still sprites. `stills` in `story/cast.json` lets an outfit borrow another's still sprites.
+- Tristan only says Bedimurk ran from Henry's lantern "again" once that has happened, at the Crossroads after the second lantern. It was wrong when the Conservatory came first.
+- After the fourth lantern Pipwick no longer says there are more regions to help, in the valley or the Conservatory. In the Conservatory he uses a line already recorded for the clocktower.
+- Six narrator lines straight after minigames were in the present tense while everything round them is in the past. They are cut and kept as `// CUT (recorded...)` comments: the next line tells the same thing. No line needs a new recording.
+- Tests: every part of `npm test` passed; `npm run save-check` against builds 14 and 17: all 43 saves of each load exactly. (A save made in the library before the gift, on an older build, keeps the lantern on his belt until then.) The scene lists before and after differ only in the lines above. Every changed scene was looked at in Chromium 101 (the Flip 2's), and the film was tried with an imitated controller. Not tried on the Flip 2.
+
 ### QC scan: closing the game no longer loses a chapter (2026-12-23)
 
 - The game only saved at choices, and whole chapters have none: closing it anywhere after "We're ready! Let's go!" sent Continue back to the Crossroads, even from the last scene, and the library and the second half of each region went the same way. It now also saves when a minigame ends, so at most the stretch since the last choice or minigame is replayed. The save's shape is unchanged, and "Back to last choice" still goes to the last choice.

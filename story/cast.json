@@ -1,6 +1,6 @@
 {
   "tristan": { "name": "Tristan", "colour": "#b20000", "height": 1, "pair": "brothers", "also": ["boys", "guys", "fellas", "nephews", "you two", "you both", "both of you", "luminari", "mes chéris", "garçons"] },
-  "henry": { "name": "Henry", "colour": "#6bb5ff", "height": 0.82, "pair": "brothers", "also": ["boys", "guys", "fellas", "nephews", "you two", "you both", "both of you", "luminari", "mes chéris", "garçons"] },
+  "henry": { "name": "Henry", "colour": "#6bb5ff", "height": 0.82, "stills": { "squire": "armor" }, "pair": "brothers", "also": ["boys", "guys", "fellas", "nephews", "you two", "you both", "both of you", "luminari", "mes chéris", "garçons"] },
   "pipwick": { "name": "Pipwick", "colour": "#d9a62e", "height": 0.62 },
   "ryan": { "name": "Uncle Ryan", "colour": "#d9686a", "height": 1.3 },
   "kayla": { "name": "Aunt Kayla", "colour": "#4f9bd9", "height": 1.15 },
