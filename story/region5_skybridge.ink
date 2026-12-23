@@ -130,7 +130,7 @@ Pipwick: Grab all three shards! And watch out for those shadows! # face: worried
 # sound: game_start
 // Skybridge Crossing plays once this line is read, Tristan and Henry taking turns. It sets shards_collected.
 The brothers took a running start and leapt for the next piece of bridge. # game: skybridge shards_collected
-The boys leap from piece to piece, chasing off the shadows and gathering the shards of light.
+// CUT (recorded; it was in the present tense): The boys leap from piece to piece, chasing off the shadows and gathering the shards of light.
 { shards_collected: -> skybridge_quest_victory | -> skybridge_quest_retry }
 
 = skybridge_quest_retry

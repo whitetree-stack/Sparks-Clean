@@ -417,6 +417,7 @@ export class StageUI implements DirectorUI {
     view.image = null;
     this.items(null);
     view.ended = false;
+    view.film = false;
     view.advanceable = false;
     this.onPick = () => {};
     this.onAnswer = () => {};
@@ -436,6 +437,10 @@ export class StageUI implements DirectorUI {
     this.swaps++;
     this.lastSwapMs = info.swapMs;
     this.worstSwapMs = Math.max(this.worstSwapMs, info.swapMs);
+  }
+
+  film(on: boolean): void {
+    view.film = on;
   }
 
   private debugText(): string {
