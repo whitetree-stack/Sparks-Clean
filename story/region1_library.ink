@@ -36,8 +36,8 @@ High above them, something shifted on the top shelf: a hunched shape in a long, 
 Henry: Hey! Who's up there?
 Pipwick's lantern swung toward the shape. Two eyes squinted in the glow, and a paw flew up to cover them.
 # exit: bedimurk
-The shape scrambled over the top of the shelf and was gone, with a clatter of falling books.
-Tristan: Did you see that? # face: unsure # picture: none
+The shape scrambled over the top of the shelf and was gone, with a clatter of falling books. # picture: none
+Tristan: Did you see that? # face: unsure
 Pipwick: That was HIM! # face: frustrated
 Pipwick: Perhaps I should try calling the Guardian, just to be safe— # face: nervous
 # enter: kayla # face: kayla waving # burst: purple kayla 0.6
