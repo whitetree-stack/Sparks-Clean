@@ -2,6 +2,17 @@
 
 Newest first.
 
+### Skybridge Crossing on a new tileset (2026-12-23)
+
+- Ryan: rebuild it on SSW_SET6 with its animation sheets and decoratives, and use the new monsters and effects. All 40 stretches have the new look, each by day, at sunset or by night (the story's four go day, day, sunset, night). The three lights are painted into the sheets beforehand, so the game does no tinting.
+- Grassy cliffs, wooden and stone bridges on towers, vines, ruins, crystals, seven layers of sky, and mist where the rock falls away. Trees, bushes and flowers sway, lean away from the boys and bend in gusts. Butterflies, fireflies, blowing leaves, birds and shooting stars. The gate is a ruined shrine with three sockets that fill as the shards come home.
+- Eight new critters over the four old behaviours, chosen by stretch so later ones bring new faces. The one new move is the hopclops' leap, with a "!" before it. The big-shelled beetle only stands where there is room to pass.
+- Gems to gather along the way: 25 give a heart back. The score and the stars don't count them.
+- The maps have not changed. Names and goals that spoke of snow and ice have new words.
+- New pictures, not in git: `tiles_ssw_*`, `pixel_ssw_*`, `pixel_sky_*` and `pixel_foe_*` in `drops/minigames/skybridge/`. Skybridge needs them: without them its ground and sky are missing.
+- Tests: every part of `npm test` passed, `skybridge-test` with it: in all 40 stretches every shard and the gate can be reached.
+- In the real game (headless Chromium, 1920 x 1080) a scripted player finished all 40 stretches with every shard; critters could not hurt it, so how hard they are is still to be judged by hand. Drawing a frame takes 10 to 35% longer than in build 21. Not tried on the Flip 2.
+
 ### All six main places move (2026-12-23)
 
 - Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.

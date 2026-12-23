@@ -218,20 +218,20 @@ export function drawGlider(g: G2, main: Img, x: number, y: number, w: number): v
 
 /** Still pieces on tiles_ssw_deco: [box, how many clear tiles of flat top it wants]. */
 const STILL = {
-  ruinWide: [[0, 16, 158, 80], 11],
-  ruinGate: [[139, 112, 96, 112], 8],
-  ruinTwo: [[323, 16, 58, 80], 5],
-  ruinTwoB: [[386, 16, 58, 80], 5],
-  ruinLean: [[452, 24, 120, 72], 9],
-  ruinLeanB: [[452, 120, 120, 72], 9],
-  blocks: [[266, 128, 44, 32], 4],
-  pyramid: [[320, 98, 64, 62], 5],
-  stump: [[682, 98, 104, 62], 8],
-  stumpB: [[682, 162, 104, 62], 8],
-  hollow: [[493, 239, 100, 113], 8],
-  hollowB: [[687, 239, 100, 113], 8],
-  roots: [[323, 247, 157, 137], 11],
-  rootsB: [[0, 407, 157, 137], 11],
+  ruinWide: [[0, 16, 158, 80], 10],
+  ruinGate: [[139, 112, 96, 112], 6],
+  ruinTwo: [[323, 16, 58, 80], 4],
+  ruinTwoB: [[386, 16, 58, 80], 4],
+  ruinLean: [[452, 24, 120, 72], 7],
+  ruinLeanB: [[452, 120, 120, 72], 7],
+  blocks: [[266, 128, 44, 32], 3],
+  pyramid: [[320, 98, 64, 62], 4],
+  stump: [[682, 98, 104, 62], 6],
+  stumpB: [[682, 162, 104, 62], 6],
+  hollow: [[493, 239, 100, 113], 6],
+  hollowB: [[687, 239, 100, 113], 6],
+  roots: [[323, 247, 157, 137], 9],
+  rootsB: [[0, 407, 157, 137], 9],
   pitcher: [[576, 2, 31, 62], 3],
   pitcherB: [[609, 2, 31, 62], 3],
   pitcherTwin: [[652, 12, 40, 52], 3],
@@ -256,7 +256,8 @@ export type SwayKind = keyof typeof SWAY;
 
 export interface Still { box: Box; x: number; y: number }
 /** x is the middle, y the walking line it stands on (for a vine, the underside it hangs from). */
-export interface Sway { kind: SwayKind; x: number; y: number; phase: number; flip: boolean }
+/** `sunk`: this much of its foot is out of sight in the ground. */
+export interface Sway { kind: SwayKind; x: number; y: number; phase: number; flip: boolean; sunk?: number }
 export interface Crystal { x: number; y: number; box: Box }
 export interface Scenery { still: Still[]; back: Sway[]; front: Sway[]; crystals: Crystal[] }
 
@@ -292,16 +293,16 @@ export function plantScenery(grid: Grid, keep: number[], gate: number): Scenery 
           if (byGate(x, 5)) { x++; continue; }
           const tree = (kind: "tree1" | "tree2", at: number, cols: number, sink: number) => {
             sway(kind, at);
-            out.back[out.back.length - 1].y += sink;
+            out.back[out.back.length - 1].sunk = sink;
             lastTree = at;
             w = cols;
           };
-          if (room >= 10 && farTree && roll < 62 && free(x, 10, false) && !byGate(x, 10)) tree("tree1", x * TILE + 80, 10, 2);
-          else if (room >= 7 && farTree && roll < 85 && free(x, 7, false) && !byGate(x, 7)) tree("tree2", x * TILE + 56, 7, 2);
+          if (room >= 10 && farTree && roll < 45 && free(x, 10, false) && !byGate(x, 10)) tree("tree1", x * TILE + 80, 10, 2);
+          else if (room >= 7 && farTree && roll < 55 && free(x, 7, false) && !byGate(x, 7)) tree("tree2", x * TILE + 56, 7, 2);
           // on a narrow top the roots go down behind the edge
-          else if (room >= 5 && farTree && roll < 85 && free(x, 5, false)) tree("tree2", x * TILE + 40, 5, 22);
+          else if (room >= 5 && farTree && roll < 48 && free(x, 5, false)) tree("tree2", x * TILE + 40, 5, 20);
           else if (roll < 88) {
-            const names = (Object.keys(STILL) as (keyof typeof STILL)[]).filter((k) => STILL[k][1] <= room && STILL[k][1] >= 4 && k.replace(/B$/, "") !== lastBig);
+            const names = (Object.keys(STILL) as (keyof typeof STILL)[]).filter((k) => STILL[k][1] <= room && STILL[k][1] >= 3 && !k.startsWith("pitcher") && k.replace(/B$/, "") !== lastBig);
             const name = names[pick(x, cy, Math.max(1, names.length))];
             if (name && !byGate(x, STILL[name][1]) && free(x, STILL[name][1], !name.startsWith("root"))) {
               const [box, cols] = STILL[name];

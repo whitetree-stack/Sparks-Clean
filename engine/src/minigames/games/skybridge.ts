@@ -20,6 +20,7 @@ import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
 import { BEAT, GHOST, GUST, gustClock, moverAt, parse, STORY_STRETCHES, STRETCHES, TIMES, windAt, type Parsed, type Track } from "./skybridgeLevels";
 import { loadSkyFoes, SkyFoes, type SkyFoeArt, type SkyFoeHost } from "./skyFoes";
+import { GEMS_A_HEART, layGems, loadSkyFx, SkyFx, type Gem, type SkyFxArt } from "./skyFx";
 import type { FxName } from "../platformer/fx";
 
 const CRACK = { shake: 0.45, gone: 3.5 };
@@ -52,6 +53,8 @@ interface Art extends RunnerArt {
   mist: Record<Time, HTMLCanvasElement>;
   /** Ryan's critter sheets (skyFoes.ts). */
   foes: SkyFoeArt;
+  /** Gems and the gate's swirl (skyFx.ts). */
+  sky: SkyFxArt;
   lantern: HTMLCanvasElement;
   cool: HTMLCanvasElement;
   vignette: Img;
@@ -88,6 +91,11 @@ class Skybridge extends Runner<Art> {
   private moverT = 0;
   private foes: SkyFoes;
   private host: SkyFoeHost;
+  private sky: SkyFx;
+  private gems: Gem[];
+  private gemCount = 0;
+  /** Gems picked up in quick succession ring higher and higher. */
+  private gemRun = { n: 0, t: 9 };
   private got: boolean[];
   private gotT: number[];
   private posts: { x: number; y: number; lit: number; used: boolean }[];
@@ -113,7 +121,9 @@ class Skybridge extends Runner<Art> {
     this.findFragments();
     this.moving = L.tracks.map((track) => ({ track, m: { x: track.x, y: track.y, w: track.w, dx: 0, dy: 0 } }));
     L.grid.movers = this.moving.map((v) => v.m);
-    this.foes = new SkyFoes(L.foes, c.art.foes);
+    this.sky = new SkyFx(c.art.sky);
+    this.gems = c.art.sky.gems ? layGems(L) : [];
+    this.foes = new SkyFoes(L.foes, c.art.foes, c.level);
     this.host = this.foeHost();
     this.got = L.shards.map(() => false);
     this.gotT = L.shards.map(() => -1);
@@ -187,6 +197,7 @@ class Skybridge extends Runner<Art> {
       this.foes.update(dt, this.host);
       this.updatePosts(dt);
       this.updateShards();
+      this.updateGems(dt);
       this.trackSafe();
       this.updateGate(dt);
       if (b.y > this.L.grid.h * TILE + 24 && !this.respawnAt) {
@@ -195,6 +206,7 @@ class Skybridge extends Runner<Art> {
       }
     }
     for (let i = 0; i < this.gotT.length; i++) if (this.gotT[i] >= 0) this.gotT[i] += dt;
+    this.sky.update(dt);
     this.beam = damp(this.beam, this.wonT >= 0 ? 1 : 0, 3, dt);
     this.tick(dt);
     const t = this.camTarget();
@@ -306,6 +318,8 @@ class Skybridge extends Runner<Art> {
       },
       shooed: (x, y, pop) => this.shoo(x, y, pop),
       home: (x, y) => this.effect("puff", x, y, () => this.burst(x, y, 8, "200,220,240", 30, 0.6)),
+      warn: (x, y) => void this.fx.play("alert", x, y, { scale: 0.5 }),
+      dust: (x, y) => this.dust(x, y, 8),
       sound: (what) => {
         if (what === "zap") this.c.sfx.chime(14, { gain: 0.06, length: 0.25 });
         else this.c.sfx.crackle(what === "chomp" ? 0.12 : 0.07);
@@ -348,6 +362,27 @@ class Skybridge extends Runner<Art> {
       this.c.sfx.sample("shard_collect", 0.4);
       this.effect("sparkle", s.x, s.y, () => this.burst(s.x, s.y, 16, "200,230,255", 70, 0.8));
     });
+  }
+
+  /** Gems are extra: 25 of them give a heart back. */
+  private updateGems(dt: number): void {
+    const b = this.body, run = this.gemRun;
+    run.t += dt;
+    for (const m of this.gems) {
+      if (m.got || Math.abs(m.x - b.x) > 14 || m.y < b.y - P.h - 8 || m.y > b.y + 6) continue;
+      m.got = true;
+      run.n = run.t < 1 ? Math.min(run.n + 1, 9) : 0;
+      run.t = 0;
+      this.gemCount++;
+      this.c.sfx.chime(8 + run.n, { gain: 0.08, length: 0.35 });
+      this.sky.play("glint", m.x, m.y);
+      if (this.gemCount % GEMS_A_HEART === 0 && this.hud.hearts < this.hud.heartsMax) {
+        this.hud.hearts++;
+        this.c.sfx.chime(14, { gain: 0.16, length: 0.9 });
+        this.effect("heart", b.x, b.y - 44, () => this.burst(b.x, b.y - 44, 14, "255,160,170", 50, 0.9, -20));
+      }
+      this.hud.note = `${this.gemCount} of ${this.gems.length} gems`;
+    }
   }
 
   /** Remember the last good plank to stand on, for coming back after a fall. */
@@ -407,7 +442,9 @@ class Skybridge extends Runner<Art> {
     this.drawGate(g, cx, cy, false);
     this.drawWind(g, cx, cy);
     art();
+    this.drawGems(g, cx);
     this.foes.draw(g, cx, cx + VIEW.w, this.time);
+    this.sky.draw(g);
     this.drawToolFx(g);
     this.drawHero(g);
     for (const s of this.scenery.front) this.drawSway(g, s, cx);
@@ -442,12 +479,12 @@ class Skybridge extends Runner<Art> {
     const f = Math.floor(this.time * k.fps * (wind ? 1.8 : 1) + s.phase) % k.n;
     const dx = s.x - this.body.x, brushed = small && Math.abs(dx) < 11 && Math.abs(s.y - this.body.y) < 6;
     const lean = (brushed ? (dx >= 0 ? 1 : -1) * 0.45 * (1 - Math.abs(dx) / 16) : 0) + (small && wind ? Math.sign(wind) * 0.35 : 0);
-    const top = s.kind === "plant" ? 0 : k.foot - k.h;
+    const top = s.kind === "plant" ? 0 : k.foot - k.h + (s.sunk ?? 0), h = k.h - (s.sunk ?? 0);
     g.save();
     g.translate(Math.round(s.x), s.y);
     if (lean) g.transform(1, 0, -lean, 1, 0, 0);
     if (s.flip) g.scale(-1, 1);
-    g.drawImage(img as CanvasImageSource, (f % k.cols) * k.w, Math.floor(f / k.cols) * k.h, k.w, k.h, -k.mid, top, k.w, k.h);
+    g.drawImage(img as CanvasImageSource, (f % k.cols) * k.w, Math.floor(f / k.cols) * k.h, k.w, h, -k.mid, top, k.w, h);
     g.restore();
   }
 
@@ -573,6 +610,11 @@ class Skybridge extends Runner<Art> {
       }
     }
     g.restore();
+  }
+
+  private drawGems(g: CanvasRenderingContext2D, cx: number): void {
+    for (const [i, m] of this.gems.entries())
+      if (!m.got && m.x > cx - 16 && m.x < cx + VIEW.w + 16) this.sky.frame(g, "gems", this.time * 0.7 + i * 0.13, m.x, m.y + Math.sin(this.time * 3 + i * 0.7) * 1.5, m.colour);
   }
 
   /** A gliding stone, held up by a cushion of blue light. */
@@ -722,6 +764,8 @@ class Skybridge extends Runner<Art> {
     g.globalAlpha = 1;
     if (deco) g.drawImage(deco as CanvasImageSource, 16, 112, 96, 112, -48 * S, -110 * S, 96 * S, 112 * S);
     else this.drawPlainArch(g);
+    // every shard home: the shrine wakes, with a swirl of light to step into
+    if (all) { g.save(); g.scale(S, S); this.sky.frame(g, "swirl", this.time, 0, 2); g.restore(); }
     // the sockets float above the pillars, lit one per shard
     for (let i = 0; i < 3; i++) {
       const sx = (i - 1) * 19 * S, sy = (i === 1 ? -122 : -92) * S + Math.round(Math.sin(this.time * 2 + i) * 1.5) * S;
@@ -947,7 +991,7 @@ export const skybridge: MinigameDef<Art> = {
   touchPad: "stick",
   levelName: (i) => `Stretch ${i + 1}`,
   goal: (i) => (STRETCHES[i] ? `${STRETCHES[i].name}. ${STRETCHES[i].goal}` : "Find the three beacon shards and light the beacon gate."),
-  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite!",
+  hint: () => "Hold A for a longer jump. Light planks blink before they fade: wait for them to come back. Jump on a critter's back to pop it, but watch out: some bushes bite! 25 gems give a heart back.",
   controls: () => [
     ["◀ ▶", "run"],
     ["A", "jump (hold for longer)"],
@@ -971,7 +1015,8 @@ export const skybridge: MinigameDef<Art> = {
       ]);
       return { main, deco, sky, sway: Object.fromEntries(kinds.map((k, i) => [k, sway[i]]).filter(([, i]) => i)) };
     };
-    const [heroes, fx, foes, candle, ...worlds] = await Promise.all([
+    const [sky, heroes, fx, foes, candle, ...worlds] = await Promise.all([
+      loadSkyFx(image),
       loadHeroes(image),
       loadFx(image),
       loadSkyFoes(image),
@@ -996,6 +1041,7 @@ export const skybridge: MinigameDef<Art> = {
       spark: softLight("rgba(255,220,110,0.8)", 32),
       mist: { day: mistStrip(MIST.day), dusk: mistStrip(MIST.dusk), night: mistStrip(MIST.night) },
       foes,
+      sky,
       lantern: lanternPost(),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       cool: softLight("rgba(110,200,255,0.8)", 128),
