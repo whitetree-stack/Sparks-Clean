@@ -1,14 +1,14 @@
-// Skybridge Crossing's stretches: snowy crags, old bridges and floating ledges high in the mountains, read left to
+// Skybridge Crossing's stretches: mossy crags, old bridges and floating ledges high in the mountains, read left to
 // right, 17 cells tall (one screen) or taller, top row first. Below the map is the chasm: fall in and you're back at the
 // last safe footing. Rock one row thick is drawn as a floating ledge; rock that stops short of the bottom row hangs in
-// the air with icicles under it. Maps are kept roomy: four clear rows above everything you can stand on.
+// the air with vines under it. Maps are kept roomy: four clear rows above everything you can stand on.
 // tools/skybridge-test.mjs plays every one with the real moves (../platformer/physics.ts) to prove all three beacon
 // shards and the beacon gate can be reached.
 //
 //   =  bridge plank (stand on it from above; down + A drops through)
 //   C  cracked plank: falls a moment after it's stood on, and comes back
 //   G  light plank: fades in and out on a beat (solid while it shows)
-//   #  snowy rock (solid all round)
+//   #  rock (solid all round)
 //   H  moving plank, sliding along its row over the `-` cells beside it
 //   I  moving plank, rising and sinking along the `|` cells above or below its first cell
 //   P  start (feet on the cell below)         E  the beacon gate (feet on the cell below): bring all three shards
@@ -19,6 +19,7 @@
 //   z  zapper: a floating eye that fires slow sparks along its row
 
 import { Cell, TILE, type Grid } from "../platformer/physics.ts";
+import type { Time } from "../platformer/skyTerrain.ts";
 import type { SkyFoeKind } from "./skyFoes.ts";
 import { MORE_STRETCHES } from "./skybridgeMoreLevels.ts";
 
@@ -260,3 +261,6 @@ export const STRETCHES: Stretch[] = [
 /** The story plays these four; the Minigames page goes on to the rest. */
 export const STORY_STRETCHES = STRETCHES.length;
 STRETCHES.push(...MORE_STRETCHES);
+
+/** The time of day over each stretch: d day, s sunset, n night. The story's crossing starts by day and ends under the stars. */
+export const TIMES: Time[] = [..."ddsn" + "dsndsdndsd" + "sdnsndsdsn" + "dsdnsnddsn" + "sdnssn"].map((c) => (c === "d" ? "day" : c === "s" ? "dusk" : "night"));

@@ -5,7 +5,7 @@ import type { Stretch } from "./skybridgeLevels.ts";
 export const MORE_STRETCHES: Stretch[] = [
   {
     name: "Snowdrop Steps",
-    goal: "A gentle walk over the snowy hills. The first shard is up on a ledge.",
+    goal: "A gentle walk over the mossy hills. The first shard is up on a ledge.",
     rows: [
       ".........................................................................................................................................",
       ".........................................................................................................................................",
@@ -178,8 +178,8 @@ export const MORE_STRETCHES: Stretch[] = [
     ],
   },
   {
-    name: "Icicle Isles",
-    goal: "Hop along the icy ledges, then leap down to the snow below.",
+    name: "Crystal Isles",
+    goal: "Hop along the glowing ledges, then leap down to the moss below.",
     rows: [
       "...............................................................................................................................................",
       "...............................................................................................................................................",
@@ -462,8 +462,8 @@ export const MORE_STRETCHES: Stretch[] = [
     ],
   },
   {
-    name: "Frosty Falls",
-    goal: "Up high, and down again in great big leaps. Soft snow at the bottom!",
+    name: "Leaping Falls",
+    goal: "Up high, and down again in great big leaps. Soft moss at the bottom!",
     rows: [
       "....................................................................................................................................................",
       "....................................................................................................................................................",
@@ -841,8 +841,8 @@ export const MORE_STRETCHES: Stretch[] = [
     ],
   },
   {
-    name: "Thin Ice",
-    goal: "Cracked planks as far as you can see. Don't stop!",
+    name: "Don't Stop",
+    goal: "Cracked planks as far as you can see. Keep running!",
     rows: [
       "...................................................................................................................................................................................................................................",
       "...................................................................................................................................................................................................................................",
