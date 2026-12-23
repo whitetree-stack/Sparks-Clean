@@ -2,6 +2,13 @@
 
 Newest first.
 
+### All six main places move (2026-12-23)
+
+- Ryan's Grok videos for the valley, the conservatory (once its crystals shine again), the clocktower's hall, the Crossroads and the Skybridge join the library's. The camera holds still in all of them, and each ends as it began, so `tools/loops.json` gives them short melts (0.3 to 1 s) and no double image shows at the join.
+- `npm run drops` now keeps a loop to about 5 Mbit/s, close to the title page's: the Flip 2 played the library's at 60 frames a second, with little to spare. The six together are 25 MB. Not in git, like all video.
+- No engine code changed; the clips go straight into `engine/assets/clips/rooms/`.
+- Tests: the joins were looked at frame by frame. In Chromium 101 at 1920 x 1080, a story scene in each of the five places shows its loop behind the characters, and it goes round without a gap. The library's loop is on the Flip 2 (build 20); the other five have not been tried there.
+
 ### The library moves (2026-12-23)
 
 - Ryan's Grok video of the library: the books turn their pages, the runes drift, the sunbeams and lanterns breathe, and mist and waterfalls move outside. The camera holds still (under a tenth of a pixel of drift, and it lines up with the still picture), so the characters stay planted.

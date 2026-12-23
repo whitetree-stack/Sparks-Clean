@@ -228,7 +228,7 @@ for (const drop of files("loops", VIDEO)) {
     `[0:v]fps=${LOOP_FPS},scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,unsharp=5:5:0.4,split[a][b];`
     + `[a]trim=start_frame=${from + melt}:end_frame=${to},setpts=PTS-STARTPTS[body];[b]trim=start_frame=${from}:end_frame=${from + melt},setpts=PTS-STARTPTS[head];`
     + `[body][head]xfade=transition=fade:duration=${melt / LOOP_FPS}:offset=${(to - from - 2 * melt) / LOOP_FPS},format=yuv420p[v]`,
-    "-map", "[v]", "-an", "-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "0", "-row-mt", "1", "-cpu-used", "2",
+    "-map", "[v]", "-an", "-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "3500k", "-row-mt", "1", "-cpu-used", "2", // comes to about 5 Mbit/s: the Flip 2 has little to spare
     "-g", "999", // one keyframe: each further one shows as a flicker over a picture that hardly moves
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-map_metadata", "-1"]);
 }
