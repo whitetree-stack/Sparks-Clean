@@ -6,7 +6,7 @@
   import { onDestroy, onMount } from "svelte";
   import { fade, fly, scale } from "svelte/transition";
   import { Host, type Records } from "./host.svelte";
-  import type { Button } from "./input";
+  import { FACES, type Button } from "./input";
   import { PLAYERS, type GameResult, type MinigameDef } from "./types";
   import { ink } from "../../ui/ink";
 
@@ -198,10 +198,9 @@
         {#if def.touchPad === "faces" || def.touchPad === "stickFaces"}
           <!-- the four face buttons where they sit on the pad, for games that use all four -->
           {#if def.touchPad === "faces"}<button class="tb r1" {...pad("r1")}>R1</button>{/if}
-          <button class="tb face fy" {...pad("y")}>Y</button>
-          <button class="tb face fx" {...pad("x")}>X</button>
-          <button class="tb face fb" {...pad("b")}>B</button>
-          <button class="tb face fa" {...pad("a")}>A</button>
+          {#each Object.entries(FACES) as [spot, button] (spot)}
+            <button class="tb face {spot}" {...pad(button)}>{button.toUpperCase()}</button>
+          {/each}
         {:else}
           <button class="tb l1" {...pad("l1")}>L1</button>
           <button class="tb r1" {...pad("r1")}>R1</button>
@@ -606,9 +605,9 @@
   .tb.r1 { right: 40px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.r2 { right: 190px; top: 200px; border-radius: 30px; height: 100px; }
   .tb.face { width: 160px; height: 160px; font-size: 52px; }
-  .tb.fy { right: 210px; bottom: 380px; box-shadow: inset 0 0 0 5px rgb(232 178 60 / 0.9); }
-  .tb.fx { right: 380px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(80 150 235 / 0.9); }
-  .tb.fb { right: 40px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(220 60 50 / 0.9); }
-  .tb.fa { right: 210px; bottom: 40px; box-shadow: inset 0 0 0 5px rgb(80 200 90 / 0.9); }
+  .tb.top { right: 210px; bottom: 380px; box-shadow: inset 0 0 0 5px rgb(232 178 60 / 0.9); }
+  .tb.left { right: 380px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(80 150 235 / 0.9); }
+  .tb.right { right: 40px; bottom: 210px; box-shadow: inset 0 0 0 5px rgb(220 60 50 / 0.9); }
+  .tb.bottom { right: 210px; bottom: 40px; box-shadow: inset 0 0 0 5px rgb(80 200 90 / 0.9); }
   .tb.start { left: 50%; transform: translateX(-50%); bottom: 30px; width: 100px; height: 80px; border-radius: 20px; font-size: 30px; }
 </style>

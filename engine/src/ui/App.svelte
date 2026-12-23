@@ -12,9 +12,10 @@
   import Menu from "./parts/Menu.svelte";
   import Naming from "./parts/Naming.svelte";
   import Subtitle from "./parts/Subtitle.svelte";
-  import { fadeIn, fadeOut, motion, spriteOut, view, type Actions } from "./view.svelte";
+  import { fadeIn, fadeOut, itemMove, itemOff, motion, spriteOut, view, type Actions } from "./view.svelte";
   import { figure } from "./figures";
   import { talking } from "./talk";
+  import { settle } from "./settle";
   import { Camera } from "./camera";
   import { effects } from "./effects";
   import { tunnel } from "./tunnel";
@@ -22,6 +23,7 @@
   import Arcade from "../minigames/framework/Arcade.svelte";
   import Minigame from "../minigames/framework/Minigame.svelte";
   import { GAMES, gameById } from "../minigames/registry";
+  import DevPage from "../dev/DevPage.svelte";
 
   let { actions, games }: { actions: Actions; games: MinigameHost } = $props();
   /** The sprite layer's size: sprites are placed in hundredths of it (src/ui/stage.ts). */
@@ -42,23 +44,24 @@
   // svelte-ignore state_referenced_locally
   setContext("actions", actions);
 
-  // Someone heading off eases out of frame while fading; whoever stays glides to their new place in the same time
-  // (sprites.mjs: SPRITE_EXIT).
-  // Turning to face someone squashes through edge-on rather than snapping: the mirror (scaleX 1 to -1) is eased over
-  // TURN_MS about the middle of the feet, so the character turns in place.
-  const TURN_MS = 240;
-  const glide = () =>
-    (view.spriteGlide ? `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1), ` : "") +
-    `transform ${motion(TURN_MS)}ms cubic-bezier(0.45, 0, 0.55, 1)`;
+  // Someone heading off eases out of frame while fading; then whoever stays glides to their new place (sprites.mjs:
+  // SPRITE_EXIT).
+  const glide = () => (view.spriteGlide === null ? "none" : `left ${motion(SPRITE_EXIT.ms)}ms cubic-bezier(0.65, 0, 0.35, 1) ${view.spriteGlide}ms`);
+  // Turning to face someone mirrors in one frame, with the same small give as a change of pose (settle.ts, figures.ts).
+  // Easing the mirror squeezed the character to a thin line half way.
   const facing = (flip: boolean) => (flip ? "scaleX(-1)" : "scaleX(1)");
   // Fades stay when the system asks for reduced motion (they are not movement); the walk off and the glide do not.
-  const leave = (who: string, side: number, flip: boolean) => ({
+  const leave = (who: string, flip: boolean) => ({
     flip,
     duration: view.spriteFade.out,
     delay: view.spriteFade.outDelay,
-    slide: motion(1) && view.spriteLeaving.includes(who) ? side : 0,
+    slide: motion(1) ? view.spriteLeaving[who] ?? 0 : 0,
     distance: SPRITE_EXIT.distance,
   });
+
+  /** Something held out fades off; anything else sinks back to whoever has it. */
+  const itemOut = (node: Element, item: { given: boolean; x: number; y: number }) =>
+    item.given ? itemOff(node, { duration: 700 }) : itemMove(node, { at: item, from: view.itemFrom, duration: 380 });
 </script>
 
 <!-- Pictures crossfade: the new one comes up over the old, which goes once covered. A change of place or of the time
@@ -84,32 +87,43 @@
       <canvas class="sprite" data-who={sprite.who} use:figure={sprite} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
         style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
         in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}></canvas>
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}></canvas>
     {:else}
-    <img class="sprite" src={sprite.src} alt="" style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-      style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
-      in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-      out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
-      {#if sprite.talk}
-        <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
-        <img class="sprite" src={sprite.talk} alt="" use:talking={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
-          style:z-index={sprite.z} style:filter="url(#{sprite.tint})" style:transition={glide()} style:transform={facing(sprite.flip)}
-          in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-          out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }} />
-      {/if}
+      <!-- A still: one element whose picture is swapped, so an old face or pose never shows with the new one. -->
+      <div class="sprite" data-who={sprite.who} style:left={sprite.left} style:top={sprite.top} style:width={sprite.width} style:height={sprite.height}
+        style:z-index={sprite.z} style:filter={sprite.tint ? `url(#${sprite.tint})` : null} style:transition={glide()} style:transform={facing(sprite.flip)}
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay, step: sprite.close }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
+        <div class="pose" use:settle={`${sprite.src}|${sprite.flip}`}>
+          <img src={sprite.src} alt="" decoding="sync" />
+          <!-- The same still with the mouth open, over it while the character speaks (src/ui/talk.ts). -->
+          {#if sprite.talk}<img src={sprite.talk} alt="" decoding="sync" use:talking={sprite.who} />{/if}
+        </div>
+      </div>
     {/if}
     <!-- The characters in front cast a soft shadow on this one, and only on it: masked to its outline. -->
     {#each sprite.figure ? [] : sprite.shadows as shadow (shadow.key)}
       <div class="cast" style="-webkit-mask-image: url('{sprite.src}'); mask-image: url('{sprite.src}')" style:left={sprite.left} style:top={sprite.top}
         style:width={sprite.width} style:height={sprite.height} style:z-index={Math.floor(sprite.z / 1_000_000) * 1_000_000 + 999_999}
         style:transition={glide()} style:transform={facing(sprite.flip)}
-        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay }}
-        out:spriteOut|global={{ ...leave(sprite.who, sprite.side, sprite.flip) }}>
+        in:fadeIn|global={{ duration: view.spriteFade.in, delay: view.spriteFade.delay, step: sprite.close }}
+        out:spriteOut|global={{ ...leave(sprite.who, sprite.flip) }}>
         <img src={shadow.src} alt="" style:left={shadow.left} style:top={shadow.top} style:width={shadow.width} style:height={shadow.height}
           style:filter="brightness(0) blur(calc({SPRITE_SHADOW.blur} * var(--cqh)))" style:opacity={SPRITE_SHADOW.opacity}
           style:transform={shadow.flip ? "scaleX(-1)" : null} />
       </div>
     {/each}
+  {/each}
+  <!-- "# item:": an object somebody found or was given, large, over everyone, while they talk about it; or first
+       small, held out in their hand and lit like them, before it comes up large. -->
+  {#each view.item ? [view.item] : [] as item (item.key)}
+    {@const holder = item.held && view.sprites.find((s) => s.who === item.held!.who)}
+    <div class="item" class:held={holder} class:given={item.given} style:z-index={holder && item.held!.hangs ? holder.z - 1 : null} style:left="{(item.x - item.width / 2) * 100}%" style:top="{(item.y - item.height / 2) * 100}%" style:width="{item.width * 100}%" style:height="{item.height * 100}%"
+      in:itemMove|global={{ at: item, from: view.itemFrom, duration: 620 }}
+      out:itemOut|global={item}>
+      <div class="glow"></div>
+      <div class="things" style:filter={holder && holder.tint ? `url(#${holder.tint})` : null}>{#each item.srcs as src (src)}<span><img {src} alt="" decoding="sync" /></span>{/each}</div>
+    </div>
   {/each}
 </div>
 </div>
@@ -171,7 +185,13 @@
   {/key}
 {/if}
 
-{#if (view.screen !== "game" || view.paused) && !view.arcade}<Menu />{/if}
+{#if (view.screen !== "game" || view.paused) && !view.arcade && !view.dev.open}<Menu />{/if}
+
+{#if view.dev.open}
+  <DevPage {games} />
+{:else if view.dev.on}
+  <p id="dev-mark">Dev mode: nothing is saved</p>
+{/if}
 
 {#if view.arcade && view.screen === "title"}
   <Arcade games={GAMES} memory={games.memory()} saveMemory={games.save} imageUrl={games.imageUrl} volume={games.volume}
@@ -194,6 +214,21 @@
 {/if}
 
 <style>
+  #dev-mark {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 2px 18px 4px;
+    transform: translateX(-50%);
+    border-radius: 0 0 6px 6px;
+    background: var(--coral);
+    color: #fff;
+    font-size: 22px;
+    pointer-events: none;
+  }
+
   .dip {
     position: absolute;
     inset: 0;
@@ -212,6 +247,81 @@
 
   .sprite {
     position: absolute;
+  }
+
+  .pose,
+  .pose img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Handed on, it glides from one holder to the next (left, top). */
+  .item {
+    position: absolute;
+    z-index: 2147483000;
+    transition: left 620ms cubic-bezier(0.45, 0, 0.2, 1), top 620ms cubic-bezier(0.45, 0, 0.2, 1), width 620ms, height 620ms;
+  }
+
+  /* From the hand to large it takes its time: this is the moment to look at it. */
+  .item.given { transition-duration: 1000ms; }
+
+  /* A dark hush round the light, so the object stands out from a busy room. */
+  .item .glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 150%;
+    height: 160%;
+    transform: translate(-50%, -50%);
+    background:
+      radial-gradient(closest-side, rgb(255 248 228 / 0.62), rgb(255 236 200 / 0.26) 42%, rgb(255 226 180 / 0) 80%),
+      radial-gradient(closest-side, rgb(12 8 16 / 0.3), rgb(12 8 16 / 0.2) 60%, rgb(12 8 16 / 0));
+    transition: opacity 700ms;
+  }
+
+  /* In the middle of everyone, so the room and the people in it dim behind it. */
+  .item.given .glow {
+    width: 330%;
+    height: 210%;
+    background:
+      radial-gradient(closest-side, rgb(255 248 228 / 0.5), rgb(255 232 190 / 0.2) 22%, rgb(255 226 180 / 0) 42%),
+      radial-gradient(closest-side, rgb(12 8 16 / 0.72), rgb(12 8 16 / 0.6) 55%, rgb(12 8 16 / 0));
+  }
+
+  .item.held .glow { opacity: 0; }
+  .item.held .things { animation: none; }
+  .item.held img { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.4)); }
+
+  .item .things {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    animation: hover 3.6s ease-in-out infinite;
+  }
+
+  .item span {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0 1.5%;
+  }
+
+  .item img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: filter 700ms;
+    filter: drop-shadow(0 0 12px rgb(255 240 205 / 0.75)) drop-shadow(0 8px 10px rgb(0 0 0 / 0.45));
+  }
+
+  @keyframes hover {
+    0%, 100% { transform: translateY(-2%); }
+    50% { transform: translateY(2.5%); }
   }
 
   .cast {
@@ -338,6 +448,8 @@
     text-align: center;
   }
   :global(html.pad) .pill .btn::after { content: attr(data-pad); }
+  /* The Menu button is wider with its button on it: the bar makes room. */
+  :global(html.pad) #quick { right: 240px; }
   :global(html.pad.xbox) .pill .btn::after { content: attr(data-xbox); }
   #quick .pill.on { opacity: 1; background: var(--mint); animation: glow 1.4s ease-in-out infinite; }
 
@@ -347,7 +459,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .next-indicator, #quick .pill.on { animation: none; }
+    .next-indicator, #quick .pill.on, .item .things { animation: none; }
+    .item { transition: none; }
   }
 
   #menu-button {

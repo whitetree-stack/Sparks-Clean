@@ -23,8 +23,11 @@ import { Sound } from "./engine/sound";
 import { listenTo } from "./ui/talk";
 import { readMemory, recordsOf, type MinigameMemory } from "./minigames/framework/records";
 import { gameById } from "./minigames/registry";
+import { Atlas } from "./dev/atlas";
 import { assetsAreCrossOrigin, assetUrl, initAssets, loadIntoMemory } from "./shell/assets";
 import { fromKeyboard, padKeyAction, watchGamepads, type PadAction } from "./shell/gamepad";
+import { unlocked } from "./shell/device";
+import { sandbox } from "./shell/sandbox";
 import { storage } from "./shell/storage";
 import { canQuit, isFullscreen, quit, setFullscreen } from "./shell/window";
 import { StageUI } from "./ui/stage";
@@ -44,6 +47,8 @@ export interface MinigameHost {
   voiceVolume(): number;
   /** Settings > Touch buttons: the on-screen pad on a touch screen. */
   touchButtons(): boolean;
+  /** The map of the whole story, for the dev page. */
+  atlas(): Atlas;
   /** A minigame takes over the music with its own track (or keeps what plays, with ""); null hands it back; `next` changes to another of the game's tracks. */
   music(name: string | null, next?: boolean): void;
 }
@@ -67,13 +72,24 @@ function prefersOpenFormats(): boolean {
   return claims && !appleMobile;
 }
 
-/** Run `action` once things have been quiet for `ms`. */
-function debounce(action: () => void, ms: number): () => void {
+/** Run `action` once things have been quiet for `ms`; `now()` runs one still waiting straight away. */
+function debounce(action: () => Promise<void>, ms: number): (() => void) & { now(): Promise<void> } {
   let timer = 0;
-  return () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(action, ms);
+  const run = () => {
+    timer = 0;
+    return action();
   };
+  const later = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(run, ms);
+  };
+  return Object.assign(later, {
+    async now() {
+      if (!timer) return;
+      clearTimeout(timer);
+      await run();
+    },
+  });
 }
 
 /**
@@ -110,12 +126,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
 
   // --- settings and what is kept across saves ----------------------------
 
-  const writeSettings = debounce(() => {
-    store.writeSettings(settings).catch(reportSaveProblem);
-  }, 300);
-  const writePersistent = debounce(() => {
-    store.writePersistent({ seenClips: [...seen], unlocks, names, readLines: [...read], minigames: games }).catch(reportSaveProblem);
-  }, 1000);
+  const writeSettings = debounce(() => store.writeSettings(settings).catch(reportSaveProblem), 300);
+  const writePersistent = debounce(
+    () => store.writePersistent({ seenClips: [...seen], unlocks, names, readLines: [...read], minigames: games }).catch(reportSaveProblem),
+    1000,
+  );
 
   let complained = false;
   /** Saving must never stop the game, but it must not fail in silence either. */
@@ -195,12 +210,18 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     view.autosave = snapshot;
   }
 
-  async function saveTo(slot: string): Promise<void> {
+  /** The save being written by hand, if any. */
+  let saving: Promise<void> = Promise.resolve();
+  function saveTo(slot: string): Promise<void> {
+    return (saving = writeSave(slot));
+  }
+
+  async function writeSave(slot: string): Promise<void> {
     const checkpoint = director.checkpoint();
     if (!checkpoint) return;
     try {
       await store.writeSlot(slot, await withThumbnail(saveFile(checkpoint)));
-      ui.toast("Saved");
+      ui.toast(sandbox.on ? "Saved until you leave dev mode" : "Saved");
     } catch (error) {
       complained = false;
       reportSaveProblem(error);
@@ -273,6 +294,31 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     view.paused = false;
     view.panel = null;
     view.screen = "title";
+    // In dev mode the dev page is the way in and out; the title screen would offer what isn't really there.
+    view.dev.open = sandbox.on;
+    void checkLock();
+  }
+
+  // --- the dev page ------------------------------------------------------
+
+  let atlas: Atlas | null = null;
+
+  /** Offer the dev page only while the device is unlocked. Locked again, dev mode ends at once and the real game is back. */
+  async function checkLock(): Promise<boolean> {
+    const open = await unlocked();
+    view.dev.offered = open;
+    if (!open && sandbox.on) location.reload();
+    else if (!open) view.dev.open = false;
+    return open;
+  }
+
+  /** From here until the page is loaded again nothing is written. What the real game still had to write goes first. */
+  async function keepNothing(): Promise<void> {
+    if (sandbox.on) return;
+    await Promise.all([autoWrites.catch(() => undefined), saving, writeSettings.now(), writePersistent.now()]);
+    sandbox.on = true;
+    view.dev.on = true;
+    for (const { setup, file } of clips.allFiles()) seen.add(`${setup}/${file.replace(/\.[^.]+$/, "")}`); // films can be skipped
   }
 
   const playerVariable = config.playerVariable;
@@ -308,6 +354,21 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     playAgain: () => ui.playAgain(),
     toTitle: () => void toTitle().catch(fail),
     gameDone: (outcome) => ui.gameDone(outcome),
+    dev: (open) => {
+      // Everything a jump changed is in memory only, so loading the page again brings the real game back.
+      if (!open) return sandbox.on ? location.reload() : void (view.dev.open = false);
+      void (async () => {
+        if (!(await checkLock())) return;
+        if (view.screen === "game") await toTitle();
+        view.dev.open = true;
+      })().catch(fail);
+    },
+    keepNothing,
+    jump: (to) => enter(async () => {
+      view.dev.open = false;
+      await keepNothing();
+      await resume({ ...saveFile(to), playMs: 0 }, false);
+    }),
     arcade: (open) => {
       if (open === view.arcade) return;
       view.arcade = open;
@@ -391,10 +452,10 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
         return;
       }
       if (view.auto && !view.revealing) {
-        // A spoken line is heard to its end, then a short beat; an unspoken one waits long enough to read.
+        // A spoken line is heard to its end, then a short beat; an unspoken one (all of Logan's) waits long enough to read.
         if (sound.speaking()) return;
         const spoken = sound.voiceEndedAt > shownAt;
-        const wait = spoken ? 700 * settings.autoSpeed : (1100 + 40 * view.line.text.length) * settings.autoSpeed;
+        const wait = spoken ? 700 * settings.autoSpeed : Math.max(2200, 1100 + 40 * view.line.text.length) * settings.autoSpeed;
         if (now - Math.max(spoken ? sound.voiceEndedAt : shownAt, typedAt) >= wait) director.advance();
       }
     }, 40);
@@ -433,7 +494,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
   /** What a gamepad button does: mostly the same as its keyboard key. */
   function onPad(action: PadAction): void {
     audioOut.wake();
-    if (view.minigame || view.arcade) return; // a minigame reads the pad itself
+    if (view.minigame || view.arcade || view.dev.open) return; // a minigame reads the pad itself, and so does the dev page
     const press = (key: string) => onKey(new KeyboardEvent("keydown", { key }));
     const focused = document.activeElement;
     const slider = focused instanceof HTMLInputElement && focused.type === "range" ? focused : null;
@@ -493,7 +554,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
       if (!event.repeat || ["up", "down", "left", "right"].includes(padKey)) onPad(padKey);
       return;
     }
-    if (view.minigame || view.arcade) return; // a minigame reads the keys itself
+    if (view.minigame || view.arcade || view.dev.open) return; // a minigame reads the keys itself
     const typing = event.target instanceof HTMLInputElement;
     const onButton = event.target instanceof HTMLButtonElement;
     const playing = view.screen === "game" && !view.paused;
@@ -621,7 +682,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     ui.speakers = () => director.names();
     ui.cast = () => Object.entries(storyCast).map(([who, entry]) => ({ who, name: entry.name, colour: entry.colour ?? "" }));
     ui.readLine = (id) => {
-      if (read.has(id)) return true;
+      if (sandbox.on || read.has(id)) return true; // dev mode skips anything
       read.add(id);
       writePersistent();
       return false;
@@ -661,6 +722,8 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     }
     const picture = config.titleImage && media.image(config.titleImage);
     view.titleImage = picture ? assetUrl(picture) : null;
+    const logo = config.titleLogo && media.image(config.titleLogo);
+    view.titleLogo = logo ? assetUrl(logo) : null;
     view.autosave = autosave;
     view.unlocks = unlockList();
     sound.play("music", config.titleMusic);
@@ -675,9 +738,11 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     // The lid shut or another app in front: the story waits under the pause menu (sound is held off by audioOut).
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && view.screen === "game" && !view.minigame) openMenu();
+      if (!document.hidden) void checkLock(); // back from Sparks Lock, perhaps
     });
     startReadingLoop();
     view.screen = "title";
+    void checkLock();
   }
 
   /** What the minigames need from the game: pictures, a place to keep stars, and the effects volume. */
@@ -697,6 +762,7 @@ export function createGame(): { actions: Actions; boot: () => Promise<void>; min
     voiceVolume: () => settings.voiceVolume,
     touchButtons: () => settings.touchButtons,
     music: gameMusic,
+    atlas: () => (atlas ??= new Atlas(storyJson, storyCast, media, storyNames.map(({ variable }) => variable), (id) => id in unlocks, config)),
   };
 
   return { actions, boot, minigameHost };

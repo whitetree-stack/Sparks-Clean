@@ -5,7 +5,7 @@
 // itself (sparks, darts, zaps, notes, frost, flames, stars, fireworks), a boost, or a gold power once a full light power
 // meets its partner boost. He carries four light powers and five boosts, so every run grows its own build. The
 // brothers take a wave each and the powers carry over, so they build one light together. The story plays four waves;
-// the Minigames page adds an endless mode with a best time.
+// the Minigames page adds more nights of four (holdWaves.ts), and an endless mode with a best time.
 //
 // Everything is drawn in art px at 3x on the same pixel grid as the platformers: the boys' pixel sheets, the Climb's
 // and the Skybridge's critter sheets, the pack's pixel effects and item icons, and Ryan's snowy scenery (tiles_deco).
@@ -16,9 +16,11 @@ import type { Hud, Level, LevelContext, MinigameDef } from "../framework/types";
 import { FX, FxPlayer, loadFx, type FxName, type FxSheets } from "../platformer/fx";
 import { drawHero, FEET, heroMid, loadHeroes, type Anim as HeroAnim, type HeroArt } from "../platformer/hero";
 import { loadFoeSprites, type Anim as FoeAnim, type FoeSprites } from "./climbFoes";
+import { ENDLESS, STORY_WAVES, WAVES, type HoldWave, type Kind } from "./holdWaves";
 import { loadPickups, type PickupArt } from "./pickups";
 import { loadSkyFoes, type SkyFoeArt } from "./skyFoes";
 import { voiceFile } from "../../engine/voices.mjs";
+import { sandbox } from "../../shell/sandbox";
 
 // --- tuning (art px and seconds) -----------------------------------------------------------------------------------
 
@@ -28,15 +30,10 @@ const VIEW = { w: 640, h: 360 };
 /** The plateau, and the part of it he can walk on (the trees and the storm are round the edge). */
 const ARENA = { w: 1000, h: 660 };
 const WALK = { x0: 50, y0: 122, x1: 950, y1: 612 };
-/** Story waves, in seconds; the fifth level is endless. */
-const WAVES = [90, 100, 110, 120];
-const ENDLESS = WAVES.length;
 const HERO = { speed: 74, r: 6, invuln: 1.25 };
 const MOTE = { reach: 18, pull: 210, life: 40 };
 const FLARE = { cool: 14, r: 80 };
 const BEST_KEY = "sparks.hold_light.best";
-
-type Kind = "rat" | "bat" | "mite" | "slime" | "flapper" | "biter" | "zapper" | "imp";
 
 /** Each critter: hit points, speed, size, whether it flies, the pop it goes off in, motes dropped, the wave it starts. */
 const KINDS: Record<Kind, { hp: number; speed: number; r: number; fly: boolean; pop: FxName; motes: number; from: number; weight: number }> = {
@@ -49,7 +46,13 @@ const KINDS: Record<Kind, { hp: number; speed: number; r: number; fly: boolean; 
   zapper: { hp: 3, speed: 24, r: 13, fly: true, pop: "popPink", motes: 2, from: 3, weight: 1 },
   imp: { hp: 4, speed: 30, r: 12, fly: true, pop: "popRed", motes: 3, from: 3, weight: 1 },
 };
+/** The sides of the view that critters come in from; the storm is at the top. */
+const EDGES = ["top", "right", "bottom", "left"] as const;
 const KIND_LIST = Object.keys(KINDS) as Kind[];
+/** A giant: twice the size and much tougher, but slower. */
+const GIANT = { size: 2, hp: 9, speed: 0.7 };
+/** How big a critter is, from its middle. */
+const radius = (f: Foe): number => KINDS[f.kind].r * f.size;
 
 // --- the powers ----------------------------------------------------------------------------------------------------
 
@@ -201,6 +204,8 @@ interface Art {
 
 interface Foe {
   kind: Kind;
+  /** 1, or a giant's 2. */
+  size: number;
   x: number;
   y: number;
   hp: number;
@@ -285,7 +290,8 @@ class HoldLight implements Level {
   /** Seconds into the wave. */
   private t = 0;
   private len: number;
-  private wave: number;
+  /** The wave being held; null in Endless. */
+  private wave: HoldWave | null;
   private endless: boolean;
   private foes: Foe[] = [];
   private motes: Mote[] = [];
@@ -293,6 +299,7 @@ class HoldLight implements Level {
   private fx: FxPlayer;
   private spawnAcc = 0;
   private rings = new Set<number>();
+  private giants = 0;
   /** The boy's light: Tristan's swing or Henry's ring, timer and which critters it has hit. */
   /** Which way the Cutter's swing goes (radians). */
   private swing = 0;
@@ -345,8 +352,8 @@ class HoldLight implements Level {
 
   constructor(private c: LevelContext<Art>) {
     this.endless = c.level >= ENDLESS;
-    this.wave = Math.min(c.level, ENDLESS);
-    this.len = this.endless ? Infinity : WAVES[c.level];
+    this.wave = this.endless ? null : WAVES[c.level];
+    this.len = this.wave?.secs ?? Infinity;
     this.run = this.startRun();
     this.heartsMax = (c.easy ? 8 : 5) + this.run.ups.heart;
     this.hearts = this.heartsMax;
@@ -363,19 +370,21 @@ class HoldLight implements Level {
     };
     this.dark = canvas(VIEW.w / 2, VIEW.h / 2);
     this.camFollow(1);
-    this.bannerSay(this.endless ? "How long can you hold the light?" : this.wave === WAVES.length - 1 ? "Last wave! Hold the light!" : `Wave ${this.wave + 1}`);
+    this.bannerSay(this.wave?.banner ?? "How long can you hold the light?");
   }
 
-  /** The powers this level starts with: a retry starts over from the same place; the next wave carries on. */
+  /** The powers this level starts with: a retry starts over from the same place, the next wave carries on, and a new
+   *  night starts from nothing but a few powers to pick. */
   private startRun(): RunState {
-    const r = this.c.art.run, L = this.c.level;
+    const r = this.c.art.run, L = this.c.level, { part = 4, picks = 0 } = this.wave ?? {};
     let state: RunState;
     if (r.start?.level === L) state = copyRun(r.start.state);
-    else if (r.end && r.end.level === L - 1) state = copyRun(r.end.state);
+    else if (part && r.end && r.end.level === L - 1) state = copyRun(r.end.state);
     else {
-      // started partway (from the Minigames page): a couple of powers per wave missed, picked at random
+      // a new night, or one started partway (from the Minigames page): a few powers per wave missed, picked at random
       state = freshRun();
-      for (let i = 0; i < L * 3; i++) {
+      state.pending = picks;
+      for (let i = 0; i < part * 3; i++) {
         const cards = cardsFor(state).filter((c) => c.id !== "cake" && c.id !== "heart");
         if (!cards.length) break;
         takeCard(state, pick(cards));
@@ -430,7 +439,7 @@ class HoldLight implements Level {
     // the last wave's storm melts away
     // motes still flying in after the wave count towards the next power
     if (this.wonT >= 0 && !this.endless) this.c.art.run.end = { level: this.c.level, state: copyRun(this.run) };
-    if (this.wonT >= 0) this.storm = Math.max(0, this.storm - dt * (this.wave === WAVES.length - 1 ? 0.8 : 2));
+    if (this.wonT >= 0) this.storm = Math.max(0, this.storm - dt * (this.wave?.part === 3 ? 0.8 : 2));
     if (this.wonT >= 0 && (this.wonT += dt) > 2.4 && this.state === "playing") this.state = "won";
     if (this.lostT >= 0 && (this.lostT += dt) > 1.3 && this.state === "playing") this.state = "lost";
     // a power to pick, once nothing else is going on
@@ -458,15 +467,17 @@ class HoldLight implements Level {
 
   // --- critters ----------------------------------------------------------------------------------------------------
 
-  /** Which wave's critters are about now: the story wave, or endless growing a step every 40 s. */
+  /** How far on the critters are: the wave's stage, or endless growing a step every 40 s. */
   private get stage(): number {
-    return this.endless ? Math.floor(this.t / 40) : this.wave;
+    return this.endless ? Math.floor(this.t / 40) : this.wave!.stage;
   }
 
   private spawn(dt: number): void {
     const w = this.stage;
     const k = this.endless ? 1 + Math.min(2.5, this.t / 150) : 1 + 1.0 * (this.t / this.len);
-    const rate = (0.9 + 0.35 * Math.min(w, 6)) * k * (this.c.easy ? 0.7 : 1);
+    // bursts: 11 s of them, then 7 s with hardly any
+    const burst = this.wave?.bursts ? (this.t % 18 < 11 ? 1.4 : 0.2) : 1;
+    const rate = (0.9 + 0.35 * Math.min(w, 6)) * k * (this.c.easy ? 0.7 : 1) * (this.wave?.crowd ?? 1) * burst;
     this.spawnAcc += rate * dt;
     const cap = 70 + 20 * Math.min(w, 5);
     while (this.spawnAcc >= 1) {
@@ -475,11 +486,11 @@ class HoldLight implements Level {
       this.add(this.kindFor(w), this.offScreen());
     }
     // swarms close in from all round at half way and near the end (endless: every 45 s)
-    const marks = this.endless ? [Math.floor(this.t / 45)] : [this.t >= this.len * 0.5 ? 1 : 0, this.t >= this.len * 0.88 ? 2 : 0];
+    const marks = this.endless ? [Math.floor(this.t / 45)] : (this.wave?.rings ?? [0.5, 0.88]).map((at, i) => (this.t >= this.len * at ? i + 1 : 0));
     for (const mark of marks) {
       if (mark <= 0 || this.rings.has(mark)) continue;
       this.rings.add(mark);
-      const n = 14 + 4 * Math.min(w, 5), kind: Kind = w >= 2 ? "flapper" : "bat";
+      const n = 14 + 4 * Math.min(w, 5), kind: Kind = this.wave?.ringOf ?? (w >= 2 ? "flapper" : "bat");
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
         const f = this.add(kind, { x: this.x + Math.cos(a) * 190, y: this.y + Math.sin(a) * 130 });
@@ -488,19 +499,31 @@ class HoldLight implements Level {
       this.bannerSay("Here they come!");
       this.c.sfx.sample("htl_wave", 0.5);
     }
+    const giants = this.wave?.giants;
+    if (giants && this.giants < giants.at.length && this.t >= this.len * giants.at[this.giants]) {
+      this.giants++;
+      const f = this.add(giants.kind, this.offScreen());
+      f.size = GIANT.size;
+      f.hp *= GIANT.hp;
+      this.bannerSay("Here comes a big one!");
+      this.c.sfx.sample("htl_wave", 0.5);
+    }
   }
 
   private kindFor(w: number): Kind {
-    const open = KIND_LIST.filter((k) => KINDS[k].from <= w && !(k === "bat" && w === 0 && this.t < 12));
-    const sum = open.reduce((s, k) => s + KINDS[k].weight, 0);
+    const mix = this.wave?.kinds;
+    const weight = (k: Kind) => mix?.[k] ?? KINDS[k].weight;
+    const open = mix ? (Object.keys(mix) as Kind[]) : KIND_LIST.filter((k) => KINDS[k].from <= w && !(k === "bat" && w === 0 && this.t < 12));
+    const sum = open.reduce((s, k) => s + weight(k), 0);
     let r = Math.random() * sum;
-    for (const k of open) if ((r -= KINDS[k].weight) <= 0) return k;
+    for (const k of open) if ((r -= weight(k)) <= 0) return k;
     return open[0];
   }
 
   /** Just outside the view, mostly from the storm's side; at the plateau's edge they come out of the trees. */
   private offScreen(): { x: number; y: number } {
-    const side = Math.random() < 0.45 ? 0 : Math.floor(rand(1, 4));
+    const edges = this.wave?.from;
+    const side = edges ? EDGES.indexOf(pick(edges)) : Math.random() < 0.45 ? 0 : Math.floor(rand(1, 4));
     const { x: cx, y: cy } = this.cam, m = 18;
     let x: number, y: number;
     if (side === 0) { x = rand(cx, cx + VIEW.w); y = cy - m; }
@@ -515,7 +538,7 @@ class HoldLight implements Level {
 
   private add(kind: Kind, at: { x: number; y: number }): Foe {
     const hp = KINDS[kind].hp * (1 + 0.15 * Math.min(this.stage, 8));
-    const f: Foe = { kind, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", tumble: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
+    const f: Foe = { kind, size: 1, x: at.x, y: at.y, hp, t: rand(0, 2), kx: 0, ky: 0, flash: 0, flip: false, cd: { orb: 0, note: 0, star: 0, ember: 0 }, frozen: 0, hold: "ice", tumble: 0, act: rand(0, 1.5), phase: 0, popAt: -1, dead: false };
     this.foes.push(f);
     return f;
   }
@@ -533,7 +556,7 @@ class HoldLight implements Level {
       if (f.frozen > 0) {
         // frozen in a block of ice: still knocked about, but it can't move, act or bump him; the ice shatters at the end
         if ((f.frozen -= dt) <= 0)
-          this.spray(f.x, f.y - KINDS[f.kind].r, 6, f.hold === "ice"
+          this.spray(f.x, f.y - radius(f), 6, f.hold === "ice"
             ? { col: ["#ffffff", "#bfe8ff", "#7cc4ff"], speed: [30, 80], up: [30, 80], g: 300, life: [0.4, 0.7], size: [1.5, 3], kind: "shard" }
             : { col: ["#c77bff", "#ffcf4a"], speed: [20, 60], up: [20, 60], g: 300, life: [0.3, 0.6], size: [1, 2], kind: "dot" });
         f.x += f.kx * dt;
@@ -546,7 +569,7 @@ class HoldLight implements Level {
       const K = KINDS[f.kind];
       const tx = f.ring ? f.ring.x : this.x, ty = f.ring ? f.ring.y : this.y;
       const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1;
-      let sp = K.speed * easy;
+      let sp = K.speed * easy * (f.size > 1 ? GIANT.speed : 1);
       let ux = dx / d, uy = dy / d;
       if (f.ring && d < 10) f.ring = undefined;
       switch (f.kind) {
@@ -597,14 +620,14 @@ class HoldLight implements Level {
       f.ky *= Math.exp(-6 * dt);
       if (Math.abs(ux) > 0.15) f.flip = ux < 0;
       // a bump
-      if (this.playing && this.invuln <= 0 && f.tumble <= 0 && !this.helped && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < K.r + HERO.r) this.bump(f.x, f.y);
+      if (this.playing && this.invuln <= 0 && f.tumble <= 0 && !this.helped && Math.hypot(this.x - f.x, this.y - 6 - (f.y - (K.fly ? 6 : 0))) < radius(f) + HERO.r) this.bump(f.x, f.y);
     }
     // critters jostle instead of piling up on one spot
     const list = this.foes;
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
-        const b = list[j], dx = b.x - a.x, dy = b.y - a.y, r = KINDS[a.kind].r + KINDS[b.kind].r - 2;
+        const b = list[j], dx = b.x - a.x, dy = b.y - a.y, r = radius(a) + radius(b) - 2;
         if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
         const d = Math.hypot(dx, dy);
         if (d >= r || d < 0.01) continue;
@@ -621,7 +644,7 @@ class HoldLight implements Level {
     f.hp -= dmg;
     f.flash = 0.12;
     const dx = f.x - fromX, dy = f.y - fromY, d = Math.hypot(dx, dy) || 1;
-    const heavy = f.kind === "biter" ? 0.4 : 1;
+    const heavy = f.size > 1 ? 0.15 : f.kind === "biter" ? 0.4 : 1;
     f.kx += (dx / d) * knock * heavy;
     f.ky += (dy / d) * knock * heavy;
     if (f.hp <= 0) this.pop(f, true);
@@ -630,10 +653,17 @@ class HoldLight implements Level {
   private pop(f: Foe, drop: boolean): void {
     if (f.dead) return;
     f.dead = true;
-    const lift = KINDS[f.kind].fly ? 18 : 8;
+    const lift = (KINDS[f.kind].fly ? 18 : 8) * f.size;
     if (!this.fx.play(KINDS[f.kind].pop, f.x, f.y - lift)) this.fx.play("smoke", f.x, f.y - lift, { scale: 0.6 });
     if (this.sounds.pop <= 0) { this.c.sfx.sample("htl_pop", 0.22); this.sounds.pop = 0.06; }
+    if (f.size > 1) this.fx.play("flare", f.x, f.y - lift);
     if (!drop) return;
+    // a giant leaves a ring of big motes and a heart
+    if (f.size > 1) {
+      for (let i = 0; i < 6; i++) this.motes.push({ x: f.x + Math.cos(i * 1.05) * 16, y: f.y + Math.sin(i * 1.05) * 11, big: true, t: 0, pulled: false });
+      this.motes.push({ x: f.x, y: f.y, big: false, t: -1, pulled: false });
+      return;
+    }
     const luck = this.run.ups.clover;
     const n = KINDS[f.kind].motes + (Math.random() < 0.12 * luck ? 1 : 0);
     if (n >= 3) this.motes.push({ x: f.x, y: f.y, big: true, t: 0, pulled: false });
@@ -714,7 +744,7 @@ class HoldLight implements Level {
 
   /** Where a critter's middle is (flyers hover). */
   private mid(f: Foe): number {
-    return f.y - (KINDS[f.kind].fly ? 14 : 5);
+    return f.y - (KINDS[f.kind].fly ? 14 : 5) * f.size;
   }
 
   private shine(dt: number): void {
@@ -758,7 +788,7 @@ class HoldLight implements Level {
       const r = R * Math.min(1, this.beam.t / 0.3);
       for (const f of this.foes) {
         if (this.beam.hit.has(f)) continue;
-        if (Math.hypot(f.x - bx, f.y - by) - KINDS[f.kind].r <= r) {
+        if (Math.hypot(f.x - bx, f.y - by) - radius(f) <= r) {
           this.beam.hit.add(f);
           this.hurtFoe(f, this.power, bx, by, 95);
           this.fx.play("hitBlue", f.x, this.mid(f), { scale: 0.6, angle: Math.atan2(this.mid(f) - by, f.x - bx) });
@@ -772,7 +802,7 @@ class HoldLight implements Level {
         const dx = f.x - bx, dy = f.y - by, d = Math.hypot(dx, dy);
         let da = Math.abs(Math.atan2(dy, dx) - a);
         if (da > Math.PI) da = Math.PI * 2 - da;
-        if (d - KINDS[f.kind].r <= R && (da < 1.35 || d < 14)) {
+        if (d - radius(f) <= R && (da < 1.35 || d < 14)) {
           this.hurtFoe(f, this.power, bx, by, 80);
           this.fx.play("hit", f.x, f.y - 8, { flip: dx < 0, scale: 0.5 });
         }
@@ -797,7 +827,7 @@ class HoldLight implements Level {
     const gold = this.isGold("orbit"), reach = gold ? 9 : 6, dmg = this.power * (gold ? 2 : 1);
     for (const o of this.orbitSpots()) {
       for (const f of this.foes) {
-        if (f.cd.orb > 0 || f.popAt >= 0 || Math.hypot(f.x - o.x, this.mid(f) - o.y) >= KINDS[f.kind].r + reach) continue;
+        if (f.cd.orb > 0 || f.popAt >= 0 || Math.hypot(f.x - o.x, this.mid(f) - o.y) >= radius(f) + reach) continue;
         f.cd.orb = gold ? 0.25 : 0.45;
         this.hurtFoe(f, dmg, o.x, o.y, 40);
         this.fx.play("popGold", f.x, this.mid(f), { scale: 0.75 });
@@ -924,7 +954,7 @@ class HoldLight implements Level {
     const L = this.run.ups.fireworks, R = (22 + 3 * L) * this.area * (small ? 0.6 : 1), dmg = (3 + L) * this.power * (small ? 0.6 : 1);
     this.fx.play("magic", x, y, { scale: Math.max(0.5, Math.round((R / 24) * 4) / 4) });
     this.fx.play("sparkleRed", x, y, { scale: small ? 0.75 : 1.25 });
-    for (const f of this.foes) if (Math.hypot(f.x - x, this.mid(f) - y) < R + KINDS[f.kind].r) this.hurtFoe(f, dmg, x, y, 90);
+    for (const f of this.foes) if (Math.hypot(f.x - x, this.mid(f) - y) < R + radius(f)) this.hurtFoe(f, dmg, x, y, 90);
     if (this.sounds.pop <= 0) { this.c.sfx.pop(0.25); this.sounds.pop = 0.06; }
     if (!small && this.isGold("fireworks"))
       for (let i = 0; i < 4; i++) {
@@ -980,7 +1010,7 @@ class HoldLight implements Level {
       }
       for (const f of this.foes) {
         if (f.dead || f.popAt >= 0) continue;
-        const reach = KINDS[f.kind].r + (s.kind === "dart" ? 3 : 6);
+        const reach = radius(f) + (s.kind === "dart" ? 3 : 6);
         if (Math.abs(f.x - s.x) > reach || Math.abs(this.mid(f) - s.y) > reach || Math.hypot(f.x - s.x, this.mid(f) - s.y) >= reach) continue;
         if (s.kind === "dart") {
           if (s.hit?.has(f)) continue;
@@ -1011,7 +1041,7 @@ class HoldLight implements Level {
     for (const e of this.embers) {
       e.t += dt;
       for (const f of this.foes) {
-        if (f.cd.ember > 0 || f.popAt >= 0 || Math.abs(f.x - e.x) > e.r + 8 || Math.hypot(f.x - e.x, f.y - e.y) > e.r + KINDS[f.kind].r * 0.6) continue;
+        if (f.cd.ember > 0 || f.popAt >= 0 || Math.abs(f.x - e.x) > e.r + 8 || Math.hypot(f.x - e.x, f.y - e.y) > e.r + radius(f) * 0.6) continue;
         f.cd.ember = 0.4;
         this.hurtFoe(f, dmg, e.x, e.y, 15);
       }
@@ -1259,7 +1289,7 @@ class HoldLight implements Level {
       s.rot += dt * 8;
       if (was < 0.6 && s.t >= 0.6) {
         const R = s.big ? 46 : 18;
-        for (const f of this.foes) if (Math.hypot(f.x - s.x, f.y - s.y) < R + KINDS[f.kind].r) this.hurtFoe(f, (s.big ? 14 : 6) * P, s.x, s.y - 10, s.big ? 160 : 60);
+        for (const f of this.foes) if (Math.hypot(f.x - s.x, f.y - s.y) < R + radius(f)) this.hurtFoe(f, (s.big ? 14 : 6) * P, s.x, s.y - 10, s.big ? 160 : 60);
         this.waves.push({ x: s.x, y: s.y, r: s.big ? 70 : 26, t: 0, life: s.big ? 0.7 : 0.45, col: "#c9b89a", w: s.big ? 5 : 3 });
         this.spray(s.x, s.y, s.big ? 26 : 8, { col: ["#8a7a6a", "#a89884", "#6a5d52", "#d8ccb8"], speed: [30, s.big ? 160 : 90], up: [40, s.big ? 200 : 120], g: 420, life: [0.6, 1.1], size: [1.5, s.big ? 4 : 3], kind: "pebble" });
         this.spray(s.x, s.y, s.big ? 14 : 5, { col: ["rgba(235,230,220,0.8)", "rgba(200,195,190,0.7)"], speed: [20, 60], up: [5, 25], g: 0, life: [0.5, 0.9], size: [5, s.big ? 14 : 8], kind: "puff" });
@@ -1666,7 +1696,7 @@ class HoldLight implements Level {
     this.flareT = 0;
     this.flareR = 200;
     this.c.sfx.fanfare();
-    this.bannerSay(this.wave === WAVES.length - 1 ? "The light holds!" : "Wave held!");
+    this.bannerSay(this.wave?.part === 3 ? "The light holds!" : "Wave held!");
     this.c.art.run.end = { level: this.c.level, state: copyRun(this.run) };
   }
 
@@ -1677,7 +1707,7 @@ class HoldLight implements Level {
     const record = secs > this.best;
     if (record) {
       this.best = secs;
-      try { localStorage.setItem(BEST_KEY, String(secs)); } catch { /* private mode: the best just isn't kept */ }
+      try { if (!sandbox.on) localStorage.setItem(BEST_KEY, String(secs)); } catch { /* private mode: the best just isn't kept */ }
     }
     this.bannerSay(record ? `New best: ${clock(secs)}!` : `You held it ${clock(secs)}`);
     this.c.sfx.chime(5, { gain: 0.25, length: 1.2 });
@@ -1705,7 +1735,9 @@ class HoldLight implements Level {
   draw(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
     const sh = this.shake > 0.3 ? this.shake : 0;
-    const cx = Math.round((this.cam.x + rand(-sh, sh) / S) * S) / S, cy = Math.round((this.cam.y + rand(-sh, sh) / S) * S) / S;
+    // A shake stays on the ground, even in a corner: past its edge nothing is drawn and old pixels would show.
+    const look = (at: number, most: number) => Math.round(clamp(at + rand(-sh, sh) / S, 0, most) * S) / S;
+    const cx = look(this.cam.x, ARENA.w - VIEW.w), cy = look(this.cam.y, ARENA.h - VIEW.h);
     const art = () => g.setTransform(S, 0, 0, S, -cx * S, -cy * S);
     g.save();
     g.imageSmoothingEnabled = false;
@@ -1754,7 +1786,7 @@ class HoldLight implements Level {
       g.ellipse(Math.round(x), Math.round(y), r, Math.max(1.5, r * 0.4), 0, 0, Math.PI * 2);
       g.fill();
     };
-    for (const f of this.foes) if (f.popAt < 0) blob(f.x, f.y, KINDS[f.kind].r * (KINDS[f.kind].fly ? 0.7 : 1));
+    for (const f of this.foes) if (f.popAt < 0) blob(f.x, f.y, radius(f) * (KINDS[f.kind].fly ? 0.7 : 1));
     blob(this.x, this.y, 7);
   }
 
@@ -1802,6 +1834,7 @@ class HoldLight implements Level {
       g.translate(0, K.r);
     }
     if (f.flip) g.scale(-1, 1);
+    if (f.size > 1) g.scale(f.size, f.size);
     // frozen critters turn icy blue, flickering back to their own colours just before they thaw
     const icy = f.frozen > 0 && f.hold === "ice" && !(f.frozen < 0.4 && Math.floor(f.frozen * 20) % 2);
     g.drawImage(icy ? icyFrame(an.frames[fr]) : an.frames[fr], -ax, -ay);
@@ -1811,7 +1844,7 @@ class HoldLight implements Level {
       g.drawImage(an.frames[fr], -ax, -ay);
     }
     g.restore();
-    if (f.frozen > 0 && f.hold === "yarn") this.drawYarn(g, x, y - (K.fly ? 4 : 0) - K.r, K.r, f.frozen);
+    if (f.frozen > 0 && f.hold === "yarn") this.drawYarn(g, x, y - (K.fly ? 4 : 0) - radius(f), radius(f), f.frozen);
   }
 
   /** A critter tied up in Aunt Kayla's yarn. */
@@ -2593,13 +2626,10 @@ export const holdLight: MinigameDef<Art> = {
   title: "Hold the Light",
   place: "The Skybridge · Bedimurk",
   levels: WAVES.length + 1,
-  storyLevels: WAVES.length,
+  storyLevels: STORY_WAVES,
   touchPad: "stick",
   levelName: (i) => (i < WAVES.length ? `Wave ${i + 1}` : "Endless"),
-  goal: (i) =>
-    i < WAVES.length
-      ? `Hold the light for ${WAVES[i]} seconds! Your light shines by itself: just keep moving. Grab the motes the critters leave, and pick a new power each time the bar fills.`
-      : "How long can you hold the light? The shadows never stop coming. Beat your best time!",
+  goal: (i) => WAVES[i]?.goal ?? "How long can you hold the light? The shadows never stop coming. Beat your best time!",
   hint: () => "Keep moving and run round the critters, not through them. When they crowd in, press B for a big flash! When a glowing picture shows up on the snow, run over it: the family comes to help.",
   controls: () => [
     ["◀ ▶ ▲ ▼", "run (your light shines by itself)"],
@@ -2684,4 +2714,4 @@ export const holdLight: MinigameDef<Art> = {
 };
 
 /** The tables the power lab page (htl-lab.html) lays out; the game itself doesn't use this. */
-export const holdLightLab = { WEAPONS, BOOSTS, UPS, EVOS, CAKE, HELPERS, HELPER_LIST, KIND_LIST, freshRun, copyRun };
+export const holdLightLab = { ENDLESS, WEAPONS, BOOSTS, UPS, EVOS, CAKE, HELPERS, HELPER_LIST, KIND_LIST, freshRun, copyRun };

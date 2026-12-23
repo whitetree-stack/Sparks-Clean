@@ -1,24 +1,27 @@
 // Cuckoo Chaos (Region 4, the Clocktower). The great clock's little doors keep popping open: cheeky squirrels have
 // moved into the works and are stuffing acorns into the gears. Each door has a button, laid out the way the buttons
-// sit on the pad: A B X Y in a diamond on the right, and (from the fourth level) the d-pad's four on the left. Flash a
+// sit on the pad: A B X Y in a diamond on the right (FACES in framework/input.ts), and (from the fourth level) the d-pad's four on the left. Flash a
 // squirrel with its door's button before it pushes its acorn in. Leave the clock's own cuckoo bird alone, though: it is
 // only singing the hour. Later levels open two doors at once, and some squirrels peek out at one door and pop up at
-// another.
+// another. The hours themselves are in cuckooHours.ts.
 
-import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeOut, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
-import type { Button, Input } from "../framework/input";
+import { canvas, clamp, damp, drawCentred, drawCover, easeBack, easeInOut, easeOut, lerp, Particles, pick, rand, shard, softLight, trimmed, twinkle, vignette, W, type Img } from "../framework/draw";
+import { FACE_KEYS, FACES, type Button, type Input, type Spot } from "../framework/input";
 import type { Hud, Level, LevelContext, MinigameDef, Player } from "../framework/types";
+import { restored } from "../framework/progress";
 import { BoyRig, scaleForHeight, type BoyArt, type BoyDef } from "../rig/boy";
 import { loadBoy } from "../rig/boyDef";
+import { HOURS, STORY_HOURS, type Hour } from "./cuckooHours";
+import { LightBoy, loadLightBoy, type LightBoyArt } from "../rig/lightBoy";
 
 // --- the doors -------------------------------------------------------------------------------------------------------
 
-/** The opening's middle; the house around it is drawn from the cached picture. */
+/** The doorway's middle; the house around it is drawn from the cached picture. */
 interface DoorDef {
   button: Button;
   x: number;
   y: number;
-  /** Badge colour (pad colours for the faces, brass for the d-pad) and what it says. */
+  /** Badge colour (one for each spot of the faces, brass for the d-pad) and what it says. */
   colour: string;
   label: string;
   key: string;
@@ -26,54 +29,54 @@ interface DoorDef {
   left: boolean;
 }
 
+/** A right-hand door, with the button the pad has at that spot. */
+const face = (spot: Spot, x: number, y: number, colour: string): DoorDef => {
+  const button = FACES[spot];
+  return { button, x, y, colour, label: button.toUpperCase(), key: FACE_KEYS[button], left: false };
+};
+
 const DOORS: DoorDef[] = [
-  { button: "y", x: 1290, y: 380, colour: "255,210,100", label: "Y", key: "I", left: false },
-  { button: "x", x: 1075, y: 560, colour: "110,180,255", label: "X", key: "U", left: false },
-  { button: "b", x: 1505, y: 560, colour: "255,110,90", label: "B", key: "K", left: false },
-  { button: "a", x: 1290, y: 740, colour: "120,230,120", label: "A", key: "Space", left: false },
-  { button: "up", x: 640, y: 380, colour: "214,176,104", label: "▲", key: "↑", left: true },
-  { button: "left", x: 425, y: 560, colour: "214,176,104", label: "◀", key: "←", left: true },
-  { button: "right", x: 855, y: 560, colour: "214,176,104", label: "▶", key: "→", left: true },
-  { button: "down", x: 640, y: 740, colour: "214,176,104", label: "▼", key: "↓", left: true },
+  face("top", 1300, 350, "255,210,100"),
+  face("left", 1060, 562, "110,180,255"),
+  face("right", 1540, 562, "255,110,90"),
+  face("bottom", 1300, 774, "120,230,120"),
+  { button: "up", x: 590, y: 350, colour: "214,176,104", label: "▲", key: "↑", left: true },
+  { button: "left", x: 350, y: 562, colour: "214,176,104", label: "◀", key: "←", left: true },
+  { button: "right", x: 830, y: 562, colour: "214,176,104", label: "▶", key: "→", left: true },
+  { button: "down", x: 590, y: 774, colour: "214,176,104", label: "▼", key: "↓", left: true },
 ];
 
-/** The opening (an arch) and the house picture around it, in screen pixels. */
-const OPEN = { w: 108, h: 124 };
-const HOUSE = { w: 172, h: 214, ox: 86, oy: 116 };
-const CLOCK = { x: 960, y: 250, r: 108 };
+/** The most room a clock house may take, in screen pixels. The picture sets the shape. */
+const HOUSE = { w: 228, h: 292 };
+/** The clock's works between the two sets of doors: gears that turn, and stick when an acorn gets in. */
+const WORKS = { x: 945, y: 236 };
+/** How big the painted gears are drawn (both are cut to the same square), and their teeth. */
+const GEAR = { size: 230, large: 20, medium: 15, reach: 164 };
 const LANTERN = { x: 1790, y: 300, h: 260 };
 const GROUND = 1062;
 const STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 150, height: 290 }, henry: { x: 320, height: 275 } };
+/** The newer boys stand one on each side, so a lunge or the long Cutter never crosses the other brother. */
+const LIGHT_STAND: Record<Player, { x: number; height: number }> = { tristan: { x: 130, height: 300 }, henry: { x: 1770, height: 285 } };
 
 // --- the levels ------------------------------------------------------------------------------------------------------
 
-interface Stage {
-  name: string;
-  goal: string;
-  doors: 4 | 8;
-  /** Squirrels to shoo. */
-  shoo: number;
-  /** Seconds between doors opening, and how long a squirrel waits before it pushes its acorn in. */
-  gap: [number, number];
-  stay: number;
-  /** Chance that a door holds the cuckoo, that two open at once, and that a squirrel peeks first. */
-  cuckoo: number;
-  pair: number;
-  peek: number;
-}
-
-const STAGES: Stage[] = [
-  { name: "First Knock", goal: "Flash each squirrel with its door's button.", doors: 4, shoo: 8, gap: [1.3, 1.9], stay: 2.3, cuckoo: 0, pair: 0, peek: 0 },
-  { name: "Cuckoo!", goal: "The clock's cuckoo pops out too. Leave the bird alone!", doors: 4, shoo: 10, gap: [1.1, 1.7], stay: 2.1, cuckoo: 0.28, pair: 0, peek: 0 },
-  { name: "Two at Once", goal: "Sometimes two doors open together.", doors: 4, shoo: 12, gap: [1.05, 1.6], stay: 1.9, cuckoo: 0.22, pair: 0.3, peek: 0 },
-  { name: "Eight Doors", goal: "The left doors open too: they go with the d-pad.", doors: 8, shoo: 12, gap: [1.05, 1.55], stay: 2.1, cuckoo: 0.2, pair: 0.12, peek: 0 },
-  { name: "Peekaboo", goal: "Some squirrels peek out, duck, and pop up at another door.", doors: 8, shoo: 14, gap: [0.95, 1.45], stay: 1.9, cuckoo: 0.25, pair: 0.2, peek: 0.35 },
-  { name: "Busy Hour", goal: "Quicker squirrels, and more of them.", doors: 8, shoo: 16, gap: [0.85, 1.25], stay: 1.65, cuckoo: 0.25, pair: 0.3, peek: 0.3 },
-  { name: "Chime Storm", goal: "The cuckoo is singing a lot tonight. Careful!", doors: 8, shoo: 18, gap: [0.75, 1.15], stay: 1.5, cuckoo: 0.35, pair: 0.35, peek: 0.35 },
-  { name: "Midnight Rush", goal: "Every door at once, nearly. Quick eyes!", doors: 8, shoo: 20, gap: [0.65, 1.05], stay: 1.35, cuckoo: 0.3, pair: 0.45, peek: 0.4 },
-];
-const STORY_STAGES = 5;
+/** The doors in the order a clock's hand passes them: the right four, then the left four. */
+const ROUND = [0, 2, 3, 1, 4, 6, 7, 5];
+/** The door with the same place on the other side. */
+const mirrorOf = (k: number) => (k + 4) % 8;
 const COUNT_IN = 1.3;
+/** The cuckoo comes through the doorway this far along its rails: behind the frame before, in front of it after. */
+const AT_SILL = 0.4;
+/** How wide the cuckoo's picture is when it is right out, in doorways. */
+const CUCKOO_WIDE = 1.32;
+/** The throw, in seconds: he winds up, the acorn leaves his paw, he turns back, he is inside again. */
+const THROW = { wind: 0.12, go: 0.46, back: 0.74, done: 0.98 };
+/** Seconds an acorn is in the air. */
+const FLIGHT = 0.7;
+/** Where his throwing paw is in the throw picture, from the middle of his feet, and the acorn's height: in picture heights. */
+const PAW = { x: -0.53, y: -0.69, size: 0.29 };
+/** How far up a peeking squirrel comes: to his whiskers. */
+const PEEK = 0.62;
 /** After a flash at an empty door the lantern needs a moment, so mashing every button doesn't work. */
 const FIZZLE = 0.28;
 
@@ -81,21 +84,35 @@ const FIZZLE = 0.28;
 
 interface Art {
   backdrop: Img;
-  house: Img;
-  leaf: Img;
-  face: Img;
+  /** How much the backdrop is dimmed: the clock wall is painted dark already. */
+  dim: number;
+  house: House;
+  gearLarge: Img;
+  gearMedium: Img;
+  gearLargeShade: Img;
+  gearMediumShade: Img;
   squirrel: Img;
   squirrelShard: Img;
   squirrelStartled: Img;
+  /** The throw: ready, wound up with the acorn behind his head, and just after it has left his paw; each with its soft shadow, and how far across his feet are. */
+  throwing: Record<"ready" | "windup" | "thrown", { img: Img; shade: Img; feet: number }>;
+  /** The clock's bird on its sled; a dark copy for when it is inside, and its soft shadow. */
   cuckoo: Img;
+  cuckooDark: Img;
+  cuckooShade: Img;
   acorn: Img;
   lanternStopped: Img;
   lanternLit: Img;
   boys: Record<Player, { art: BoyArt; def: BoyDef }>;
+  /** The newer painted boys; used when both have all their pictures. */
+  lightBoys: Record<Player, LightBoyArt> | null;
   spark: Img;
   puff: Img;
   warm: Img;
+  /** The soft shadow under a squirrel's feet. */
+  contact: Img;
   red: Img;
+  badges: Img[];
   shard: Img;
   shardGlow: Img;
   vignette: Img;
@@ -114,9 +131,11 @@ interface Guest {
   t: number;
   age: number;
   stay: number;
-  carry: "acorn" | "shard";
-  /** Peekers: the door they pop up at next. */
+  /** What he holds; nothing once he has thrown it. */
+  carry: "acorn" | "shard" | "none";
+  /** Peekers: the door they pop up at next, and how many more peeks they take first. */
   next: number;
+  more: number;
 }
 
 interface Door {
@@ -137,6 +156,10 @@ interface Word {
 }
 
 interface Flight {
+  /** Thrown into the works, rather than dropped. */
+  steal: boolean;
+  /** How tall it is as it leaves him. */
+  size: number;
   from: { x: number; y: number };
   t: number;
   shard: boolean;
@@ -147,7 +170,7 @@ class Cuckoo implements Level {
   state: Level["state"] = "playing";
   shards = 0;
 
-  private stage: Stage;
+  private stage: Hour;
   private doors: Door[];
   private time = 0;
   private next = COUNT_IN;
@@ -155,7 +178,9 @@ class Cuckoo implements Level {
   private spawned = 0;
   private misses = 0;
   private fizzle = 0;
-  private pending: { door: number; at: number; carry: Guest["carry"] }[] = [];
+  private pending: { door: number; at: number; carry: Guest["carry"]; peeks: number }[] = [];
+  /** Which way the doors have got to, for the hours that open them in an order. */
+  private at = -1;
   private stayK: number;
   private gapK: number;
   private shardAt: number;
@@ -163,13 +188,14 @@ class Cuckoo implements Level {
   private flights: Flight[] = [];
   private fx = new Particles();
   private boys: Record<Player, BoyRig>;
+  private lightBoys: Record<Player, LightBoy> | null = null;
   private aim = { x: 1290, y: 560 };
   private raise = 0;
   private pushT = 0;
   private sway = { t: 0, v: 0 };
   private beam: { k: number; t: number } | null = null;
   private jam = 0;
-  private hands = 0;
+  private turn = 0;
   private wonT = -1;
   private lostT = -1;
   private shardT = -1;
@@ -178,16 +204,17 @@ class Cuckoo implements Level {
   private touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
   constructor(private c: LevelContext<Art>) {
-    this.stage = STAGES[Math.min(c.level, STAGES.length - 1)];
+    this.stage = HOURS[Math.min(c.level, HOURS.length - 1)];
     this.stayK = c.easy ? 1.45 : 1;
     this.gapK = c.easy ? 1.25 : 1;
     this.doors = DOORS.map((def) => ({ def, open: 0, guest: null, flash: 0, missFlash: 0, shake: 0 }));
     const hearts = c.easy ? 5 : 3;
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: this.stage.shoo, icons: [c.art.icon], active: -1, note: "" };
     this.boys = { tristan: this.makeBoy("tristan"), henry: this.makeBoy("henry") };
+    const light = c.art.lightBoys;
+    if (light) this.lightBoys = { tristan: new LightBoy(light.tristan, { ...LIGHT_STAND.tristan, ground: GROUND - 8 }), henry: new LightBoy(light.henry, { ...LIGHT_STAND.henry, ground: GROUND - 8 }) };
     // one squirrel in the second half has a light shard instead of an acorn
     this.shardAt = Math.floor(this.stage.shoo * rand(0.45, 0.75));
-    this.hands = rand(0, Math.PI * 2);
   }
 
   private makeBoy(p: Player): BoyRig {
@@ -206,7 +233,7 @@ class Cuckoo implements Level {
   }
 
   private usable(k: number): boolean {
-    return this.stage.doors === 8 || !DOORS[k].left;
+    return DOORS[k].left ? this.stage.doors === 8 : !this.stage.leftOnly;
   }
 
   private free(): number[] {
@@ -230,7 +257,7 @@ class Cuckoo implements Level {
       if (this.time >= this.next) this.spawn();
       for (const p of this.pending.filter((p) => this.time >= p.at)) {
         this.pending.splice(this.pending.indexOf(p), 1);
-        if (!this.doors[p.door].guest) this.doors[p.door].guest = this.guest("squirrel", p.carry);
+        if (!this.doors[p.door].guest) this.pop(p.door, p.carry, p.peeks);
       }
     }
 
@@ -243,7 +270,7 @@ class Cuckoo implements Level {
           if (g.kind === "squirrel" && g.t > g.stay && playing) this.steal(k);
           else if (g.kind === "peek" && g.t > g.stay) this.duck(k);
           else if (g.kind === "cuckoo" && g.t > g.stay) { g.phase = "leave"; g.t = 0; }
-        } else if (g.phase === "steal" && g.t > 0.55) { g.phase = "leave"; g.t = 0; }
+        } else if (g.phase === "steal" && g.t > THROW.done) { g.phase = "leave"; g.t = 0; g.carry = "none"; }
         else if ((g.phase === "shooed" && g.t > 0.6) || (g.phase === "leave" && g.t > 0.28) || (g.phase === "ruffled" && g.t > 0.7)) d.guest = null;
         if (g.kind === "cuckoo" && g.phase === "out" && Math.floor((g.t - 0.2) / 0.55) !== Math.floor((g.t - 0.2 - dt) / 0.55) && g.t > 0.2 && g.t < 1.4) this.coo(d);
       }
@@ -262,24 +289,29 @@ class Cuckoo implements Level {
     }
     this.fizzle = Math.max(0, this.fizzle - dt);
 
-    this.flights = this.flights.filter((f) => (f.t += dt) < 0.7);
+    this.flights = this.flights.filter((f) => {
+      f.t += dt;
+      if (f.t < FLIGHT) return true;
+      if (f.steal) this.jamGears();
+      return false;
+    });
     this.words = this.words.filter((w) => (w.t += dt) < 1.1);
     this.pushT = Math.max(0, this.pushT - dt);
     if (this.beam) { this.beam.t += dt; if (this.beam.t > 0.35) this.beam = null; }
     if (this.shardT >= 0) this.shardT += dt;
     this.jam = Math.max(0, this.jam - dt);
-    this.hands += dt * (this.jam > 0 ? 0 : 0.25);
+    this.turn += dt * (this.jam > 0 || this.lostT >= 0 ? 0 : 0.35 + Math.max(0, this.wonT) * 0.8);
     this.poseBoys(dt);
     this.fx.update(dt);
 
     this.hud.progress = Math.min(this.shooed, this.stage.shoo);
-    this.hud.note = this.stage.doors === 8 ? "◀▲▼▶ left doors · A B X Y right doors" : "";
+    this.hud.note = this.stage.leftOnly ? "◀▲▼▶ left doors" : this.stage.doors === 8 ? "◀▲▼▶ left doors · A B X Y right doors" : "";
     if (this.wonT < 0 && this.shooed >= this.stage.shoo) {
       this.wonT = 0;
       this.pending = [];
       this.c.sfx.fanfare();
       for (const d of this.doors) if (d.guest && d.guest.phase === "out") { d.guest.phase = "leave"; d.guest.t = 0; }
-      this.fx.burst(CLOCK.x, CLOCK.y, this.c.art.spark, { count: 30, speed: 420, size: 44, life: 1.1, gravity: -20 });
+      this.fx.burst(WORKS.x, WORKS.y, this.c.art.spark, { count: 30, speed: 420, size: 44, life: 1.1, gravity: -20 });
       for (let i = 0; i < 4; i++) this.c.sfx.chime(4 + (i % 2) * 3, { gain: 0.14, length: 1, delay: 0.35 + i * 0.32 });
     }
     if (this.wonT >= 0) {
@@ -295,37 +327,81 @@ class Cuckoo implements Level {
   private guest(kind: Kind, carry: Guest["carry"] = "acorn"): Guest {
     const s = this.stage.stay * this.stayK;
     const stay = kind === "cuckoo" ? 1.55 : kind === "peek" ? 0.5 : s * rand(0.9, 1.1);
-    return { kind, phase: "out", t: 0, age: 0, stay, carry, next: -1 };
+    return { kind, phase: "out", t: 0, age: 0, stay, carry, next: -1, more: 0 };
   }
 
-  /** Open a door or two. Squirrels stop coming once enough are out to finish the level. */
+  /** A squirrel turns up at a door: only peeking if he still has peeks to take. */
+  private pop(k: number, carry: Guest["carry"], peeks: number): void {
+    const elsewhere = this.free().filter((o) => o !== k);
+    const g = this.guest(peeks > 0 && elsewhere.length ? "peek" : "squirrel", carry);
+    if (g.kind === "peek") {
+      g.next = pick(elsewhere);
+      g.more = peeks - 1;
+    }
+    this.doors[k].guest = g;
+  }
+
+  /** The next door to open, out of the free ones. `first` is the one opened just before it, in the same moment. */
+  private choose(open: number[], first: number): number {
+    const { order } = this.stage;
+    if (order === "round") {
+      const ring = ROUND.filter((k) => this.usable(k));
+      for (let i = 1; i <= ring.length; i++) {
+        const at = (this.at + i) % ring.length;
+        if (open.includes(ring[at])) { this.at = at; return ring[at]; }
+      }
+    }
+    if (order === "sides") {
+      this.at = this.at === 1 ? 0 : 1;
+      const side = open.filter((k) => DOORS[k].left === (this.at === 1));
+      if (side.length) return pick(side);
+    }
+    if (order === "mirror") {
+      if (first >= 0 && open.includes(mirrorOf(first))) return mirrorOf(first);
+      const both = open.filter((k) => open.includes(mirrorOf(k)));
+      if (first < 0 && both.length) return pick(both);
+    }
+    return pick(open);
+  }
+
+  /** Open a door, or two or three. Squirrels stop coming once enough are out to finish the level. */
   private spawn(): void {
     const st = this.stage;
     this.next = this.time + rand(st.gap[0], st.gap[1]) * this.gapK;
     const need = st.shoo - this.shooed - this.squirrelsLeft();
     const free = this.free();
     if (!free.length) { this.next = this.time + 0.25; return; }
-    const two = need > 1 && free.length > 1 && Math.random() < st.pair;
-    const count = two ? 2 : 1;
+    if (need > 0 && free.length > 2 && Math.random() < (st.choir ?? 0)) return this.choir(free);
+    const roll = Math.random(), triple = st.triple ?? 0;
+    const count = Math.min(roll < triple ? 3 : roll < triple + st.pair ? 2 : 1, Math.max(1, need), free.length);
+    let last = -1;
     for (let i = 0; i < count; i++) {
       const open = this.free();
       if (!open.length) break;
-      const k = pick(open);
-      const cuckoo = this.spawned > 0 && Math.random() < st.cuckoo && !(i === 1 && this.doors.some((d) => d.guest?.kind === "cuckoo"));
+      const k = (last = this.choose(open, last));
+      const cuckoo = this.spawned > 0 && Math.random() < st.cuckoo && !(i > 0 && this.doors.some((d) => d.guest?.kind === "cuckoo"));
       if (cuckoo || need - i <= 0) {
         if (need - i <= 0 && !cuckoo) break;
         this.doors[k].guest = this.guest("cuckoo");
         continue;
       }
-      const carry = this.spawned === this.shardAt && !this.shards ? "shard" : "acorn";
-      this.spawned++;
-      if (Math.random() < st.peek && open.length > 1) {
-        const g = this.guest("peek", carry);
-        g.next = pick(open.filter((o) => o !== k));
-        this.doors[k].guest = g;
-      } else this.doors[k].guest = this.guest("squirrel", carry);
-      this.chitter();
+      this.squirrel(k);
     }
+  }
+
+  private squirrel(k: number): void {
+    const carry = this.spawned === this.shardAt && !this.shards ? "shard" : "acorn";
+    this.spawned++;
+    this.pop(k, carry, Math.random() < this.stage.peek ? this.stage.peeks ?? 1 : 0);
+    this.chitter();
+  }
+
+  /** Two or three cuckoos sing together, with one squirrel among them. */
+  private choir(free: number[]): void {
+    const doors = [...free];
+    const take = () => doors.splice(Math.floor(Math.random() * doors.length), 1)[0];
+    this.squirrel(take());
+    for (let n = Math.min(doors.length, Math.random() < 0.5 ? 2 : 3); n > 0; n--) this.doors[take()].guest = this.guest("cuckoo");
   }
 
   /** A peeker ducks, and pops up at another door a moment later. */
@@ -335,7 +411,7 @@ class Cuckoo implements Level {
     g.t = 0;
     let to = g.next;
     if (to < 0 || this.doors[to].guest || this.pending.some((p) => p.door === to)) to = pick(this.free().filter((o) => o !== k).concat([k]));
-    this.pending.push({ door: to, at: this.time + 0.4, carry: g.carry });
+    this.pending.push({ door: to, at: this.time + 0.4, carry: g.carry, peeks: g.more });
   }
 
   private flash(k: number): void {
@@ -352,9 +428,9 @@ class Cuckoo implements Level {
       this.c.sfx.whoosh({ gain: 0.18, length: 0.35, from: 700, to: 1900 });
       this.c.sfx.chime(peek ? 11 : 7 + (this.shooed % 3), { gain: 0.16, length: 0.6 });
       this.fx.burst(d.def.x, d.def.y, this.c.art.spark, { count: 12, speed: 260, size: 34, life: 0.6, gravity: 0 });
-      this.say(peek ? "Sharp eyes!" : pick(["Shoo!", "Scram!", "Off you go!", "Shoo!"]), d.def.x, d.def.y - 150, "255,222,140");
+      this.say(peek ? "Sharp eyes!" : pick(["Shoo!", "Scram!", "Off you go!", "Shoo!"]), d.def.x, d.def.y - 172, "255,222,140");
       // the acorn (or the shard) drops out as he tumbles back in
-      this.flights.push({ from: { x: d.def.x + 18, y: d.def.y + 10 }, t: 0, shard: g.carry === "shard" });
+      this.flights.push({ from: { x: d.def.x + 18, y: d.def.y + 10 }, t: 0, shard: g.carry === "shard", steal: false, size: 42 });
       if (g.carry === "shard" && !this.shards) {
         this.shards = 1;
         this.shardT = 0;
@@ -366,7 +442,7 @@ class Cuckoo implements Level {
       g.t = 0;
       d.missFlash = 1;
       d.shake = 1;
-      this.say("Not the cuckoo!", d.def.x, d.def.y - 150, "235,95,75");
+      this.say("Not the cuckoo!", d.def.x, d.def.y - 172, "235,95,75");
       this.lose();
     } else {
       // nothing there: a fizzle, and a moment before the lantern is ready again
@@ -376,19 +452,33 @@ class Cuckoo implements Level {
     }
   }
 
-  /** Too slow: the squirrel pushes his acorn into the works and the clock hands stick. */
+  /** Too slow: the squirrel pushes his acorn into the works and the gears stick. */
   private steal(k: number): void {
     const d = this.doors[k], g = d.guest!;
-    g.phase = "steal";
-    g.t = 0;
     d.missFlash = 1;
-    this.jam = 0.9;
-    this.flights.push({ from: { x: d.def.x, y: d.def.y }, t: 0, shard: g.carry === "shard" });
-    this.say("Acorn in the gears!", d.def.x, d.def.y - 150, "235,95,75");
-    this.c.sfx.thud(0.4);
     this.lose();
     // he still has to be shooed... no: he's done, so another one comes to make up the count
     this.spawned = Math.max(0, this.spawned - 1);
+    g.t = 0;
+    if (g.carry === "shard") {
+      // a shard is worth keeping: he ducks back in with it
+      g.phase = "leave";
+      this.say("He got away!", d.def.x, d.def.y - 172, "255,150,120");
+      return;
+    }
+    g.phase = "steal";
+    // the acorn leaves his paw at the end of the throw, and the gears jam when it lands
+    const { paw, size } = this.throwPose(THROW.go, d.def.x, d.def.y + this.c.art.house.open.h / 2);
+    this.flights.push({ from: paw, t: -THROW.go, shard: false, steal: true, size });
+    this.c.sfx.whoosh({ gain: 0.16, length: 0.35, from: 500, to: 1500, delay: THROW.go - 0.08 });
+  }
+
+  /** The acorn lands in the works. */
+  private jamGears(): void {
+    this.jam = 0.9;
+    this.c.sfx.thud(0.4);
+    this.say("Acorn in the gears!", WORKS.x, WORKS.y + 20, "255,150,120");
+    this.fx.burst(WORKS.x, WORKS.y, this.c.art.spark, { count: 10, speed: 300, size: 26, life: 0.45, gravity: 200 });
   }
 
   private lose(): void {
@@ -409,7 +499,7 @@ class Cuckoo implements Level {
   private coo(d: Door): void {
     this.c.sfx.chime(9, { gain: 0.12, length: 0.25 });
     this.c.sfx.chime(7, { gain: 0.12, length: 0.35, delay: 0.18 });
-    if (d.guest && d.guest.t < 0.8) this.say("Cuckoo!", d.def.x, d.def.y - 150, "200,225,255");
+    if (d.guest && d.guest.t < 0.8) this.say("Cuckoo!", d.def.x, d.def.y - 172, "200,225,255");
   }
 
   private say(text: string, x: number, y: number, colour: string): void {
@@ -432,6 +522,20 @@ class Cuckoo implements Level {
       this.aim.y = damp(this.aim.y, target.y, 10, dt);
     }
     this.raise = damp(this.raise, this.pushT > 0 ? 1 : 0.5, this.pushT > 0 ? 18 : 4, dt);
+    if (this.lightBoys) {
+      const flash = this.beam ? this.doors[this.beam.k].flash : 0;
+      for (const p of ["tristan", "henry"] as Player[]) {
+        const boy = this.lightBoys[p], active = p === this.c.player;
+        boy.dim = damp(boy.dim, active ? 0 : 0.5, 6, dt);
+        boy.aim = { ...this.aim };
+        // between flashes the light stays nearly up, ready for the next one
+        boy.raise = active ? 0.7 + this.raise * 0.3 : 0;
+        boy.lunging = active && this.pushT > 0;
+        boy.lit = active && flash > 0.02 && target ? { at: target, colour: "rgba(255,214,140,0.95)", strength: flash * 0.6 } : null;
+        boy.update(dt);
+      }
+      return;
+    }
     for (const p of ["tristan", "henry"] as Player[]) {
       const rig = this.boys[p];
       const active = p === this.c.player;
@@ -481,15 +585,19 @@ class Cuckoo implements Level {
   draw(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
     drawCover(g, a.backdrop);
-    g.fillStyle = "rgba(14,8,2,0.35)";
+    g.fillStyle = `rgba(14,8,2,${a.dim})`;
     g.fillRect(0, 0, W, 1080);
     this.drawLantern(g);
-    this.drawClock(g);
+    this.drawWorks(g);
     for (const [k, d] of this.doors.entries()) this.drawDoor(g, d, k);
     this.drawFlights(g);
     this.drawBeam(g);
-    for (const p of ["tristan", "henry"] as Player[]) if (p !== this.c.player) this.boys[p].draw(g);
-    this.boys[this.c.player].draw(g);
+    const boys = this.lightBoys ?? this.boys;
+    for (const p of ["tristan", "henry"] as Player[]) {
+      this.lightBoys?.[p].drawShadow(g);
+      if (p !== this.c.player) boys[p].draw(g);
+    }
+    boys[this.c.player].draw(g);
     this.fx.draw(g, false);
     this.fx.draw(g, true);
     this.drawShard(g);
@@ -497,110 +605,113 @@ class Cuckoo implements Level {
     g.drawImage(a.vignette, 0, 0);
   }
 
-  /** The great clock's face between the two sets of doors; its hands stick when an acorn gets in. */
-  private drawClock(g: CanvasRenderingContext2D): void {
-    const a = this.c.art;
-    const shake = this.jam > 0 ? Math.sin(this.time * 70) * 4 * this.jam : 0;
-    g.drawImage(a.face, CLOCK.x - CLOCK.r - 16 + shake, CLOCK.y - CLOCK.r - 16, (CLOCK.r + 16) * 2, (CLOCK.r + 16) * 2);
+  /** The clock's works between the two sets of doors; they shudder and stick when an acorn gets in. */
+  private drawWorks(g: CanvasRenderingContext2D): void {
+    const a = this.c.art, deg = Math.PI / 180;
+    const x = WORKS.x + (this.jam > 0 ? Math.sin(this.time * 70) * 4 * this.jam : 0), y = WORKS.y;
+    const turn = this.turn / deg;
+    const pitch = 360 / GEAR.large, small = 360 / GEAR.medium;
+    // each small gear is turned so that its gaps meet the big gear's teeth (angles run clockwise from the top)
+    const gears = [-113, 113].map((at) => ({
+      img: a.gearMedium,
+      shade: a.gearMediumShade,
+      x: x + Math.sin(at * deg) * GEAR.reach,
+      y: y - Math.cos(at * deg) * GEAR.reach,
+      rot: at + 180 - small / 2 + (small / pitch) * (at - turn),
+    }));
+    gears.push({ img: a.gearLarge, shade: a.gearLargeShade, x, y, rot: turn });
+    for (const w of gears) drawCentred(g, w.shade, w.x + 7, w.y + 11, GEAR.size, { rot: w.rot * deg, alpha: 0.5 });
+    for (const w of gears) drawCentred(g, w.img, w.x, w.y, GEAR.size, { rot: w.rot * deg });
+    // a little darker than the doors, which are what to watch
+    for (const w of gears) drawCentred(g, w.shade, w.x, w.y, GEAR.size, { rot: w.rot * deg, alpha: 0.28 });
     const won = this.wonT >= 0 ? Math.min(1, this.wonT) : 0;
-    g.save();
-    g.translate(CLOCK.x + shake, CLOCK.y);
-    g.lineCap = "round";
-    g.strokeStyle = "#2a1a0c";
-    for (const [len, w, ang] of [[CLOCK.r * 0.5, 9, this.hands / 12], [CLOCK.r * 0.78, 6, this.hands]] as const) {
-      g.lineWidth = w;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(Math.sin(ang) * len, -Math.cos(ang) * len);
-      g.stroke();
-    }
-    g.fillStyle = "#c9a24e";
-    g.beginPath();
-    g.arc(0, 0, 10, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-    if (won > 0) {
+    for (const [amount, img] of [[won * 0.8, a.warm], [Math.min(1, this.jam) * 0.7, a.red]] as const) {
+      if (amount <= 0) continue;
       g.save();
       g.globalCompositeOperation = "lighter";
-      g.globalAlpha = won * 0.8;
-      g.drawImage(a.warm, CLOCK.x - 220, CLOCK.y - 220, 440, 440);
+      g.globalAlpha = amount;
+      g.drawImage(img, x - 220, y - 220, 440, 440);
       g.restore();
     }
   }
 
   private drawDoor(g: CanvasRenderingContext2D, d: Door, k: number): void {
-    const a = this.c.art;
-    const locked = !this.usable(k);
-    const sx = d.shake > 0 ? Math.sin(this.time * 60) * 5 * d.shake : 0;
-    const x = d.def.x + sx, y = d.def.y;
-    g.save();
-    if (locked) g.globalAlpha = 0.55;
-    g.drawImage(a.house, x - HOUSE.ox, y - HOUSE.oy, HOUSE.w, HOUSE.h);
-    g.restore();
-    // what's inside, clipped to the arch
-    if (d.guest && d.open > 0.05) {
-      g.save();
-      arch(g, x, y);
-      g.clip();
-      this.drawGuest(g, d.guest, x, y);
-      g.restore();
+    const a = this.c.art, house = a.house;
+    const x = d.def.x + (d.shake > 0 ? Math.sin(this.time * 60) * 5 * d.shake : 0), y = d.def.y;
+    if (!this.usable(k)) {
+      g.drawImage(house.asleep, x - house.ox, y - house.oy, house.w, house.h);
+      return;
     }
+    const { w, h } = house.open, half = w / 2;
+    if (d.open > 0.05) {
+      // the guest stands behind the house's front, so the doorway's own edge trims him
+      g.drawImage(house.hollow, x - half, y - h / 2, w, h);
+      if (d.guest) {
+        g.save();
+        g.beginPath();
+        g.rect(x - half, y - h / 2, w, h);
+        g.clip();
+        this.drawGuest(g, d.guest, x, y);
+        g.restore();
+      }
+      g.drawImage(house.gloom, x - half, y - h / 2, w, h);
+    }
+    g.drawImage(house.front, x - house.ox, y - house.oy, house.w, house.h);
     // the two leaves swing out toward us and fold back against the frame
-    const theta = d.open * 2;
-    const half = OPEN.w / 2;
-    for (const side of [-1, 1]) {
-      const hinge = x + side * half;
-      const width = half * Math.cos(theta);
-      const shade = Math.max(0, Math.sin(theta)) * 0.55;
+    const theta = d.open * 2, shade = Math.max(0, Math.sin(theta)) * 0.55;
+    const wide = half + house.hinge;
+    for (const [side, leaf] of house.leaves.entries()) {
       g.save();
-      g.translate(hinge, y);
-      g.scale(-side * width / half || 0.001, 1);
-      g.drawImage(a.leaf, 0, -OPEN.h / 2, half, OPEN.h);
+      g.translate(x + (side ? half : -half), y - h / 2);
+      g.scale(Math.cos(theta) || 0.001, 1);
+      g.drawImage(leaf.lit, side ? -half : -house.hinge, 0, wide, h);
       if (shade > 0.01) {
-        g.fillStyle = `rgba(10,5,0,${shade})`;
-        g.fillRect(0, -OPEN.h / 2, half, OPEN.h);
+        g.globalAlpha = shade;
+        g.drawImage(leaf.dark, side ? -half : -house.hinge, 0, wide, h);
       }
       g.restore();
     }
-    if (locked) {
-      // a brass bar across the closed doors
-      g.save();
-      g.fillStyle = "rgba(150,120,70,0.9)";
-      g.strokeStyle = "rgba(40,25,10,0.9)";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.roundRect(x - half - 12, y - 8, OPEN.w + 24, 16, 6);
-      g.fill();
-      g.stroke();
-      g.restore();
+    if (d.guest?.kind === "cuckoo") {
+      const z = cuckooReach(d.guest);
+      if (z >= AT_SILL) this.drawCuckoo(g, d.guest, z, x, y + h / 2);
     }
     for (const [amount, img] of [[d.flash, a.warm], [d.missFlash * 0.8, a.red]] as const) {
       if (amount <= 0) continue;
       g.save();
       g.globalCompositeOperation = "lighter";
       g.globalAlpha = amount;
-      g.drawImage(img, x - 130, y - 130, 260, 260);
+      g.drawImage(img, x - 160, y - 160, 320, 320);
       g.restore();
     }
-    if (!locked) this.drawBadge(g, d.def, x, y + 112);
+    if (d.guest?.phase === "steal") this.drawThrow(g, d.guest, x, y + h / 2);
+    this.drawBadge(g, k, x, y + house.foot + 30);
   }
 
   private drawGuest(g: CanvasRenderingContext2D, guest: Guest, x: number, y: number): void {
-    const a = this.c.art;
-    const base = y + OPEN.h / 2;
+    const a = this.c.art, { w, h } = a.house.open;
+    const base = y + h / 2;
     if (guest.kind === "cuckoo") {
-      // slides out on its spring, bobs as it sings, slides back
-      let out = guest.phase === "out" ? easeBack(clamp(guest.t / 0.28, 0, 1)) : guest.phase === "ruffled" ? 1 - easeOut(clamp(guest.t / 0.5, 0, 1)) : 1 - clamp(guest.t / 0.25, 0, 1);
-      out = Math.max(0, out);
-      const bob = guest.phase === "out" ? Math.sin(guest.t * 11.4) * 6 : 0;
-      const ruffle = guest.phase === "ruffled" ? Math.sin(guest.t * 50) * 0.12 * (1 - guest.t / 0.7) : 0;
-      drawCentred(g, a.cuckoo, x, base - 10 - out * 58 + bob, 92 * (0.7 + 0.3 * out), { rot: ruffle, sx: 1 + ruffle });
+      const z = cuckooReach(guest);
+      // the sled's two brass rails, running back into the clock
+      g.lineCap = "round";
+      for (const side of [-1, 1]) {
+        for (const [colour, wide] of [["#3a2208", 6], ["#c08e42", 3]] as const) {
+          g.strokeStyle = colour;
+          g.lineWidth = wide;
+          g.beginPath();
+          g.moveTo(x + side * w * 0.17, base - h * 0.13);
+          g.lineTo(x + side * w * 0.31, base);
+          g.stroke();
+        }
+      }
+      if (z < AT_SILL) this.drawCuckoo(g, guest, z, x, base);
       return;
     }
-    const img = guest.phase === "shooed" ? a.squirrelStartled : guest.carry === "shard" ? a.squirrelShard : a.squirrel;
+    if (guest.phase === "steal") return; // he is out in front: drawThrow
+    const img = guest.phase === "shooed" ? a.squirrelStartled : guest.carry === "none" ? a.throwing.thrown.img : guest.carry === "shard" ? a.squirrelShard : a.squirrel;
     let up: number, rot = 0, scale = 1;
     if (guest.phase === "out") {
-      const full = guest.kind === "peek" ? 0.5 : 1;
+      const full = guest.kind === "peek" ? PEEK : 1;
       const rise = easeBack(clamp(guest.t / 0.2, 0, 1)) * full;
       up = rise + (guest.kind === "squirrel" ? Math.sin(guest.t * 7) * 0.03 : 0);
       // he leans toward the gears as his time runs out
@@ -610,56 +721,156 @@ class Cuckoo implements Level {
       up = 1 + Math.sin(Math.min(1, t * 2) * Math.PI) * 0.2 - easeOut(clamp(t * 1.4 - 0.3, 0, 1)) * 1.1;
       rot = -t * 2.4;
       scale = 1 - t * 0.35;
-    } else if (guest.phase === "steal") {
-      up = 1;
-      rot = Math.sin((guest.t / 0.55) * Math.PI) * 0.25;
     } else {
-      up = (guest.kind === "peek" ? 0.5 : 1) * (1 - clamp(guest.t / 0.25, 0, 1));
+      up = (guest.kind === "peek" ? PEEK : 1) * (1 - clamp(guest.t / 0.25, 0, 1));
     }
-    const h = 128 * scale;
-    drawCentred(g, img, x, base + h * 0.5 + 6 - up * 112, h, { rot });
+    // one scale for all his pictures, set by the first, so he never changes size; his feet stand on the sill
+    const unit = this.squirrelUnit();
+    const tall = img.height * unit * scale;
+    const feet = base - h * 0.03 + (1 - up) * h;
+    if (up > 0.6) {
+      const near = clamp((up - 0.6) / 0.4, 0, 1) * (guest.phase === "shooed" ? 1 - guest.t / 0.6 : 1);
+      g.save();
+      g.globalAlpha = near;
+      g.drawImage(a.contact, x - w * 0.54, base - h * 0.155, w * 1.0, h * 0.22);
+      g.restore();
+    }
+    if (guest.carry === "none") {
+      // on his way in after the throw: his feet stay where the throw left them
+      const wide = (tall * img.width) / img.height, dir = facing(x);
+      drawCentred(g, img, x + dir * (this.stance() - (a.throwing.thrown.feet - 0.5) * wide), feet - tall / 2, tall, { flip: dir < 0 });
+    } else drawCentred(g, img, x, feet - tall / 2, tall, { rot });
   }
 
-  private drawBadge(g: CanvasRenderingContext2D, def: DoorDef, x: number, y: number): void {
+  /** Screen pixels to one of the squirrel pictures' pixels. */
+  private squirrelUnit(): number {
+    const { house, squirrel } = this.c.art, { w, h } = house.open;
+    return Math.min((h * 0.95) / squirrel.height, (w * 1.08) / squirrel.width);
+  }
+
+  /** Where the middle of his feet goes, from the middle of the doorway, so the poses of the throw share one spot. */
+  private stance(): number {
+    const { ready } = this.c.art.throwing;
+    return (ready.feet - 0.5) * ready.img.width * this.squirrelUnit();
+  }
+
+  /** A throwing squirrel `t` seconds in: which picture, how far out he is, how he stands, and where his empty paw is. */
+  private throwPose(t: number, x: number, base: number) {
+    const { house, throwing } = this.c.art;
+    const z = t < THROW.back ? easeOut(clamp(t / 0.26, 0, 1)) : 1 - easeInOut(clamp((t - THROW.back) / (THROW.done - THROW.back), 0, 1));
+    const pose = t < THROW.wind ? throwing.ready : t < THROW.go ? throwing.windup : throwing.thrown;
+    // he dips, leans back as he winds up, then whips forward and settles
+    let lean: number, stretch: number;
+    if (t < THROW.wind) {
+      const k = t / THROW.wind;
+      lean = -0.04 * k;
+      stretch = 1 - 0.07 * k;
+    } else if (t < THROW.go) {
+      const k = easeOut((t - THROW.wind) / (THROW.go - THROW.wind));
+      lean = -0.04 - 0.1 * k;
+      stretch = 0.95 + 0.08 * k;
+    } else {
+      const k = easeOut(clamp((t - THROW.go) / (THROW.back - THROW.go), 0, 1));
+      lean = 0.17 * (1 - k);
+      stretch = 0.93 + 0.07 * k;
+    }
+    const tall = pose.img.height * this.squirrelUnit() * lerp(1, 1.1, z);
+    const foot = lerp(base - house.open.h * 0.03, base + 6, z);
+    // painted throwing left; at the left-hand doors he turns round, toward the gears
+    const dir = facing(x);
+    const at = x + dir * this.stance();
+    const paw = { x: at + dir * (PAW.x + lean * PAW.y) * tall, y: foot + PAW.y * tall * stretch };
+    return { pose, z, tall, foot, lean, stretch, dir, at, paw, size: PAW.size * tall };
+  }
+
+  /** The squirrel out over the sill, in front of the frame, throwing his acorn at the gears. */
+  private drawThrow(g: CanvasRenderingContext2D, guest: Guest, x: number, base: number): void {
+    const p = this.throwPose(guest.t, x, base), { img, shade } = p.pose;
+    const wide = (p.tall * img.width) / img.height;
+    const put = (picture: Img, dx: number, dy: number, alpha: number) => {
+      g.save();
+      g.globalAlpha = alpha;
+      g.transform(p.dir, 0, p.dir * p.lean, p.stretch, p.at + dx, p.foot + dy);
+      g.drawImage(picture, -wide * p.pose.feet, -p.tall, wide, p.tall);
+      g.restore();
+    };
+    put(shade, 9, 11, 0.5 * p.z);
     g.save();
-    g.fillStyle = `rgba(${def.colour},0.95)`;
-    g.strokeStyle = "rgba(30,20,10,0.85)";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(x, y, 26, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
+    g.globalAlpha = 0.6 + 0.4 * p.z;
+    g.drawImage(this.c.art.contact, p.at - wide * 0.5, p.foot - 11, wide, 22);
+    g.restore();
+    put(img, 0, 0, 1);
+  }
+
+  /** The cuckoo on its sled, `z` of the way from the back of the clock (0) to right out over the sill (1). */
+  private drawCuckoo(g: CanvasRenderingContext2D, guest: Guest, z: number, x: number, base: number): void {
+    const a = this.c.art, { w, h } = a.house.open;
+    const scale = lerp(0.56, 1, z), wide = w * CUCKOO_WIDE * scale, tall = (wide * a.cuckoo.height) / a.cuckoo.width;
+    const foot = lerp(base - h * 0.1, base + 7, z);
+    // it bows as it sings, and shudders when it is flashed; the sled stays put
+    const bow = guest.phase === "out" && guest.t > 0.42 ? Math.max(0, Math.sin((guest.t - 0.42) * 11.4)) * 0.09 : 0;
+    const lean = guest.phase === "ruffled" ? Math.sin(guest.t * 50) * 0.1 * (1 - guest.t / 0.7) : bow;
+    const put = (img: Img, dx: number, dy: number, alpha: number) => {
+      if (alpha <= 0) return;
+      g.save();
+      g.globalAlpha = alpha;
+      g.transform(1, 0, lean, 1 - bow * 0.5, x + dx, foot + dy);
+      g.drawImage(img, -wide / 2, -tall, wide, tall);
+      g.restore();
+    };
+    if (z >= AT_SILL) {
+      // out in front of the house: its shadow falls on the frame behind it and on the shelf below
+      const out = (z - AT_SILL) / (1 - AT_SILL);
+      put(a.cuckooShade, 5 + 7 * out, 6 + 8 * out, 0.55 * Math.min(1, out * 2));
+      g.save();
+      g.globalAlpha = Math.min(1, out * 2);
+      g.drawImage(a.contact, x - wide * 0.5, foot - 9, wide, 22);
+      g.restore();
+    }
+    put(a.cuckoo, 0, 0, 1);
+    put(a.cuckooDark, 0, 0, clamp(1 - z / AT_SILL, 0, 1) * 0.7);
+  }
+
+  private drawBadge(g: CanvasRenderingContext2D, k: number, x: number, y: number): void {
+    const { def } = this.doors[k], badge = this.c.art.badges[k];
+    g.drawImage(badge, x - BADGE / 2, y - BADGE / 2, BADGE, BADGE);
+    g.save();
     g.fillStyle = "#fffaf0";
-    g.font = def.left ? "700 26px Alegreya, serif" : "700 32px Cinzel, serif";
+    g.strokeStyle = "rgba(30,18,6,0.75)";
+    g.lineWidth = 5;
+    g.lineJoin = "round";
+    g.font = def.left ? "700 26px Alegreya Variable, serif" : "700 32px Cinzel Variable, serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
+    g.strokeText(def.label, x, y + 2);
     g.fillText(def.label, x, y + 2);
     if (!this.padSeen && !this.touch) {
-      g.font = "600 22px Alegreya, serif";
+      g.font = "600 22px Alegreya Variable, serif";
       g.strokeStyle = "rgba(20,12,4,0.85)";
       g.lineWidth = 5;
-      g.strokeText(def.key, x + 52, y + 2);
+      g.textAlign = "left";
+      g.strokeText(def.key, x + 42, y + 2);
       g.fillStyle = "#f3e6c4";
-      g.fillText(def.key, x + 52, y + 2);
+      g.fillText(def.key, x + 42, y + 2);
     }
     g.restore();
   }
 
-  /** Acorns: one falling from a shooed squirrel, or one flying into the clock's works. */
+  /** Acorns: one falling from a shooed squirrel, or one thrown into the works. */
   private drawFlights(g: CanvasRenderingContext2D): void {
     for (const f of this.flights) {
-      const t = f.t / 0.7;
-      if (f.shard) continue;
-      const steal = this.doors.some((d) => d.guest?.phase === "steal" && Math.hypot(d.def.x - f.from.x, d.def.y - f.from.y) < 2);
-      let x: number, y: number;
-      if (steal) {
-        x = lerp(f.from.x, CLOCK.x, easeOut(t));
-        y = lerp(f.from.y, CLOCK.y, t) - Math.sin(t * Math.PI) * 120;
+      if (f.t < 0 || f.shard) continue; // still in his paw; a dropped shard has its own moment
+      const t = f.t / FLIGHT, img = this.c.art.acorn;
+      if (f.steal) {
+        // off the way he throws and up, bending over into the works; nearest us in the middle
+        const dir = facing(f.from.x);
+        const bend = { x: f.from.x - dir * Math.max(70, Math.abs(f.from.x - WORKS.x) * 0.5), y: Math.min(f.from.y, lerp(f.from.y, WORKS.y, 0.6)) - 100 };
+        const q = 1 - t, x = q * q * f.from.x + 2 * q * t * bend.x + t * t * WORKS.x, y = q * q * f.from.y + 2 * q * t * bend.y + t * t * WORKS.y;
+        const size = lerp(f.size, 34, t) * (1 + 0.35 * Math.sin(t * Math.PI));
+        drawCentred(g, img, x, y, size, { rot: -dir * t * 9 });
       } else {
-        x = f.from.x + t * 40;
-        y = f.from.y + t * t * 260;
+        drawCentred(g, img, f.from.x + t * 40, f.from.y + t * t * 260, f.size, { rot: t * 6, alpha: 1 - Math.max(0, t - 0.8) * 5 });
       }
-      drawCentred(g, this.c.art.acorn, x, y, 34, { rot: t * 6, alpha: 1 - Math.max(0, t - 0.8) * 5 });
     }
   }
 
@@ -680,7 +891,7 @@ class Cuckoo implements Level {
   private drawBeam(g: CanvasRenderingContext2D): void {
     if (!this.beam) return;
     const rig = this.boys[this.c.player];
-    const from = rig.tip.x || rig.tip.y ? rig.tip : rig.shoulders[1];
+    const from = this.lightBoys?.[this.c.player].tip ?? (rig.tip.x || rig.tip.y ? rig.tip : rig.shoulders[1]);
     const to = this.doors[this.beam.k].def;
     const t = this.beam.t / 0.35;
     const colour = this.c.player === "henry" ? "255,214,130" : "255,150,110";
@@ -705,7 +916,7 @@ class Cuckoo implements Level {
     for (const w of this.words) {
       const t = w.t / 1.1;
       g.globalAlpha = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-      g.font = `700 ${Math.round(46 + 8 * (1 - t))}px Cinzel, serif`;
+      g.font = `700 ${Math.round(46 + 8 * (1 - t))}px Cinzel Variable, serif`;
       g.lineWidth = 8;
       g.strokeStyle = "rgba(20,12,4,0.85)";
       g.strokeText(w.text, w.x, w.y - t * 50);
@@ -717,7 +928,7 @@ class Cuckoo implements Level {
 
   private drawLantern(g: CanvasRenderingContext2D): void {
     const a = this.c.art;
-    const light = clamp((this.c.cleared + Math.min(1, this.shooed / this.stage.shoo)) / this.c.levels, 0, 1);
+    const light = restored(this.c.level, STORY_HOURS, this.shooed / this.stage.shoo);
     if (light > 0.02) {
       g.save();
       g.globalCompositeOperation = "lighter";
@@ -730,24 +941,245 @@ class Cuckoo implements Level {
   }
 }
 
+/** Which way a throwing squirrel is turned at `x`: 1 as painted (to the left), -1 mirrored, so it is always toward the gears. */
+const facing = (x: number) => (x < WORKS.x ? -1 : 1);
+
+/** How far out the cuckoo's sled is: 0 at the back of the clock, 1 right out over the sill. */
+function cuckooReach({ phase, t }: Guest): number {
+  if (phase === "out") return easeInOut(clamp(t / 0.42, 0, 1));
+  if (phase === "ruffled") return t < 0.22 ? 1 : 1 - easeOut(clamp((t - 0.22) / 0.3, 0, 1));
+  return 1 - clamp(t / 0.22, 0, 1);
+}
+
 const mix = (p: { x: number; y: number }, q: { x: number; y: number }, t: number) => ({ x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t) });
 
-/** The door's opening: straight sides and a round top. */
-function arch(g: CanvasRenderingContext2D, x: number, y: number): void {
-  const hw = OPEN.w / 2, top = y - OPEN.h / 2 + hw;
-  g.beginPath();
-  g.moveTo(x - hw, y + OPEN.h / 2);
-  g.lineTo(x - hw, top);
-  g.arc(x, top, hw, Math.PI, 0);
-  g.lineTo(x + hw, y + OPEN.h / 2);
-  g.closePath();
+// --- the clock house, made ready once ----------------------------------------------------------------------------------
+
+/** Pictures are kept at twice the size they are drawn, so they stay sharp on a bigger screen. */
+const FINE = 2;
+const BADGE = 76;
+
+interface House {
+  /** The front with its shadow on the wall and the doorway cut out, how big it is drawn, and where in it the doorway's middle is. */
+  front: Img;
+  w: number;
+  h: number;
+  ox: number;
+  oy: number;
+  /** From the doorway's middle down to the bottom of the house. */
+  foot: number;
+  /** The doorway's size on screen, and the dark inside. */
+  open: { w: number; h: number };
+  hollow: Img;
+  /** Laid over whoever is inside: the frame's shade, deepest under the arch. */
+  gloom: Img;
+  /** The left and right doors, and a dark copy of each that shades them as they swing. */
+  leaves: { lit: Img; dark: Img }[];
+  /** How far the doors' hinges reach past the doorway on each side. */
+  hinge: number;
+  /** The whole house shut and dim: the d-pad's doors before their level. */
+  asleep: Img;
+}
+
+/**
+ * Finds the doorway in a picture of a house: the black (or see-through) patch its middle sits in. Returns its box and
+ * a mask of it, or null when the middle isn't a doorway.
+ */
+function findDoorway(house: HTMLCanvasElement): { x: number; y: number; w: number; h: number; mask: HTMLCanvasElement } | null {
+  const { width, height } = house;
+  const px = house.getContext("2d")!.getImageData(0, 0, width, height).data;
+  const dark = (i: number) => px[i * 4 + 3] < 40 || px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11 < 20;
+  // start from the middle, or a little below it (a tall roof puts the doorway low)
+  const from = [0.5, 0.56, 0.62, 0.68].map((v) => Math.round(height * v) * width + (width >> 1)).find(dark);
+  if (from === undefined) return null;
+  const seen = new Uint8Array(width * height), stack = [from];
+  seen[from] = 1;
+  let x0 = width, y0 = height, x1 = 0, y1 = 0, count = 0;
+  while (stack.length) {
+    const i = stack.pop()!, x = i % width, y = (i / width) | 0;
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1) return null; // leaked out past the house
+    count++;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    for (const j of [i - 1, i + 1, i - width, i + width]) if (!seen[j] && dark(j)) { seen[j] = 1; stack.push(j); }
+  }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  if (w < width * 0.25 || h < height * 0.25 || count < w * h * 0.6) return null;
+  const mask = canvas(width, height), m = mask.getContext("2d")!, out = m.createImageData(width, height);
+  for (let i = 0; i < seen.length; i++) if (seen[i]) out.data[i * 4 + 3] = 255;
+  m.putImageData(out, 0, 0);
+  return { x: x0, y: y0, w, h, mask };
+}
+
+/** The same shape, filled with near-black: for shadows and shading. */
+function silhouette(img: Img): HTMLCanvasElement {
+  const c = canvas(img.width, img.height), g = c.getContext("2d")!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#0a0500";
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** A copy with soft edges; `by` is a part of its width. Made once: a live blur is too slow on a handheld. */
+function blurred(img: Img, by: number): HTMLCanvasElement {
+  const c = canvas(img.width, img.height), g = c.getContext("2d")!;
+  g.filter = `blur(${Math.max(1, Math.round(img.width * by))}px)`;
+  g.drawImage(img, 0, 0);
+  return c;
+}
+
+/** A copy `tall` pixels high: the shard squirrel is from another sheet, so it is brought to the size of the rest. */
+function resized(img: Img, tall: number): HTMLCanvasElement {
+  const c = canvas(Math.round((img.width * tall) / img.height), tall), g = c.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** How far across a picture (0 to 1) the middle of the feet is, from its lowest rows. */
+function footing(img: Img): number {
+  const deep = Math.ceil(img.height * 0.05), c = canvas(img.width, deep), g = c.getContext("2d")!;
+  g.drawImage(img, 0, deep - img.height);
+  const px = g.getImageData(0, 0, c.width, deep).data;
+  let from = c.width, to = -1;
+  for (let i = 0; i < c.width * deep; i++) if (px[i * 4 + 3] > 128) { from = Math.min(from, i % c.width); to = Math.max(to, i % c.width); }
+  return to < 0 ? 0.5 : (from + to + 1) / 2 / c.width;
+}
+
+/** A pair of doors measured just above their foot: how wide they are there, and where their middle is. */
+function bodyWidth(doors: Img): { w: number; middle: number } {
+  const row = canvas(doors.width, 1), g = row.getContext("2d")!;
+  g.drawImage(doors, 0, -Math.round(doors.height * 0.95));
+  const px = g.getImageData(0, 0, row.width, 1).data;
+  let from = -1, to = -1;
+  for (let x = 0; x < row.width; x++) if (px[x * 4 + 3] > 128) { if (from < 0) from = x; to = x; }
+  if (to - from < doors.width / 2) return { w: doors.width, middle: doors.width / 2 };
+  return { w: to - from + 1, middle: (from + to + 1) / 2 };
+}
+
+/** Sizes the house, cuts its doorway out, and fits the doors to it. Null when no doorway can be found in the picture. */
+function buildHouse(picture: Img, doors: Img): House | null {
+  const s = Math.min(HOUSE.w / picture.width, HOUSE.h / picture.height);
+  const pw = Math.round(picture.width * s * FINE), ph = Math.round(picture.height * s * FINE);
+  const plain = canvas(pw, ph);
+  plain.getContext("2d")!.drawImage(picture, 0, 0, pw, ph);
+  const door = findDoorway(plain);
+  if (!door) return null;
+
+  const pad = 28 * FINE;
+  const front = canvas(pw + pad * 2, ph + pad * 2), f = front.getContext("2d")!;
+  f.save();
+  f.shadowColor = "rgba(0,0,0,0.7)";
+  f.shadowBlur = 16 * FINE;
+  f.shadowOffsetX = 6 * FINE;
+  f.shadowOffsetY = 9 * FINE;
+  f.drawImage(plain, 0, 0, pw, ph, pad, pad, pw, ph);
+  f.restore();
+  f.globalCompositeOperation = "destination-out";
+  // a pixel wider all round, so no black rim is left
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) f.drawImage(door.mask, pad + dx, pad + dy);
+
+  // inside: a dim wooden box with a low warm light, and a floor for the guest to stand on
+  const hollow = canvas(door.w, door.h), n = hollow.getContext("2d")!;
+  const floor = door.h * 0.86;
+  const back = n.createRadialGradient(door.w / 2, door.h * 0.62, 0, door.w / 2, door.h * 0.62, door.h * 0.7);
+  back.addColorStop(0, "#80502a");
+  back.addColorStop(0.5, "#4a2b15");
+  back.addColorStop(1, "#1a0d06");
+  n.fillStyle = back;
+  n.fillRect(0, 0, door.w, door.h);
+  n.fillStyle = "rgba(20,9,3,0.45)";
+  for (let i = 1; i < 6; i++) n.fillRect((door.w * i) / 6 - FINE / 2, 0, FINE, floor);
+  const boards = n.createLinearGradient(0, floor, 0, door.h);
+  boards.addColorStop(0, "#3a2110");
+  boards.addColorStop(1, "#8a5a30");
+  n.fillStyle = boards;
+  n.fillRect(0, floor, door.w, door.h - floor);
+
+  const gloom = canvas(door.w, door.h), o = gloom.getContext("2d")!;
+  for (const [x0, y0, x1, y1, dark] of [[0, 0, 0, door.h * 0.5, 0.6], [0, 0, door.w * 0.22, 0, 0.5], [door.w, 0, door.w * 0.78, 0, 0.5]]) {
+    const edge = o.createLinearGradient(x0, y0, x1, y1);
+    edge.addColorStop(0, `rgba(14,6,2,${dark})`);
+    edge.addColorStop(1, "rgba(14,6,2,0)");
+    o.fillStyle = edge;
+    o.fillRect(0, 0, door.w, door.h);
+  }
+
+  // the doors' own width is read near their foot, below the hinges, which lap over the frame
+  const body = bodyWidth(doors), k = door.w / body.w;
+  const hinge = Math.round(((doors.width - body.w) / 2) * k);
+  const leaves = [0, 1].map((side) => {
+    const lit = canvas(Math.round(door.w / 2) + hinge, door.h);
+    const w = lit.width / k;
+    lit.getContext("2d")!.drawImage(doors, side ? body.middle : body.middle - w, 0, w, doors.height, 0, 0, lit.width, lit.height);
+    return { lit, dark: silhouette(lit) };
+  });
+
+  const asleep = canvas(front.width, front.height), z = asleep.getContext("2d")!;
+  z.drawImage(hollow, pad + door.x, pad + door.y);
+  z.drawImage(front, 0, 0);
+  leaves.forEach(({ lit }, side) => z.drawImage(lit, pad + door.x + (side ? door.w - lit.width + hinge : -hinge), pad + door.y));
+  z.globalCompositeOperation = "source-atop";
+  z.fillStyle = "rgba(12,7,3,0.62)";
+  z.fillRect(0, 0, asleep.width, asleep.height);
+
+  return {
+    front, hollow, gloom, leaves, asleep,
+    hinge: hinge / FINE,
+    w: front.width / FINE, h: front.height / FINE,
+    ox: (pad + door.x + door.w / 2) / FINE, oy: (pad + door.y + door.h / 2) / FINE,
+    foot: (ph - door.y - door.h / 2) / FINE,
+    open: { w: door.w / FINE, h: door.h / FINE },
+  };
+}
+
+/** A door's button: a coloured stone in a brass ring. The letter is drawn over it. */
+function drawButton(colour: string): HTMLCanvasElement {
+  const s = BADGE * FINE, c = canvas(s, s), g = c.getContext("2d")!, m = s / 2;
+  const disc = (r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.arc(m, m, r * FINE, 0, Math.PI * 2); g.fill(); };
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.7)";
+  g.shadowBlur = 5 * FINE;
+  g.shadowOffsetY = 3 * FINE;
+  const brass = g.createLinearGradient(0, m - 30 * FINE, 0, m + 30 * FINE);
+  brass.addColorStop(0, "#f3d58c");
+  brass.addColorStop(0.45, "#a87a34");
+  brass.addColorStop(1, "#5e3d14");
+  disc(30, brass);
+  g.restore();
+  disc(25, "#2a1a0a");
+  disc(23.5, `rgb(${colour})`);
+  const round = g.createRadialGradient(m, m - 12 * FINE, 2 * FINE, m, m, 24 * FINE);
+  round.addColorStop(0, "rgba(255,255,255,0.4)");
+  round.addColorStop(0.5, "rgba(255,255,255,0)");
+  round.addColorStop(1, "rgba(30,10,0,0.55)");
+  disc(23.5, round);
+  return c;
 }
 
 // --- stand-in pictures, drawn once (real art replaces each one when it's in) -----------------------------------------
 
+/** The stand-in house's measurements: its doorway, with the house around it. */
+const PLAIN = { w: 172, h: 214, ox: 86, oy: 116, open: { w: 108, h: 124 } };
+
+/** A doorway: straight sides and a round top. */
+function arch(g: CanvasRenderingContext2D, x: number, y: number): void {
+  const { w, h } = PLAIN.open, hw = w / 2, top = y - h / 2 + hw;
+  g.beginPath();
+  g.moveTo(x - hw, y + h / 2);
+  g.lineTo(x - hw, top);
+  g.arc(x, top, hw, Math.PI, 0);
+  g.lineTo(x + hw, y + h / 2);
+  g.closePath();
+}
+
 function drawHouse(): HTMLCanvasElement {
-  const c = canvas(HOUSE.w, HOUSE.h), g = c.getContext("2d")!;
-  const x = HOUSE.ox, y = HOUSE.oy;
+  const c = canvas(PLAIN.w * FINE, PLAIN.h * FINE), g = c.getContext("2d")!;
+  g.scale(FINE, FINE);
+  const x = PLAIN.ox, y = PLAIN.oy;
   // roof
   g.fillStyle = "#4a2c16";
   g.strokeStyle = "#2a170a";
@@ -755,7 +1187,7 @@ function drawHouse(): HTMLCanvasElement {
   g.beginPath();
   g.moveTo(6, y - 58);
   g.lineTo(x, 4);
-  g.lineTo(HOUSE.w - 6, y - 58);
+  g.lineTo(PLAIN.w - 6, y - 58);
   g.closePath();
   g.fill();
   g.stroke();
@@ -765,24 +1197,21 @@ function drawHouse(): HTMLCanvasElement {
   g.beginPath();
   g.moveTo(18, y - 62);
   g.lineTo(x, 16);
-  g.lineTo(HOUSE.w - 18, y - 62);
+  g.lineTo(PLAIN.w - 18, y - 62);
   g.stroke();
   // the front
-  const body = g.createLinearGradient(0, y - 60, 0, HOUSE.h);
+  const body = g.createLinearGradient(0, y - 60, 0, PLAIN.h);
   body.addColorStop(0, "#7a4a24");
   body.addColorStop(1, "#4e2e14");
   g.fillStyle = body;
   g.strokeStyle = "#2a170a";
   g.lineWidth = 4;
   g.beginPath();
-  g.roundRect(14, y - 62, HOUSE.w - 28, HOUSE.h - (y - 62) - 22, 6);
+  g.roundRect(14, y - 62, PLAIN.w - 28, PLAIN.h - (y - 62) - 22, 6);
   g.fill();
   g.stroke();
-  // the hollow behind the doors
-  const hollow = g.createRadialGradient(x, y + 10, 10, x, y, OPEN.h * 0.7);
-  hollow.addColorStop(0, "#2a1a10");
-  hollow.addColorStop(1, "#0c0704");
-  g.fillStyle = hollow;
+  // the doorway: black, which buildHouse cuts out
+  g.fillStyle = "#000";
   arch(g, x, y);
   g.fill();
   g.strokeStyle = "#c9a24e";
@@ -793,76 +1222,39 @@ function drawHouse(): HTMLCanvasElement {
   g.strokeStyle = "#2a170a";
   g.lineWidth = 3;
   g.beginPath();
-  g.roundRect(x - OPEN.w / 2 - 14, y + OPEN.h / 2 - 2, OPEN.w + 28, 14, 4);
+  g.roundRect(x - PLAIN.open.w / 2 - 14, y + PLAIN.open.h / 2 - 2, PLAIN.open.w + 28, 14, 4);
   g.fill();
   g.stroke();
   return c;
 }
 
-function drawLeaf(): HTMLCanvasElement {
-  const w = OPEN.w / 2, h = OPEN.h;
-  const c = canvas(w, h), g = c.getContext("2d")!;
-  // the leaf hinges at x = 0 (its outer edge); the arch top is cut from its far side
-  g.save();
-  g.translate(w, 0);
-  g.scale(-1, 1);
-  g.beginPath();
-  g.moveTo(0, h);
-  g.lineTo(0, w);
-  g.arc(w, w, w, Math.PI, Math.PI * 1.5);
-  g.lineTo(w, h);
-  g.closePath();
-  g.restore();
+/** Both doors, shut. */
+function drawDoors(): HTMLCanvasElement {
+  const { w, h } = PLAIN.open;
+  const c = canvas(w * FINE, h * FINE), g = c.getContext("2d")!;
+  g.scale(FINE, FINE);
   const wood = g.createLinearGradient(0, 0, w, 0);
   wood.addColorStop(0, "#8e5a2c");
-  wood.addColorStop(1, "#6e4220");
+  wood.addColorStop(0.5, "#6e4220");
+  wood.addColorStop(1, "#8e5a2c");
   g.fillStyle = wood;
-  g.fill();
   g.strokeStyle = "#2a170a";
   g.lineWidth = 3;
+  arch(g, w / 2, h / 2);
+  g.fill();
   g.stroke();
-  g.strokeStyle = "rgba(40,22,8,0.5)";
   g.lineWidth = 2;
-  for (const px of [w * 0.35, w * 0.7]) {
+  for (const px of [0.18, 0.34, 0.5, 0.66, 0.82]) {
     g.beginPath();
-    g.moveTo(px, 14);
-    g.lineTo(px, h - 4);
+    g.moveTo(px * w, 14);
+    g.lineTo(px * w, h - 4);
     g.stroke();
   }
-  // the knob, near the middle edge
   g.fillStyle = "#d9b25e";
-  g.beginPath();
-  g.arc(w - 10, h * 0.6, 5, 0, Math.PI * 2);
-  g.fill();
-  return c;
-}
-
-function drawFace(r: number): HTMLCanvasElement {
-  const s = (r + 16) * 2, c = canvas(s, s), g = c.getContext("2d")!;
-  const m = s / 2;
-  g.fillStyle = "#3a2410";
-  g.beginPath();
-  g.arc(m, m, r + 14, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = "#c9a24e";
-  g.lineWidth = 6;
-  g.stroke();
-  const face = g.createRadialGradient(m, m - 20, 10, m, m, r);
-  face.addColorStop(0, "#f6ead0");
-  face.addColorStop(1, "#d8c49c");
-  g.fillStyle = face;
-  g.beginPath();
-  g.arc(m, m, r, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#3a2410";
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2;
-    const big = i % 3 === 0;
-    g.save();
-    g.translate(m + Math.sin(ang) * (r - 16), m - Math.cos(ang) * (r - 16));
-    g.rotate(ang);
-    g.fillRect(-(big ? 4 : 2), -(big ? 12 : 7), big ? 8 : 4, big ? 24 : 14);
-    g.restore();
+  for (const px of [w / 2 - 9, w / 2 + 9]) {
+    g.beginPath();
+    g.arc(px, h * 0.6, 4.5, 0, Math.PI * 2);
+    g.fill();
   }
   return c;
 }
@@ -1018,54 +1410,74 @@ export const cuckooChaos: MinigameDef<Art> = {
   id: "cuckoo_chaos",
   title: "Cuckoo Chaos",
   place: "The Clocktower · Dad",
-  levels: STAGES.length,
-  storyLevels: STORY_STAGES,
+  levels: HOURS.length,
+  storyLevels: STORY_HOURS,
   touchPad: "stickFaces",
   levelName: (i) => `Hour ${i + 1}`,
-  goal: (i) => (STAGES[i] ? `${STAGES[i].name}. ${STAGES[i].goal} Shoo ${STAGES[i].shoo} squirrels.` : "Shoo the squirrels out of the clock."),
+  goal: (i) => (HOURS[i] ? `${HOURS[i].name}. ${HOURS[i].goal} Shoo ${HOURS[i].shoo} squirrels.` : "Shoo the squirrels out of the clock."),
   hint: () => "Watch for the tail, then press the button under that door. The blue bird is the clock's cuckoo: let it sing.",
   controls: (i) => [
-    ["A B X Y", "flash the door with that button"],
-    ...(((STAGES[i]?.doors ?? 4) === 8 ? [["◀ ▲ ▼ ▶", "flash the left doors"]] : []) as [string, string][]),
+    ...((HOURS[i]?.leftOnly ? [] : [["A B X Y", "flash the door with that button"]]) as [string, string][]),
+    ...(((HOURS[i]?.doors ?? 4) === 8 ? [["◀ ▲ ▼ ▶", "flash the left doors"]] : []) as [string, string][]),
   ],
   doneText: "Every squirrel is shooed, the acorns are out of the gears, and the cuckoo sings the hour in peace!",
   music: ["arcade", "game_cuckoo_chaos_2", "game_book_catch_2"],
 
   async load(image) {
-    const want = (name: string) => image(`minigames/cuckoo_chaos/${name}`).then((img) => (img ? trimmed(img) : null));
-    const [backdrop, stopped, lit, squirrelArt, shardArt, startledArt, cuckooArt, acornArt] = await Promise.all([
+    const want = (name: string, pad?: number) => image(`minigames/cuckoo_chaos/${name}`).then((img) => (img ? trimmed(img, pad) : null));
+    const [wall, interior, gearLarge, gearMedium, stopped, lit, houseArt, doorsArt, squirrelArt, shardArt, startledArt, windupArt, throwArt, cuckooArt, acornArt] = await Promise.all([
+      image("minigames/cuckoo_chaos/bg"),
       image("minigames/clocktower/interior"),
+      image("minigames/gear_fit/gear_large"),
+      image("minigames/gear_fit/gear_medium"),
       image("minigames/shared/lantern_time_stopped"),
       image("minigames/shared/lantern_time_lit"),
+      want("house"),
+      want("doors", 0),
       want("squirrel"),
       want("squirrel_shard"),
       want("squirrel_startled"),
+      want("squirrel_windup"),
+      want("squirrel_throw"),
       want("cuckoo"),
       want("acorn"),
     ]);
     const [tristan, henry] = await Promise.all([loadBoy(image, "tristan"), loadBoy(image, "henry")]);
+    const [lightT, lightH] = await Promise.all([loadLightBoy(image, "tristan"), loadLightBoy(image, "henry")]);
     const acorn = acornArt ?? drawAcorn();
     const shardImg = shard();
     const squirrel = squirrelArt ?? drawSquirrel("acorn", acorn, shardImg);
+    const shaded = (img: Img) => ({ img, shade: blurred(silhouette(img), 0.02), feet: footing(img) });
+    const cuckoo = cuckooArt ?? drawCuckoo();
+    const none = canvas(1, 1);
     const icon = canvas(80, 80);
-    icon.getContext("2d")!.drawImage(squirrel, 0, 0, 80, 80 * (squirrel.height / squirrel.width));
+    drawCentred(icon.getContext("2d")!, squirrel, 40, 40, Math.min(80, (80 * squirrel.height) / squirrel.width));
     return {
-      backdrop: backdrop ?? standIn(1920, 1080, "#3a2a18"),
-      house: drawHouse(),
-      leaf: drawLeaf(),
-      face: drawFace(CLOCK.r),
+      backdrop: wall ?? interior ?? standIn(1920, 1080, "#3a2a18"),
+      dim: wall ? 0.12 : 0.35,
+      house: (houseArt && doorsArt && buildHouse(houseArt, doorsArt)) || buildHouse(drawHouse(), drawDoors())!,
+      gearLarge: gearLarge ?? none,
+      gearMedium: gearMedium ?? none,
+      gearLargeShade: gearLarge ? silhouette(gearLarge) : none,
+      gearMediumShade: gearMedium ? silhouette(gearMedium) : none,
       squirrel,
-      squirrelShard: shardArt ?? drawSquirrel("shard", acorn, shardImg),
+      squirrelShard: shardArt ? resized(shardArt, squirrel.height) : drawSquirrel("shard", acorn, shardImg),
       squirrelStartled: startledArt ?? drawSquirrel("startled", acorn, shardImg),
-      cuckoo: cuckooArt ?? drawCuckoo(),
+      throwing: { ready: shaded(squirrel), windup: shaded(windupArt ?? squirrel), thrown: shaded(throwArt ?? squirrel) },
+      cuckoo,
+      cuckooDark: silhouette(cuckoo),
+      cuckooShade: blurred(silhouette(cuckoo), 0.02),
       acorn,
       lanternStopped: stopped ? trimmed(stopped) : standIn(120, 240, "#8a7a5a"),
       lanternLit: lit ? trimmed(lit) : standIn(120, 240, "#f0d08a"),
       boys: { tristan, henry },
+      lightBoys: lightT && lightH ? { tristan: lightT, henry: lightH } : null,
       spark: twinkle("255,214,130"),
       puff: softLight("rgba(200,190,170,0.6)", 64),
+      contact: softLight("rgba(4,1,0,1)", 64),
       warm: softLight("rgba(255,200,120,0.85)", 128),
       red: softLight("rgba(235,70,50,0.9)", 128),
+      badges: DOORS.map((d) => drawButton(d.colour)),
       shard: shardImg,
       shardGlow: softLight("rgba(255,240,190,0.9)", 128),
       vignette: vignette(0.4),

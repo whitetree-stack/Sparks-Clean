@@ -375,6 +375,28 @@
       "minigames/skybridge/henry_glow"
     ]
   },
+  "tristan_back_aim": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "minigames/boys/tristan_wait",
+      "minigames/boys/tristan_level",
+      "minigames/boys/tristan_diagonal",
+      "minigames/boys/tristan_steep"
+    ]
+  },
+  "henry_back_aim": {
+    "rows": 1,
+    "cols": 4,
+    "align": "bottom",
+    "files": [
+      "minigames/boys/henry_wait",
+      "minigames/boys/henry_level",
+      "minigames/boys/henry_diagonal",
+      "minigames/boys/henry_steep"
+    ]
+  },
   "book_catch_book": {
     "rows": 1,
     "cols": 2,
@@ -412,6 +434,26 @@
       "minigames/shared/pickup_quickfire",
       "minigames/shared/pickup_beacon_ward",
       "minigames/shared/pickup_flare_shard"
+    ]
+  },
+  "cuckoo_chaos_squirrel": {
+    "rows": 2,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/cuckoo_chaos/squirrel",
+      "minigames/cuckoo_chaos/squirrel_startled",
+      "minigames/cuckoo_chaos/squirrel_windup",
+      "minigames/cuckoo_chaos/squirrel_throw"
+    ]
+  },
+  "cuckoo_chaos_house": {
+    "rows": 1,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "minigames/cuckoo_chaos/house",
+      "minigames/cuckoo_chaos/doors"
     ]
   },
   "shelf_sort_books": {
@@ -644,6 +686,17 @@
       "sprites/logan_everyday_cheering",
       "sprites/logan_everyday_nervous",
       "sprites/logan_everyday_waving"
+    ]
+  },
+  "story_items": {
+    "rows": 2,
+    "cols": 2,
+    "align": "center",
+    "files": [
+      "items/game_book",
+      "items/crystal_chip",
+      "items/pebble",
+      "items/checkers_board"
     ]
   }
 }

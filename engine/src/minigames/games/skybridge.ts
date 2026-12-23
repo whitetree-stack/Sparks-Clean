@@ -7,7 +7,7 @@
 // The boys are the same pixel heroes as The Climb, 4x; the world is Ryan's snowy pixel tileset at the same scale
 // (drops/minigames/skybridge/tiles_*.png, drawn by ../platformer/skyTerrain.ts) with five parallax mountain layers,
 // swaying grass and candle stands for G-Mom's lantern posts. Rules in ../platformer/physics.ts, shared play in ../platformer/runner.ts, maps in
-// skybridgeLevels.ts.
+// skybridgeLevels.ts (the story's four) and skybridgeMoreLevels.ts (the Minigames page's other 36).
 
 import { canvas, clamp, damp, rand, softLight, vignette, type Img } from "../framework/draw";
 import type { Input } from "../framework/input";
@@ -17,16 +17,11 @@ import { PLANK_RISE, drawBackdrop, drawPlankRun, drawSkyTerrain } from "../platf
 import { loadHeroes } from "../platformer/hero";
 import { Cell, crumblesUnder, P, riding, TILE, type Mover } from "../platformer/physics";
 import { Runner, S, VIEW, type RunnerArt } from "../platformer/runner";
-import { parse, STORY_STRETCHES, STRETCHES, type Parsed, type Track } from "./skybridgeLevels";
+import { BEAT, GHOST, GUST, gustClock, moverAt, parse, STORY_STRETCHES, STRETCHES, windAt, type Parsed, type Track } from "./skybridgeLevels";
 import { loadSkyFoes, SkyFoes, type SkyFoeArt, type SkyFoeHost } from "./skyFoes";
 import type { FxName } from "../platformer/fx";
 
 const CRACK = { shake: 0.45, gone: 3.5 };
-/** Light planks: a 4 s beat, showing for the first 2.6 s (blinking in the last 0.6). */
-const GHOST = { beat: 4, on: 2.6, warn: 0.6 };
-/** Gusts: calm, streaks as a warning, then the push. */
-const GUST = { calm: 2.6, warn: 0.8, blow: 1.8, push: 50 };
-const MOVER_SPEED = 30;
 /** The gate's columns stand this far either side of its middle (art px). */
 const GATE_GAP = 34;
 
@@ -68,15 +63,11 @@ interface Fragment {
   /** Cracked: seconds since first stood on (-1 not yet), and seconds left gone. */
   t: number;
   gone: number;
-  /** Light planks: the beat's offset. */
-  phase: number;
 }
 
 interface Moving {
   m: Mover;
   track: Track;
-  period: number;
-  t: number;
 }
 
 class Skybridge extends Runner<Art> {
@@ -86,12 +77,14 @@ class Skybridge extends Runner<Art> {
   private frags: Fragment[] = [];
   private fragAt = new Map<number, Fragment>();
   private moving: Moving[];
+  /** The moving planks' clock (slower in easy mode). */
+  private moverT = 0;
   private foes: SkyFoes;
   private host: SkyFoeHost;
   private got: boolean[];
   private gotT: number[];
   private posts: { x: number; y: number; lit: number; used: boolean }[];
-  private winds: { from: number; to: number; dir: 1 | -1; t: number; streaks: { x: number; y: number; len: number }[] }[];
+  private winds: { from: number; to: number; dir: 1 | -1; streaks: { x: number; y: number; len: number }[] }[];
   private cam = { x: 0, y: 0 };
   private gateNudge = -1;
   private beam = 0;
@@ -108,30 +101,27 @@ class Skybridge extends Runner<Art> {
     super(c, L.grid, L.start);
     this.L = L;
     this.findFragments();
-    this.moving = L.tracks.map((track) => {
-      const m: Mover = { x: track.x, y: track.y, w: track.w, dx: 0, dy: 0 };
-      const span = Math.max(1, track.hi - track.lo);
-      const period = Math.max(3, (2 * span) / MOVER_SPEED);
-      // start the swing where the map put the plank
-      const at = clamp(((track.axis === "x" ? track.x : track.y) - track.lo) / span, 0, 1);
-      const t = (Math.acos(1 - 2 * at) / (2 * Math.PI)) * period;
-      return { m, track, period, t };
-    });
+    this.moving = L.tracks.map((track) => ({ track, m: { x: track.x, y: track.y, w: track.w, dx: 0, dy: 0 } }));
     L.grid.movers = this.moving.map((v) => v.m);
     this.foes = new SkyFoes(L.foes, c.art.foes);
     this.host = this.foeHost();
     this.got = L.shards.map(() => false);
     this.gotT = L.shards.map(() => -1);
     this.posts = L.posts.map((p) => ({ ...p, lit: 0, used: false }));
-    this.winds = (stretch.wind ?? []).map((w, i) => ({ ...w, t: i * 2.1, streaks: [] }));
+    this.winds = (stretch.wind ?? []).map((w) => ({ ...w, streaks: [] }));
     const hearts = c.easy ? 5 : 3;
     this.hud = { hearts, heartsMax: hearts, progress: 0, goal: L.shards.length, icons: [c.art.icon], active: -1, note: "" };
     this.cam = this.camTarget();
     this.midY = Math.max(0, (L.grid.h * TILE - VIEW.h) / 2);
     const keep = [L.start, L.gate, ...L.posts, ...L.shards, ...L.foes].map((p) => Math.floor(p.x / TILE));
-    if (c.art.tiles) this.terrain = drawSkyTerrain(L.grid, { sky: c.art.tiles, deco: c.art.deco }, keep);
-    // grass on the rock tops, now and then
     const g = L.grid, rockAt = (x: number, y: number) => g.cells[y * g.w + x] === Cell.Rock;
+    // no tall trees where a ledge or a plank hangs low overhead
+    const under: number[] = [];
+    for (let x = 0; x < g.w; x++)
+      for (let y = 9; y < g.h; y++)
+        if (rockAt(x, y) && !rockAt(x, y - 1) && [2, 3, 4, 5, 6, 7, 8].some((k) => g.cells[(y - k) * g.w + x] !== Cell.Empty)) { under.push(x); break; }
+    if (c.art.tiles) this.terrain = drawSkyTerrain(g, { sky: c.art.tiles, deco: c.art.deco }, [...keep, ...under]);
+    // grass on the rock tops, now and then
     for (let y = 1; y < g.h; y++)
       for (let x = 0; x < g.w; x++)
         if (rockAt(x, y) && !rockAt(x, y - 1) && g.cells[(y - 1) * g.w + x] === Cell.Empty && ((x * 7919 + y * 104729) % 100) < 22 && !keep.includes(x))
@@ -148,7 +138,7 @@ class Skybridge extends Runner<Art> {
         if (!kind) continue;
         let end = cx;
         while (end + 1 < g.w && kindOf(g.cells[cy * g.w + end + 1]) === kind) end++;
-        const f: Fragment = { kind, cx0: cx, cx1: end, cy, t: -1, gone: 0, phase: -cx * 0.11 };
+        const f: Fragment = { kind, cx0: cx, cx1: end, cy, t: -1, gone: 0 };
         this.frags.push(f);
         for (let x = cx; x <= end; x++) this.fragAt.set(cy * g.w + x, f);
         cx = end;
@@ -204,19 +194,18 @@ class Skybridge extends Runner<Art> {
   }
 
   private moveMovers(h: number): void {
-    for (const v of this.moving) {
-      v.t += h * this.speed;
-      const k = 0.5 - 0.5 * Math.cos((2 * Math.PI * v.t) / v.period);
-      const pos = v.track.lo + (v.track.hi - v.track.lo) * k;
-      const m = v.m;
-      if (v.track.axis === "x") { m.dx = pos - m.x; m.dy = 0; m.x = pos; }
-      else { m.dy = pos - m.y; m.dx = 0; m.y = pos; }
+    this.moverT += h * this.speed;
+    for (const { m, track } of this.moving) {
+      const to = moverAt(track, this.moverT);
+      m.dx = to.x - m.x;
+      m.dy = to.y - m.y;
+      m.x = to.x;
+      m.y = to.y;
     }
   }
 
   private ghostOn(f: Fragment): boolean {
-    const k = (((this.time + f.phase) % GHOST.beat) + GHOST.beat) % GHOST.beat;
-    return k < GHOST.on;
+    return BEAT.on(this.time, f.cx0);
   }
 
   private updateGhosts(): void {
@@ -233,19 +222,12 @@ class Skybridge extends Runner<Art> {
   }
 
   private windAt(x: number): number {
-    const cx = x / TILE;
-    for (const w of this.winds) {
-      if (cx < w.from || cx > w.to) continue;
-      const k = w.t % (GUST.calm + GUST.warn + GUST.blow);
-      if (k > GUST.calm + GUST.warn) return w.dir * GUST.push * (this.c.easy ? 0.7 : 1);
-    }
-    return 0;
+    return windAt(this.winds, x, this.time) * (this.c.easy ? 0.7 : 1);
   }
 
   private updateWind(dt: number): void {
-    for (const w of this.winds) {
-      w.t += dt;
-      const k = w.t % (GUST.calm + GUST.warn + GUST.blow);
+    for (const [i, w] of this.winds.entries()) {
+      const k = gustClock(i, this.time);
       const busy = k > GUST.calm ? (k > GUST.calm + GUST.warn ? 1 : 0.35) : 0;
       if (busy && Math.random() < dt * 40 * busy) {
         const x0 = w.dir > 0 ? Math.max(w.from * TILE, this.cam.x) - 20 : Math.min((w.to + 1) * TILE, this.cam.x + VIEW.w) + 20;
@@ -466,7 +448,7 @@ class Skybridge extends Runner<Art> {
       const x = f.cx0 * TILE, w = (f.cx1 - f.cx0 + 1) * TILE, y = f.cy * TILE;
       if (x + w < cx - 10 || x > cx + VIEW.w + 10) continue;
       if (f.kind === "ghost") {
-        const k = (((this.time + f.phase) % GHOST.beat) + GHOST.beat) % GHOST.beat;
+        const k = BEAT.at(this.time, f.cx0);
         const on = k < GHOST.on;
         const fadeIn = Math.min(1, k / 0.25);
         const blink = on && k > GHOST.on - GHOST.warn ? (Math.floor(k * 10) % 2 ? 0.45 : 0.9) : 0.95;

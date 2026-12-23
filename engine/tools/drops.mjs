@@ -5,6 +5,7 @@
 //   drops/pictures/<name>.png                      ->  assets/images/pictures/<name>.webp
 //   drops/sprites/<who>_<outfit>_<face>.png        ->  assets/images/sprites/<name>.webp, on the sprite canvas
 //                                                      (and its twins: <name>_down, <name>_talk, <name>_down_talk)
+//   drops/items/<name>.png                         ->  assets/images/items/<name>.webp, trimmed to the object
 //   drops/minigames/<game>/<name>.png              ->  assets/images/minigames/<game>/<name>.webp, see-through kept
 //                                                      (tiles_<name>.png tile sheets and pixel_<name>.png sprite sheets: lossless, never resized)
 //   drops/videos/<name>.mp4                        ->  assets/clips/story/<name>.webm
@@ -28,7 +29,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, parse, relative, resolve, sep } from "node:path";
-import { CANVAS, fitSprite } from "../src/engine/sprites.mjs";
+import { CANVAS, fitCloseUp, fitSprite } from "../src/engine/sprites.mjs";
 import { sliceSheets } from "./sheets.mjs";
 import { cutCreatures } from "./creatures.mjs";
 
@@ -114,9 +115,21 @@ for (const drop of files("minigames", PICTURE)) {
     "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
 }
 
+// --- items: the objects the story shows ("# item:"), trimmed to what is drawn, so each fills its place ------------
+for (const drop of files("items", PICTURE)) {
+  if (!NAME.test(drop.name)) { notes.push(`items/${drop.name}: use lower-case letters, digits, "-" and "_" in the name; left alone`); continue; }
+  const dest = join(ASSETS, "images", "items", `${drop.name}.webp`);
+  if (!stale(drop, dest)) { same.push(`items/${drop.name}`); continue; }
+  const m = measure(drop.path);
+  if (!m) { failed.push(`items/${drop.name}: needs a see-through background round the object`); continue; }
+  run(`items/${drop.name}`, dest, ["-i", drop.path,
+    "-vf", `format=rgba,crop=${m.right - m.left + 1}:${m.feet - m.top + 1}:${m.left}:${m.top},scale='min(1000,iw)':'min(1000,ih)':force_original_aspect_ratio=decrease:flags=lanczos`,
+    "-frames:v", "1", "-c:v", "libwebp", "-quality", "92"]);
+}
+
 // --- sprites --------------------------------------------------------------------------------------------------
 
-/** The figure in a picture with a see-through background: its top, its feet, and the middle of its feet. */
+/** The figure in a picture with a see-through background: its top, its feet, its sides, and the middle of its feet. */
 function measure(path) {
   let width, height, raw;
   try {
@@ -128,12 +141,12 @@ function measure(path) {
   }
   if (!width || raw.length < width * height) return null;
   const solid = (x, y) => raw[y * width + x] > 24;
-  let top = -1, bottom = -1, clear = 0;
+  let top = -1, bottom = -1, clear = 0, first = width, last = -1;
   for (let y = 0; y < height; y++) {
     let any = false;
     for (let x = 0; x < width; x++) {
       if (raw[y * width + x] < 8) clear++;
-      if (!any && solid(x, y)) any = true;
+      if (solid(x, y)) { any = true; first = Math.min(first, x); last = Math.max(last, x); }
     }
     if (any) { if (top < 0) top = y; bottom = y; }
   }
@@ -143,12 +156,15 @@ function measure(path) {
   for (let y = Math.round(bottom - 0.15 * (bottom - top)); y <= bottom; y++) {
     for (let x = 0; x < width; x++) if (solid(x, y)) { left = Math.min(left, x); right = Math.max(right, x); }
   }
-  return { top, feet: bottom, middle: (left + right) / 2 };
+  return { top, feet: bottom, left: first, right: last, middle: (left + right) / 2 };
 }
 
 // Where each sprite's face is, to line a character's sprites up on their faces (see fitSprite).
 const ANCHORS = JSON.parse(readFileSync(new URL("./sprite-anchors.json", import.meta.url), "utf8"));
 delete ANCHORS["//"];
+// How tall each close-up's whole figure would be in its picture (see fitCloseUp), and the outfits drawn that way.
+const CLOSEUPS = JSON.parse(readFileSync(new URL("./closeups.json", import.meta.url), "utf8"));
+const CLOSE_OUTFITS = new Set(CLOSEUPS.outfits);
 for (const drop of files("sprites", PICTURE)) {
   const named = SPRITE.exec(drop.name);
   if (!named) { notes.push(`sprites/${drop.name}: a sprite is named <who>_<outfit>_<face>, as in pip_everyday_happy; left alone`); continue; }
@@ -156,10 +172,22 @@ for (const drop of files("sprites", PICTURE)) {
   if (!stale(drop, dest)) { same.push(drop.name); continue; }
   const m = measure(drop.path);
   if (!m) { notes.push(`sprites/${drop.name}: no see-through background found; not placed`); continue; }
+  // Close-ups (head to thighs) run off the bottom of the canvas, at the size their figure really is.
+  if (CLOSE_OUTFITS.has(named[2])) {
+    const fit = fitCloseUp(m, CLOSEUPS[drop.name]);
+    if (!CLOSEUPS[drop.name]) notes.push(`sprites/${drop.name}: not measured yet (tools/closeups.json), so its size is a guess`);
+    place(drop, dest, fit);
+    continue;
+  }
   if (m.feet - m.top < 900) notes.push(`sprites/${drop.name}: the figure is only ${m.feet - m.top} px tall, so it will look soft; make it larger`);
   // A talking twin is its still with another mouth, so it is placed exactly as the still is.
   const { scale, x, y, anchored } = fitSprite(drop.name.replace(/_talk$/, ""), m, ANCHORS);
   if (!anchored && ANCHORS[drop.name]) notes.push(`sprites/${drop.name}: drawn again since its face was measured (tools/sprite-anchors.json), so it stands on its feet without lining up`);
+  place(drop, dest, { scale, x, y });
+}
+
+/** Scales a picture and puts it on the sprite canvas with its corner at x, y. */
+function place(drop, dest, { scale, x, y }) {
   const pad = 4000;
   run(`sprites/${drop.name}`, dest, ["-i", drop.path, "-vf",
     `format=rgba,scale=iw*${scale.toFixed(5)}:-1:flags=lanczos,pad=iw+${2 * pad}:ih+${2 * pad}:${pad}:${pad}:color=black@0,`

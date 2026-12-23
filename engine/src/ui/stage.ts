@@ -3,7 +3,7 @@
 // debug display.
 
 import type { ClipPool } from "../engine/clipPool";
-import type { DirectorUI, GameOutcome, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
+import type { DirectorUI, GameOutcome, ItemCue, NameRequest, Placeholder, SpriteCue, StageEffect } from "../engine/director";
 import { stageFx } from "./effects";
 import { stageTunnel } from "./tunnel";
 import { splitSpeaker } from "../engine/names";
@@ -14,7 +14,6 @@ import { config } from "../config";
 import { showFace } from "../minigames/rig/figure";
 import { figureFor, loadFigures } from "./figures";
 
-/** How one sprite of a character gives way to another (config.ts: spriteChange). */
 /**
  * Big faces on still sprites ease to a calmer one after a beat, as the figures do (rig/figure.ts: EASE); the first
  * face here that the character has is used, else the default face. Ryan 2026-12-14: big expressions were held too long.
@@ -26,15 +25,6 @@ const STILL_EASE: Record<string, string[]> = {
 const STILL_EASE_MS = 2400;
 /** The longest a change of face waits for its new picture to be decoded, so it can fade rather than pop. */
 const DECODE_WAIT_MS = 350;
-
-function spriteChangeFade(): { out: number; outDelay: number; in: number; delay: number } {
-  const dip = config.spriteDipMs;
-  // The new face starts a few frames late, nearly invisible: its first paint (a big picture through the tint filter)
-  // takes up to about 150 ms on the Flip 2, which made the fade jump a third to half way. The old one stays until it is covered.
-  if (config.spriteChange === "dissolve") return { out: 1, outDelay: 440, in: 240, delay: 200 };
-  if (config.spriteChange === "dip") return { out: dip, outDelay: 0, in: dip, delay: dip };
-  return { out: 1, outDelay: 0, in: 1, delay: 0 };
-}
 
 export class StageUI implements DirectorUI {
   /** The names the characters go by right now. */
@@ -135,12 +125,16 @@ export class StageUI implements DirectorUI {
     // A crossfade: the new one comes up over the old, which goes only once it is covered (no dimming half way).
     const hold = dipMs ? Math.round(dipMs / 5) : 0;
     const half = dipMs ? (dipMs - hold) / 2 : 0;
-    view.imageFade = dipMs ? { out: half, outDelay: 0, in: half, delay: half + hold } : { out: 1, outDelay: ms, in: ms, delay: 0 };
+    // A crossfade waits for the people on the old picture to go, so they never stand in front of themselves on the new one.
+    const url = path === null ? null : assetUrl(path);
+    const lead = !dipMs && url !== view.image && view.sprites.length ? SPRITE_EXIT.clear : 0;
+    view.imageFade = dipMs ? { out: half, outDelay: 0, in: half, delay: half + hold } : { out: 1, outDelay: lead + ms, in: ms, delay: lead };
+    // With a dip the people change exactly as the picture does; with a crossfade they go before it and come after it.
+    this.sceneFade = dipMs ? { ...view.imageFade } : { out: SPRITE_EXIT.clear, outDelay: 0, in: SPRITE_EXIT.in, delay: lead + ms * 0.8 };
     clearTimeout(this.dipTimer);
     view.imageDip = Boolean(dipMs && path);
     if (view.imageDip) this.dipTimer = setTimeout(() => (view.imageDip = false), dipMs);
     view.imagePush = 0;
-    const url = path === null ? null : assetUrl(path);
     if (url !== view.image) this.scene++;
     view.image = url;
     this.sceneChanged = true;
@@ -149,7 +143,7 @@ export class StageUI implements DirectorUI {
 
   /** Counts the pictures shown: sprites put on a new picture are new sprites, and come and go with it. */
   private scene = 0;
-  /** Counts sprite changes: a character's new sprite is drawn over the old one while it fades in. */
+  /** Counts sprite changes, so the newest sprite lies on top. */
   private generation = 0;
   private tintSeq = 0;
 
@@ -165,6 +159,8 @@ export class StageUI implements DirectorUI {
 
   /** Set by image(): sprites that arrive with a new picture come and go with it. */
   private sceneChanged = false;
+  /** How the sprites change with that picture. */
+  private sceneFade = { ...view.imageFade };
   private tints = new Map<string, number[]>();
 
   /** Sprite pictures loaded ahead, held so the browser keeps them decoded (director.ts: render). */
@@ -253,8 +249,8 @@ export class StageUI implements DirectorUI {
       const calm = this.calmed.get(s.who);
       return calm ? { ...s, path: calm.to, talk: this.twinOf(calm.to) } : s;
     });
-    // A new face fades in over the old one; if its picture is not decoded yet it would pop in partway through the
-    // fade (seen on the Flip 2), so the change waits for it, briefly. A new picture of the room takes them with it.
+    // A new face replaces the old one in a single frame, so the change waits, briefly, for its picture to be decoded.
+    // A new picture of the room takes them with it.
     const ticket = ++this.ticket;
     const onScreen = new Set(view.sprites.map((s) => s.src));
     const waits = this.sceneChanged ? [] : list.filter((s) => !onScreen.has(assetUrl(s.path)) && !this.decoded.has(s.path)).map((s) => this.decode(s.path));
@@ -264,6 +260,18 @@ export class StageUI implements DirectorUI {
     });
   }
 
+  /** Where the objects on show are, until they change ("# item:"). */
+  private itemCue = "";
+  items(cue: ItemCue | null): void {
+    const { key = "", from = null, paths = [], held = null, given = false, x = 0, y = 0, width = 0, height = 0 } = cue ?? {};
+    const now = JSON.stringify(cue);
+    if (now === this.itemCue) return;
+    this.itemCue = now;
+    // Kept when they go, so they sink back to whoever had them last.
+    if (cue) view.itemFrom = from;
+    view.item = cue && { key, srcs: paths.map(assetUrl), held, given, x, y, width, height };
+  }
+
   private pending: Promise<void> = Promise.resolve();
   /** Resolves once a change of sprites waiting on its pictures is on the stage (for save thumbnails). */
   settled(): Promise<void> {
@@ -271,15 +279,28 @@ export class StageUI implements DirectorUI {
   }
 
   private show(list: SpriteCue[]): void {
-    // With a new picture they change exactly as it does (dip or crossfade). On the same picture, someone who is no
-    // longer there walks off, easing out of frame while fading, and whoever stays glides to their new place
-    // (SPRITE_EXIT). Otherwise, a change of face: a cut, a dip or a dissolve (config.ts: spriteChange).
-    const leaving = this.sceneChanged ? [] : [...new Set(view.sprites.map((s) => s.who))].filter((who) => !list.some((s) => s.who === who));
-    view.spriteLeaving = leaving;
-    view.spriteGlide = !this.sceneChanged;
-    view.spriteFade = this.sceneChanged
-      ? { ...view.imageFade }
-      : leaving.length ? { out: SPRITE_EXIT.ms, outDelay: 0, in: 200, delay: 0 } : spriteChangeFade();
+    // With a new picture they change as image() worked out. On the same picture nobody is ever drawn
+    // twice: a change of face or pose swaps the picture inside the same sprite, someone who leaves fades before the
+    // others close up, and someone who arrives fades in once they have (SPRITE_EXIT).
+    const here = [...new Map(view.sprites.map((s) => [s.who, s.at.x])).entries()].sort((a, b) => a[1] - b[1]).map(([who]) => who);
+    const coming = [...list].sort((a, b) => a.x - b.x).map((s) => s.who);
+    const staying = here.filter((who) => coming.includes(who));
+    // People changing places would walk through each other: everyone fades out and comes back in the new order.
+    const shuffled = !this.sceneChanged && staying.join() !== coming.filter((who) => here.includes(who)).join();
+    if (shuffled) this.scene++;
+    const gone = this.sceneChanged || shuffled ? [] : here.filter((who) => !coming.includes(who));
+    // Whoever is outermost leaves by that side; someone with others on both sides fades where they stand.
+    view.spriteLeaving = Object.fromEntries(gone.map((who) => {
+      const i = here.indexOf(who), left = !here.slice(0, i).some((w) => staying.includes(w)), right = !here.slice(i + 1).some((w) => staying.includes(w));
+      return [who, left === right ? 0 : left ? -1 : 1];
+    }));
+    const wait = gone.length ? SPRITE_EXIT.wait : 0;
+    view.spriteGlide = this.sceneChanged || shuffled ? null : wait;
+    const moved = staying.some((who) => Math.abs(view.sprites.find((s) => s.who === who)!.at.x - list.find((s) => s.who === who)!.x) > 0.005);
+    // A figure that has to turn into a still (or another outfit) is a new sprite in the same place: also one, then the other.
+    const recast = list.some((s) => view.sprites.some((old) => old.who === s.who && (old.figure?.outfit ?? "") !== (figureShows(s) ? s.outfit : "")));
+    const clear = Math.max(shuffled || recast ? SPRITE_EXIT.out : 0, shuffled ? 0 : wait + (moved ? SPRITE_EXIT.ms * 0.7 : 0));
+    view.spriteFade = this.sceneChanged ? this.sceneFade : { out: SPRITE_EXIT.out, outDelay: 0, in: SPRITE_EXIT.in, delay: clear };
     this.sceneChanged = false;
     const tint = this.tintFor(view.image ?? "");
     const generation = ++this.generation % 999_000;
@@ -290,16 +311,18 @@ export class StageUI implements DirectorUI {
     const { shift, drop } = SPRITE_SHADOW;
     const wide = (CANVAS.width / CANVAS.height) * 100, half = wide / 2;
     view.sprites = layered(list).map((s) => {
-      // A figure keeps one canvas across changes of face (it shows the change itself); a still is a new picture.
+      // One element per character for as long as the picture stays, whatever face or pose they change to.
       const figure = figureShows(s) ? { outfit: s.outfit, emotion: s.face || config.defaultFace } : null;
       return {
       // A new picture makes new sprites, so they fade with it even when the character has not changed.
-      key: figure ? `${s.who}|figure:${s.outfit}|${this.scene}` : `${s.who}|${s.path}|${this.scene}`,
+      key: `${s.who}|${figure ? `figure:${s.outfit}` : "still"}|${this.scene}`,
       at: { x: s.x, top: s.top, height: s.height },
       figure,
       who: s.who,
-      side: s.x < 0.5 ? -1 : 1,
-      tint,
+      looksAt: s.at,
+      // A close-up is already lit for its room.
+      tint: s.close ? "" : tint,
+      close: !!s.close,
       src: assetUrl(s.path),
       // Its talking twin, shown over it while the mouth is open (App.svelte, src/ui/talk.ts).
       talk: !figure && s.talk ? assetUrl(s.talk) : "",
@@ -308,12 +331,12 @@ export class StageUI implements DirectorUI {
       top: at(0, s.top * 100),
       width: at(0, s.height * wide),
       height: at(0, s.height * 100),
-      // Who stands in front first, then a character's newest sprite over the old one; shadows over both.
+      // Who stands in front first; shadows over the sprite they fall on.
       z: s.depth * 1_000_000 + generation,
       // A mirrored sprite mirrors its shadow layer too (to match its outline), so the shadows inside are placed and
       // turned the other way round to land where they would have.
       shadows: s.casters.map((f) => ({
-        key: `${f.who}|${f.path}`,
+        key: f.who,
         src: assetUrl(f.path),
         flip: f.flip !== s.flip,
         left: s.flip
@@ -392,6 +415,7 @@ export class StageUI implements DirectorUI {
     view.minigame = null;
     view.placeholder = null;
     view.image = null;
+    this.items(null);
     view.ended = false;
     view.advanceable = false;
     this.onPick = () => {};

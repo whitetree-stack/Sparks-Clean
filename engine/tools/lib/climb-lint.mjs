@@ -5,6 +5,7 @@
 //  - no cramped gaps: the boys are drawn about two and a half tiles tall and two tiles wide, and a full jump rises
 //    about three and a half tiles, so every gap between rock is at least GAP tiles across and every place to stand
 //    has HEAD clear tiles above it (Ryan found 3 and 3 possible but fiddly: "more annoying than challenging").
+//  - no cobra spits along a moss ring's row: that's where a boy out of hearts wakes up.
 
 export const GAP = 4, HEAD = 4;
 const solid = (ch) => ch === "#" || ch === "C";
@@ -29,6 +30,7 @@ export function lint(rows) {
       if ((ch === "b" || ch === "h" || ch === "p" || ch === "K" || ch === "P") && !floor(at(x, y + 1))) bad(y, x, `'${ch}' with nothing under it`);
       if (ch === "g" && at(x - 1, y) !== "#" && at(x + 1, y) !== "#") bad(y, x, `'${ch}' not by a wall`);
     }
+  rows.forEach((r, y) => { const m = /K[^#C]*p|p[^#C]*K/.exec(r); if (m) bad(y, m.index, "a cobra spits at a moss ring"); });
   // gaps between rock along each row, below the way out
   for (let y = firstE + 1; y < H; y++) {
     let x = 0;

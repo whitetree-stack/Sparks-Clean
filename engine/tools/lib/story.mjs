@@ -118,7 +118,7 @@ export function listMedia(assetDir = ASSET_DIR) {
 }
 
 /** Every tag the engine knows (src/engine/director.ts: readTags). */
-export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "clip", "music", "ambience", "sound", "wait", "silent", "push", "tunnel", "shake", "flash", "burst", "sparkles", "smoke", "unlock", "name", "game", "fade"];
+export const TAGS = ["room", "time", "with", "enter", "exit", "wear", "face", "look", "picture", "item", "clip", "music", "ambience", "sound", "wait", "silent", "push", "tunnel", "shake", "flash", "burst", "sparkles", "smoke", "unlock", "name", "game", "fade"];
 /** The effect tags, and the words they take (src/engine/director.ts: readEffect, EFFECT_COLOURS). */
 export const EFFECT_TAGS = ["shake", "flash", "burst", "sparkles", "smoke"];
 export const EFFECT_COLOURS = ["white", "gold", "blue", "green", "red", "purple", "silver", "pink"];
@@ -131,7 +131,7 @@ const EFFECT_PLACES = ["left", "middle", "centre", "center", "right"];
  */
 export function scanStory(storyDir = STORY_DIR, main = STORY_MAIN) {
   const scan = {
-    uses: [],          // { kind: "room" | "time" | "who" | "face" | "wear" | "picture" | "clip" | "music" | "ambience" | "sound", value, file, line }
+    uses: [],          // { kind: "room" | "time" | "who" | "face" | "wear" | "picture" | "item" | "clip" | "music" | "ambience" | "sound", value, file, line }
     unlocks: [],       // { id, title, file, line }
     names: [],         // { variable, prompt, file, line }
     games: [],         // { id, variable, file, line }
@@ -170,7 +170,15 @@ function scanFile(file, storyDir, scan) {
       const use = (kind, v) => scan.uses.push({ kind, value: v, file, line });
       const people = () => value.split(/[,\s]+/).filter((w) => w && w !== "nobody" && w !== "and");
       if (!TAGS.includes(key)) scan.unknownTags.push({ tag, file, line });
-      else if (key === "room" || key === "time" || key === "picture" || key === "clip") use(key, value);
+      else if (key === "room" || key === "time" || key === "clip") use(key, value);
+      else if (key === "picture") value.split(",").map((name) => name.trim()).filter(Boolean).forEach((name) => use(key, name));
+      else if (key === "item") {
+        const words = value.toLowerCase().split(/[,\s]+/).filter(Boolean);
+        if (!words.length) scan.problems.push({ file, line, message: `"# item:" needs an object, as in "# item: kite mo", or "none"` });
+        const held = words[words.length - 1] === "held" && !!words.pop();
+        if (held && words.length < 2) scan.problems.push({ file, line, message: `"# item: ${value}" needs an object and whoever holds it, as in "# item: kite mo held"` });
+        words.filter((word) => word !== "none").forEach((word) => use(key, word));
+      }
       else if (key === "music" || key === "ambience") {
         const name = value.replace(/\s+\d+(\.\d+)?$/, "");
         if (name && name !== "stop") use(key, name);

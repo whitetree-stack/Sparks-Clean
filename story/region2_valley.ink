@@ -63,22 +63,23 @@ Uncle Ryan: ...Yeah, she's not wrong. But exploring alone makes it more exciting
 }
 Henry: Pipwick says the Beacon's in trouble. # face: unsure
 Uncle Ryan: Yeah, he's right about that. Look up there... # face: worried
-Uncle Ryan pointed toward the sky. High above the metallic canopy, something glowed faintly—
+// The Beacon in its vines stays up while Uncle Ryan explains, then the claw marks bring everyone back.
+Uncle Ryan pointed toward the sky. High above the metallic canopy, something glowed faintly— # picture: rooms/valley_canopy_dark, none # push: 18
 —and it was wrapped in massive, thorny vines as black as night.
-At the base of the nearest tree, fresh claw marks scarred the metal bark.
 # face: henry surprised
 Tristan: Whoa, what IS that?! # face: surprised
 Uncle Ryan: That's the Ironwood Beacon. Or what's left of it...
 Uncle Ryan: Those vines showed up about a week ago, and they've been squeezing the life out of the beacon ever since.
+At the base of the nearest tree, fresh claw marks scarred the metal bark. # picture: none
 Tristan: Was it Bedimurk? The raccoon in the robe? # face: confused
 Uncle Ryan: You've heard of him, huh? Yeah, I think he planted these vines himself.
 Uncle Ryan: I saw him scamper off into the shadows, but when I got to the spot he was digging, he was long gone.
 Uncle Ryan: I don't know why anybody would want to bring darkness here.
-High in the branches, two eyes blinked in the shadows.
+High in the branches, two eyes blinked in the shadows. # picture: bedimurk_valley, none # push: 14
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk angry # face: henry determined
 Henry lifted his lantern. The eyes squeezed shut, and a robed shape scrambled higher, out of sight.
 # exit: bedimurk
-Henry: There! Did you see him? He was right there! # face: determined
+Henry: There! Did you see him? He was right there! # face: determined # picture: none
 Uncle Ryan: He's the worst. # face: neutral
 Uncle Ryan: Raccoons are nocturnal, so I'm surprised we saw him in the daylight...
 Tristan: He must have a reason to be out at this time. # face: unsure
@@ -147,17 +148,17 @@ Uncle Ryan: Okay. But even if you make it up there, how are you gonna cut throug
     * -> valley_after_choices
 
 = valley_after_choices
-Pipwick: Here you are! The Sparkfire Cutter! # face: proud
+Pipwick: Here you are! The Sparkfire Cutter! # face: proud # item: sparkfire_cutter pipwick # sound: item_pickup 0.5
 Pipwick produced a strange device that hummed softly.
 Henry: It's kind of tiny... # face: skeptical
 Pipwick: Don't let it fool you! This little device packs quite a punch. # face: offended
 Pipwick: Just point it at the vines and press the button, and it shoots little orbs of energy. # face: happy
 Pipwick: Oh, and one more thing. Try not to look right at the beam. It's rather... bright. # face: nervous
-Pipwick: Tristan, you carry it. You've got steady hands. # face: proud
+Pipwick: Tristan, you carry it. You've got steady hands. # face: proud # item: sparkfire_cutter tristan
 Henry: Hey, what about me? # face: skeptical
-Pipwick: You already have a lantern, Henry! You light the way, and he cuts it clear. And your lantern can do quite a bit of damage on its own, you know. # face: happy
+Pipwick: You already have a lantern, Henry! You light the way, and he cuts it clear. And your lantern can do quite a bit of damage on its own, you know. # face: happy # item: lantern henry
 Henry: Ohhh. Okay, that's actually pretty cool. # face: smiling
-Uncle Ryan: Alright. If you're really gonna do this, here's what you need to know. # face: neutral
+Uncle Ryan: Alright. If you're really gonna do this, here's what you need to know. # face: neutral # item: none
 Uncle Ryan: It's a tricky climb. And those spiders I told you about live in the cracks inside the trunk.
 Uncle Ryan: They won't bother you unless they feel scared, but you're gonna be climbing right through their home.
 Tristan: So they're gonna be mad at us, aren't they? # face: neutral
@@ -179,7 +180,7 @@ Leaping from ledge to ledge, the boys climbed up through the hollow trunk, past 
 -> valley_vine_blaster_intro
 
 = valley_vine_blaster_intro
-# room: valley_canopy # with: tristan, henry, pipwick
+# room: valley_canopy_dark # with: tristan, henry, pipwick
 The vines attacked from all directions, their thorny tips reaching for the glowing Beacon.
 Tristan and Henry stood back to back, the Sparkfire Cutter humming with power.
 Tristan: Here they come!
@@ -205,10 +206,11 @@ Pipwick: We can try again whenever you're ready!
 With one final burst of energy, the Sparkfire Cutter sliced through the last of the vines.
 # sound: vine_destroy
 The dark tendrils withered and fell away, dissolving into ash before they hit the ground.
-Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight.
-Tristan tucked it into his pouch, next to the cracked goggles.
+Something dark fluttered down from the last thorny vine. It was a torn scrap of robe, the color of midnight. # item: robe_scrap # sound: item_pickup 0.5
+Tristan tucked it into his pouch, next to the cracked goggles. # item: robe_scrap tristan
 # sound: beacon_activate
 # sound: victory
+# room: valley_canopy # with: tristan, henry, pipwick # flash: gold
 The Ironwood Beacon blazed to life, its brilliant light flooding the valley below.
 # face: henry cheering
 Tristan: YES! WE DID IT! # face: cheering

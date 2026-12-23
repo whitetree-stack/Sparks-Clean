@@ -4,7 +4,8 @@
   Save, Load, History, Settings or Extras swaps that page for a larger one.
 
   On the title screen the page hangs down the left side like a banner, over a
-  clip (or picture) that fills the screen.
+  picture that fills the screen. A looping clip fades in over the picture once
+  it has a frame to show; if it can't play, the picture simply stays.
 -->
 <script lang="ts">
   import { getContext } from "svelte";
@@ -25,9 +26,28 @@
     extras: "Extras",
   };
   const pop = () => ({ start: 0.95, duration: motion(180) });
+
+  /** The title clip has put a frame on screen. Until then the picture shows, not an empty video box. */
+  let clipShown = $state(false);
+  let clipEl = $state<HTMLVideoElement>();
+
+  function awaitFrame(el: HTMLVideoElement) {
+    clipShown = false;
+    const shown = () => (clipShown = true);
+    if ("requestVideoFrameCallback" in el) el.requestVideoFrameCallback(shown);
+    else (el as HTMLVideoElement).addEventListener("timeupdate", shown, { once: true });
+  }
+
+  /** Closing the lid can leave the clip paused; carry on when the game is back in front. */
+  function resumeClip() {
+    if (!document.hidden && clipEl?.paused) void clipEl.play().catch(() => {});
+  }
+
   // "Sparks of the Beacon" is set as two big words with a small "of the" between them.
   const titleParts = $derived(view.title.match(/^(.+?)\s+(of the|of)\s+(.+)$/i));
 </script>
+
+<svelte:document onvisibilitychange={resumeClip} />
 
 {#snippet page(panel: Panel, disabled = false)}
   <button class="pill" {disabled} onclick={() => actions.openPanel(panel)}>{names[panel]}</button>
@@ -36,11 +56,10 @@
 <div id="menu" class:title={onTitle}>
   {#if onTitle}
     <div class="frame dotted">
+      {#if view.titleImage}<img src={view.titleImage} alt="" />{/if}
       {#if view.titleClip}
         <!-- Muted, so it may play before the first click. -->
-        <video src={view.titleClip} muted loop autoplay playsinline disablepictureinpicture></video>
-      {:else if view.titleImage}
-        <img src={view.titleImage} alt="" />
+        <video bind:this={clipEl} use:awaitFrame class:shown={clipShown} src={view.titleClip} muted loop autoplay playsinline disablepictureinpicture></video>
       {/if}
     </div>
   {/if}
@@ -67,7 +86,9 @@
     {/key}
   {:else}
     <nav class="card" in:scale={pop()}>
-      {#if onTitle && titleParts}
+      {#if onTitle && view.titleLogo}
+        <h1 class="logo art"><img src={view.titleLogo} alt={view.title} /></h1>
+      {:else if onTitle && titleParts}
         <h1 class="logo"><span>{titleParts[1]}</span><small>{titleParts[2]}</small><span>{titleParts[3]}</span></h1>
       {:else}
         <h1>{onTitle ? view.title : "Paused"}</h1>
@@ -97,10 +118,16 @@
           <button id="menu-back" class="pill" disabled={!view.canGoBack} onclick={actions.back}>
             Back to last choice
           </button>
-          <button id="menu-title" class="pill" onclick={actions.toTitle}>Title screen</button>
+          {#if view.dev.offered}<button class="pill" onclick={() => actions.dev(true)}>{view.dev.on ? "Jump somewhere else" : "Dev mode"}</button>{/if}
+          {#if view.dev.on}
+            <button class="pill" onclick={() => actions.dev(false)}>Leave dev mode</button>
+          {:else}
+            <button id="menu-title" class="pill" onclick={actions.toTitle}>Title screen</button>
+          {/if}
         {/if}
       </div>
     </nav>
+    {#if onTitle && view.dev.offered}<button id="dev" class="pill" onclick={() => actions.dev(true)}>Dev mode</button>{/if}
   {/if}
 </div>
 
@@ -131,10 +158,21 @@
 
   .frame img,
   .frame video {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .frame video {
+    opacity: 0;
+    transition: opacity 0.8s linear;
+  }
+
+  .frame video.shown {
+    opacity: 1;
   }
 
   /* --- the menu page ------------------------------------------------------ */
@@ -205,6 +243,20 @@
     font-style: italic;
     font-weight: 600;
     line-height: 1.4;
+  }
+
+  /* The lettered name as a picture: as wide as the typed one, with a thin edge added so it reads on the vellum. */
+  .logo.art {
+    padding: 0.35em 1.2em 0;
+  }
+
+  .logo.art img {
+    display: block;
+    width: 100%;
+    max-height: 4.6em;
+    object-fit: contain;
+    /* A thin brown edge so the gold holds up on the pale page. */
+    filter: drop-shadow(0 0 1.5px rgba(74, 42, 12, 0.55));
   }
 
   .logo::after {
@@ -348,5 +400,12 @@
 
   :global(#stage.portrait) section {
     inset: 60px 40px;
+  }
+
+  /* Out of the banner's way: only there while the device is unlocked. */
+  #dev {
+    position: absolute;
+    right: 40px;
+    bottom: 36px;
   }
 </style>

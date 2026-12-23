@@ -111,7 +111,7 @@ export class Callouts {
   draw(g: CanvasRenderingContext2D): void {
     g.save();
     g.textAlign = "center";
-    g.font = "700 46px Cinzel, Georgia, serif";
+    g.font = "700 46px Cinzel Variable, Georgia, serif";
     for (const c of this.items) {
       const a = c.t < 0.15 ? c.t / 0.15 : c.t > 1.1 ? Math.max(0, 1 - (c.t - 1.1) / 0.5) : 1;
       g.globalAlpha = a;

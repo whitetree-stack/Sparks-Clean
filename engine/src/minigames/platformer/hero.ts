@@ -6,14 +6,14 @@
 import { canvas, type Img } from "../framework/draw";
 import type { Player } from "../framework/types";
 
-export type Anim = "idle" | "run" | "rise" | "apex" | "fall" | "land" | "wall" | "kick" | "grab" | "climb" | "hurt" | "slash";
+export type Anim = "idle" | "run" | "rise" | "apex" | "fall" | "land" | "wall" | "kick" | "grab" | "climb" | "hurt" | "slash" | "shine";
 
 const CELL = 128;
 /** The cell point that sits on the hero's feet (bottom middle of his box) in most rows. */
 export const FEET = { x: 57, y: 80 };
 
-/** Sheet row and frames of each animation. */
-const ROWS: Record<Anim, { row: number; frames: number[] }> = {
+/** Sheet row and frames of each animation; the lantern swing picks its frames from several rows (SHINE). */
+const ROWS: Record<Exclude<Anim, "shine">, { row: number; frames: number[] }> = {
   idle: { row: 1, frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
   run: { row: 6, frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
   rise: { row: 10, frames: [1, 2, 3, 4, 5] },
@@ -27,8 +27,39 @@ const ROWS: Record<Anim, { row: number; frames: number[] }> = {
   // frames 2 and 3 are a red flash of the whole figure, cape and all: left out
   hurt: { row: 23, frames: [0, 1, 4, 5] },
   slash: { row: 17, frames: [0, 1, 2] },
-  // Henry holds the lantern up: the arm-out frames of the throw row, with the light drawn by the game
 };
+
+type Box = [x: number, y: number, w: number, h: number];
+/** Henry's own colours, for mending. */
+const INK = "#1a1f2e", SHIRT = "#6aa8de", SHADE = "#3b78b8", TROUSERS = "#1b2f4a";
+/**
+ * Henry's lantern swing (Ryan, 2026-12-23: having no motion felt lame): sword frames from the sheet's combo rows with
+ * the sword and its white arcs wiped out (`wipe`, boxes in the cell), and his front painted back in where the scarf
+ * crossed it (`mend`). `hand` is his fist, for the lantern to hang from.
+ */
+export const SHINE: { at: [row: number, frame: number]; wipe: Box[]; mend: [...Box, string][]; hand: { x: number; y: number } }[] = [
+  // wound up behind him, over his head, out in front, and coming down
+  { at: [21, 0], wipe: [[0, 0, 55, 66], [55, 0, 4, 60]], mend: [[55, 59, 4, 1, INK], [54, 60, 1, 6, INK]], hand: { x: 55, y: 63 } },
+  {
+    at: [21, 8], wipe: [[73, 0, 55, 49], [79, 0, 49, 128], [69, 66, 59, 4], [71, 66, 57, 9]],
+    mend: [[63, 59, 6, 2, SHIRT], [66, 61, 4, 3, SHIRT], [68, 60, 6, 1, SHADE], [70, 61, 5, 1, INK], [70, 62, 1, 3, INK], [69, 65, 1, 5, INK], [74, 48, 4, 1, INK]],
+    hand: { x: 76, y: 49 },
+  },
+  {
+    at: [21, 5], wipe: [[86, 0, 42, 128], [82, 0, 4, 52], [75, 67, 53, 61]],
+    mend: [[66, 59, 6, 2, SHIRT], [68, 61, 3, 1, SHADE], [71, 61, 5, 1, INK], [70, 62, 1, 2, INK], [65, 70, 4, 2, TROUSERS], [69, 69, 1, 3, INK]],
+    hand: { x: 85, y: 53 },
+  },
+  {
+    at: [22, 3], wipe: [[75, 40, 53, 31], [68, 63, 8, 9]],
+    mend: [[65, 61, 5, 5, SHIRT], [66, 65, 3, 1, SHADE], [70, 61, 1, 5, INK], [68, 66, 1, 4, INK], [64, 71, 6, 1, TROUSERS]],
+    hand: { x: 68, y: 68 },
+  },
+];
+
+/** Every animation's cells on the sheet, as [row, frame]. */
+const cellsOf = (a: Anim): [number, number][] => (a === "shine" ? SHINE.map((f) => f.at) : ROWS[a].frames.map((f) => [ROWS[a].row, f]));
+const ANIMS = [...Object.keys(ROWS), "shine"] as Anim[];
 
 /** Exact colour swaps, from the sheet to the boy's scheme. Skin and hair stay as drawn. */
 const RECOLOUR: Record<Player, Record<string, string>> = {
@@ -42,12 +73,13 @@ const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
 
 /** The used cells of a sheet, one animation per row of the strip, as pixels. */
 function strip(sheet: Img): { c: HTMLCanvasElement; g: CanvasRenderingContext2D; data: ImageData } {
-  const anims = Object.keys(ROWS) as Anim[];
-  const c = canvas(CELL * 12, CELL * anims.length);
+  const c = canvas(CELL * 12, CELL * ANIMS.length);
   const g = c.getContext("2d", { willReadFrequently: true })!;
-  anims.forEach((a, i) => {
-    const { row, frames } = ROWS[a];
-    frames.forEach((f, k) => g.drawImage(sheet as CanvasImageSource, f * CELL, row * CELL, CELL, CELL, k * CELL, i * CELL, CELL, CELL));
+  ANIMS.forEach((a, i) => {
+    cellsOf(a).forEach(([row, f], k) => {
+      g.drawImage(sheet as CanvasImageSource, f * CELL, row * CELL, CELL, CELL, k * CELL, i * CELL, CELL, CELL);
+      if (a === "shine") for (const [x, y, w, h] of SHINE[k].wipe) g.clearRect(k * CELL + x, i * CELL + y, w, h);
+    });
   });
   return { c, g, data: g.getImageData(0, 0, c.width, c.height) };
 }
@@ -119,7 +151,6 @@ export function capeMask(henrySheet: Img): Uint8Array {
 const OUTLINE: Record<Player, string> = { tristan: "#000000", henry: "#1a1f2e" };
 
 export function cutHero(sheet: Img, who: Player, cape?: Uint8Array | null): HeroArt {
-  const anims = Object.keys(ROWS) as Anim[];
   const { c: strip_, g, data } = strip(sheet);
   // swap the colours in one pass, and take the cape off
   const px = data.data;
@@ -138,9 +169,13 @@ export function cutHero(sheet: Img, who: Player, cape?: Uint8Array | null): Hero
     if (to) [px[i], px[i + 1], px[i + 2]] = to;
   }
   g.putImageData(data, 0, 0);
+  if (who === "henry")
+    SHINE.forEach((f, k) => {
+      for (const [x, y, w, h, colour] of f.mend) { g.fillStyle = colour; g.fillRect(k * CELL + x, ANIMS.indexOf("shine") * CELL + y, w, h); }
+    });
   const out = {} as HeroArt;
-  anims.forEach((a, i) => {
-    out[a] = ROWS[a].frames.map((_, k) => {
+  ANIMS.forEach((a, i) => {
+    out[a] = cellsOf(a).map((_, k) => {
       const c = canvas(CELL, CELL);
       c.getContext("2d")!.drawImage(strip_, k * CELL, i * CELL, CELL, CELL, 0, 0, CELL, CELL);
       return c;
@@ -153,11 +188,11 @@ const mids = new WeakMap<HTMLCanvasElement[], number>();
 /**
  * The middle of the boy's body in an animation (torso and hips over all its frames, cell px), which is where his box
  * is. The sheet draws some rows off-centre (running about 7 px forward of standing), so the figure is flipped about
- * this point: turning round, he stays in place instead of jumping across. The slash takes the standing middle, as its
- * blade would pull the middle forward.
+ * this point: turning round, he stays in place instead of jumping across. The slash and the lantern swing take the standing
+ * middle, as an arm and a blade would pull it forward.
  */
 export function heroMid(art: HeroArt, anim: Anim): number {
-  const frames = art[anim === "slash" ? "idle" : anim];
+  const frames = art[anim === "slash" || anim === "shine" ? "idle" : anim];
   let mid = mids.get(frames);
   if (mid !== undefined) return mid;
   let sum = 0, n = 0;
@@ -174,14 +209,58 @@ export function heroMid(art: HeroArt, anim: Anim): number {
 
 /**
  * Draws one frame with the cell point `anchor` at (x, y) in art pixels, facing right (1) or left (-1). The caller has
- * already scaled the context to art pixels with smoothing off.
+ * already scaled the context to art pixels with smoothing off. `sx`, `sy` squash and stretch him about the anchor.
  */
-export function drawHero(g: CanvasRenderingContext2D, frame: HTMLCanvasElement, x: number, y: number, facing: 1 | -1, anchor = FEET, alpha = 1): void {
+export function drawHero(g: CanvasRenderingContext2D, frame: HTMLCanvasElement, x: number, y: number, facing: 1 | -1, anchor = FEET, alpha = 1, sx = 1, sy = 1): void {
   g.save();
   g.globalAlpha = alpha;
   g.translate(Math.round(x), Math.round(y));
-  g.scale(facing, 1);
+  g.scale(facing * sx, sy);
   g.drawImage(frame, -anchor.x, -anchor.y);
+  g.restore();
+}
+
+/** Which frame of the lantern swing to show `t` seconds in, and its light's arc (-1: none). */
+export const shineFrame = (t: number): number => (t < 0.05 ? 0 : t < 0.09 ? 1 : t < 0.4 ? 2 : 3);
+const arcFrame = (t: number): number => (t < 0.05 ? -1 : t < 0.09 ? 0 : t < 0.15 ? 1 : t < 0.2 ? 2 : t < 0.25 ? 3 : -1);
+
+let swing: { lantern: HTMLCanvasElement; arcs: HTMLCanvasElement[] } | null = null;
+/** The lantern and the golden arc it leaves, painted pixel by pixel to sit with the sheet's own sword arcs. */
+function swingArt(): { lantern: HTMLCanvasElement; arcs: HTMLCanvasElement[] } {
+  if (swing) return swing;
+  const rows = ["...k...", "..k.k..", "..kkk..", ".kgggk.", "kkkkkkk", "kowwwok", "kowWwok", "kowWwok", "kowwwok", "kkkkkkk", ".kgggk."];
+  const colours: Record<string, string> = { k: "#1a1f2e", g: "#c98a2c", o: "#ffb340", w: "#ffe08a", W: "#fffbe6" };
+  const lantern = canvas(7, rows.length), l = lantern.getContext("2d")!;
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") { l.fillStyle = colours[ch]; l.fillRect(x, y, 1, 1); } }));
+  // [where it starts, where it ends (degrees, 0 is ahead of him, -90 overhead), how thick at the front]
+  const arcs = [[-190, -55, 8], [-150, 28, 12], [-80, 34, 7], [-20, 36, 3]].map(([from, to, thick]) => {
+    const c = canvas(88, 88), g = c.getContext("2d")!;
+    for (let y = 0; y < 88; y++)
+      for (let x = 0; x < 88; x++) {
+        const dx = x - 43.5, dy = y - 43.5, d = Math.hypot(dx, dy);
+        let a = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (a > 90) a -= 360;
+        const k = (a - from) / (to - from);
+        if (k < 0 || k > 1) continue;
+        // thin at the tail, full near the front, closing to a point
+        const wide = thick * k ** 1.3 * Math.min(1, (1 - k) * 7), depth = (41 - d) / Math.max(wide, 0.01);
+        if (d > 41 || depth > 1) continue;
+        g.fillStyle = depth < 0.35 ? "#fff8d8" : depth < 0.7 ? "#ffd873" : "#f7a63c";
+        g.fillRect(x, y, 1, 1);
+      }
+    return c;
+  });
+  return (swing = { lantern, arcs });
+}
+
+/** The lantern in Henry's fist and the light it leaves behind it, `t` seconds into the swing; his feet are at (x, y). */
+export function drawSwing(g: CanvasRenderingContext2D, t: number, x: number, y: number, facing: 1 | -1, mid: number): void {
+  const { lantern, arcs } = swingArt(), { hand } = SHINE[shineFrame(t)], arc = arcFrame(t);
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  g.scale(facing, 1);
+  if (arc >= 0) g.drawImage(arcs[arc], 66 - mid - 44, 60 - FEET.y - 44);
+  g.drawImage(lantern, hand.x - mid - 3, hand.y - FEET.y);
   g.restore();
 }
 
@@ -195,7 +274,7 @@ export function standInHero(colour: string): HeroArt {
   g.fillStyle = "#222";
   g.fillRect(FEET.x - 5, FEET.y - 4, 4, 4);
   g.fillRect(FEET.x + 1, FEET.y - 4, 4, 4);
-  return Object.fromEntries((Object.keys(ROWS) as Anim[]).map((a) => [a, [fig]])) as HeroArt;
+  return Object.fromEntries(ANIMS.map((a) => [a, [fig]])) as HeroArt;
 }
 
 let cached: Promise<Record<Player, HeroArt>> | null = null;

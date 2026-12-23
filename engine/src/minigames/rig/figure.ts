@@ -191,8 +191,11 @@ const EASE: Partial<Record<Emotion, { after: number; to: Emotion }>> = {
   scared: { after: 2.6, to: "worried" },
 };
 
-/** Crossfade lengths, ms: a new face, a new stance, and the slower settle back to relaxed. */
-const FADE = { head: 240, body: 260, settle: 420 };
+/**
+ * How long a new face takes to come up over the old, in ms: the heads share an outline, so only the features blend. A new
+ * stance is never blended (Ryan 2026-12-22: both showed at once): it swaps in one frame, with a give at the knees.
+ */
+const FACE_MS = 90;
 
 /** Eases a 0..1 crossfade in and out, so a change starts and lands softly. */
 const smooth = (f: number) => f * f * (3 - 2 * f);
@@ -240,7 +243,7 @@ export class FigureRig {
   private face: Emotion = "neutral";
   private since = 0;
   private time = 0;
-  private body: { now: Stance; was: Stance | null; fade: number; ms: number };
+  private body: Stance;
   private head: { now: Img; was: Img | null; fade: number };
   private neckX = new Spring(); private neckY = new Spring(); private neckLean = new Spring();
   private tilt = new Spring(0, 120, 0.7);
@@ -253,7 +256,7 @@ export class FigureRig {
 
   constructor(private art: FigureArt, private def: FigureDef) {
     const s = this.stanceFor("neutral");
-    this.body = { now: s, was: null, fade: 1, ms: FADE.body };
+    this.body = s;
     this.head = { now: art.heads[def.kit.faces[0]], was: null, fade: 1 };
     const n = this.neckOf(s);
     this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
@@ -283,7 +286,7 @@ export class FigureRig {
 
   /** Where his eyes are now, in screen pixels. */
   get eyes(): Vec {
-    const h = this.def.head, n = this.neckOf(this.body.now), k = this.scale;
+    const h = this.def.head, n = this.neckOf(this.body), k = this.scale;
     return { x: this.at.x + (n.x + (h.eyes.x - h.neck.x) * h.scale) * k * (this.flip ? -1 : 1), y: this.at.y + (n.y + (h.eyes.y - h.neck.y) * h.scale) * k };
   }
 
@@ -320,7 +323,7 @@ export class FigureRig {
     this.emotion = emotion;
     this.want = this.face = r.face;
     this.since = 0;
-    this.body = { now: r.stance, was: null, fade: 1, ms: FADE.body };
+    this.body = r.stance;
     this.head = { now: this.headOf(r.face), was: null, fade: 1 };
     const n = this.neckOf(r.stance);
     this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
@@ -336,12 +339,23 @@ export class FigureRig {
     if (r.face !== this.face) this.head = { now: this.headOf(r.face), was: this.head.now, fade: 0 };
     this.want = this.face = r.face;
     const s = this.pinned ?? r.stance;
-    if (s !== this.body.now) {
-      this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
-      if (!this.calm) this.squash.v += 0.35;
-    }
+    if (s !== this.body) this.stand(s, 9);
     const kick = this.calm ? undefined : KICK[r.face];
     if (kick) { this.bob.v += kick.bob ?? 0; this.squash.v += kick.squash ?? 0; }
+  }
+
+  /** A small give at the knees, as when turning round. */
+  nudge(): void {
+    if (!this.calm) this.squash.v += 6;
+  }
+
+  /** Takes a new stance at once, head and all, dipping into it by `give` (squash velocity). */
+  private stand(stance: Stance, give: number): void {
+    this.body = stance;
+    const n = this.neckOf(stance);
+    this.neckX.x = n.x; this.neckY.x = n.y; this.neckLean.x = n.lean;
+    this.neckX.v = this.neckY.v = this.neckLean.v = 0;
+    if (!this.calm) this.squash.v += give;
   }
 
   /** Stands in one stance whatever the face, until `pose(null)` gives the body back to the face. */
@@ -349,7 +363,7 @@ export class FigureRig {
     this.pinned = stance && this.art.bodies[stance] && this.def.bodies[stance] ? stance : null;
     const s = this.pinned ?? this.shown(this.emotion).stance;
     this.since = 0;
-    if (s !== this.body.now) this.body = { now: s, was: this.body.now, fade: 0, ms: FADE.body };
+    if (s !== this.body) this.stand(s, 9);
   }
 
   update(dt: number): void {
@@ -358,11 +372,8 @@ export class FigureRig {
     this.since += dt;
     const t = this.time, calm = this.calm;
     // After a beat the gesture settles back to relaxed and a big face eases to a calmer one.
-    const relaxed = this.stanceFor(this.def.kit.faces[0]), hold = HOLD[this.body.now] ?? HOLD_OTHER;
-    if (hold && !this.hold && !this.pinned && this.body.now !== relaxed && this.since > hold && this.body.fade >= 1) {
-      this.body = { now: relaxed, was: this.body.now, fade: 0, ms: FADE.settle };
-      if (!calm) this.squash.v += 0.12;
-    }
+    const relaxed = this.stanceFor(this.def.kit.faces[0]), hold = HOLD[this.body] ?? HOLD_OTHER;
+    if (hold && !this.hold && !this.pinned && this.body !== relaxed && this.since > hold) this.stand(relaxed, 6);
     const ease = EASE[this.face];
     if (ease && !this.hold && this.face === this.want && this.since > ease.after && this.head.fade >= 1) {
       this.face = ease.to;
@@ -370,16 +381,14 @@ export class FigureRig {
     }
     const motion = calm || this.face !== this.want ? {} : MOTION[this.want]?.(this.since) ?? {};
     const talk = this.talking && !calm;
-    const n = this.neckOf(this.body.now);
+    const n = this.neckOf(this.body);
     this.neckX.step(n.x, dt); this.neckY.step(n.y, dt); this.neckLean.step(n.lean, dt);
     const drift = calm ? 0 : Math.sin(t * 0.61) * 1.1 + Math.sin(t * 1.37 + 2) * 0.5;
     const nod = talk ? (Math.sin(t * 6.1) + Math.sin(t * 3.7 + 1.3)) * 1.4 : 0;
     this.tilt.step(this.tiltOf() + this.gaze() + drift + nod + (motion.tilt ?? 0), dt);
     this.bob.step((motion.bob ?? 0) + (talk ? -Math.abs(Math.sin(t * 6.1)) * 1.2 : 0), dt);
     this.squash.step(0, dt);
-    const fade = (f: number, ms: number) => Math.min(1, f + (dt * 1000) / ms);
-    this.head.fade = fade(this.head.fade, FADE.head);
-    this.body.fade = fade(this.body.fade, this.body.ms);
+    this.head.fade = Math.min(1, this.head.fade + (dt * 1000) / FACE_MS);
     this.blinking = Math.max(0, this.blinking - dt);
     if (t > this.blinkAt) {
       this.blinkAt = t + 2.2 + Math.random() * 3.8;
@@ -401,11 +410,9 @@ export class FigureRig {
     g.translate(0, this.bob.x);
     g.imageSmoothingQuality = "high";
 
-    // Bodies: the old stance stays under the new one until it is covered.
-    const drawBody = (s: Stance, alpha: number, pics = a.bodies) => {
-      const b = d.bodies[s]!, img = pics?.[s], k = b.scale ?? 1;
+    const drawBody = (pics = a.bodies) => {
+      const b = d.bodies[this.body]!, img = pics?.[this.body], k = b.scale ?? 1;
       if (!img) return;
-      g.globalAlpha = alpha;
       g.save();
       g.scale(sx, sy);
       g.drawImage(img, -b.foot.x * k, -b.foot.y * k, img.width * k, img.height * k);
@@ -448,17 +455,11 @@ export class FigureRig {
     };
 
     if (d.hair) drawHeads("back");
-    if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1);
-    drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1);
-    g.globalAlpha = 1;
+    drawBody();
     drawHeads(d.hair ? "front" : "all");
 
     // Raised arms that belong in front of the head.
-    if (a.fronts) {
-      if (this.body.was && this.body.fade < 1) drawBody(this.body.was, 1 - smooth(this.body.fade), a.fronts);
-      drawBody(this.body.now, this.body.was ? smooth(this.body.fade) : 1, a.fronts);
-      g.globalAlpha = 1;
-    }
+    if (a.fronts) drawBody(a.fronts);
     g.restore();
   }
 }

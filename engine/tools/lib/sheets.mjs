@@ -235,7 +235,7 @@ function grow(mask, w, h, r) {
 /** Problems with the sheet list: names, cell counts. Empty when all is well. */
 export function checkSheets(sheets) {
   const problems = [];
-  const name = /^[a-z0-9][a-z0-9_-]*$/, out = /^(sprites|pictures|minigames\/[a-z0-9_]+)\/[a-z0-9][a-z0-9_-]*$/;
+  const name = /^[a-z0-9][a-z0-9_-]*$/, out = /^(sprites|pictures|items|minigames\/[a-z0-9_]+)\/[a-z0-9][a-z0-9_-]*$/;
   const sprite = /^sprites\/[a-z][a-z0-9]*_[a-z0-9-]+_[a-z0-9-]+$/; // the drop tool's sprite names
   const seen = new Set();
   for (const [sheet, spec] of Object.entries(sheets)) {
@@ -247,7 +247,7 @@ export function checkSheets(sheets) {
     if (!["center", "bottom"].includes(align)) problems.push(`${sheet}: align is "center" or "bottom"`);
     for (const file of files ?? []) {
       if (file === null) continue; // a cell that is thrown away
-      if (!out.test(file)) problems.push(`${sheet}: ${file} is not sprites/<name>, pictures/<name> or minigames/<game>/<name>`);
+      if (!out.test(file)) problems.push(`${sheet}: ${file} is not sprites/<name>, pictures/<name>, items/<name> or minigames/<game>/<name>`);
       else if (file.startsWith("sprites/") && !sprite.test(file)) problems.push(`${sheet}: ${file} is not sprites/<who>_<outfit>_<face> (use "-" inside a face, as in arms-crossed)`);
       if (seen.has(file)) problems.push(`${sheet}: ${file} is made by two sheets`);
       seen.add(file);

@@ -3,16 +3,18 @@
 //
 //   Pad                 Keyboard              What games use it for
 //   d-pad / left stick  arrows or WASD        move, steer, aim
-//   A (bottom)          Space, Enter, J       act: snap, flash, fire
-//   B (right)           Backspace, K          cancel
-//   X (left)            U                     a second action (switch player on a turn card)
-//   Y (top)             I                     easy mode on a turn card
+//   A                   Space, Enter, J       act: snap, flash, fire
+//   B                   Backspace, K          cancel
+//   X                   U                     a second action (switch player on a turn card)
+//   Y                   I                     easy mode on a turn card
 //   L1 / R1             Q / E                 climb hand over hand, swap books
 //   L2 / R2             1 / Shift or L        held actions (R2: fire)
 //   Start               Escape, P             pause
 //
 // A press that Android sends both as a key and as a pad button lands in the same merged state, so it counts once.
 // Edge on an Xbox may send the controller as keys ("GamepadA", "GamepadDPadUp"...) instead; they land there too.
+//
+// Buttons go by the letter printed on them. Where each letter sits differs between pads: see FACES.
 
 export type Button = "a" | "b" | "x" | "y" | "l1" | "r1" | "l2" | "r2" | "start" | "up" | "down" | "left" | "right";
 
@@ -30,6 +32,19 @@ const PAD_KEYS: Record<string, Button> = {
   GamepadLeftThumbstickUp: "up", GamepadLeftThumbstickDown: "down", GamepadLeftThumbstickLeft: "left", GamepadLeftThumbstickRight: "right",
 };
 const DEAD = 0.22;
+
+export type Spot = "top" | "left" | "right" | "bottom";
+
+/**
+ * The letter at each spot of the face-button diamond, for games that lay things out like the pad. The Flip 2 has X at
+ * the top and A on the right; an Xbox controller (only the hosted web build is played with one) has Y and B there.
+ */
+export const FACES: Record<Spot, "a" | "b" | "x" | "y"> = import.meta.env.VITE_SITE
+  ? { top: "y", left: "x", right: "b", bottom: "a" }
+  : { top: "x", left: "y", right: "a", bottom: "b" };
+
+/** The key shown for each face button on a PC without a pad (one of those in KEYS). */
+export const FACE_KEYS = { a: "Space", b: "K", x: "U", y: "I" } as const;
 
 export class Input {
   /** Held this frame. */

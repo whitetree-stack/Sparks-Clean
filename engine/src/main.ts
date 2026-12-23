@@ -18,13 +18,15 @@ const stage = document.getElementById("stage")!;
 
 /** Scale the fixed-size stage to the window and centre it. */
 function fitStage(): void {
-  // clientWidth/Height, not innerWidth/Height: on phones the latter can grow
-  // to include the unscaled stage and feed back into the scale.
-  const viewW = document.documentElement.clientWidth;
-  const viewH = document.documentElement.clientHeight;
+  // The page's own box, not innerWidth/Height: on phones those can grow to
+  // include the unscaled stage and feed back into the scale. Not clientWidth
+  // either: it is rounded, and on a screen 731.4 wide it left a line uncovered.
+  const { width: viewW, height: viewH } = document.documentElement.getBoundingClientRect();
   const portrait = viewH > viewW;
   const { w, h } = portrait ? PORTRAIT : LANDSCAPE;
-  const scale = Math.min(viewW / w, viewH / h);
+  const fit = Math.min(viewW / w, viewH / h), fill = Math.max(viewW / w, viewH / h);
+  // A screen of (almost) the stage's own shape is filled, a hair over the edge rather than a hair short of it.
+  const scale = fill / fit < 1.005 ? fill : fit;
   const x = (viewW - w * scale) / 2;
   const y = (viewH - h * scale) / 2;
   stage.classList.toggle("portrait", portrait);

@@ -12,6 +12,8 @@ import { motion, view } from "./view.svelte";
 
 /** The canvas is drawn at half the stage (1920 x 1080). */
 const W = 960, H = 540;
+/** The stage itself, in its own px: the shake moves the whole scene. */
+const STAGE_W = 1920, STAGE_H = 1080;
 
 /** What the script's colour words look like (director.ts: EFFECT_COLOURS); anything else is taken as a CSS colour. */
 const FX_COLOURS: Record<string, string> = {
@@ -169,8 +171,10 @@ class StageFx {
     const px = 6 + 18 * s;
     const frames: Keyframe[] = [];
     for (let i = 0; i <= 10; i++) {
-      const fade = 1 - i / 10;
-      frames.push({ transform: i === 10 ? "translate(0, 0)" : `translate(${rand(-px, px) * fade}px, ${rand(-px, px) * fade * 0.7}px)` });
+      // Starts and ends at rest. The scene grows just enough to cover each step, so no black shows at the edges.
+      const reach = i === 0 ? 0 : px * (1 - i / 10);
+      const grow = 1 + (2 * reach) / STAGE_W;
+      frames.push({ transform: `translate(${rand(-reach, reach)}px, ${(rand(-reach, reach) * STAGE_H) / STAGE_W}px) scale(${grow})` });
     }
     this.scene.animate(frames, { duration: 380 + 260 * s, easing: "linear" });
   }

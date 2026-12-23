@@ -49,13 +49,12 @@ Pipwick: So, where should we go next? # face: proud
 Pipwick: Two lanterns shining bright! Can you feel it? The whole realm is waking up! # face: excited
 The signposts at the Crossroads glowed a little warmer than before, and the road under their feet sparkled.
 Henry: It's way brighter here now! # face: excited
-# sound: wind
 # face: tristan unsure
 Then a long shadow fell across the road.
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk arms-crossed # face: pipwick nervous # face: henry determined # music: sneaky 1 # push: 14
-A raccoon in a midnight-blue robe stood in the middle of the path, squinting hard, with one paw held up against the glow.
+A raccoon in a midnight-blue robe stood in the middle of the path, squinting hard, with one paw held up against the glow. # picture: bedimurk_crossroads, none
 Pipwick: Eep! # face: nervous
-Pipwick ducked behind Henry so fast that his satchel spun around.
+Pipwick ducked behind Henry so fast that his satchel spun around. # picture: none
 Bedimurk: So. You're the ones lighting everything up. # face: arms-crossed
 Henry stepped right up in front of everybody and held his lantern high.
 Henry: Yeah, we are! And we're gonna light up ALL of them! # face: determined
@@ -113,9 +112,9 @@ Pipwick: All four lanterns are lit, and every single one is shining! # face: pro
 Henry: Let's gooo! # face: cheering
 Pipwick: But we're not finished yet. Bedimurk has gone to the Eternal Skybridge. # face: worried
 Pipwick: He's trying to put out the very last light in the realm, the Great Beacon itself.
-Tristan held his clue pouch tight. The cracked goggles, the scrap of robe, the crystal chip, the acorn caps on their string.
+Tristan held his clue pouch tight. The cracked goggles, the scrap of robe, the crystal chip, the acorn caps on their string. # item: goggles robe_scrap crystal_chip acorn_caps tristan
 Tristan: Pipwick, I think I know why he's doing all this. # face: unsure
-Pipwick: Then you'll get to tell him yourself, because that's exactly where we're going. # face: proud
+Pipwick: Then you'll get to tell him yourself, because that's exactly where we're going. # face: proud # item: none
 Pipwick: Are you ready? # face: neutral
 -> ready
 

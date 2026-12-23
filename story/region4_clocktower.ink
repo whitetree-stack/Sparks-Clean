@@ -38,12 +38,12 @@ Henry: Hello? Anybody here? # face: smiling
 Pipwick: He's here somewhere, I'm sure of it. Probably elbow-deep in something. # face: nervous
 // --- MEETING DAD ---
 # room: clocktower_hall # with: tristan, henry, pipwick # face: henry neutral # face: pipwick neutral
-The group came around a corner and found a man bent over a workbench, with a wrench in one hand and a tiny screwdriver in his teeth.
+The group came around a corner and found a man bent over a workbench, with a wrench in one hand and a tiny screwdriver in his teeth. # picture: dad_workbench, none # push: 14
 He was so busy with a little brass mechanism that he didn't even look up.
 # enter: dad
 Dad: Almost got it... almost... come on, you little guy... # face: neutral
 # face: tristan confused
-Henry: Wait... is that...? # face: surprised
+Henry: Wait... is that...? # face: surprised # picture: none
 Henry: DAD! # face: cheering
 # sound: tetris_drop
 # face: dad surprised
@@ -103,17 +103,16 @@ Dad: Yep. He jammed acorns into the main gearbox. Took me two whole days to pick
 Dad: I had it handled, though. Pretty much. # face: neutral
 Pipwick: Did you, Guardian? # face: neutral
 Dad: ...Mostly handled. # face: laughing
-# sound: snoring
 A strange, rumbly sound drifted down from somewhere behind the big gears.
 Henry: What's that noise? # face: surprised
 Dad: Oh, that? I've been hearing it for two days. I figured it was a bad blower motor in the walls. # face: neutral
 Tristan: Dad... I think that's snoring. # face: unsure
 Henry held his lantern up and squeezed in behind the gears, with everybody else right behind him.
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry surprised
-There, curled up in a nest of old blankets in the darkest corner, was a raccoon in a long robe, fast asleep.
-The lantern light fell across his face. His eyes popped open, and he threw both paws over them.
+There, curled up in a nest of old blankets in the darkest corner, was a raccoon in a long robe, fast asleep. # picture: bedimurk_asleep, none # push: 14
+The lantern light fell across his face. His eyes popped open, and he threw both paws over them. # picture: bedimurk_awake, none
 Bedimurk: Ugh! Too bright! It's the middle of the DAY! # face: angry
-Henry: It's YOU! # face: determined
+Henry: It's YOU! # face: determined # picture: none
 # exit: bedimurk
 Bedimurk scrambled up the gears, quick as anything, and squeezed out through a crack in the wall.
 Dad: Huh. So that's my blower motor. # face: surprised
@@ -124,17 +123,17 @@ Pipwick: He was sleeping here the WHOLE time? Right under our noses? # face: off
     Tristan: Raccoons sleep in the daytime. I read it in a book. # face: unsure
 }
 Tristan knelt down by the nest of blankets. Something small was tucked in the folds.
-Tristan: Look. It's two acorn caps, tied together with string. # face: confused
+Tristan: Look. It's two acorn caps, tied together with string. # face: confused # item: acorn_caps tristan # sound: item_pickup 0.5
 Henry: What are they for? # face: confused
 Tristan: I think he made them to cover his eyes. Like sunglasses, but out of acorns. # face: unsure
 Dad: Poor guy. Can you imagine never getting a good day's sleep? # face: worried
 Dad: Doesn't make it okay to jam my gears, though. # face: neutral
-Next to the blankets, somebody had drawn a checkers board on the floor in chalk, with little pebbles for pieces, all set up and ready to play.
+Next to the blankets, somebody had drawn a checkers board on the floor in chalk, with little pebbles for pieces, all set up and ready to play. # item: checkers_board
 Henry: He's got a whole game set up! Who's he playing with? # face: confused
 Dad: Beats me. I've been up here two days, and I never saw anybody else. # face: neutral
-Henry picked up one of the pebbles and slipped it into his pocket, just because it was a nice one.
-Tristan put the acorn caps into his pouch with the other clues, and looked at them for a long moment.
-Tristan: How do we fix the clock? # face: unsure
+Henry picked up one of the pebbles and slipped it into his pocket, just because it was a nice one. # item: pebble henry # sound: item_pickup 0.5
+Tristan put the acorn caps into his pouch with the other clues, and looked at them for a long moment. # item: acorn_caps tristan
+Tristan: How do we fix the clock? # face: unsure # item: none
 Dad: Okay. This is the fun part. # face: presenting
 Dad: See that wall of pegs next to the machine? The drive wheel turns on the left, and the clock hands are way over on the right.
 Dad: You hang gears on the pegs so the turning goes all the way across, from one side to the other.

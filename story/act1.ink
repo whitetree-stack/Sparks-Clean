@@ -2,103 +2,10 @@
 // Tristan and Henry's bedroom, then the Lantern Realm.
 
 === prologue ===
-# room: bedroom # time: night # with: nobody # wear: tristan pajamas # wear: henry pajamas
-# music: bedroom_soft_loop 1 # ambience: rain 1 # wait: 3
-A soft rain pattered against the window, where a little glass crystal from G-Mom hung on a string.
-The hum of a faraway thunderstorm filled the quiet little room.
-# with: tristan, henry # face: tristan sleepy # face: henry sleepy # picture: bed_wide
-Two brothers lay in their beds, drifting off to sleep.
-They listened to the wind blow through the trees outside.
-Tristan: Hey, Henry... are you asleep? # wait: 1 # picture: bed_tristan
-Henry: I was, until you woke me up. # picture: bed_henry
-Tristan: Okay, but I have to know. If five hippogriffs fought one dragon, who would win? # picture: bed_tristan
-Henry: The hippogriffs, duh. That's easy. # face: happy # picture: bed_henry_happy
-Tristan: No way! The dragon would just breathe fire on them, FWOOSH, and then they'd be five roasted hippogriffs. # picture: bed_tristan_happy
-Henry: But there's FIVE of them, and they'd all go peck, peck, peck at it! # picture: bed_henry_happy
-Tristan: Dragon scales are like armor. They'd just bounce right off. # face: happy # picture: bed_tristan_happy
-Henry: Then they'd bite its wings so it can't fly anymore, and then the hippogriffs win! # picture: bed_henry_happy
-Tristan: Yeah, but dragons are super smart. They would be expecting that. # picture: bed_tristan_happy
-Henry: Well, hippogriffs are smart too, and they never, ever give up. # face: happy # picture: bed_henry_happy
-Tristan: Oh yeah, and dragons give up all the time! # picture: bed_tristan_happy
-# face: tristan laughing # face: henry laughing # picture: bed_wide_laughing
-They laughed softly, the kind of sleepy laughter that only happens right before drifting off.
-Henry: Hippogriffs would cook that dragon. # face: sleepy # picture: bed_henry
-Tristan: The dragon would LITERALLY cook those hippogriffs. # face: sleepy # picture: bed_tristan
--> thunder
-
-= thunder
-// thunder (close)
-// The flash is the cut: the pictures in bed come down, and the boys are up on their feet.
-# sound: thunder # music: bedroom_storm 1 # flash: white 0.9 # shake: 0.7 # picture: none
-# wait: 0.5 # face: tristan surprised # face: henry surprised
-Henry: Whoa, did you hear that one?
-Tristan: It sounded like it hit the house!
-The crystal flashed on the windowsill, bright blue, though the lightning had already gone.
-# face: tristan scared # face: henry scared # burst: blue middle 0.5 # sparkles: blue 0.4
-A swirling blue light materialized just inside their window.
-Henry: Tristan, what is that?!
-Tristan: I don't know! I've never seen anything like it!
-# enter: pipwick # face: pipwick frustrated # face: henry worried # flash: white 0.6 # smoke: blue pipwick
-A burst of blue smoke and the smell of cinnamon filled the room — followed by a squeaky voice in distress.
--> pipwick_arrives
-
-= pipwick_arrives
-Pipwick: Oh dear heavens and half-lit lanterns! Wrong coordinates again! # music: prologue 2
-Pipwick: Terribly sorry, young citizens! I appear to have... ah... misfired my landing spell! # face: nervous
-Tristan: What the-?!
-Henry: It's a goblin! # face: worried
-Pipwick: Goblin? GOBLIN!? # face: offended
-Pipwick: I'll have you know, I am *Pipwick Lanternfirth*, certified Messenger of the Lantern Realm, eighth rank, silver class, and— # face: frustrated
-Tristan: What are you even TALKING about?!
-Pipwick: Ah, yes, there it is, your faces! The resemblance is undeniable. # face: excited
-Pipwick: Two boys. One with red-blonde hair, the other brown. Each with courageous, intelligent eyes!
-Pipwick: Yes, yes, the *Luminari!*
-Tristan: The Lumi-what-ee? # face: confused
-Henry: Did he just say my eyes look smart? # face: confused
-Pipwick: Indeed! You are prophesied saviors of my world. The Great Beacon has almost been extinguished, and our realm will perish if it's not restored. # face: proud
-Pipwick: You were meant to receive this message through the proper channels, but time, alas, is not on our side. # face: sad
--> questions
-
-// Ask Pipwick anything; once every question is asked, the story moves on.
-= questions
-* [Wait, this is a dream, right?]
-    Tristan: This has to be a dream, right? Talking goblins aren't even real.
-    Pipwick: Gremlin. # face: frustrated
-    Pipwick: And it is absolutely not a dream. You're perfectly conscious. Well, moderately. # face: proud
-    -> questions
-* [What's a Great Beacon?]
-    Tristan: What's a Great Beacon? Is it like a lighthouse or something?
-    Pipwick: The most important! It's the heart of our realm — a light that keeps shadows from devouring the skies! # face: proud
-    -> questions
-* [You sure you got the right kids?]
-    Tristan: Are you sure you've got the right kids? We're not even allowed to use matches.
-    Pipwick: Quite sure! I triple-checked the constellation coordinates. And your freckles match the prophesied profile exactly! # face: proud
-    -> questions
-* -> the_lantern
-
-= the_lantern
-Pipwick: Now, I mustn't waste any more time — darkness is already on my trail. # face: worried
-Henry: Wait, what darkness? # face: confused
-Pipwick: Bedimurk. A raccoon in a robe who hates the light more than anything. He's been snuffing out lanterns all over the realm. # face: frustrated
-Pipwick: And he would very much like to snuff out mine. So I must— # face: nervous
-# burst: gold pipwick 0.6
-The lantern in Pipwick's hand flickered, swelling with a warm gold light.
-Henry: Whoa, it's glowing! # face: surprised
-Tristan: What's it doing? Is it supposed to do that? # face: surprised
-Pipwick: Oh, it's perfectly safe! # face: proud
-# face: henry reaching
-Pipwick: This is really a very harmless tool.
-Pipwick: As long as nobody touches it—
-# shake: 0.5
-Henry reached out and grabbed the lantern.
-# picture: lantern_light # face: pipwick worried # flash: gold 0.7 # push: 12
-The glow brightened, spilling across the room like liquid sunlight.
-Pipwick: No! Wait! It's not—!
-In an instant, the light engulfed them all.
-# picture: none # with: nobody # music: stop 1 # ambience: stop 1
-# sound: magic_whoosh
-# tunnel: 3
-The world stretched, twisted, and turned inside out.
+// Ryan's opening film: the bedtime scene, the storm, Pipwick's arrival, the lantern and the title. The story picks up
+// in the realm. The film has its own sound, so the menu's music stops first.
+# music: stop 1 # ambience: stop 1 # with: nobody # picture: none
+The opening film plays. # clip: opening_film # silent
 -> the_realm
 
 = the_realm
@@ -119,7 +26,17 @@ Henry: Me too! Look, I have armor too! # face: excited
 Pipwick: Ah, yes! The outfits! A necessary precaution. You see, in this realm, danger lurks around every corner. # face: excited
 -> attire_questions
 
+// The first two were asked in the bedroom until the film took its place.
 = attire_questions
+* [Wait, this is a dream, right?]
+    Tristan: This has to be a dream, right? Talking goblins aren't even real. # face: confused
+    Pipwick: Gremlin. # face: frustrated
+    Pipwick: And it is absolutely not a dream. You're perfectly conscious. Well, moderately. # face: proud
+    -> attire_questions
+* [You sure you got the right kids?]
+    Tristan: Are you sure you've got the right kids? We're not even allowed to use matches. # face: unsure
+    Pipwick: Quite sure! I triple-checked the constellation coordinates. And your freckles match the prophesied profile exactly! # face: proud
+    -> attire_questions
 * [Where did these outfits come from?]
     Henry: But where did all this armor come from? # face: confused
     Pipwick: This is the manifestation of your heroic destinies! The realm has... equipped you accordingly. # face: proud

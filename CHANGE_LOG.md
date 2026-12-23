@@ -2,6 +2,242 @@
 
 Newest first.
 
+### The last four story objects are painted (2026-12-23)
+
+- Ryan painted the `story_items` sheet: the "Games for Two" book, the pebble and the checkers board now show in the story, and a sharper crystal chip, with "TOO BRIGHT" clearly scratched into it, replaces the one cut from the finale's painting. No code changed.
+- Tests: `npm run check` finds nothing missing. Every scene that shows one of the four was looked at in the running game: library, conservatory, clocktower, Crossroads and Skybridge. The rest of `npm test` was not run again, since only pictures were added.
+
+### Aunt Kayla holds out the pouch and the lantern (2026-12-23)
+
+- Ryan: the gifts should appear in Aunt Kayla's hand, held out to the boys, then grow larger on the screen before fading off. The pouch now sits on her open palm and the lantern hangs from it by its strap; on the next line each one comes up large in the middle while the room dims, and then it fades off. The magic shimmer moved to the line where the lantern first appears. No spoken words changed.
+- `# item: pouch kayla held` puts an object in somebody's hand (README). `hands` in `src/config.ts` says where the open hand is in a sprite and `holds` how each object sits in it, so a new pose or object only needs its numbers. Without a hand to hold it, the object floats as before.
+- `staging-test` checks that whoever holds something out has an open hand, that it covers no face, and that nobody speaks while it is shown large.
+- Tests: `npm test` passed; `npm run save-check` against the newest build: all 43 saves load exactly. The scene was looked at and filmed in the running game, and looked at in Chromium 101 (the Flip 2's). Not tried on the Flip 2.
+
+### The objects of the story, onscreen (2026-12-23)
+
+- Ryan: the things the boys find and are given were only ever described. They now float up beside whoever has them, large and clear of everyone's face, glide across when they are handed on, and sink away when they are pocketed.
+- New tag `# item:` (README has the details). It is not part of a save: objects are put away before every choice, so saves keep their shape and `SAVE_VERSION` stays.
+- Library: the cracked goggles, Aunt Kayla's pouch (hers, then Tristan's), the "Games for Two" book, Henry's lantern (hers, then his). Valley: the Sparkfire Cutter (Pipwick's, then Tristan's), Henry's lantern, the scrap of robe. Conservatory: the scratched crystal chip. Clocktower: the acorn caps, the checkers board, the pebble. Crossroads: all four clues side by side. Skybridge: Henry's pebble. No spoken words changed.
+- Pictures: `drops/items/`, trimmed as they come in, or the new `story_items` sheet (the book, a sharper crystal chip, the pebble and the board). The goggles, robe scrap, crystal chip and acorn caps are cut from the finale's own painting, the pouch from Aunt Kayla's ending sprite, and the lantern and the Cutter are the minigames' own. The book, the board and the pebble have no picture yet, so nothing shows for them.
+- `staging-test` now also checks that every object shown belongs to someone who is there and covers nobody's face.
+- Tests: every part of `npm test` passed; `npm run save-check` against the newest build: all 43 saves load exactly. The library, valley, conservatory, clocktower and Crossroads scenes were looked at in the running game, and the library and Crossroads also in Chromium 101 (the Flip 2's). The Skybridge pebble has no picture to look at yet. Not tried on the Flip 2.
+
+### Cuckoo Chaos and Crystal Song laid out like the Flip 2's buttons (2026-12-23)
+
+- Ryan: the buttons in the two diamond games were labelled for an Xbox controller. The Flip 2 has X at the top, Y on the left, A on the right and B at the bottom, so the doors and the crystals now wear those letters, and each letter works the door or crystal it is on. Colours, notes and songs stay where they were.
+- The layout is in one place, `FACES` in `src/minigames/framework/input.ts`, and the on-screen touch buttons follow it. The hosted web build, played with an Xbox controller, keeps the Xbox layout.
+- Every other prompt names a button by its letter rather than its place, so none of them changed.
+- This counts on the Flip 2 sending the letter printed on the button (its "Retro" controller style), not the letter an Xbox pad has at that spot.
+- Tests: every part of `npm test` passed. In the dev build with the Flip 2 build's pictures and an imitated controller, each of the four buttons reached the right door and the right crystal, and the hosted build's layout was still the Xbox one. Not tried on the Flip 2 yet.
+
+### Dev mode: jump anywhere (2026-12-23)
+
+- Ryan: a dev mode in the unlocked game, to jump into any scene, minigame or anything else. "Dev mode" on the title page and in the pause menu opens a page with every scene and, inside it, every line, choice and minigame, and a second tab with every level of every minigame. It is made for the gamepad; the README has the buttons.
+- A jump arrives with what a player would have there: the room, who is there and in which outfit, the music, the choices used up and the lanterns lit. `src/dev/atlas.ts` works this out by playing the script down every branch with the real director, so nothing has to be kept up to date by hand. X shows a scene as it is after other regions, since its lines change.
+- Only while the device is unlocked. The app answers `/device.json` from Android's own lock state, asked again each time the page is opened and whenever the game comes back to the front. An older app, a failed answer or a web build counts as locked, and locking the device ends dev mode.
+- Nothing is kept from the first jump on: saves, settings, stars and Hold the Light's best time go to memory (`src/shell/sandbox.ts`), and leaving loads the page again. A red mark at the top says so.
+- The reading bar no longer slides under the Menu button when the controller's button names show.
+- This needs a new app shell: the "Android shell" workflow builds it when `engine/android` changes.
+- New `atlas-test`: every scene in the script is found, and all of the 2,800 or so jumps come up on the right line or choice, with a picture and the right music.
+- Tests: every part of `npm test` passed, here and with this added to the newest Flip 2 build. In a production build, with an imitated controller, in Chromium 101 (the Flip 2's) and a current one: jumping to a line and to a minigame, the story going on after it, leaving, and locking midway. The stored save, slot, settings, stars and best time were identical before, during and after. On an Android 13 emulator with Sparks Lock, the app gave the right answer locked, after a restart, unlocked, locked again and with the lock removed. Not tried on the Flip 2 yet.
+
+### The Ironwood Beacon, choked in vines (2026-12-23)
+
+- Ryan: there should be a picture of the Ironwood Beacon when Uncle Ryan explains what is wrong with it. It was made (`rooms/valley_canopy_dark`) but nothing used it. It now comes up as he points to the sky and stays until he has told the boys about the vines.
+- The claw marks line moved from the middle of that talk to just after it, so it brings the scene back to the forest floor and leads into "Was it Bedimurk?". Its recording is unchanged.
+- The boys now also reach the top of the tree with the Beacon still dark, before and during Vine Blaster; the lit picture comes up, with a gold flash, on "The Ironwood Beacon blazed to life". Before, it was already lit when they got there.
+- `# picture: rooms/<name>` shows a room's picture as a full picture, so it needs no second copy.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. Both scenes were played in the dev build with the Flip 2 build's own pictures and looked at line by line.
+### The Climb: twice as long, and kinder (2026-12-23)
+
+- Ryan: "falling stones should not do damage. They are too fast to dodge." Falling scrap is now only for show: it crumbles to dust on the boy's head. No new hazard took its place.
+- Ryan: critters should stay beaten. A rat, bat, cobra, slime, lurker, imp or spider that is shooed or bounced on is gone for the rest of the try. No way up needs one to bounce on: `climb-test` climbs every stretch without them.
+- Ryan: the levels were over in under 30 seconds, so all 50 are about twice as long. Each has a new upper half on top of the one he knows, with a landing between them that catches falls. The story's six are hand-made (2.0 to 2.4 times the fastest run of before); the 44 arcade ones come from `climb-gen.mjs --upper` (`climbMoreUpper.ts`), which now also builds free-standing chimneys to spring up and turns down a half that doesn't make the climb 1.75 to 2.6 times as long. In the first stretch and every other arcade stretch the light shard moved to the new half.
+- Because a try is longer: a moss ring is also where the boy wakes, with all his hearts, when they run out (before the first ring the stretch still starts over). There is never more than 40 rows to the next one, which `climb-test` checks. Three stars now allow one bump, two stars three.
+- Critters off the screen sleep, and only what's in view is drawn, so the longer maps cost no more per frame.
+- Tests: `npm test` passed here, and on a merge with the build that is on the Flip 2 now (dev mode and the extra arcade levels). `climb-foes-test` checks that a shooed critter stays away; `climb-test` also checks the rings, and that no cobra spits at one. A scripted player climbed all 50 stretches in the real game, critters and all (on stretch 42 its last run was the new half only, and on 48 one gust imp was shooed first). Not tried on the Flip 2.
+
+### Wall jumps that carry you, and Henry's lantern swing (2026-12-23)
+
+- Ryan: wall jumps were "difficult and 100% manual". Now A on a wall springs the boy off it and carries him to the wall opposite, where he clings by himself, so tapping A alone zigzags up a shaft. The d-pad still steers him in the air, still climbs a single wall when held toward it, and down lets go (`platformer/physics.ts`).
+- Kinder timing: he holds still a moment before he slides, A pressed just before the wall is kept for the spring, A just after leaving it still counts, and a quick tap springs as far as a long press. Jump at a wall and let go of the d-pad, and he still clings.
+- Henry now swings his lantern when he shoos critters, with a golden arc, and the flash comes from the lantern. His poses are the sword frames already on his sheet, with the sword painted out and a lantern drawn in by code, so there is no new picture (`platformer/hero.ts`).
+- Skybridge Crossing shares both changes. No map changed; The Climb's hints say how to spring.
+- New `wall-kick-test`: tapping A alone climbs shafts 3 to 6 cells wide with quick and slow taps. It fails under the old rules.
+- Tests: `npm test` passed, which includes every stretch of The Climb and Skybridge; the 40 Skybridge stretches of the "more arcade levels" branch also passed with the new rules. Not yet tried on the Flip 2.
+
+### The Climb: a dark trunk lit by the lantern (2026-12-23)
+
+- Ryan: a first, small pass at Celeste's look for the tree climb. The trunk is now dark, and the boy's lantern lights the stone round him, with soft shadows behind every ledge. Crystals, moss and moss rings glow, and shafts of daylight come down as the top gets near (`platformer/lighting.ts`, plain 2D canvas so the Flip 2's Chrome 101 can run it).
+- Nothing that hurts hides in the dark: every critter, spider and falling scrap carries its own pool of light and is drawn again over the dark, bats have a violet halo, and the edges you can stand on stay faintly visible everywhere.
+- Dust hangs in the air, brighter near the light, and stirs as the boy rushes by. He stretches on jumps and squashes on landings (`springy` in `runner.ts`; looks only, his box never changes).
+- The back wall is brighter in itself, and its red paint is faded so it doesn't look like danger. If a screen can't keep up, the glows and dust switch off and the light stays.
+- Controls, physics, maps and critters are untouched. Skybridge Crossing shares the code but doesn't opt in: 40 of 40 sampled frames came out identical to before.
+- Tests: `npm test` passed; after a last change to how crumbling rock and critters are drawn, `climb-test` and the type check were run again and passed. All six story stretches were run from the bottom to the shard and the top in the real game. Drawn in Chromium 101 too. Not yet tried on the Flip 2 itself.
+
+### Rune Match recorded; Logan stays silent (2026-12-22)
+
+- The seven Rune Match lines are recorded, so every line has its voice except Logan's 14. Ryan: Logan has no voice, and it stays that way.
+- Any line without a voice now stays up at least 2.2 s after it is typed out when Auto is on, so "Big road!" can be read. Without Auto, a line waits for the button as before.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly.
+
+### 92 more arcade levels: Cuckoo Chaos, Book Catch, Crystal Song and Hold the Light (2026-12-23)
+
+- The other four short games. The story still plays exactly the levels it did; Book Catch and Crystal Song now say how many those are (`storyLevels`), so it can't run on into the new ones.
+- Cuckoo Chaos goes from 8 hours to 30 (`games/cuckooHours.ts`): doors that open in turn round the clock, mirrored doors, left doors only, three at once, choirs of cuckoos with one squirrel among them, and squirrels that peek twice.
+- Book Catch goes from 5 shelves to 30 (`games/bookShelves.ts`): twin runes (the second is a bonus: missing it costs nothing), springy runes, runes that turn over like coins, feathers, quick and slow ones, harvests where nearly all match, and more wind.
+- Crystal Song goes from 5 verses to 30 (`games/crystalVerses.ts`). Thirteen are real songs whose first lines need only four notes: Twinkle Twinkle, Jingle Bells, Old MacDonald, Up on the Housetop, Silent Night, Jolly Old Saint Nicholas, Auld Lang Syne and others, all long out of copyright. The crystals are tuned to each song, and the strip leaves a gap where a line ends.
+- Hold the Light goes from 4 waves to 24 (`games/holdWaves.ts`), then Endless: five more nights of four waves. Each night starts a new light with a few powers to pick, against its own critters: wings, slimes, rats, thunder, and all of them. Giants, twice the size, leave big motes and a heart. Endless is now the 25th level; its best time is kept, but any stars it had show on wave 5.
+- In these games each extra level lights its lantern (or melts its frost) from nothing to full by itself (`framework/progress.ts`).
+- `more-levels-test` checks the four lists and runs with `npm test`.
+- Tests: every part of `npm test` passed. Every level of the four games started and drew without an error. A simulated player at two skills played every level 10 times or more: the better one won most levels at least 9 times in 10, the weaker one had trouble mainly on the last few, and won most of those in easy mode. The songs were checked note by note on paper, not by ear. Not tried by hand or on the Flip 2 yet.
+
+### 61 more arcade levels: Skybridge Crossing and Vine Blaster (2026-12-23)
+
+- Ryan: more levels for the games whose Minigames page had nothing the story doesn't. The story plays exactly what it did before.
+- Skybridge Crossing goes from 4 stretches to 40 (`games/skybridgeMoreLevels.ts`). `tools/skybridge-gen.mjs` lays each one out from a hand-written plan of set pieces (bridges, slides, lifts, chimneys, light planks, gusts and so on), and keeps it only if it is tidy (gaps between rock at least 4 across, 4 clear rows overhead, nothing nasty by the start, the gate or a lantern) and can be played.
+- `skybridge-test` now also plays every stretch in real time, with the planks, lights and gusts moving, and never needs the double jump. The clockwork it uses is the game's own (moved from `skybridge.ts` to `skybridgeLevels.ts`). It runs on every core.
+- No trees where a ledge or a plank hangs low overhead.
+- Vine Blaster goes from 5 waves to 30 (`games/vineWaves.ts`): packs, pincers, spore storms, old guards, gift nights and four more Bramble Hearts. Each extra wave frees the Beacon from caged to shining by itself. `vine-blaster-test` checks the list.
+- Tests: every part of `npm test` passed. The checker's moves were also fed to the real Skybridge game for all 40 stretches (critters off): every one was won without losing a heart. A simulated player with slow, shaky aim won the plain waves nearly every time and the Bramble Hearts about 7 times in 10 (nearly always in easy mode). Not tried on the Flip 2 yet.
+
+### New back-view boys in Cuckoo Chaos and Vine Blaster (2026-12-22)
+
+- Ryan's two new sheets, `drops/sheets/tristan_back_aim` and `henry_back_aim`: each boy painted whole from behind, four times (waiting, aiming level, diagonally and steeply up). They replace the turning-arm version, which looked unnatural, and the older jointed boys in these two games.
+- `src/minigames/rig/lightBoy.ts`: he takes the pose nearest to where he aims, passing through the ones between so the arm sweeps, and leans a little for the rest. Mirrored, he aims at things on his left. He looks into the scene while he waits. The beam and the shots start at the crystal or the lantern's glass; those points are measured from the pictures, so a redrawn sheet needs measuring again.
+- The games use them when all eight pictures are in `minigames/boys/` (`<who>_wait`, `_level`, `_diagonal`, `_steep`). Without them the older boys stand in.
+- In Cuckoo Chaos the boys stand one on each side, so the Cutter never crosses Henry. They lean in with a flash there, and while charging a big shot in Vine Blaster.
+- Vine Blaster: the bough had see-through gaps along its top, so the boys seemed to float. It is solid now.
+- Tests: the scripts behind `npm test` and the type check passed. Every pose was checked on both sides: the light point sits on the crystal or the glass, and the boots stay within a pixel. A bot won Cuckoo Chaos hours 1, 2, 5 and 8, and lost by flashing cuckoos and by doing nothing. Both games were filmed with each boy aiming and shooting. Not tried on the Flip 2.
+
+### Cuckoo Chaos: an overhand throw instead of the shove (2026-12-22)
+
+- Ryan: the shove looked awkward, because it pushed the acorn out over the ledge and then the acorn flew up. Now the squirrel winds up and throws it overhand; it leaves his paw, arcs up into the gears, and they jam when it lands.
+- Ryan's new squirrel sheet, `drops/sheets/cuckoo_chaos_squirrel` (2x2: crouched, hurt, wind-up, throw), replaces the older squirrel. The poses are lined up by the feet, so he doesn't slide.
+- The shard squirrel and the loose acorn still come from the older guests sheet, recoloured to match the new one. They are files of their own in `drops/minigames/cuckoo_chaos/` now, so the `cuckoo_chaos_guests` sheet and `squirrel_push` are gone.
+- A squirrel holding the golden shard no longer throws: he ducks back in with it. It still costs a heart.
+- `sfx.whoosh` takes a `delay`.
+- Tests: the scripts behind `npm test` and the type check passed. A bot won hours 1, 2, 5 and 8, and lost by flashing the cuckoo and by doing nothing. The throw was filmed from a left and a right door in the dev build. Not tried on the Flip 2.
+
+### The title page moves (2026-12-22)
+
+- Ryan: his video loop is the title menu's background. `titleClip` is now `story/title_loop`: his `film\c25_loop.mp4` (the title picture brought to life: clouds, waterfalls, the beacon flaring), 8.5 s, silent under the title music.
+- The original jumped slightly where it starts over. Its last 1.5 s now melt into its first, so the join is no bigger than the step between any two frames. Enlarged from 720p to 1080p, lightly sharpened, VP9 for the Flip 2's older browser engine.
+- The clip goes straight into `engine/assets/clips/story/title_loop.webm`, as the opening film does, never through drops (that would encode it a second time). Not in git, like all video.
+- The still title picture shows until the clip has a frame ready, then the clip fades in over it. If the clip is missing or can't play, the picture stays. The clip carries on after the lid is closed and opened, and stops when a game or the Minigames page opens.
+- Tests: every part of `npm test` passed. In Chromium 101 at 1920 x 1080, with the assets of the installed Flip 2 build: the clip plays, loops with a normal frame gap at the join, restarts after a pause, is gone once a new game starts, and the picture stays when the clip is missing. Not yet tried on the Flip 2.
+
+### No more flashing pixels at the sides of the screen (2026-12-22)
+
+Ryan, on the Flip 2: some pixels along the left and right sides flash or show the wrong colours at certain points.
+
+- Vine Blaster: its painted backdrop (`minigames/vine_blaster/canopy_backdrop`) had been missing from every packed build, and the plain stand-in had rounded corners and stopped 4 px short of each side. Nothing cleared the canvas there, so old frames stayed and the glows piled up on them. The stand-in now reaches the edges (Book Catch's too). The painted sky was found in the minigames preview; a copy for `drops/minigames/vine_blaster/` is in the project files.
+- Hold the Light: a screen shake in a corner of the plateau looked past the edge of the ground, with the same result. The shake now stays on the ground.
+- Every minigame frame starts from black (`Host.paint`), so a spot a game leaves bare can no longer flash.
+- Story: `# shake:` slid the whole scene and showed up to 24 px of black at the sides. The scene now grows by up to about 2% as it shakes, enough to cover it.
+- The stage is fitted to the page's exact size, not the rounded one, so screens whose width is not a whole number of CSS pixels get no thin uncovered line.
+- Tests: `npm test` passed. Every minigame was drawn over a magenta canvas for 160 frames, with shakes at full strength, and the outer 12 px checked: Vine Blaster and Hold the Light showed magenta before, none do now. In Chromium 101: no gap at any edge over 4,800 moments of the strongest story shake, nor at six screen densities. Not yet tried on the Flip 2.
+
+### Cuckoo Chaos: the acorn is shoved out of the doorway (2026-12-22)
+
+- Ryan: the shove stayed inside the house. The squirrel now leans out over the sill, in front of the frame, and shoves his acorn out; it flies up and into the gears, which jam when it lands instead of before. Then he slips back in with empty paws. He always turns toward the gears, so at the left-hand doors he shoves to the right.
+- `drops/minigames/cuckoo_chaos/squirrel_push.png` is a file of its own now: Ryan's shoving squirrel without the acorn, which is drawn apart so it can leave his paws. The guests sheet's fourth cell is no longer used.
+- Tests: `npm test` passed. The shove was looked at frame by frame from doors on both sides. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
+### Cuckoo Chaos: the painted art is in (2026-12-22)
+
+- Ryan made the three pictures: the squirrels, cuckoo and acorn, the clock house with its doors, and the clock wall. They replace every drawn shape; the pictures themselves stay on disk (`drops/`), as always.
+- The doorway is a dim wooden box with a low warm light, a floor, and shade under the arch, and each squirrel has a shadow under his feet, so he stands in the house instead of on top of it. Squirrels keep one size in every pose.
+- Ryan: the cuckoo looked like a sprite pasted on another sprite. It now stands on a wooden sled that rides two brass rails from the dark back of the clock, over the sill and out in front of the frame, growing and catching the light as it comes. Its shadow falls on the house and the shelf, and it bows as it sings. The picture is a file of its own, `drops/minigames/cuckoo_chaos/cuckoo.png`: Ryan's bird without its sideways spring and wall plate, on a sled cut from the house's own wood. The guests sheet's fifth cell is no longer used.
+- A peeking squirrel comes up to his whiskers. The doors' hinges lap over the brass frame. The houses are a little taller and the gears a little darker.
+- Tests: `npm test` passed. Every pose was looked at close up in the doorway. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing. Not yet tried on the Flip 2.
+
+### Cuckoo Chaos ready for painted art (2026-12-22)
+
+- Ryan: the squirrel game's art is too clipart-like. Three pictures replace every shape that was drawn in code: `drops/sheets/cuckoo_chaos_guests.png` (3 x 2: the squirrel with an acorn, with a shard, startled and pushing his acorn in; the cuckoo; the acorn), `drops/sheets/cuckoo_chaos_house.png` (1 x 2: the clock house with a black, empty doorway, and its pair of doors) and `drops/minigames/cuckoo_chaos/bg.png` (the wall the clocks hang on). Both sheets are in `tools/sheets.json`. Until they are made, the old shapes stand in.
+- The game finds the doorway in the house picture by itself, cuts it out, fits the doors to it, and stands the squirrel behind it. If it can't find one it keeps the drawn house.
+- The plain clock face is gone, because it covered the painted clock. Gear Fit's brass gears turn in its place; they shudder and stick when an acorn gets in.
+- The clock houses are about a quarter bigger and further apart, they cast a shadow, and the buttons under them are brass-ringed stones. The d-pad's houses are shut and dim until hour 4, instead of see-through with a bar across.
+- Tests: `npm test` passed. Both sheets and the wall were tried with dummy pictures through `npm run drops`. A bot won hours 1, 2, 5 and 8, lost by flashing cuckoos, and lost by doing nothing.
+
+### The ending: the family in the doorway, looking at you (2026-12-22)
+
+- Ryan: use the doorway picture as a background and stand the family in it as sprites in their home clothes, looking into the camera, with their true sizes set in the game. The painted picture for each person is gone. The family now gathers in the doorway one by one, and the last line, "is the brightest light of all", is all six of them together.
+- New close rooms (`closeRooms` in `config.ts`): people stand thighs up, are never mirrored, keep the light they were drawn in, and step forward as they come in. Logan kneels in front of the others (`closeInFront`). `tools/closeups.json` holds each picture's true size.
+- G-Mom's talk with the boys is by their window (`rooms/bedroom_window`, cut from `bed_morning`), with her crystal hanging behind her. The boys answer in `morning_tristan` and `morning_henry`.
+- Five recorded lines are out because they don't work to the camera: "The brothers looked at each other...", "She caught the boys' eyes...", "Tristan and Henry looked at Logan...", and G-Mom and Mom's "Let them wake up, Lauren" and "Adventure? They've been asleep all night!". They are kept as comments where they were, with their recordings and voice tags. G-Mom's wink now has no words over it.
+- `staging-test` checks that everyone in a close room faces the player and that no cut edge shows.
+- Tests: every part of `npm test` passed (with `staging-test` and `sprite-test` extended), and so did `npm run save-check -- origin/main`: all 26 saves load exactly. The whole ending was played in the dev build with Ryan's sprites, and every change of picture was looked at.
+
+### One picture per character, and everyone facing the right way (2026-12-22)
+
+- Ryan: sprites sometimes showed twice during changes. A new face or pose was a second picture faded in over the first, which stayed up (at its old spot, if the character had moved) until it was covered. Each character is now one sprite whose picture is swapped in a single frame, with a small give at the knees (`src/ui/settle.ts`, `spriteSettleMs`). The boys' figures change stance the same way; only their features blend, for 90 ms.
+- Someone leaving is gone before the others close up, someone arriving fades in once there is room, and people who swap places fade out and in instead of walking through each other (`SPRITE_EXIT`).
+- When a story picture dissolves in, the people standing on the old one go first, and they come back only once a picture is gone: before, small Tristan stood in front of the painted Tristan for half a second.
+- Turning round is one frame with the same small give. It used to squeeze the character to a thin line half way.
+- Ryan: sprites sometimes looked away from the speaker. The speaker faced whoever stood nearest, so Tristan answered Aunt Kayla with his back to her whenever Henry was a little closer. The speaker now faces whoever they are talking with (`attend` in `sprites.mjs`; `pair` and `also` in `cast.json`), and on narration people keep looking at the same person even when places change.
+- New test, `staging-test`: plays every line of the story through the real director and fails if a listener faces away from the speaker, a speaker faces away from someone they name, or anyone faces off stage. All 1,111 staged lines pass.
+- Tests: `npm test` passed. Filmed in the dev build at every frame: in the Library scene the old version drew someone twice in 7 changes, the new one in none; nor in the ends of the Library, Clocktower and Skybridge. The same four scenes in Chrome 101 (the Flip 2's version): none.
+
+### Rune Match, and the rest of Bedimurk's pictures (2026-12-22)
+
+- Ryan, after the Flip 2 playtest: Aunt Kayla's second minigame and Bedimurk's insert pictures are missing. The game had never been built, and only 3 of the 11 pictures had a place in the story.
+- Rune Match (`games/runeMatch.ts`, with its rules in `runeMatchBoard.ts` and its walls in `runeMatchLevels.ts`): swap two rune stones side by side and line up three of a kind to light the Lantern of Knowledge. Four in a line leaves an arrow stone that clears a row or column, an L or T leaves a burst, and five leaves a prism that clears one kind. Later walls have ink stains to wipe away and torn pages to bring down. 40 walls, 8 of them in the story, after Book Catch, with a short scene leading in. A swap that lines nothing up costs nothing; easy mode gives half as many swaps again and quicker hints.
+- Seven new lines in the library (to be recorded): three for the narrator, one each for Henry and Tristan, and two for Aunt Kayla.
+- Pictures now shown: `bedimurk_library`, `_valley`, `_crossroads`, `_conservatory`, `_asleep`, `_awake`, `_bridge` and `_clues`, and `dad_workbench`. Each goes away at the next line somebody on stage speaks, or a little later where the moment is longer.
+- The words inside every minigame are now in the game's own typefaces. They asked for "Cinzel" and "Alegreya", but the fonts are called "Cinzel Variable" and "Alegreya Variable", so they had been falling back to a plain serif.
+- `npm test` has a new check, `rune-match-test`: the rules, and that a simple player wins every wall in its swaps (story walls at least 9 times in 10).
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. Walls of Rune Match were played through the controls in the dev build, from the scene before it to the line after, and every new picture was looked at in its scene.
+
+### Faces hold still while someone speaks (2026-12-22)
+
+- Ryan, after playing on the Flip 2: the sprites look awful, as if the faces were being animated. They were. The open-mouth pictures (`_talk`) swapped in with the voice, and some of them smear the face: on Aunt Kayla's first line an eye landed on her cheek. Talking mouths are now off for everyone, the boys' figures included (`talkingMouths` in `config.ts`).
+- Most looking-down stills (`_down`) were drawn with a bigger or bent head, so the head jumped when they swapped in. Measured against their stills, 10 of 53 only move the eyes (all of Aunt Kayla's and three of G-Mom's); only those are used (`lookDown` in `config.ts`). The other grown-ups look level.
+- Pictures that are switched off are no longer loaded, so the Flip 2 keeps fewer in memory. No picture or story file changed.
+- Tests: `npm test` passed. Played in the dev build with the Flip 2 build's own pictures: Aunt Kayla's arrival, the end of the Clocktower and the end of the Conservatory.
+
+### The intro film goes in; a reason to visit the boys' room (2026-12-22)
+
+- Ryan's intro film (`FHD_intro.mp4`, 4:41) is `clips/story/opening_film`. It covers the whole of the old bedroom opening, from the rain on the window to Henry grabbing the lantern and the title, so those scenes are out of `act1.ink` and the story picks up in the realm. The menu's music stops before the film, which has its own sound. The clip was made at 1080p24, about 3.7 Mbps VP9, for the Flip 2.
+- The film goes straight past the three questions the boys could ask Pipwick in the bedroom. "This is a dream, right?" and "You sure you got the right kids?" are now asked in the realm with the armor questions, on their recorded clips. "What's a Great Beacon?" is out, since Pipwick has just explained it there.
+- Ryan: Uncle Ryan shouldn't duck, and there has to be a reason for everyone to come into the bedroom. The family is over for breakfast and nobody may start until the boys come down, so each one who goes up to fetch them gets sent for in turn: Mom, Uncle Ryan, Aunt Kayla, Dad (who stops at the squeaky hinge), and at last G-Mom. Told in five new narrator lines; the family's recorded lines are untouched.
+- The door pictures are to be close-ups from the waist up, after Ryan's reference, so the faces hold their likeness. Ryan: the clothes there should not be modern after all, only simpler and more relaxed than the realm outfits, and of the same world: linen, wool and handknits.
+- `save-check` counted a scene's choices while playing them, so it reported good saves as misfits. Fixed; the game's own check was right all along.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: all 26 saves load exactly. The film was played from New game to the realm in Chromium 101 (the Flip 2's version) from the packed game.
+
+### Back to reality: no realm costumes in the bedroom (2026-12-22)
+
+- Ryan: the morning is a "back to reality" moment, so nobody should be in their realm outfit. The family's sprites only have those costumes, so none are on stage in the epilogue any more. Every picture there now falls back to `bed_morning` (the boys waking up) until it is made, never to sprites.
+- The door pictures' prompts take only the face, hair and build from each character sheet and dress them in ordinary modern clothes in the colours of their realm outfits. G-Mom's secret gets a picture of its own, `gmom_bedside`, and cuts between her and the boys (`morning_tristan`, `morning_henry`). 14 pictures are to be made.
+- No line changed, so every recorded clip still fits.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
+### The bedroom door ending (2026-12-22)
+
+- Ryan: the ending's group shots and the living room can't be drawn, so the epilogue is now his Rivendell idea. The boys wake, and the family comes through the bedroom door one at a time: Mom with her book, Uncle Ryan ducking, Aunt Kayla crocheting, Dad fixing the squeaky hinge (it was the kitchen sink), Logan's truck, and G-Mom last with a quiet look. Then her secret, the truck's spark, and a table laid for everyone. The living room is no longer used. Every character's recorded line there is kept as it was; 8 narrator lines are new and 7 are gone (`voice-tags.json`).
+- Pictures that were made but never shown are wired in: Bedimurk curled up, taking the truck and getting his glasses; the three hugs (G-Mom's on the bridge, then Mom's, Dad's and G-Mom's as their voices play on the ride home); the boys waking up; and a few of them behind the closing words.
+- `# picture: door_mom, none`: a list shows the first picture that is made (`firstMade` in the director), so the ending plays today with sprites and each new picture takes over once it is in. 13 are to be made: `door_open`, `door_mom`, `door_ryan`, `door_kayla`, `door_dad`, `door_logan`, `door_gmom`, `gmom_crystal`, `truck_glow`, `cake_table`, `morning_tristan`, `morning_henry`, `realm_lit`.
+- `# clip: opening_film` opens the story. Until Ryan's film is in, `drops/videos/opening_film.mp4` is a 5 s stand-in card and the bedroom scene plays on after it. The parts the film covers come out when it goes in.
+- Tests: `npm test` passed. The ending was played from Bedimurk's defeat to the last line in the dev build, with every change of picture looked at.
+
+### No tunnel, door creak or snoring (2026-12-21)
+
+- Ryan: the intro film takes the place of the tunnel, and the door creak and snoring aren't needed. Removed `# tunnel: 3` from the end of the bedroom (act1), `# sound: door_creak` (conservatory) and `# sound: snoring` (clocktower). The narration still describes the creak and the snoring. The tunnel tag and its code stay in the engine, unused. `truck_vroom` is now Ryan's pick, "Truck Engine (1)" from his Vehicle Game SFX pack: the whole 1 s with a 0.12 s fade in and a 0.4 s fade out, levelled by drops to -18 LUFS like the other effects (`drops/sfx/truck_vroom.wav`, not in git). The Crossroads `# sound: wind` (hub) is cut too (Ryan). Every sound the story asks for is now in the game.
+- Tests: `npm test` passed; `npm run save-check -- origin/main`: no save goes back to the very start.
+
+### The title page shows Ryan's lettered name (2026-12-21)
+
+- Ryan set the game's name in SwashingtonJF for the film. It's an Adobe Fonts face, which may not be bundled with the game, so his lockup comes in as a see-through picture: `drops/pictures/title_logo.png` (rendered at 3x from his Illustrator file, 1797 x 1572). `config.titleLogo` names it; the title page shows it in place of the typed name, with a thin brown edge so the gold reads on the vellum. With no such picture the typed name in Cinzel Decorative comes back.
+- Tests: `npm test` passed. Looked at the title page in the dev build at 1920 x 1080.
+
+### Everything lands on main; save check (2026-12-19)
+
+- Ryan: lock the game and merge it all to main. PR 18 (which carried 14 to 17) and then PR 21 (which carried 19 and 20 with their conflicts already resolved) were merged into `main`. 19 and 20 were closed since their commits are all in main. Main is now the same tree as the PR 21 branch.
+- `npm run save-check -- <build>` (new, `tools/save-check.mjs`): takes the story from an older build, makes a save at every choice, and loads each into the current story the way the game does. Old `main` (before the rewrite): 34 saves, 15 load exactly, 19 restart their scene, none go back to the very start. The playtest build (PR 18) and the Xbox build (PR 20): 26 saves, 16 exact, 10 restart their scene, none lost. The save shape (`Scene`) didn't change, so `SAVE_VERSION` stays 2; new settings (effects and voice volume, touch buttons) fill in from the defaults.
+- Voice files on Ryan's PC against the sheet (1,191 lines): every line has a clip except Logan's 14 (no voice ID set for him yet). 8 clips on the sheet are still on the voice maker's cut-off list.
+- Tests: `npm test` passed on the merged tree; `npm run save-check` as above.
+
 ### The boys keep their figures; the others' stills look down and talk (2026-12-16)
 
 - Ryan: Tristan and Henry stay figures; everyone else is drawn from still sprites. `config.figures` now lists who is drawn as a figure (`["tristan", "henry"]`).

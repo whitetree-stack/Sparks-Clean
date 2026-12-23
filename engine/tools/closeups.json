@@ -1,0 +1,13 @@
+{
+  "//": "Sprites drawn from the head to the knees (the ending's home clothes; closeUpOutfits in src/config.ts). For each picture: how tall the whole figure would be, head to feet, in the picture's own pixels, worked out from the head and the waist. It sets everyone's true size next to the others. Measure again when a picture is made again. Logan kneels, so his number only sizes him for his place in front (closeInFront).",
+  "outfits": ["home"],
+  "mom_home_neutral": 3500,
+  "mom_home_surprised": 3500,
+  "ryan_home_neutral": 3330,
+  "kayla_home_neutral": 3230,
+  "dad_home_neutral": 3230,
+  "logan_home_neutral": 3330,
+  "gmom_home_neutral": 2890,
+  "gmom_home_wink": 2890,
+  "gmom_home_presenting": 2950
+}

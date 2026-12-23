@@ -31,13 +31,13 @@ The library was stacked to the ceiling with rows and rows of books.
 Every sound echoed softly, and the air smelled like old paper and leather.
 Henry: It's sooo quiet in here...
 Tristan: I'm afraid to even talk.
-High above them, something shifted on the top shelf: a hunched shape in a long, dark robe.
+High above them, something shifted on the top shelf: a hunched shape in a long, dark robe. # picture: bedimurk_library, none # push: 14
 # wear: bedimurk robe # enter: bedimurk # face: bedimurk surprised # face: henry determined
 Henry: Hey! Who's up there?
 Pipwick's lantern swung toward the shape. Two eyes squinted in the glow, and a paw flew up to cover them.
 # exit: bedimurk
 The shape scrambled over the top of the shelf and was gone, with a clatter of falling books.
-Tristan: Did you see that? # face: unsure
+Tristan: Did you see that? # face: unsure # picture: none
 Pipwick: That was HIM! # face: frustrated
 Pipwick: Perhaps I should try calling the Guardian, just to be safe— # face: nervous
 # enter: kayla # face: kayla waving # burst: purple kayla 0.6
@@ -112,6 +112,14 @@ Aunt Kayla: Pay attention, here they come!
 // Book Catch plays once this line is read: five shelves, Tristan and Henry taking turns.
 Aunt Kayla: Catch each rune in the book that bears its mark, and the Lantern of Knowledge will shine again. # game: book_catch
 The runes glow, one by one, safe in their pages once more.
+But up on its stand, the Lantern of Knowledge only flickered, like a candle in a draft.
+Henry: Aww, come on! We caught every single one! # face: frustrated
+Aunt Kayla: You did! But runes are like letters. They don't mean much until you put them together. # face: presenting
+She led them to a tall stone wall, where dozens of glowing rune stones hung in rows.
+Tristan: So we have to match them up? # face: unsure
+// Rune Match plays once this line is read: eight walls, taking turns.
+Aunt Kayla: Exactly! Swap two that are side by side. When three of a kind line up, they'll send their light to the Lantern. # face: neutral # game: rune_match
+The last stones lined up, and light came pouring into the Lantern of Knowledge until it blazed like a little sun.
 -> conclusion
 
 = conclusion
@@ -134,20 +142,20 @@ Pipwick: ...hantanyë tyen? # face: nervous
 Aunt Kayla: Close enough. # face: shrug
 Pipwick: Anyway! Let's stay focused, shall we? We have more to do! # face: offended
 Tristan: Hey, wait. Look what fell off the top shelf. # face: unsure
-Tristan held up a pair of old goggles with dark, smoky lenses. One of the lenses was cracked.
+Tristan held up a pair of old goggles with dark, smoky lenses. One of the lenses was cracked. # item: goggles tristan # sound: item_pickup 0.5
 Aunt Kayla: Those aren't mine. # face: neutral
 Henry: Are they Bedimurk's? # face: skeptical
 Tristan: But why would a raccoon wear sunglasses? # face: confused
 Aunt Kayla: That's a really good question, and good questions are worth thinking about. # face: presenting
-Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues.
-She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside.
-Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two."
+Aunt Kayla: Here, Tristan, I made this for you. It's somewhere to keep your clues. # item: pouch kayla held # sound: item_pickup 0.5
+She handed him a little crocheted pouch, deep red, with a black drawstring. Tristan tucked the goggles inside. # item: pouch kayla
+Henry picked up a book that had tumbled down with the goggles. One corner was chewed, and the cover said "Games for Two." # item: game_book henry # sound: item_pickup 0.5
 Henry: He was reading about games? # face: confused
 Aunt Kayla: So that's who keeps borrowing it! It's been missing for months. # face: surprised
 Tristan: Maybe he's practicing so he can beat us. # face: skeptical
-Aunt Kayla: And this is for you, Henry. # face: presenting
-She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge.
-Aunt Kayla: Whoever goes first should carry a light.
+Aunt Kayla: And this is for you, Henry. # face: presenting # item: lantern kayla held # sound: magic_shimmer 0.4
+She held out a small brass lantern on a crocheted strap of blue and gold. Inside it glowed the first spark of the Lantern of Knowledge. # item: lantern kayla
+Aunt Kayla: Whoever goes first should carry a light. # item: none
 Henry: My very own lantern?! # face: excited
 Pipwick: Careful! Don't grab it until... oh, never mind. That one's yours. # face: nervous
 Henry: Are there gonna be more challenges like that? # face: skeptical

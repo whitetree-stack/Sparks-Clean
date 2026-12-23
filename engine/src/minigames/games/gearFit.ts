@@ -737,12 +737,12 @@ class Wall implements Level {
       g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
       g.restore();
       g.save();
-      g.font = "600 40px Cinzel, serif";
+      g.font = "600 40px Cinzel Variable, serif";
       g.textAlign = "left";
       g.textBaseline = "middle";
       g.fillStyle = on ? "#ffe3a0" : "#e8d8b8";
       g.fillText(left >= 99 ? "∞" : `×${left}`, x + 10, TRAY_Y);
-      g.font = "500 20px Alegreya, serif";
+      g.font = "500 20px Alegreya Variable, serif";
       g.fillStyle = "rgba(232,216,184,0.75)";
       g.fillText(SIZE_NAME[z], x + 10, TRAY_Y + 34);
       g.restore();
@@ -760,7 +760,7 @@ class Wall implements Level {
     if (sizes.length > 1) {
       const label = this.padSeen || this.touch ? "X" : "U";
       g.save();
-      g.font = "600 26px Cinzel, serif";
+      g.font = "600 26px Cinzel Variable, serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillStyle = "rgba(232,216,184,0.85)";

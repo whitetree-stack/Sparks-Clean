@@ -1,8 +1,9 @@
 // The Climb's critters beyond the spiders and the falling scrap. Each has its own way of getting in the way, and they
 // are meant to be put together so their ways add up (a gust imp blowing you toward a bat's path, cobras spitting
 // across a wall-kick shaft, a lurker dropping onto the ledge a slime guards). None of them is ever hurt: the Cutter or
-// the lantern shoos them off for a few seconds, and a jump on a rat's, a bat's or a slime's back sends it scuttling and bounces
-// the hero up higher than a jump.
+// the lantern shoos them off, and a jump on a rat's, a bat's or a slime's back sends it scuttling and bounces the hero up
+// higher than a jump. Once shooed they stay away for the rest of the try (Ryan), so no way up may need one to bounce on:
+// tools/climb-test.mjs climbs every stretch without them.
 //
 // Map letters (games/climbLevels.ts); the code names are the first stand-ins', the pictures are Ryan's sprites:
 //   b  beetle   a rat: runs its ledge or plank end to end; stomp it for a high bounce
@@ -35,8 +36,8 @@ interface Foe {
   /** What it's doing now and for how long: see each kind's update. */
   phase: number;
   timer: number;
-  /** Shooed: gone this many seconds more. */
-  away: number;
+  /** Shooed, for good. */
+  gone: boolean;
   /** The lurker's lowest point; the gust's reach. */
   reach: number;
 }
@@ -66,8 +67,8 @@ export interface FoeHost {
   bounce: (x: number, y: number) => void;
   burst: (x: number, y: number, n: number, colour: string, speed?: number, life?: number, grav?: number) => void;
   sound: (what: "spit" | "shoo" | "drop" | "hop" | "gust") => void;
-  /** A pixel effect (platformer/fx.ts): the smoke when shooed, a puff back home, the "!" warning. False if missing. */
-  fx?: (what: "smoke" | "puff" | "alert", x: number, y: number) => boolean;
+  /** A pixel effect (platformer/fx.ts): the smoke when shooed, the "!" warning. False if missing. */
+  fx?: (what: "smoke" | "alert", x: number, y: number) => boolean;
 }
 
 const solid = (c: Cell) => c === Cell.Rock || c === Cell.Crumble;
@@ -85,6 +86,9 @@ export const HOPPER = { see: 96, crouch: 0.45, leapX: 72, leapY: 255, rest: 1.3,
 export const LURKER = { drop: 280, hold: 0.8, reel: 55, twitch: 0.3 };
 export const GUST = { calm: 2.3, warn: 0.75, blow: 1.7, push: 72, w: 44, h: 30 };
 
+/** Critters further up or down than this (art px) are off the screen, and sleep: no moves, no sounds. */
+const AWAKE = 230;
+
 export class Foes {
   list: Foe[];
   seeds: Seed[] = [];
@@ -99,7 +103,7 @@ export class Foes {
 
   private make(s: FoeSpot, i: number): Foe {
     const g = this.grid, mid = s.cx * TILE + TILE / 2;
-    const f: Foe = { kind: s.kind, x: mid, y: 0, hx: mid, hy: 0, dir: i % 2 ? -1 : 1, vx: 0, vy: 0, t: i * 0.7, phase: 0, timer: 0, away: 0, reach: 0 };
+    const f: Foe = { kind: s.kind, x: mid, y: 0, hx: mid, hy: 0, dir: i % 2 ? -1 : 1, vx: 0, vy: 0, t: i * 0.7, phase: 0, timer: 0, gone: false, reach: 0 };
     if (s.kind === "beetle" || s.kind === "hopper" || s.kind === "spitter") f.y = (s.cy + 1) * TILE;
     else if (s.kind === "lurker") {
       f.y = s.cy * TILE + 5;
@@ -125,7 +129,7 @@ export class Foes {
 
   /** The B tool: shoos every critter whose body it touches (called each frame of the swing or flash). */
   shoo(hits: (box: Box) => boolean, host: FoeHost): void {
-    for (const f of this.list) if (f.away <= 0 && hits(this.box(f))) this.sendAway(f, host);
+    for (const f of this.list) if (!f.gone && hits(this.box(f))) this.sendAway(f, host);
     // a slash or a flash knocks globs out of the air
     this.seeds = this.seeds.filter((s) => !hits({ x0: s.x - 3, y0: s.y - 3, x1: s.x + 3, y1: s.y + 3 }));
   }
@@ -148,9 +152,7 @@ export class Foes {
   }
 
   private sendAway(f: Foe, host: FoeHost): void {
-    f.away = f.kind === "gust" ? 5 : 6;
-    f.phase = 0;
-    f.timer = 0;
+    f.gone = true;
     host.sound("shoo");
     const y = onFeet(f) ? f.y - 6 : f.y;
     if (!host.fx?.("smoke", f.x, y)) host.burst(f.x, y, 12, "255,235,190", 70, 0.5);
@@ -161,15 +163,7 @@ export class Foes {
     this.streaks = this.streaks.filter((s) => s.life > 0 && (s.vx > 0 ? s.x - s.len < s.end : s.x + s.len > s.end));
     const b = host.body;
     for (const f of this.list) {
-      if (f.away > 0) {
-        f.away -= dt;
-        if (f.away <= 0) {
-          // back home, with a puff so it isn't a surprise
-          f.x = f.hx; f.y = f.hy; f.vx = 0; f.vy = 0; f.phase = 0; f.timer = 0.6;
-          if (!host.fx?.("puff", f.x, onFeet(f) ? f.y - 8 : f.y)) host.burst(f.x, f.y - 4, 8, "160,140,190", 30, 0.6);
-        }
-        continue;
-      }
+      if (f.gone || Math.abs(f.y - b.y) > AWAKE) continue;
       f.t += dt * host.speed;
       if (f.kind === "beetle") this.beetle(f, dt, host);
       else if (f.kind === "bat") this.bat(f, dt, host);
@@ -192,7 +186,7 @@ export class Foes {
   push(b: Body): number {
     let p = 0;
     for (const f of this.list) {
-      if (f.kind !== "gust" || f.away > 0 || f.phase !== 2) continue;
+      if (f.kind !== "gust" || f.gone || f.phase !== 2) continue;
       if (b.y - P.h > f.y + TILE * 1.5 || b.y < f.y - TILE * 1.5) continue;
       const lo = Math.min(f.x, f.reach), hi = Math.max(f.x, f.reach);
       if (b.x < lo || b.x > hi) continue;
@@ -324,7 +318,8 @@ export class Foes {
     }
   }
 
-  draw(g: CanvasRenderingContext2D, art: FoeArt, time: number): void {
+  /** Draws what's between `top` and `bottom` (art px down the map). */
+  draw(g: CanvasRenderingContext2D, art: FoeArt, time: number, top = -Infinity, bottom = Infinity): void {
     // the wind first, so the imps sit over their own breath
     for (const s of this.streaks) {
       const a = Math.min(1, s.life * 4) * (s.thick > 1 ? 0.9 : 0.7);
@@ -339,7 +334,7 @@ export class Foes {
     }
     const sp = art.sprites ?? {};
     for (const f of this.list) {
-      if (f.away > 0) continue;
+      if (f.gone || f.y < top - 40 || f.y > bottom + 40) continue;
       const own = sp[f.kind];
       if (own) { this.drawSprite(g, f, own, time); continue; }
       const frames = art[f.kind];
