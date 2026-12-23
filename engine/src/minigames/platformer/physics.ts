@@ -2,7 +2,8 @@
 // no imports, so the level checker (tools/climb-test.mjs) runs the very same moves the player does.
 //
 // The hero runs, jumps (higher while A is held), slides down walls and kicks off them, and grabs a ledge he only just
-// misses and pulls himself up. Coyote time and a jump buffer make the timing forgiving for small hands.
+// misses and pulls himself up. A wall kick carries him across by itself and he clings to the wall he meets, so tapping A
+// alone zigzags up a shaft (Ryan, 2026-12-23); the d-pad still steers him out onto a ledge. Coyote time and a jump buffer make the timing forgiving for small hands.
 
 export const TILE = 16;
 
@@ -76,8 +77,20 @@ export const P = {
   apexBand: 45,
   apexGravity: 0.55,
   wallSlide: 60,
-  wallKickX: 120,
+  /** On first touching a wall he holds still this long before he starts to slide. */
+  grip: 0.14,
+  wallKickX: 140,
   wallKickY: 290,
+  /** Still pressing toward the wall: a shorter hop out, to come back higher on the same wall. */
+  wallHopX: 120,
+  /** A kick carries him across this long with no steering; then he slows as in any jump. */
+  kickCarry: 0.8,
+  /** Pushing at a wall is remembered this long, so a boy who jumps at it and lets go of the d-pad still clings. */
+  lean: 0.5,
+  /** Pressing away from a wall takes this long to let go of it, so "away and A" is still a kick... */
+  peel: 0.1,
+  /** ...and so is A this soon after letting go. */
+  wallCoyote: 0.1,
   /** After a wall kick, steering back toward the wall is muffled this long. */
   kickLock: 0.15,
   coyote: 0.1,
@@ -111,6 +124,17 @@ export interface Body {
   coyote: number;
   buffer: number;
   lock: number;
+  /** Seconds left of a wall kick's flight, and which way it goes. */
+  carry: number;
+  carryDir: 1 | -1;
+  /** Rising from a kick: letting go of A doesn't cut it short. */
+  sprung: boolean;
+  /** Seconds left of having pushed at the wall on this side. */
+  lean: number;
+  leanSide: 1 | -1;
+  /** How long he has pressed away from the wall he's on; and time left to still kick off the one he let go of. */
+  peel: number;
+  wallCoyote: number;
   /** Time in the current mode (the climb uses it). */
   t: number;
   /** Ledge corner while hanging or climbing. */
@@ -129,7 +153,7 @@ export interface Body {
 }
 
 export function newBody(x: number, y: number): Body {
-  return { x, y, vx: 0, vy: 0, mode: "air", facing: 1, wallSide: 1, coyote: 0, buffer: 0, lock: 0, t: 0, corner: { x: 0, y: 0 }, jumped: false, kicked: false, landed: 0, grabbed: false, climbed: false, doubled: false, airJumps: 1, standing: [] };
+  return { x, y, vx: 0, vy: 0, mode: "air", facing: 1, wallSide: 1, coyote: 0, buffer: 0, lock: 0, carry: 0, carryDir: 1, sprung: false, lean: 0, leanSide: 1, peel: 0, wallCoyote: 0, t: 0, corner: { x: 0, y: 0 }, jumped: false, kicked: false, landed: 0, grabbed: false, climbed: false, doubled: false, airJumps: 1, standing: [] };
 }
 
 const box = (b: Body) => ({ l: b.x - P.w / 2, r: b.x + P.w / 2, t: b.y - P.h, bt: b.y });
@@ -163,9 +187,9 @@ export function riding(g: Grid, b: Body, before = false): Mover | null {
   return null;
 }
 
-function touchingWall(g: Grid, b: Body, side: 1 | -1): boolean {
+function touchingWall(g: Grid, b: Body, side: 1 | -1, within = 1): boolean {
   const { l, r, t, bt } = box(b);
-  return side > 0 ? hits(g, r, t + 4, r + 1, bt - 4) : hits(g, l - 1, t + 4, l, bt - 4);
+  return side > 0 ? hits(g, r, t + 4, r + within, bt - 4) : hits(g, l - within, t + 4, l, bt - 4);
 }
 
 /** A ledge within reach on `side`: a wall with a clear lip and room to stand on top. */
@@ -207,6 +231,13 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
   b.t += dt;
   b.buffer = pad.jump ? P.buffer : Math.max(0, b.buffer - dt);
   b.lock = Math.max(0, b.lock - dt);
+  b.carry = b.mode === "air" ? Math.max(0, b.carry - dt) : 0;
+  b.wallCoyote = Math.max(0, b.wallCoyote - dt);
+  if (b.mode !== "air" || b.vy > P.apexBand) b.sprung = false;
+  const toward = pad.x > 0 ? 1 : -1;
+  if (b.mode !== "air" || pad.down || (pad.x && toward !== b.leanSide)) b.lean = 0;
+  else b.lean = Math.max(0, b.lean - dt);
+  if (pad.x && b.mode === "air" && touchingWall(g, b, toward)) { b.lean = P.lean; b.leanSide = toward; }
 
   if (b.mode === "climb") {
     if (b.t >= P.climbTime) {
@@ -237,7 +268,9 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
 
   // --- run ---
   const grounded = b.mode === "ground";
-  const want = pad.x * P.runMax;
+  // steering back against a kick ends its flight, once the kick has got him clear of the wall
+  if (b.carry > 0 && pad.x === -b.carryDir && b.lock <= 0) b.carry = 0;
+  const want = b.carry > 0 && pad.x !== -b.carryDir ? b.carryDir * P.wallKickX : pad.x * P.runMax;
   const accel = grounded ? (pad.x ? P.runAccel : P.friction) : P.airAccel;
   const steer = b.lock > 0 && Math.sign(pad.x) === b.wallSide ? 0.15 : 1;
   if (b.vx < want) b.vx = Math.min(want, b.vx + accel * steer * dt);
@@ -260,36 +293,48 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
     b.jumped = true;
   } else if (b.buffer > 0 && b.mode !== "ground") {
     // a wall kick: from a slide, or from just beside a wall
-    const side = b.mode === "wall" ? b.wallSide : touchingWall(g, b, 1) ? 1 : touchingWall(g, b, -1) ? -1 : 0;
+    const side = b.mode === "wall" ? b.wallSide : touchingWall(g, b, 1) ? 1 : touchingWall(g, b, -1) ? -1 : b.wallCoyote > 0 ? b.wallSide : 0;
     if (side) {
-      b.vx = -side * P.wallKickX;
+      const back = pad.x === side;
+      b.vx = -side * (back ? P.wallHopX : P.wallKickX);
       b.vy = -P.wallKickY;
       b.facing = side > 0 ? -1 : 1;
       b.mode = "air";
       b.lock = P.kickLock;
+      b.carry = back ? 0 : P.kickCarry;
+      b.carryDir = -side as 1 | -1;
+      b.lean = 0;
+      b.sprung = true;
+      b.wallCoyote = 0;
       b.wallSide = side as 1 | -1;
       b.buffer = 0;
       b.kicked = true;
+    } else if (b.carry > 0 && touchingWall(g, b, b.carryDir, P.wallKickX * P.buffer)) {
+      // A a moment early on the way to the next wall: keep it for the kick, don't spend the double jump
     } else if (b.airJumps > 0 && b.mode === "air") {
       // the double jump
       b.vy = -P.airJump;
       b.airJumps--;
       b.buffer = 0;
+      b.carry = 0;
+      b.sprung = false;
       b.doubled = true;
       if (pad.x) b.vx = pad.x * Math.max(Math.abs(b.vx), P.runMax * 0.8);
     }
   }
-  if (!pad.jumpHeld && b.vy < 0 && b.mode === "air" && !b.kicked && !b.doubled && b.t > 0) b.vy = Math.max(b.vy, -P.jump * P.jumpCut);
+  // a tap jumps low, but a tapped kick is as good as a held one
+  if (!pad.jumpHeld && b.vy < 0 && b.mode === "air" && !b.sprung && !b.doubled && b.t > 0) b.vy = Math.max(b.vy, -P.jump * P.jumpCut);
 
   // --- fall ---
   let grav = P.gravity;
-  if (pad.jumpHeld && Math.abs(b.vy) < P.apexBand) grav *= P.apexGravity;
-  b.vy = Math.min(b.vy + grav * dt, b.mode === "wall" ? P.wallSlide : P.fallMax);
+  if ((pad.jumpHeld || b.sprung) && Math.abs(b.vy) < P.apexBand) grav *= P.apexGravity;
+  b.vy = Math.min(b.vy + grav * dt, b.mode !== "wall" ? P.fallMax : b.t < P.grip ? 0 : P.wallSlide);
 
   // --- move, x then y ---
   const prevY = b.y;
   // feet on a plank hold against the wind much better than a body in the air
-  moveX(g, b, (b.vx + push * (b.mode === "ground" ? 0.3 : 1)) * dt);
+  // (and wind can't pull him off a wall)
+  moveX(g, b, (b.vx + push * (b.mode === "ground" ? 0.3 : b.mode === "wall" ? 0 : 1)) * dt);
   const wasAir = b.mode !== "ground";
   const fallV = b.vy;
   const landedNow = moveY(g, b, b.vy * dt, prevY, pad.down && pad.jumpHeld);
@@ -303,9 +348,10 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
     b.mode = "ground";
   } else {
     if (b.mode === "ground") { b.mode = "air"; b.t = 0; }
-    const into = pad.x !== 0 ? (pad.x > 0 ? 1 : -1) : 0;
+    // the way he's pressing, being carried by a kick, or pushed a moment ago
+    const into = (pad.x > 0 ? 1 : pad.x < 0 ? -1 : b.carry > 0 ? b.carryDir : b.lean > 0 ? b.leanSide : 0) as 1 | -1 | 0;
     // ledge grab: falling or near the top of a jump, pressing toward the wall (or already sliding on it)
-    const side = (b.mode === "wall" ? b.wallSide : into) as 1 | -1 | 0;
+    const side = b.mode === "wall" ? b.wallSide : into;
     if (side && b.vy > -40) {
       const lip = ledge(g, b, side);
       if (lip) {
@@ -321,16 +367,23 @@ export function step(g: Grid, b: Body, pad: Pad, dt: number, push = 0): boolean 
         return thorny(g, b);
       }
     }
-    // wall slide: falling while pressing into a wall
-    if (into && b.vy > 0 && touchingWall(g, b, into as 1 | -1) && b.lock <= 0) {
-      if (b.mode !== "wall") b.t = 0;
+    if (b.mode === "wall") {
+      // he stays on by himself: down lets go, and so does pressing away for a moment
+      b.peel = pad.x === -b.wallSide ? b.peel + dt : 0;
+      b.vx = 0;
+      if (pad.down || b.peel >= P.peel || !touchingWall(g, b, b.wallSide)) {
+        b.mode = "air";
+        b.t = 0;
+        b.wallCoyote = pad.down ? 0 : P.wallCoyote;
+      }
+    } else if (into && b.vy > 0 && !pad.down && b.lock <= 0 && touchingWall(g, b, into)) {
+      // wall slide: falling while pressing, or carried, into a wall
       b.mode = "wall";
-      b.wallSide = into as 1 | -1;
-      b.facing = (-into) as 1 | -1;
-    } else if (b.mode === "wall" && (!touchingWall(g, b, b.wallSide) || pad.x === -b.wallSide)) {
-      b.mode = "air";
-    } else if (b.mode === "wall" && !into) {
-      b.mode = "air";
+      b.t = 0;
+      b.peel = 0;
+      b.carry = 0;
+      b.wallSide = into;
+      b.facing = -into as 1 | -1;
     }
   }
   return thorny(g, b);

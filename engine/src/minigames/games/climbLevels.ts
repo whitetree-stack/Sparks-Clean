@@ -116,7 +116,7 @@ export const STORY: Stretch[] = [
   },
   {
     name: "Thorn Shafts",
-    goal: "Wall-kick up the narrow shafts and mind the thorns. Rats scurry on the ledges: jump on one to bounce up high!",
+    goal: "Spring up the narrow shafts, wall to wall: just tap A. Mind the thorns! Rats scurry on the ledges: jump on one to bounce up high!",
     look: { moss: 0.15 },
     rows: [
       "##############################",
